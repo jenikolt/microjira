@@ -82,9 +82,13 @@ func migrate(ctx context.Context, db *sql.DB, dataDir string, clk clock.Clock, l
 	return nil
 }
 
-// preMigrateName matches the pre-migration copy names of A-6 and
-// docs/spec/data-model.md:207.
-var preMigrateName = regexp.MustCompile(`^pre-migrate-(\d+)-(\d+)-(\d{8}-\d{4})\.db$`)
+// preMigrateName matches the pre-migration copy names of A-6 and the
+// `### backups` section of docs/spec/data-model.md. Each numeric group holds at
+// most 9 ASCII digits, so `999999999` is the largest value strconv.Atoi sees and
+// it fits an int everywhere; a hand-made name with a longer number is no
+// rotation candidate, so rotatePreMigrate leaves that file alone instead of
+// sorting MaxInt into the keep-3 order it deletes from.
+var preMigrateName = regexp.MustCompile(`^pre-migrate-(\d{1,9})-(\d{1,9})-(\d{8}-\d{4})\.db$`)
 
 // preMigrateCopy is one parsed pre-migration copy name.
 type preMigrateCopy struct {
@@ -114,7 +118,8 @@ func rotatePreMigrate(backupsDir string) error {
 			continue
 		}
 
-		// preMigrateName only matches ASCII digits, so both conversions hold.
+		// preMigrateName bounds each group to 9 ASCII digits, so both
+		// conversions of match[1] and match[2] are provably in range.
 		from, _ := strconv.Atoi(match[1])
 		to, _ := strconv.Atoi(match[2])
 

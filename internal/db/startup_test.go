@@ -439,6 +439,41 @@ func TestOpenDataDir(t *testing.T) {
 		}
 	})
 
+	t.Run("pre-migrate_out_of_range_name_kept", func(t *testing.T) {
+		// A hand-made name whose number does not fit an int. It matches no
+		// rotation candidate, so it cannot push a neighbour out of keep-3 and
+		// rotation cannot delete on an out-of-range conversion.
+		const handmade = "pre-migrate-99999999999-1-20261020-2359.db"
+
+		if preMigrateName.MatchString(handmade) {
+			t.Fatalf("preMigrateName matches %q, want no match", handmade)
+		}
+
+		dir := t.TempDir()
+
+		for _, name := range []string{
+			handmade,
+			"pre-migrate-0-1-20261002-0300.db",
+			"pre-migrate-0-1-20261003-0300.db",
+		} {
+			writeBackup(t, dir, name)
+		}
+
+		startDataDir(t, dir, clock.NewFake(testNow), mapFS(t))
+
+		backups := filepath.Join(relativeToAbs(t, dir), "backups")
+
+		want := []string{
+			"pre-migrate-0-1-20261002-0300.db",
+			"pre-migrate-0-1-20261003-0300.db",
+			"pre-migrate-0-2-20261014-0800.db",
+			handmade,
+		}
+		if got := preMigrateNames(t, backups); !reflect.DeepEqual(got, want) {
+			t.Errorf("pre-migrate copies: got %v, want %v", got, want)
+		}
+	})
+
 	t.Run("not_writable", func(t *testing.T) {
 		file := filepath.Join(t.TempDir(), "a-file")
 		if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {

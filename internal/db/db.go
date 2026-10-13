@@ -63,7 +63,8 @@ type Handle struct {
 }
 
 // Close closes the database, then unlocks and closes the lock file. The first
-// call runs the sequence; every later call returns the same result.
+// call runs the sequence; every later call returns the same result. It is valid
+// only for a Handle that OpenDataDir returned: a zero Handle has no lock file.
 func (h *Handle) Close() error {
 	h.closeOnce.Do(func() {
 		var errs []error

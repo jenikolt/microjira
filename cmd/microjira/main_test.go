@@ -112,7 +112,8 @@ func TestRunUnknownCommand(t *testing.T) {
 
 // reopenDataDir reopens dir the way serve does and closes the handle in
 // cleanup. Callers use it to prove that a previous serve released the A-6
-// `.lock`: the reopen fails when the lock is still held.
+// `.lock`, or keeps it held until cleanup; the reopen fails while the lock is
+// still held.
 func reopenDataDir(t *testing.T, dir string) *db.Handle {
 	t.Helper()
 

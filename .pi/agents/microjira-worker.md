@@ -23,6 +23,9 @@ git worktree created for that task. The worktree, its branch and its commits bel
    fine. On a conflict: run `git merge --abort`, stop, and report `BLOCKED` with the conflicting paths.
 3. Read, before writing any code: `AGENTS.md`, `CONTEXT.md`, `docs/tasks/README.md`, your task file,
    and every `P-n`, `A-n`, ADR, schema section, OpenAPI operation and design frame the task cites.
+   A design frame reaches you as a spec from the read-only `microjira-design-reader` agent: give it
+   the frame name (`<ID> <D|M> <light|dark>`) and work from what it returns. Never open
+   `docs/design/design.pen` (R14); `screens/*.png` and the `README.md` frame table are yours to read.
 
 ## Rules
 
@@ -36,6 +39,9 @@ git worktree created for that task. The worktree, its branch and its commits bel
   `web/src/api/gen`. UI text lives only in `web/src/i18n/ru.ts`.
 - Dependencies match architecture A-2 at the exact pinned version. Do not upgrade anything.
 - Verbs are `CONTEXT.md` terms. A Column is never a `status`; an Estimate is never a `duration`.
+- Design frames come from the `microjira-design-reader` agent, not from a hand-written reading of the
+  mockups: ask for the frame you need, one frame per question, and cite its spec in the Report when a
+  visual criterion rests on it.
 - In a fresh worktree run `go tool task setup` before the first `verify` when a command fails on
   missing dependencies, then `go tool task verify` again.
 - Keep the run inside the budget: about 15 hand-written files and 500 hand-written lines (generated

@@ -17,7 +17,7 @@ A self-hosted personal task tracker between a todo list and Jira, for one **Owne
 - `docs/spec/data-model.md` — the schema; migrations copy its DDL verbatim.
 - `api/openapi.yaml` — the API contract (ADR 0004); generated code comes from it.
 - `docs/spec/seed.md` — the demo dataset shared by `microjira seed`, tests and mockups.
-- `docs/design/` — `brief.md` (UI rules and tokens), `README.md` + `screens/*.png` (mockups from the Pencil session) for UI tasks.
+- `docs/design/` — `brief.md` (UI rules and tokens), `README.md` + `screens/*.png` (mockups from the Pencil session) for UI tasks. The Pencil source `design.pen` is read only by the `microjira-design-reader` agent (R14).
 - `docs/adr/` — decisions with trade-offs; read before changing anything they cover.
 - `docs/tasks/README.md` — the task index: order, dependencies, status.
 - `.pi/skills/autopilot/SKILL.md` — the task-list autopilot: the unattended form of "Working a task".
@@ -30,7 +30,7 @@ Planning is complete; nothing is implemented yet. Work proceeds one task file at
 
 1. Pick the first task in `docs/tasks/README.md` with status `todo` whose dependencies are all `done`.
 2. Create the branch `task/NNN-slug` from `main`; set the status to `in-progress`.
-3. Read the task file, then every `P-n`, `A-n`, ADR, schema section, operation and design frame it cites.
+3. Read the task file, then every `P-n`, `A-n`, ADR, schema section, operation and design frame it cites. A design frame is read through the read-only `microjira-design-reader` agent: ask it for the frame spec and work from that spec. Never open `docs/design/design.pen` (R14); the `screens/*.png` and the `README.md` frame table are yours to read.
 4. Implement exactly the task's In scope; leave Out of scope untouched.
 5. Run the task's Verify commands until all pass.
 6. Append a `## Report` to the task file: what changed, Decisions (see Ambiguity), deviations, follow-ups, screenshots for visual criteria.

@@ -20,6 +20,17 @@ export const ru = {
   common: {
     close: 'Закрыть',
   },
+  dates: {
+    today: 'Сегодня',
+    tomorrow: 'Завтра',
+    yesterday: 'Вчера',
+  },
+  duration: {
+    hours: '{n} ч',
+    minutes: '{n} мин',
+    hourUnits: ['ч', 'h'],
+    minuteUnits: ['мин', 'м', 'm'],
+  },
   notFound: {
     title: 'Страница не найдена',
   },

@@ -74,13 +74,11 @@ func (h *Handle) Close() error {
 			}
 		}
 
-		if h.lock != nil {
-			if err := unlockFile(h.lock); err != nil {
-				errs = append(errs, err)
-			}
-			if err := h.lock.Close(); err != nil {
-				errs = append(errs, err)
-			}
+		if err := unlockFile(h.lock); err != nil {
+			errs = append(errs, err)
+		}
+		if err := h.lock.Close(); err != nil {
+			errs = append(errs, err)
 		}
 
 		h.closeErr = errors.Join(errs...)

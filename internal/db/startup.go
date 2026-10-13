@@ -139,8 +139,9 @@ var networkFSTypes = map[string]bool{
 }
 
 // networkFS reports the filesystem type of dir when it is a network one. It
-// reads /proc/self/mountinfo, so a platform without that file (Windows, macOS)
-// never warns.
+// reads /proc/self/mountinfo and hands dir to parseMountinfo unchanged, so the
+// caller passes a slash-separated path; a platform without that file (Windows,
+// macOS) never warns.
 func networkFS(dir string) (string, bool) {
 	f, err := os.Open("/proc/self/mountinfo")
 	if err != nil {
@@ -148,7 +149,7 @@ func networkFS(dir string) (string, bool) {
 	}
 	defer func() { _ = f.Close() }()
 
-	return parseMountinfo(f, filepath.ToSlash(dir))
+	return parseMountinfo(f, dir)
 }
 
 // parseMountinfo reads Linux mountinfo lines and returns the filesystem type of

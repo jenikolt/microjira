@@ -110,8 +110,10 @@ func TestRunUnknownCommand(t *testing.T) {
 	}
 }
 
-// openDataDir reopens dir the way serve does and closes it in cleanup.
-func openDataDir(t *testing.T, dir string) *db.Handle {
+// reopenDataDir reopens dir the way serve does and closes the handle in
+// cleanup. Callers use it to prove that a previous serve released the A-6
+// `.lock`: the reopen fails when the lock is still held.
+func reopenDataDir(t *testing.T, dir string) *db.Handle {
 	t.Helper()
 
 	h, err := db.OpenDataDir(context.Background(), dir, clock.Real{}, slog.New(slog.DiscardHandler))
@@ -164,7 +166,7 @@ func TestRunServe(t *testing.T) {
 	}
 
 	// run returned only after the deferred handle Close, so the lock is free.
-	openDataDir(t, dataDir)
+	reopenDataDir(t, dataDir)
 }
 
 // TestRunServeLocked proves the A-6 lock: a second serve on a held data
@@ -178,7 +180,7 @@ func TestRunServeLocked(t *testing.T) {
 	t.Setenv("MICROJIRA_DATA_DIR", dataDir)
 
 	// The helper closes this handle in t.Cleanup, so the lock is held now.
-	openDataDir(t, dataDir)
+	reopenDataDir(t, dataDir)
 
 	var stdout, stderr bytes.Buffer
 

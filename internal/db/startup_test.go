@@ -125,18 +125,11 @@ func queryString(t *testing.T, db *sql.DB, query string, args ...any) string {
 	return s
 }
 
-// count returns COUNT(*) of query.
-func count(t *testing.T, db *sql.DB, query string, args ...any) int64 {
-	t.Helper()
-
-	return queryInt(t, db, query, args...)
-}
-
 // tableCount returns how many tables of name exist.
 func tableCount(t *testing.T, db *sql.DB, name string) int64 {
 	t.Helper()
 
-	return count(t, db, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?", name)
+	return queryInt(t, db, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?", name)
 }
 
 // names lists the sorted file names in dir; a missing directory is empty.
@@ -314,7 +307,7 @@ func TestOpenDataDir(t *testing.T) {
 		if after.UpdatedAt != 1791964800000 {
 			t.Errorf("updated at: got %d, want %d", after.UpdatedAt, 1791964800000)
 		}
-		if got := count(t, second.DB, "SELECT COUNT(*) FROM settings"); got != 1 {
+		if got := queryInt(t, second.DB, "SELECT COUNT(*) FROM settings"); got != 1 {
 			t.Errorf("settings rows: got %d, want 1", got)
 		}
 		if got := queryInt(t, second.DB, "SELECT MAX(version_id) FROM goose_db_version"); got != 1 {

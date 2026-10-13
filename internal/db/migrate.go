@@ -82,7 +82,8 @@ func migrate(ctx context.Context, db *sql.DB, dataDir string, clk clock.Clock, l
 	return nil
 }
 
-// preMigrateName matches the A-5 pre-migration copy names.
+// preMigrateName matches the pre-migration copy names of A-6 and
+// docs/spec/data-model.md:207.
 var preMigrateName = regexp.MustCompile(`^pre-migrate-(\d+)-(\d+)-(\d{8}-\d{4})\.db$`)
 
 // preMigrateCopy is one parsed pre-migration copy name.
@@ -113,14 +114,9 @@ func rotatePreMigrate(backupsDir string) error {
 			continue
 		}
 
-		from, err := strconv.Atoi(match[1])
-		if err != nil {
-			continue
-		}
-		to, err := strconv.Atoi(match[2])
-		if err != nil {
-			continue
-		}
+		// preMigrateName only matches ASCII digits, so both conversions hold.
+		from, _ := strconv.Atoi(match[1])
+		to, _ := strconv.Atoi(match[2])
 
 		copies = append(copies, preMigrateCopy{name: entry.Name(), from: from, to: to, ts: match[3]})
 	}

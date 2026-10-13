@@ -85,12 +85,12 @@ export const theme = createTheme({
   },
   components: {
     InputWrapper: {
-      vars: {
+      vars: () => ({
         label: {},
         description: { '--input-description-size': 'var(--mantine-font-size-xs)' },
         error: { '--input-error-size': 'var(--mantine-font-size-xs)' },
         success: {},
-      },
+      }),
     },
     NavLink: {
       classNames: { root: 'mj-nav', section: 'mj-nav-section' },
@@ -102,14 +102,14 @@ export const theme = createTheme({
           fontWeight: 500,
         },
       },
-      vars: {
+      vars: () => ({
         root: {
           '--nl-bg': 'var(--mj-active)',
           '--nl-hover': 'var(--mj-active)',
           '--nl-color': 'var(--mantine-color-text)',
         },
         children: {},
-      },
+      }),
     },
     Modal: {
       styles: {
@@ -117,7 +117,7 @@ export const theme = createTheme({
       },
     },
     EmptyState: {
-      vars: { root: { '--empty-state-indicator-size': rem(24) } },
+      vars: () => ({ root: { '--empty-state-indicator-size': rem(24) } }),
     },
     ActionIcon: {
       defaultProps: { variant: 'subtle' },

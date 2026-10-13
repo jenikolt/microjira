@@ -1,14 +1,15 @@
+import type { PluralForms } from './plural';
 import { type Dictionary, ru } from './ru';
 
-type PluralForms = readonly [string, string, string];
-
-/** Dotted paths of every string leaf; plural tuples are not message keys. */
+/** Dotted paths of every string leaf; plural tuples and other arrays are not message keys. */
 type MessagePaths<Part, Prefix extends string = ''> = {
   [K in keyof Part & string]: Part[K] extends string
     ? `${Prefix}${K}`
     : Part[K] extends PluralForms
       ? never
-      : MessagePaths<Part[K], `${Prefix}${K}.`>;
+      : Part[K] extends readonly unknown[]
+        ? never
+        : MessagePaths<Part[K], `${Prefix}${K}.`>;
 }[keyof Part & string];
 
 export type MessageKey = MessagePaths<Dictionary>;

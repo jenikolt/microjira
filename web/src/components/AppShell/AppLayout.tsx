@@ -1,4 +1,4 @@
-import { AppShell, Drawer } from '@mantine/core';
+import { AppShell, Drawer, useMantineTheme } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { Outlet } from 'react-router';
 import { AppHeader } from './AppHeader';
@@ -8,13 +8,14 @@ import { Sidebar } from './Sidebar';
 /** The app frame of brief §6: AppShell on desktop, a Drawer on mobile. */
 export function AppLayout() {
   const [drawerOpened, { open: openDrawer, close: closeDrawer }] = useDisclosure(false);
+  const { headerHeight, sidebarWidth, drawerWidth } = useMantineTheme().other;
 
   return (
     <HeaderSlotsProvider>
       <AppShell
         layout="alt"
-        header={{ height: 48 }}
-        navbar={{ width: 240, breakpoint: 'sm', collapsed: { mobile: true } }}
+        header={{ height: headerHeight }}
+        navbar={{ width: sidebarWidth, breakpoint: 'sm', collapsed: { mobile: true } }}
       >
         <AppShell.Header>
           <AppHeader drawerOpened={drawerOpened} onOpenDrawer={openDrawer} />
@@ -31,7 +32,7 @@ export function AppLayout() {
         opened={drawerOpened}
         onClose={closeDrawer}
         position="left"
-        size={280}
+        size={drawerWidth}
         padding={0}
         withCloseButton={false}
         styles={{

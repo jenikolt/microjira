@@ -1,5 +1,6 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
 import { AppLayout } from './components/AppShell/AppLayout';
+import type { RouteHandle } from './components/AppShell/HeaderTitle';
 import { NotFoundPage } from './components/NotFoundPage';
 import { PlaceholderPage } from './components/PlaceholderPage';
 
@@ -8,11 +9,23 @@ export const routes: RouteObject[] = [
   {
     element: <AppLayout />,
     children: [
-      { index: true, element: <PlaceholderPage />, handle: { titleKey: 'nav.agenda' } },
+      {
+        index: true,
+        element: <PlaceholderPage />,
+        handle: { titleKey: 'nav.agenda' } satisfies RouteHandle,
+      },
       { path: 'projects/:projectId', element: <PlaceholderPage /> },
       { path: 'projects/:projectId/archive', element: <PlaceholderPage /> },
-      { path: 'time', element: <PlaceholderPage />, handle: { titleKey: 'nav.timesheet' } },
-      { path: 'settings', element: <PlaceholderPage />, handle: { titleKey: 'nav.settings' } },
+      {
+        path: 'time',
+        element: <PlaceholderPage />,
+        handle: { titleKey: 'nav.timesheet' } satisfies RouteHandle,
+      },
+      {
+        path: 'settings',
+        element: <PlaceholderPage />,
+        handle: { titleKey: 'nav.settings' } satisfies RouteHandle,
+      },
       { path: 'tasks/:taskId', element: <PlaceholderPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

@@ -352,7 +352,7 @@ Part A — tooling (commit `feat(web): web toolchain and Cyrillic check [task-00
 
 Part B — i18n and theme (commit `feat(web): dictionary, plural and theme [task-003]`, 12 files, 496 lines):
 
-- `web/src/i18n/ru.ts` (the 13 keys of Contracts → UI, `as const`, `export type Dictionary = typeof ru`),
+- `web/src/i18n/ru.ts` (the 14 keys of Contracts → UI, `as const`, `export type Dictionary = typeof ru`),
   `web/src/i18n/t.ts` (`MessageKey` = dotted paths of string leaves, tuples excluded; `format`; `t` that throws
   `i18n: missing key <key>`), `web/src/i18n/plural.ts` (`PluralForms`, one module-level `Intl.PluralRules('ru')`).
 - `web/src/theme/theme.ts`: every §3.1 token (sizes through `rem()`), `other` = §3.3 with `cardPadding` as a string
@@ -398,10 +398,87 @@ Part C — app shell (commit `feat(web): app shell and routes [task-003]`, 12 fi
 | AC-9 | `AppLayout.test.tsx` › "burger opens the drawer on mobile and navigation closes it" |
 | AC-10 | `AppLayout.test.tsx` › "header slots" |
 | AC-11 | `web/scripts/check-cyrillic.test.mjs` › "selects files per A-14.9", "reports line and column" |
-| AC-12 | screenshots below (`90-not-found` 1440×900 light `/nope`, `94-mobile-drawer` 390×844 light `/` with the Burger tapped) |
+| AC-12 | committed screenshots below (`90-not-found` 1440×900 light `/nope`, `94-mobile-drawer` 390×844 light `/` with the Burger tapped) |
 
 `go tool task verify` and the Part Verify lines were run after every Part; the last run is green with 14 web tests in
 4 files and `0 issues` from golangci-lint.
+
+### Verification
+
+`go tool task verify` in this worktree after the review fixes, exit code 0:
+
+```
+task: [lint] go tool -modfile=tools/golangci-lint.mod golangci-lint run
+0 issues.
+task: [lint:web] npm run lint
+
+> microjira-web@0.0.0 lint
+> biome ci .
+
+Checked 32 files in 11ms. No fixes applied.
+task: [lint:web] npm run typecheck
+
+> microjira-web@0.0.0 typecheck
+> tsc -b
+
+task: [lint:web] npm run check:cyrillic
+
+> microjira-web@0.0.0 check:cyrillic
+> node scripts/check-cyrillic.mjs
+
+task: [test] go test ./...
+ok  	microjira/cmd/microjira	(cached)
+ok  	microjira/internal/app	(cached)
+ok  	microjira/internal/clock	(cached)
+ok  	microjira/internal/config	(cached)
+task: [test:web] npm run test
+
+> microjira-web@0.0.0 test
+> vitest run
+
+ RUN  v5.0.4 D:/repos/worktrees/microjira/pi-worktree-61825afc-387d-4592-b39b-202c9596eb5f-s0-0/web
+
+ Test Files  4 passed (4)
+      Tests  14 passed (14)
+   Duration  2.09s
+
+task: [build:web] npm run build
+
+> microjira-web@0.0.0 build
+> vite build
+
+vite v8.3.4 building client environment for production...
+transforming...
+✓ 3032 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                              0.47 kB │ gzip:   0.29 kB
+dist/assets/index-BjSeG9-6.css                             278.48 kB │ gzip:  40.20 kB
+dist/assets/index-BR2eWdG8.js                              640.74 kB │ gzip: 198.03 kB
+
+(!) Some chunks are larger than 500 kB after minification. (expected, no code splitting in this task)
+✓ built in 328ms
+task: [build] go build -trimpath -ldflags "-X main.version=d305749-dirty" -o bin/microjira.exe ./cmd/microjira
+```
+
+The fix pass changed no test and no dictionary string, so the 14 web tests and the four Go test packages of the
+Parts B and C runs are unchanged and green.
+
+### Review fixes (`fix(web): address review findings [task-003]`)
+
+1. `web/src/i18n/t.ts` no longer declares a local `PluralForms`; it imports the type from `./plural`.
+2. `MessagePaths` gained an array branch (`Part[K] extends readonly unknown[] ? never`) after the `string` and
+   `PluralForms` branches. Proven with a throwaway, uncommitted `src/tmp-messagekey-check.ts` against a temporary
+   two-element tuple leaf in `ru.ts`: `MessageKey = 'duration.hourUnits.0'` compiled with the old `MessagePaths`
+   (`error TS2578: Unused '@ts-expect-error' directive`) and fails to compile with the new one, while the plain string
+   leaf `duration.hours` stays assignable. The scratch file and the temporary `ru.ts` edit were removed before commit.
+3. `router.tsx` applies the type: each `handle` literal is `{ … } satisfies RouteHandle`, so a mistyped `titleKey` is a
+   `tsc -b` error instead of a runtime `i18n: missing key` throw.
+4. `AppLayout.tsx` reads `headerHeight`, `sidebarWidth` and `drawerWidth` from `useMantineTheme().other`, so §3.3 in
+   `theme.ts` is the single source; the rendered sizes are unchanged (`theme.test.ts` still asserts
+   `other.sidebarWidth === 240`).
+5. Both AC-12 screenshots are committed under `docs/tasks/003-screens/` (see Screenshots), because
+   `web/e2e/__screens__/` is git-ignored and unreadable after a merge.
 
 ### Decisions
 
@@ -430,6 +507,11 @@ Part C — app shell (commit `feat(web): app shell and routes [task-003]`, 12 fi
 - **D8 — screenshots without a committed Playwright config.** 032 owns `playwright.config.ts` and
   `npx playwright install chromium`. AC-12 used `npm run dev` plus a throwaway script in the OS temp directory that
   drives the installed Chrome 155 (`channel: 'chrome'`); nothing was added to `web/` for it.
+- **D9 — the color-scheme harness passes fake `window` and `document` objects.** Step 23 says to run the extracted
+  inline script with `new Function(source)()`; `theme.test.ts` instead calls
+  `new Function('window', 'document', colorSchemeScript)(sandboxWindow, { documentElement })`, with a stub `localStorage`,
+  a stub `matchMedia` and a capturing `setAttribute`. The four cases (stored `dark`, `light`, `auto` + dark preference,
+  empty storage) then run against the objects the test owns and not against the real `jsdom` globals.
 
 ### Deviations from the task file
 
@@ -441,6 +523,9 @@ Part C — app shell (commit `feat(web): app shell and routes [task-003]`, 12 fi
 3. **The screenshot script binds Vite to `127.0.0.1`.** In this MSYS2 shell Vite's default `localhost` bound to `[::1]`
    only, and the local curl could not reach it; `--host 127.0.0.1` was used for the capture. This is a shell/network
    detail, not a change to `web/`.
+4. **Part C is 12 hand-written files and ~581 hand-written lines**, against the Parts table's 11 files and AGENTS.md's
+   "at most about 500 hand-written lines" per commit. The extra file is the `theme.ts` `vars` fix (D1), which could not
+   land in Part B because no Part B test renders a Mantine component.
 
 ### Follow-ups
 
@@ -454,13 +539,14 @@ Part C — app shell (commit `feat(web): app shell and routes [task-003]`, 12 fi
 
 ### Screenshots (AC-12)
 
-- `90-not-found` — `web/e2e/__screens__/90-not-found.desktop.light.png` (1440×900, light, `/nope`): sidebar, header
+Both files below are committed to the repository under `docs/tasks/003-screens/`; `web/e2e/__screens__/` is git-ignored
+(A-15/032), so the copies in `docs/tasks/003-screens/` under the same names are the proof that survives a merge.
+
+- `90-not-found` — `docs/tasks/003-screens/90-not-found.desktop.light.png` (1440×900, light, `/nope`): sidebar, header
   with the theme control only, `EmptyState` «Страница не найдена» with the file-question-mark icon, no page title and no
   active item. Matches `docs/design/screens/90-not-found.desktop.light.png`.
-- `94-mobile-drawer` — `web/e2e/__screens__/94-mobile-drawer.mobile.light.png` (390×844, light, `/`, Burger tapped):
+- `94-mobile-drawer` — `docs/tasks/003-screens/94-mobile-drawer.mobile.light.png` (390×844, light, `/`, Burger tapped):
   drawer 280 px over the scrim, wordmark, theme control, close button, «Сроки» active, «Журнал времени», «Проекты»,
   the disabled «Проект», then «Настройки»/«Выйти» at the bottom. Matches
   `docs/design/screens/94-mobile-drawer.mobile.light.png`.
-  `web/e2e/__screens__/` is git-ignored (A-15/032); copies of both files are with this report
-  (`tasks/screens/` next to the run's artifact).
 

@@ -48,10 +48,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 
 // runServe loads the configuration and serves until ctx is done.
 func runServe(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	if len(args) > 0 {
-		_, _ = fmt.Fprintf(stderr, "microjira: serve takes no arguments\n")
-		usage(stderr)
-
+	if rejectArgs("serve", args, stderr) {
 		return 2
 	}
 
@@ -76,10 +73,7 @@ func runServe(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 
 // runVersion prints the version and exits 0.
 func runVersion(args []string, stdout, stderr io.Writer) int {
-	if len(args) > 0 {
-		_, _ = fmt.Fprintf(stderr, "microjira: version takes no arguments\n")
-		usage(stderr)
-
+	if rejectArgs("version", args, stderr) {
 		return 2
 	}
 
@@ -91,6 +85,26 @@ func runVersion(args []string, stdout, stderr io.Writer) int {
 // usage prints the exact usage text to w.
 func usage(w io.Writer) {
 	_, _ = io.WriteString(w, usageText)
+}
+
+// rejectArgs reports whether cmd was given extra arguments. It writes the
+// `takes no arguments` line and the usage text to stderr when it was.
+func rejectArgs(cmd string, args []string, stderr io.Writer) bool {
+	if len(args) == 0 {
+		return false
+	}
+
+	_, _ = fmt.Fprintf(stderr, "microjira: %s takes no arguments\n", cmd)
+	usage(stderr)
+
+	return true
+}
+
+// fail writes one `<cmd>: <err>` line to stderr and returns the exit code 1.
+func fail(cmd string, stderr io.Writer, err error) int {
+	_, _ = fmt.Fprintf(stderr, "%s: %v\n", cmd, err)
+
+	return 1
 }
 
 const usageText = `usage: microjira [command]

@@ -152,8 +152,8 @@ func checkListenAddr(addr string) error {
 		return fmt.Errorf("invalid listen address %q", addr)
 	}
 
-	n, err := strconv.Atoi(port)
-	if err != nil || n < 0 || n > 65535 {
+	// ParseUint rejects a sign, so "+8080" fails the decimal-number rule.
+	if _, err := strconv.ParseUint(port, 10, 16); err != nil {
 		return fmt.Errorf("invalid port %q", port)
 	}
 

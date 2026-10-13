@@ -28,39 +28,28 @@ func healthcheckURL(listenAddr string) (string, error) {
 // runHealthcheck asks the local server for /healthz. It prints nothing and exits
 // 0 when the server answers 200.
 func runHealthcheck(ctx context.Context, args []string, stderr io.Writer) int {
-	if len(args) > 0 {
-		_, _ = fmt.Fprintf(stderr, "microjira: healthcheck takes no arguments\n")
-		usage(stderr)
-
+	if rejectArgs("healthcheck", args, stderr) {
 		return 2
 	}
 
 	cfg, err := config.Load(os.Getenv)
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "healthcheck: %v\n", err)
-
-		return 1
+		return fail("healthcheck", stderr, err)
 	}
 
 	url, err := healthcheckURL(cfg.ListenAddr)
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "healthcheck: %v\n", err)
-
-		return 1
+		return fail("healthcheck", stderr, err)
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "healthcheck: %v\n", err)
-
-		return 1
+		return fail("healthcheck", stderr, err)
 	}
 
 	resp, err := (&http.Client{Timeout: healthcheckTimeout}).Do(req)
 	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "healthcheck: %v\n", err)
-
-		return 1
+		return fail("healthcheck", stderr, err)
 	}
 
 	defer func() { _ = resp.Body.Close() }()

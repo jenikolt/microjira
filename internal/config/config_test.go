@@ -87,6 +87,12 @@ func TestLoad(t *testing.T) {
 			wantErr: envListenAddr + ": ",
 		},
 		{
+			name:       "listen_addr_port_with_sign",
+			env:        map[string]string{envPassword: "p", envListenAddr: ":+8080"},
+			wantErr:    envListenAddr + ": ",
+			wantErrHas: `invalid port "+8080"`,
+		},
+		{
 			name:    "log_level_upper_case",
 			env:     map[string]string{envPassword: "p", envLogLevel: "INFO"},
 			wantErr: envLogLevel + ": ",

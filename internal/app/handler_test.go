@@ -36,16 +36,23 @@ func TestHealthz(t *testing.T) {
 		if got, want := rec.Header().Get("Content-Type"), "application/json"; got != want {
 			t.Fatalf("Content-Type: got %q, want %q", got, want)
 		}
-
-		var body struct {
-			Status  string `json:"status"`
-			Version string `json:"version"`
+		if rec.Header().Get("X-Request-Id") == "" {
+			t.Error("X-Request-Id is empty")
 		}
+
+		var body map[string]any
 		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 			t.Fatalf("body %q: %v", rec.Body.String(), err)
 		}
-		if body.Status != "ok" || body.Version != "test" {
-			t.Fatalf("body: got %+v, want {ok test}", body)
+
+		want := map[string]any{"status": "ok", "version": "test"}
+		if len(body) != len(want) {
+			t.Fatalf("body keys: got %v, want %v", body, want)
+		}
+		for key, value := range want {
+			if body[key] != value {
+				t.Errorf("body field %q: got %v, want %v", key, body[key], value)
+			}
 		}
 	})
 
@@ -101,6 +108,9 @@ func TestAPINotFound(t *testing.T) {
 			}
 			if got, wantCC := rec.Header().Get("Cache-Control"), "no-store"; got != wantCC {
 				t.Fatalf("Cache-Control: got %q, want %q", got, wantCC)
+			}
+			if rec.Header().Get("X-Request-Id") == "" {
+				t.Error("X-Request-Id is empty")
 			}
 
 			var body map[string]any

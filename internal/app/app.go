@@ -74,7 +74,7 @@ func serveOn(ctx context.Context, srv *http.Server, ln net.Listener, logger *slo
 
 	select {
 	case err := <-errc:
-		return serverError(err)
+		return dropErrServerClosed(err)
 	case <-ctx.Done():
 	}
 
@@ -88,11 +88,11 @@ func serveOn(ctx context.Context, srv *http.Server, ln net.Listener, logger *slo
 		_ = srv.Close()
 	}
 
-	return serverError(<-errc)
+	return dropErrServerClosed(<-errc)
 }
 
-// serverError drops the expected http.ErrServerClosed.
-func serverError(err error) error {
+// dropErrServerClosed drops the expected http.ErrServerClosed.
+func dropErrServerClosed(err error) error {
 	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}

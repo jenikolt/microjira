@@ -213,41 +213,130 @@ calendar math goes through `dayjs.utc(...)`. A grep for non-ASCII bytes in `date
   added to it.
 - Every Acceptance criterion AC-1…AC-11 is asserted by the named describe block. The review-fix
   pass merged the two Berlin DST `it` blocks of the `deadlineMoment` describe into one loop over the
-  shared `BERLIN_DST` table, so that file now has 20 tests instead of 21; the assertions are the
-  same nine Berlin cases.
+  shared `BERLIN_DST` table, so that file now has 20 tests instead of 21; the merged block pins the
+  table with `expect(BERLIN_DST).toHaveLength(9)`, so deleting a row fails the test, and the
+  assertions are the same nine Berlin cases.
 
 ### Verification
 
+The four Verify commands of this task, re-run at tip `b503ae2` on a clean tree; the build stamp
+carries that commit and no `-dirty`.
+
 ```
+$ go tool task test:web:one FILE=src/lib/dates.test.tsx
+task: [test:web:one] npx vitest run src/lib/dates.test.tsx
+
+ RUN  v5.0.4 D:/repos/worktrees/microjira/pi-worktree-53e7dee6-c442-4340-99fa-3fa42b84d161-s0-0/web
+
+ Test Files  1 passed (1)
+      Tests  20 passed (20)
+   Start at  03:36:19
+   Duration  1.13s (environment 71%, setup 17%, transform 5%, import 3%, tests 3%)
+```
+
+```
+$ go tool task test:web:one FILE=src/lib/duration.test.tsx
+task: [test:web:one] npx vitest run src/lib/duration.test.tsx
+
+ RUN  v5.0.4 D:/repos/worktrees/microjira/pi-worktree-53e7dee6-c442-4340-99fa-3fa42b84d161-s0-0/web
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  03:36:24
+   Duration  733ms (environment 79%, setup 16%, transform 3%, tests 1%, import 1%, worker 1%)
+```
+
+```
+$ go tool task lint
+task: [lint] go tool -modfile=tools/golangci-lint.mod golangci-lint run
+0 issues.
+task: [lint:web] npm run lint
+
+> microjira-web@0.0.0 lint
 > biome ci .
-Checked 36 files in 18ms. No fixes applied.
+
+Checked 36 files in 17ms. No fixes applied.
 task: [lint:web] npm run typecheck
+
+> microjira-web@0.0.0 typecheck
 > tsc -b
+
 task: [lint:web] npm run check:cyrillic
+
+> microjira-web@0.0.0 check:cyrillic
 > node scripts/check-cyrillic.mjs
+```
+
+```
+$ go tool task verify
+task: [lint] go tool -modfile=tools/golangci-lint.mod golangci-lint run
+0 issues.
+task: [lint:web] npm run lint
+
+> microjira-web@0.0.0 lint
+> biome ci .
+
+Checked 36 files in 13ms. No fixes applied.
+task: [lint:web] npm run typecheck
+
+> microjira-web@0.0.0 typecheck
+> tsc -b
+
+task: [lint:web] npm run check:cyrillic
+
+> microjira-web@0.0.0 check:cyrillic
+> node scripts/check-cyrillic.mjs
+
 task: [test] go test ./...
 ok  	microjira/cmd/microjira	(cached)
 ok  	microjira/internal/app	(cached)
 ok  	microjira/internal/clock	(cached)
 ok  	microjira/internal/config	(cached)
 task: [test:web] npm run test
+
+> microjira-web@0.0.0 test
 > vitest run
+
+
+ RUN  v5.0.4 D:/repos/worktrees/microjira/pi-worktree-53e7dee6-c442-4340-99fa-3fa42b84d161-s0-0/web
+
+
  Test Files  6 passed (6)
       Tests  38 passed (38)
-   Duration  15.68s (environment 70%, setup 15%, import 12%, tests 1%, transform 1%)
+   Start at  03:36:41
+   Duration  2.59s (environment 53%, import 24%, setup 11%, tests 10%, transform 1%)
+
 task: [build:web] npm run build
+
+> microjira-web@0.0.0 build
 > vite build
-✓ built in 1.58s
-task: [build] go build -trimpath -ldflags "-X main.version=4ebb13e-dirty" -o bin/microjira.exe ./cmd/microjira
+
+vite v8.3.4 building client environment for production...
+transforming...
+✓ 3032 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                              0.47 kB │ gzip:   0.29 kB
+dist/assets/inter-vietnamese-wght-normal-CBcvBZtf.woff2     10.25 kB
+dist/assets/inter-greek-ext-wght-normal-DlzME5K_.woff2      11.23 kB
+dist/assets/inter-cyrillic-wght-normal-DqGufNeO.woff2       18.74 kB
+dist/assets/inter-greek-wght-normal-CkhJZR-_.woff2          18.99 kB
+dist/assets/inter-cyrillic-ext-wght-normal-BOeWTOD4.woff2   25.96 kB
+dist/assets/inter-latin-wght-normal-Dx4kXJAl.woff2          48.25 kB
+dist/assets/inter-latin-ext-wght-normal-DO1Apj_S.woff2      85.06 kB
+dist/assets/index-BjSeG9-6.css                             278.48 kB │ gzip:  40.20 kB
+dist/assets/index-DxkBdacB.js                              640.86 kB │ gzip: 198.12 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 480ms
+task: [build] go build -trimpath -ldflags "-X main.version=b503ae2" -o bin/microjira.exe ./cmd/microjira
 ```
 
-`go tool task verify` exits 0. The per-file runs of the task's Verify block:
-
-```
-> npx vitest run src/lib/dates.test.tsx
- Test Files  1 passed (1)
-      Tests  20 passed (20)
-```
+`go tool task verify` exits 0. The chunk-size warning of `vite build` is pre-existing and comes from
+the 003 shell, not from this task.
 
 AC-7 is meaningful, not decorative: the same file asserts
 `new Date(2026, 0, 1).getTimezoneOffset() === 300` inside the stubbed `TZ=America/New_York` block, so

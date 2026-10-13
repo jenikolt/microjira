@@ -73,7 +73,7 @@ const implItems = lanes.map((lane) => ({
   lane: {
     version: 1,
     key: key("impl", lane),
-    mode: "write",
+    mode: "mutation",
     sourceRef: lane.base,
     claims: ["docs/tasks/" + lane.task + ".md", "docs/tasks/README.md", "task/" + lane.task],
     outputPaths: ["tasks/" + lane.task + ".md"],
@@ -120,7 +120,7 @@ const reviewItems = finished
     task: reviewBrief(row.lane, row.branch, { output: row.implOutput }),
     output: "reviews/" + row.lane.task + ".md",
     outputMode: "file-only",
-    lane: { version: 1, key: key("review", row.lane), mode: "read" },
+    lane: { version: 1, key: key("review", row.lane), mode: "review" },
   }));
 
 if (reviewItems.length) {

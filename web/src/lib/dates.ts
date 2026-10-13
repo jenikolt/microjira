@@ -144,15 +144,16 @@ export function isoWeek(date: LocalDate): IsoWeek {
 }
 
 export function weekRange(week: IsoWeek, _tz: string): { from: LocalDate; to: LocalDate } {
+  const message = `invalid ISO week: ${week}`;
   const match = ISO_WEEK_PATTERN.exec(week);
   if (match === null) {
-    throw new RangeError(`invalid ISO week: ${week}`);
+    throw new RangeError(message);
   }
   const year = Number(match[1]);
   const number = Number(match[2]);
   const lastWeek = dayjs.utc(`${year}-12-28`).isoWeek();
   if (number < 1 || number > lastWeek) {
-    throw new RangeError(`invalid ISO week: ${week}`);
+    throw new RangeError(message);
   }
   const jan4 = dayjs.utc(`${year}-01-04`);
   const from = jan4

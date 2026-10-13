@@ -164,7 +164,7 @@ Global DoD in AGENTS.md, plus:
 | Path | Action | Content |
 |---|---|---|
 | `web/src/lib/dates.ts` | create | dayjs `utc`/`timezone`/`isoWeek`/`customParseFormat` + `dayjs/locale/ru` registration (A-14.5); types `LocalDate`, `LocalTime`, `IsoWeek`, `DeadlineState`, `DeadlineFields`; `addDays`, `todayLocal`, `deadlineMoment`, `deadlineState`, `formatDeadline`, `isoWeek`, `weekRange`. |
-| `web/src/lib/dates.test.tsx` | create | 20 tests: AC-1 (`deadlineMoment`, Moscow/UTC/Berlin, the shared `BERLIN_DST` table of DST gap and overlap cases), AC-2 (`deadlineState`, incl. the date-only boundary 20:59Z/21:00Z), AC-3 + AC-4 (`formatDeadline` labels and the twelve `ru` month abbreviations), AC-5 (Owner time zone decides "today"), AC-6 (`isoWeek`, `weekRange`, the five `RangeError` inputs, 105 Mondays of 2025-12-29…2027-12-27), AC-7 (whole file re-run under `TZ=America/New_York`, looping the same `BERLIN_DST` table). |
+| `web/src/lib/dates.test.tsx` | create | 20 tests: AC-1 (`deadlineMoment`, Moscow/UTC/Berlin, the shared `BERLIN_DST` table of DST gap and overlap cases), AC-2 (`deadlineState`, incl. the date-only boundary 20:59Z/21:00Z), AC-3 + AC-4 (`formatDeadline` labels and the twelve `ru` month abbreviations), AC-5 (Owner time zone decides "today"), AC-6 (`isoWeek`, `weekRange`, the five `RangeError` inputs, 105 Mondays of 2025-12-29…2027-12-27), AC-7 (selected AC-1/AC-5/AC-6 assertions re-run under `TZ=America/New_York`, looping the same `BERLIN_DST` table). |
 | `web/src/lib/duration.ts` | create | `parseDuration` (P-9 grammar, four patterns, units built from `ru.duration.*Units`) and `formatDuration` (A-14.6). |
 | `web/src/lib/duration.test.tsx` | create | AC-8 (26 accepted inputs), AC-9 (23 rejected inputs), AC-10 (11 formatted values), AC-11 (round trip 0…1500). |
 | `web/src/i18n/ru.ts` | modify | `dates.today`/`tomorrow`/`yesterday`, `duration.hours`/`minutes`/`hourUnits`/`minuteUnits`. |
@@ -203,9 +203,10 @@ calendar math goes through `dayjs.utc(...)`. A grep for non-ASCII bytes in `date
 
 ### Deviations
 
-- **Line budget.** This single commit holds 581 hand-written web lines (163 + 267 + 48 + 92 + 11)
-  against AGENTS.md's "at most about 500 hand-written lines"; before the review-fix pass the same
-  files held 597 (160 + 286 + 48 + 92 + 11). The task file has no `## Parts`, and the four new
+- **Line budget.** Two commits. `4ebb13e` holds 597 hand-written web lines (160 + 286 + 48 + 92 +
+  11) against AGENTS.md's "at most about 500 hand-written lines"; the first review-fix commit
+  `6ced667` adds 39 more (5 + 24 + 6 + 4, including the 5 lines of `web/src/i18n/i18n.test.tsx`),
+  and the second review-fix commit adds 4 (1 + 3). The task file has no `## Parts`, and the four new
   modules plus the dictionary keys are one indivisible unit of work.
 - `web/src/i18n/i18n.test.tsx` is one file beyond the Files table (inside the 3-file allowance):
   the leaf-key guard of 003 lists string leaves explicitly, so the five keys added here had to be

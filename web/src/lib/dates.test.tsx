@@ -71,6 +71,7 @@ describe('deadlineMoment', () => {
   });
 
   it('AC-1 keeps the Berlin DST gap and overlap cases on the local wall clock', () => {
+    expect(BERLIN_DST).toHaveLength(9);
     for (const [date, time, moment] of BERLIN_DST) {
       expect(deadlineMoment(date, time, BER)).toBe(moment);
     }

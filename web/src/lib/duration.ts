@@ -1,13 +1,13 @@
 import { ru } from '../i18n/ru';
 import { t } from '../i18n/t';
 
-const HOUR = `(?:${ru.duration.hourUnits.join('|')})`;
-const MINUTE = `(?:${ru.duration.minuteUnits.join('|')})`;
+const HOUR_UNITS = `(?:${ru.duration.hourUnits.join('|')})`;
+const MINUTE_UNITS = `(?:${ru.duration.minuteUnits.join('|')})`;
 
 const MINUTES_ONLY = /^\d+$/;
 const HOURS_AND_MINUTES = /^(\d+):([0-5]\d)$/;
-const DECIMAL_HOURS = new RegExp(String.raw`^(\d+)[.,](\d+)\s*${HOUR}$`);
-const UNITS = new RegExp(String.raw`^(?:(\d+)\s*${HOUR})?\s*(?:(\d+)\s*${MINUTE})?$`);
+const DECIMAL_HOURS = new RegExp(String.raw`^(\d+)[.,](\d+)\s*${HOUR_UNITS}$`);
+const UNITS = new RegExp(String.raw`^(?:(\d+)\s*${HOUR_UNITS})?\s*(?:(\d+)\s*${MINUTE_UNITS})?$`);
 
 /** Parses the P-9 duration grammar into whole minutes; `null` when the input does not match. */
 export function parseDuration(input: string): number | null {

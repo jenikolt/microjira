@@ -5,6 +5,8 @@ import {
   deadlineState,
   formatDeadline,
   isoWeek,
+  type LocalDate,
+  type LocalTime,
   todayLocal,
   weekRange,
 } from './dates';
@@ -13,6 +15,21 @@ const MSK = 'Europe/Moscow';
 const BER = 'Europe/Berlin';
 const UTC = 'UTC';
 const REF = Date.parse('2026-10-14T08:00:00Z');
+
+/** AC-1: the Berlin DST gap (2026-03-29) and overlap (2026-10-25) cases; local time → instant. */
+const BERLIN_DST: [LocalDate, LocalTime | null, number][] = [
+  // Gap: 02:00–03:00 does not exist, so the time moves forward by the gap.
+  ['2026-03-29', '02:30', Date.parse('2026-03-29T01:30:00Z')],
+  ['2026-03-29', '02:00', Date.parse('2026-03-29T01:00:00Z')],
+  ['2026-03-29', '03:00', Date.parse('2026-03-29T01:00:00Z')],
+  ['2026-03-28', null, Date.parse('2026-03-28T23:00:00Z')],
+  // Overlap: 02:00–03:00 happens twice, so the earlier moment wins.
+  ['2026-10-25', '02:30', Date.parse('2026-10-25T00:30:00Z')],
+  ['2026-10-25', '02:00', Date.parse('2026-10-25T00:00:00Z')],
+  ['2026-10-25', '03:00', Date.parse('2026-10-25T02:00:00Z')],
+  ['2026-10-24', null, Date.parse('2026-10-24T22:00:00Z')],
+  ['2026-10-25', null, Date.parse('2026-10-25T23:00:00Z')],
+];
 
 describe('addDays and todayLocal', () => {
   it('moves a local date over month and year ends', () => {
@@ -53,34 +70,10 @@ describe('deadlineMoment', () => {
     ]).toEqual([Date.parse('2026-07-01T10:00:00Z'), Date.parse('2026-01-15T11:00:00Z')]);
   });
 
-  it('AC-1 moves a local time in the Berlin DST gap forward by the gap', () => {
-    expect([
-      deadlineMoment('2026-03-29', '02:30', BER),
-      deadlineMoment('2026-03-29', '02:00', BER),
-      deadlineMoment('2026-03-29', '03:00', BER),
-      deadlineMoment('2026-03-28', null, BER),
-    ]).toEqual([
-      Date.parse('2026-03-29T01:30:00Z'),
-      Date.parse('2026-03-29T01:00:00Z'),
-      Date.parse('2026-03-29T01:00:00Z'),
-      Date.parse('2026-03-28T23:00:00Z'),
-    ]);
-  });
-
-  it('AC-1 takes the earlier moment in the Berlin DST overlap', () => {
-    expect([
-      deadlineMoment('2026-10-25', '02:30', BER),
-      deadlineMoment('2026-10-25', '02:00', BER),
-      deadlineMoment('2026-10-25', '03:00', BER),
-      deadlineMoment('2026-10-24', null, BER),
-      deadlineMoment('2026-10-25', null, BER),
-    ]).toEqual([
-      Date.parse('2026-10-25T00:30:00Z'),
-      Date.parse('2026-10-25T00:00:00Z'),
-      Date.parse('2026-10-25T02:00:00Z'),
-      Date.parse('2026-10-24T22:00:00Z'),
-      Date.parse('2026-10-25T23:00:00Z'),
-    ]);
+  it('AC-1 keeps the Berlin DST gap and overlap cases on the local wall clock', () => {
+    for (const [date, time, moment] of BERLIN_DST) {
+      expect(deadlineMoment(date, time, BER)).toBe(moment);
+    }
   });
 });
 
@@ -263,21 +256,9 @@ describe('does not depend on the runtime time zone', () => {
   });
 
   it('AC-7 gives the same results as under UTC', () => {
-    expect([
-      deadlineMoment('2026-03-29', '02:30', BER),
-      deadlineMoment('2026-03-29', '02:00', BER),
-      deadlineMoment('2026-03-29', '03:00', BER),
-      deadlineMoment('2026-10-25', '02:30', BER),
-      deadlineMoment('2026-10-25', '02:00', BER),
-      deadlineMoment('2026-10-25', '03:00', BER),
-    ]).toEqual([
-      Date.parse('2026-03-29T01:30:00Z'),
-      Date.parse('2026-03-29T01:00:00Z'),
-      Date.parse('2026-03-29T01:00:00Z'),
-      Date.parse('2026-10-25T00:30:00Z'),
-      Date.parse('2026-10-25T00:00:00Z'),
-      Date.parse('2026-10-25T02:00:00Z'),
-    ]);
+    for (const [date, time, moment] of BERLIN_DST) {
+      expect(deadlineMoment(date, time, BER)).toBe(moment);
+    }
     expect(todayLocal(MSK, Date.parse('2026-10-14T21:30:00Z'))).toBe('2026-10-15');
     expect(formatDeadline('2026-10-13', '15:00', MSK, REF)).toBe('Вчера, 15:00');
     expect(isoWeek('2027-01-01')).toBe('2026-W53');

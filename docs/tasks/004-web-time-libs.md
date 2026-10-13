@@ -164,10 +164,11 @@ Global DoD in AGENTS.md, plus:
 | Path | Action | Content |
 |---|---|---|
 | `web/src/lib/dates.ts` | create | dayjs `utc`/`timezone`/`isoWeek`/`customParseFormat` + `dayjs/locale/ru` registration (A-14.5); types `LocalDate`, `LocalTime`, `IsoWeek`, `DeadlineState`, `DeadlineFields`; `addDays`, `todayLocal`, `deadlineMoment`, `deadlineState`, `formatDeadline`, `isoWeek`, `weekRange`. |
-| `web/src/lib/dates.test.tsx` | create | 21 tests: AC-1 (`deadlineMoment`, Moscow/UTC/Berlin, DST gap and overlap), AC-2 (`deadlineState`, incl. the date-only boundary 20:59Z/21:00Z), AC-3 + AC-4 (`formatDeadline` labels and the twelve `ru` month abbreviations), AC-5 (Owner time zone decides "today"), AC-6 (`isoWeek`, `weekRange`, the four `RangeError` inputs, 105 Mondays of 2025-12-29…2027-12-27), AC-7 (whole file re-run under `TZ=America/New_York`). |
+| `web/src/lib/dates.test.tsx` | create | 20 tests: AC-1 (`deadlineMoment`, Moscow/UTC/Berlin, the shared `BERLIN_DST` table of DST gap and overlap cases), AC-2 (`deadlineState`, incl. the date-only boundary 20:59Z/21:00Z), AC-3 + AC-4 (`formatDeadline` labels and the twelve `ru` month abbreviations), AC-5 (Owner time zone decides "today"), AC-6 (`isoWeek`, `weekRange`, the five `RangeError` inputs, 105 Mondays of 2025-12-29…2027-12-27), AC-7 (whole file re-run under `TZ=America/New_York`, looping the same `BERLIN_DST` table). |
 | `web/src/lib/duration.ts` | create | `parseDuration` (P-9 grammar, four patterns, units built from `ru.duration.*Units`) and `formatDuration` (A-14.6). |
 | `web/src/lib/duration.test.tsx` | create | AC-8 (26 accepted inputs), AC-9 (23 rejected inputs), AC-10 (11 formatted values), AC-11 (round trip 0…1500). |
 | `web/src/i18n/ru.ts` | modify | `dates.today`/`tomorrow`/`yesterday`, `duration.hours`/`minutes`/`hourUnits`/`minuteUnits`. |
+| `web/src/i18n/i18n.test.tsx` | modify | the leaf-key guard of 003 also asserts the five new string leaves (`dates.today`/`tomorrow`/`yesterday`, `duration.hours`/`minutes`). |
 | `docs/tasks/README.md` | modify | status cell of task 004 → `review`. |
 
 Both helper modules are pure: the zone is an explicit argument, the only zone-aware call is one
@@ -178,9 +179,13 @@ calendar math goes through `dayjs.utc(...)`. A grep for non-ASCII bytes in `date
 ### Decisions
 
 - **003 names kept.** `t`, `format`, `MessageKey` (`web/src/i18n/t.ts`) and `ru` (`web/src/i18n/ru.ts`)
-  are the names the task file assumed, so no rename was needed. `MessageKey` tolerates the two unit
-  arrays: non-string, non-plural leaves are not message keys, and `duration.hours`/`duration.minutes`
-  type-check.
+  are the names the task file assumed, so no rename was needed. `t('duration.hours')` and
+  `t('duration.minutes')` type-check. **`MessageKey` does not exclude the unit arrays on this
+  branch:** as `MessagePaths` (`web/src/i18n/t.ts`) stands here, only a 3-element tuple matches
+  `PluralForms`, so the 2-element `duration.hourUnits` array is not filtered out and
+  `duration.hourUnits.0` is a valid `MessageKey`. Excluding non-string leaves other than the plural
+  tuples is owned by task 003 (`web/src/i18n/t.ts` on `task/003-web-scaffold`, in that branch's
+  review-fix commit); this branch does not verify it.
 - **P-7 "plus the year".** The year is appended to the `D MMM` label with one space, so the task-file
   samples hold: «20 окт. 2025», «20 окт. 2025, 14:30». The rule fires when the year of the date
   differs from the year of `todayLocal(tz, now)`; «Завтра»/«Вчера» win over it (AC-5, 2027-01-01).
@@ -190,7 +195,7 @@ calendar math goes through `dayjs.utc(...)`. A grep for non-ASCII bytes in `date
 - **`weekRange` Monday.** `weekRange` uses `dayjs.utc('<year>-01-04').startOf('isoWeek')`, which is
   the isoWeek plugin's "Monday on or before that date", plus `(n − 1)` weeks; the validation limit is
   `dayjs.utc('<year>-12-28').isoWeek()` exactly as the contract says.
-- **Unit fragments.** `duration.ts` builds `HOUR`/`MINUTE` once at module top from
+- **Unit fragments.** `duration.ts` builds `HOUR_UNITS`/`MINUTE_UNITS` once at module top from
   `ru.duration.hourUnits.join('|')` and `ru.duration.minuteUnits.join('|')`; the declared order keeps
   «мин» ahead of «м». Patterns (3) and (4) are built with `String.raw` so that `\d` and `\s` survive.
 - **Dictionary order.** `dates.*` and `duration.*` sit between `common` and `notFound` in `ru.ts`;
@@ -198,15 +203,49 @@ calendar math goes through `dayjs.utc(...)`. A grep for non-ASCII bytes in `date
 
 ### Deviations
 
-None. Every Acceptance criterion AC-1…AC-11 is asserted by the named describe block.
+- **Line budget.** This single commit holds 581 hand-written web lines (163 + 267 + 48 + 92 + 11)
+  against AGENTS.md's "at most about 500 hand-written lines"; before the review-fix pass the same
+  files held 597 (160 + 286 + 48 + 92 + 11). The task file has no `## Parts`, and the four new
+  modules plus the dictionary keys are one indivisible unit of work.
+- `web/src/i18n/i18n.test.tsx` is one file beyond the Files table (inside the 3-file allowance):
+  the leaf-key guard of 003 lists string leaves explicitly, so the five keys added here had to be
+  added to it.
+- Every Acceptance criterion AC-1…AC-11 is asserted by the named describe block. The review-fix
+  pass merged the two Berlin DST `it` blocks of the `deadlineMoment` describe into one loop over the
+  shared `BERLIN_DST` table, so that file now has 20 tests instead of 21; the assertions are the
+  same nine Berlin cases.
 
 ### Verification
 
 ```
-go tool task test:web:one FILE=src/lib/dates.test.tsx    — 1 file, 21 tests passed
-go tool task test:web:one FILE=src/lib/duration.test.tsx — 1 file, 4 tests passed
-go tool task lint                                        — golangci-lint 0 issues, biome/tsc/Cyrillic clean
-go tool task verify                                      — lint, go test ./..., vitest 6 files/39 tests, build:web, go build: pass
+> biome ci .
+Checked 36 files in 18ms. No fixes applied.
+task: [lint:web] npm run typecheck
+> tsc -b
+task: [lint:web] npm run check:cyrillic
+> node scripts/check-cyrillic.mjs
+task: [test] go test ./...
+ok  	microjira/cmd/microjira	(cached)
+ok  	microjira/internal/app	(cached)
+ok  	microjira/internal/clock	(cached)
+ok  	microjira/internal/config	(cached)
+task: [test:web] npm run test
+> vitest run
+ Test Files  6 passed (6)
+      Tests  38 passed (38)
+   Duration  15.68s (environment 70%, setup 15%, import 12%, tests 1%, transform 1%)
+task: [build:web] npm run build
+> vite build
+✓ built in 1.58s
+task: [build] go build -trimpath -ldflags "-X main.version=4ebb13e-dirty" -o bin/microjira.exe ./cmd/microjira
+```
+
+`go tool task verify` exits 0. The per-file runs of the task's Verify block:
+
+```
+> npx vitest run src/lib/dates.test.tsx
+ Test Files  1 passed (1)
+      Tests  20 passed (20)
 ```
 
 AC-7 is meaningful, not decorative: the same file asserts
@@ -223,4 +262,6 @@ None: no criterion of this task is visual (no component is in scope).
   already takes the unused `_tz` its call site passes.
 - 009 owns the Owner time zone value and has to reproduce the A-9 overlap rule in Go (not by copying
   `time.Date`, per the Notes).
-- The 003 i18n test lists leaf keys explicitly; the new keys are covered by the two new test files.
+- The 003 i18n test lists leaf keys explicitly; the new keys are now also covered by that guard.
+- `MessageKey` still admits `duration.hourUnits.0` on this branch; 003's review-fix commit on
+  `task/003-web-scaffold` owns that exclusion (see Decisions).

@@ -40,6 +40,11 @@ describe('dictionary', () => {
     expect(t('theme.light')).toBe('Светлая');
     expect(t('theme.dark')).toBe('Тёмная');
     expect(t('common.close')).toBe('Закрыть');
+    expect(t('dates.today')).toBe('Сегодня');
+    expect(t('dates.tomorrow')).toBe('Завтра');
+    expect(t('dates.yesterday')).toBe('Вчера');
+    expect(t('duration.hours')).toBe('{n} ч');
+    expect(t('duration.minutes')).toBe('{n} мин');
     expect(t('notFound.title')).toBe('Страница не найдена');
     expect(ru.app.wordmark).toBe('microjira');
   });

@@ -57,6 +57,9 @@ function reviewBrief(lane, branch, impl) {
     "Gate evidence reported by the writer (untrusted, verify against the diff):",
     evidence || "(no writer output)",
     "Answer with VERDICT: OK or VERDICT: BLOCKED and at most 8 findings.",
+    "Budget: finish within 15 minutes and about 30 tool calls. Read the change with bounded diff and",
+    "show commands; never walk the whole tree or read a file you can cover with one diff.",
+    "If the budget runs out, still answer with the verdict line and name the checks you could not finish.",
   ].join("\n");
 }
 
@@ -120,6 +123,7 @@ const reviewItems = finished
     task: reviewBrief(row.lane, row.branch, { output: row.implOutput }),
     output: "reviews/" + row.lane.task + ".md",
     outputMode: "inline",
+    timeoutMs: 3600000,
     lane: { version: 1, key: key("review", row.lane), mode: "review" },
   }));
 

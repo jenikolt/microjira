@@ -13,7 +13,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 
 | # | Task | Depends on | Parts | Status | Summary |
 |---|---|---|---|---|---|
-| 001 | [Repo bootstrap and Go server shell](001-repo-bootstrap.md) | — | 2 | todo | Repo, Taskfile, tooling, config, clock; `serve` with `/healthz`, JSON 404 Problems, access log, graceful shutdown. |
+| 001 | [Repo bootstrap and Go server shell](001-repo-bootstrap.md) | — | 2 | review | Repo, Taskfile, tooling, config, clock; `serve` with `/healthz`, JSON 404 Problems, access log, graceful shutdown. |
 | 002 | [Database foundation](002-db-foundation.md) | 001 | 2 | todo | Data-dir lock and write check, embedded migrations, `settings` row, database health in `/healthz`. |
 | 003 | [Web scaffold: Vite, React and the Mantine app shell](003-web-scaffold.md) | 001 | 3 | todo | React 19 + Mantine 9 SPA with the brief §6 app frame on every P-19 route; lint, tests, render helper. |
 | 004 | [Date and duration helpers for the web client](004-web-time-libs.md) | 003 | 1 | todo | `dates.ts` and `duration.ts`: P-7, P-9, A-9 rules as pure, time-zone-independent functions. |

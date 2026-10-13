@@ -5,9 +5,13 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
+
+	"microjira/internal/app"
+	"microjira/internal/config"
 )
 
 // version is the build stamp; `task build` sets it with -ldflags -X main.version.
@@ -20,15 +24,18 @@ func main() {
 	os.Exit(run(ctx, os.Args[1:], os.Stdout, os.Stderr))
 }
 
-// run dispatches the subcommands and returns the process exit code.
+// run dispatches the subcommands and returns the process exit code. No argument
+// means serve.
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		usage(stderr)
-
-		return 2
+		return runServe(ctx, nil, stdout, stderr)
 	}
 
 	switch args[0] {
+	case "serve":
+		return runServe(ctx, args[1:], stdout, stderr)
+	case "healthcheck":
+		return runHealthcheck(ctx, args[1:], stderr)
 	case "version":
 		return runVersion(args[1:], stdout, stderr)
 	default:
@@ -37,6 +44,34 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 
 		return 2
 	}
+}
+
+// runServe loads the configuration and serves until ctx is done.
+func runServe(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	if len(args) > 0 {
+		_, _ = fmt.Fprintf(stderr, "microjira: serve takes no arguments\n")
+		usage(stderr)
+
+		return 2
+	}
+
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
+		logger := slog.New(slog.NewTextHandler(stdout, nil))
+		logger.Error("invalid configuration", "error", err)
+
+		return 1
+	}
+
+	logger := app.NewLogger(stdout, cfg)
+
+	if err := app.Serve(ctx, cfg, logger, version); err != nil {
+		logger.Error("server failed", "error", err)
+
+		return 1
+	}
+
+	return 0
 }
 
 // runVersion prints the version and exits 0.

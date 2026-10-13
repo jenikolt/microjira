@@ -1,0 +1,30 @@
+# Line endings (AGENTS.md, "Environment notes"): LF in the repository and in the working tree.
+# core.autocrlf=true is set on the dev machine; this file makes the rule explicit for every clone.
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary assets: never normalized, never diffed as text
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.pdf binary
+*.zip binary
+*.wasm binary
+*.db binary
+*.sqlite binary
+*.sqlite3 binary
+
+# The Pencil source stays a text file so its diffs remain reviewable
+# (docs/design/README.md, docs/design/brief.md §14). The pen.dev CLI writes LF.
+docs/design/design.pen text eol=lf

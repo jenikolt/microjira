@@ -1,0 +1,4 @@
+# Background task logs from the pi background-tasks extension. They must never make the
+# checkout dirty: managed worktree isolation refuses to launch on a dirty tree.
+*
+!.gitignore

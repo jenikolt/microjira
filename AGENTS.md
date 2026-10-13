@@ -20,6 +20,7 @@ A self-hosted personal task tracker between a todo list and Jira, for one **Owne
 - `docs/design/` — `brief.md` (UI rules and tokens), `README.md` + `screens/*.png` (mockups from the Pencil session) for UI tasks.
 - `docs/adr/` — decisions with trade-offs; read before changing anything they cover.
 - `docs/tasks/README.md` — the task index: order, dependencies, status.
+- `.pi/skills/autopilot/SKILL.md` — the task-list autopilot: the unattended form of "Working a task".
 
 ## Project status
 
@@ -38,6 +39,10 @@ Planning is complete; nothing is implemented yet. Work proceeds one task file at
 A task file with a `## Parts` section is worked Part by Part, in order, on the same branch: steps 4–5 and one commit per Part (`[task-012 part A]`); the Report and the status `review` come after the last Part.
 
 A task is done when the global Definition of Done and the task's own criteria both hold.
+
+## Autopilot
+
+`/autopilot [lanes]` runs "Working a task" unattended: it picks the next eligible task, implements it with the `microjira-worker` agent in a managed git worktree, has the read-only `microjira-reviewer` agent review the branch, and continues to the next task. The rules above do not change: the loop stops at status `review`, and merging, rebasing and pushing stay with the Owner. A dependency counts as satisfied when its status is `done` or its `task/NNN-slug` branch exists, so finished branches stack while they wait for the merge. Read `.pi/skills/autopilot/SKILL.md` before running or changing the loop.
 
 ## Definition of Done
 

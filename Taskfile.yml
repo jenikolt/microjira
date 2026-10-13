@@ -1,0 +1,41 @@
+version: '3'
+
+vars:
+  VERSION:
+    sh: git describe --tags --always --dirty
+
+tasks:
+  setup:
+    desc: Download Go modules and build the lint tool
+    cmds:
+      - go mod download
+      - go tool -modfile=tools/golangci-lint.mod golangci-lint version
+
+  lint:
+    desc: Run the linters
+    cmds:
+      - go tool -modfile=tools/golangci-lint.mod golangci-lint run
+
+  test:
+    desc: Run all tests
+    cmds:
+      - go test ./...
+
+  test:go:one:
+    desc: Run Go tests matching RUN in package PKG
+    requires:
+      vars: [PKG, RUN]
+    cmds:
+      - go test {{.PKG}} -run '{{.RUN}}' -count=1
+
+  build:
+    desc: Build bin/microjira
+    cmds:
+      - go build -trimpath -ldflags "-X main.version={{.VERSION}}" -o bin/microjira{{exeExt}} ./cmd/microjira
+
+  verify:
+    desc: The gate for every task (lint, test, build)
+    cmds:
+      - task: lint
+      - task: test
+      - task: build

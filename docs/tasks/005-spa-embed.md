@@ -107,7 +107,7 @@ entrypoint = ["tmp\\microjira.exe", "serve"]
 clean_on_exit = true
 ```
 
-README "Development" section (English; replaces 001's quick-start placeholder): prerequisites (Go ≥ 1.24 with network once, `GOTOOLCHAIN=auto` fetches go1.27.2; Node 24, `web/.node-version`); `go tool task setup`; set the password in the shell (PowerShell `$env:MICROJIRA_PASSWORD = "<password>"`, Git Bash `export MICROJIRA_PASSWORD=<password>`); `go tool task dev`, then open `http://localhost:5173` (Vite with hot reload, `/api` proxied to `:8080`; `http://localhost:8080` serves only the API and the stub page in dev; data in `./data`); `go tool task build` writes `bin/microjira` (`bin\microjira.exe` on Windows) with the SPA inside, run it with the same variable and open `http://localhost:8080`; `go tool task verify` before every commit.
+README "Development" section (English; replaces 001's quick-start placeholder): prerequisites (Go ≥ 1.24 with network once, `GOTOOLCHAIN=auto` fetches go1.27.2; Node 24, `web/.node-version`); `go tool task setup`; set the password in the shell (`export MICROJIRA_PASSWORD=<password>`; Windows PowerShell `$env:MICROJIRA_PASSWORD = "<password>"`); `go tool task dev`, then open `http://localhost:5173` (Vite with hot reload, `/api` proxied to `:8080`; `http://localhost:8080` serves only the API and the stub page in dev; data in `./data`); `go tool task build` writes `bin/microjira` (`bin\microjira.exe` on Windows) with the SPA inside, run it with the same variable and open `http://localhost:8080`; `go tool task verify` before every commit.
 
 ## Steps
 

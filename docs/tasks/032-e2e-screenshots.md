@@ -168,7 +168,7 @@ Any other status fails the helper with the status and body in the message.
 
 ## Steps
 
-1. In `web/`: `npx playwright install chromium` (the package itself is 003's devDependency).
+1. In `web/`: `npx playwright install chromium` (the package itself is 003's devDependency). On a fresh Ubuntu run `sudo npx playwright install-deps chromium` once first; it needs sudo, so it stays out of `setup`.
 2. In `Taskfile.yml`: add `npx playwright install chromium` to the commands of `setup` that run in `web/` (A-4); add `e2e` (`dir: web`; cmds `- task: build`, `- npx playwright test`).
 3. Create `web/e2e/instances.ts`.
 4. Create `web/e2e/global-setup.ts`.
@@ -216,14 +216,15 @@ go tool task verify
 Global DoD in AGENTS.md, plus:
 
 - `@playwright/test` is still exactly `1.64.0` in `web/package.json` (devDependencies) and `web/package-lock.json` (003); no package is added.
-- After `go tool task e2e` no `microjira` process is left and `<os.tmpdir()>/microjira-e2e` is gone (the Report says how it was checked, for example `Get-Process microjira`).
-- `go tool task e2e` and `go tool task screenshots` pass in PowerShell on the Windows dev machine.
+- After `go tool task e2e` no `microjira` process is left and `<os.tmpdir()>/microjira-e2e` is gone (the Report says how it was checked, for example `pgrep -a microjira`).
+- `go tool task e2e` and `go tool task screenshots` pass in bash on the Ubuntu dev machine.
 - No screenshot, storage state or `test-results` file is committed.
 
 ## Notes for the worker
 
 - The task is above one commit budget (9 hand-written files but about 900 lines), so it runs in the two Parts above, one commit each, without asking (D1).
 - Spec decisions taken here (record them): A-4 makes `e2e` run `build` before Playwright, so global setup does not build (the plan said it would); the screenshot spec captures the variants listed in the Files column of `docs/design/README.md` (A-15; brief §14 makes that table equal to §13: 57 files without the design-only rows); three instances instead of one, because the login throttle (A-8: 5 failures per IP in 15 minutes, in memory) and frames 12 and 54 change server state.
+- Linux (dev machine): `child.kill()` sends SIGTERM, so the server shuts down gracefully before the temp root is deleted.
 - Windows: `binaryPath()` adds `.exe` on `win32` (`build` writes `bin/microjira{{exeExt}}`, A-4). `child.kill()` is `TerminateProcess` there (no graceful shutdown; the data is temporary). Deleting the temp root can fail for a moment after the kill: keep `maxRetries`.
 - Clean environment: a developer shell may hold a real `MICROJIRA_TELEGRAM_TOKEN`; a second poller on the same token makes Telegram answer 409 to the real Instance (A-11). Removing every `MICROJIRA_*` variable before adding the e2e ones prevents it.
 - No `@types/node` in A-2: do not add `e2e/` to any tsconfig; Playwright transpiles the files itself and Biome still lints them (`npx biome check --write e2e playwright.config.ts` formats them). `playwright.config.ts` uses no Node API, so it also passes `tsc -b` if a 003 tsconfig picks it up. `web/e2e/**` is outside `web/src`, so Russian locators are allowed there (A-14.9).

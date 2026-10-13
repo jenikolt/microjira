@@ -3,6 +3,7 @@ name: microjira-reviewer
 description: Read-only verifier for one microjira task branch; checks the diff against the task file, AGENTS.md and the Definition of Done, and returns OK or BLOCKED
 aliases: task-reviewer
 acceptanceRole: read-only
+model: opencode-go/qwen3.8-flash
 thinking: high
 systemPromptMode: replace
 inheritProjectContext: true

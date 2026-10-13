@@ -119,7 +119,7 @@ const reviewItems = finished
     cwd: repo,
     task: reviewBrief(row.lane, row.branch, { output: row.implOutput }),
     output: "reviews/" + row.lane.task + ".md",
-    outputMode: "file-only",
+    outputMode: "inline",
     lane: { version: 1, key: key("review", row.lane), mode: "review" },
   }));
 

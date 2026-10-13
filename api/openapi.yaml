@@ -1,0 +1,2575 @@
+openapi: 3.0.3
+info:
+  title: microjira API
+  version: 1.0.0
+  description: >-
+    HTTP API of microjira, a self-hosted personal task tracker for one Owner.
+    This file is the contract (ADR 0004): oapi-codegen generates the Go server
+    and orval generates the web client from it.
+
+
+    Conventions (architecture A-7): JSON fields are camelCase; ids are int64;
+    timestamps are int64 Unix milliseconds (UTC); local dates are `YYYY-MM-DD`
+    and local times are `HH:mm`, both in the Owner time zone; durations are
+    whole minutes. Lists are always arrays, never `null`. PATCH is a merge: an
+    absent field stays unchanged and `null` clears a nullable field. Moves send
+    a placement (`start`, `end` or `after` an anchor), never an index.
+
+
+    Errors use RFC 9457 `application/problem+json` (schema `Problem`) with a
+    stable machine `code`; the client maps the code to UI text and the server
+    never sends UI text. Status to code mapping: 400 `validation_failed`,
+    401 `unauthorized` or `invalid_password`, 404 `not_found`, 409 one of the
+    conflict codes named in each operation, 413 `payload_too_large`,
+    415 `unsupported_media_type`, 422 `image_too_large`,
+    429 `too_many_attempts`, 500 `internal`, 501 `not_implemented` (only
+    while the operation is not built yet), 502 `telegram_error`.
+
+
+    Every operation needs a session cookie (security scheme `cookieAuth`),
+    except `login`. `GET /healthz` is outside this contract.
+servers:
+  - url: /api/v1
+security:
+  - cookieAuth: []
+tags:
+  - name: auth
+    description: Password login and Owner sessions (P-17).
+  - name: meta
+    description: Instance version and server time.
+  - name: settings
+    description: Instance settings stored in the database (P-18).
+  - name: projects
+    description: Projects and their manual order (P-2).
+  - name: board
+    description: The Board of a Project and Board search (P-3, P-5, P-12).
+  - name: columns
+    description: Owner-defined Columns of a Project (P-3, P-6).
+  - name: tasks
+    description: Tasks, their moves, completion and archiving (P-4 to P-7, P-13 to P-15).
+  - name: attachments
+    description: Image Attachments of a Task (P-11).
+  - name: time-entries
+    description: Time entries of a Task (P-9).
+  - name: timesheet
+    description: The weekly Timesheet (P-9).
+  - name: agenda
+    description: The cross-project Agenda (P-8).
+  - name: archive
+    description: The per-Project Archive (P-13).
+  - name: telegram
+    description: Bot linking and status (P-16).
+  - name: backup
+    description: Backup archive download (P-21).
+paths:
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Log in with the Owner password
+      description: >-
+        Checks the password and starts a session. On success the server sets
+        the session cookie (`mj_session_<instance_id>`, HttpOnly, SameSite=Lax,
+        30 days, sliding). Failed attempts are throttled per client IP and
+        globally; a throttled request gets 429 `too_many_attempts` with a
+        `Retry-After` header. This operation is public.
+        Rules: P-17.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '204':
+          description: Logged in. The session cookie is set.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SetSessionCookie'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: End the current session
+      description: >-
+        Deletes the current session and clears the session cookie.
+        Rules: P-17, P-19.
+      responses:
+        '204':
+          description: Logged out. The session cookie is cleared.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/ClearSessionCookie'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /auth/logout-all:
+    post:
+      tags: [auth]
+      operationId: logoutAll
+      summary: End all sessions
+      description: >-
+        Deletes every session of the Instance (Settings, log out on all
+        devices) and clears the session cookie of this browser.
+        Rules: P-17, P-18.
+      responses:
+        '204':
+          description: All sessions are deleted. The session cookie is cleared.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/ClearSessionCookie'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /auth/session:
+    get:
+      tags: [auth]
+      operationId: getSession
+      summary: Check the current session
+      description: >-
+        Returns 200 when the request carries a valid session, else 401
+        `unauthorized`. The SPA layout route calls it and redirects to
+        `/login?next=<path>` on 401.
+        Rules: P-17.
+      responses:
+        '200':
+          description: The session is valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /meta:
+    get:
+      tags: [meta]
+      operationId: getMeta
+      summary: Get the server version and time
+      description: >-
+        Returns the server version (shown in Settings and used for the
+        new-version banner) and the current server time.
+        Rules: P-18, P-19.
+      responses:
+        '200':
+          description: Server metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /settings:
+    get:
+      tags: [settings]
+      operationId: getSettings
+      summary: Get the Instance settings
+      description: >-
+        Returns the settings stored in the database: Owner time zone, public
+        URL, notification settings, Quiet hours and the time of the last
+        automatic backup. The password and the bot token are never returned.
+        Rules: P-7, P-16.2, P-18, P-21.
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+    patch:
+      tags: [settings]
+      operationId: updateSettings
+      summary: Change the Instance settings
+      description: >-
+        Merges the given fields into the settings. `timeZone` must be a known
+        IANA name and cannot be cleared; a change recomputes the absolute
+        moment of every Deadline in one transaction (wall-clock date and time
+        stay). `publicUrl` must be an absolute `http`/`https` URL without query
+        or fragment; a trailing slash is removed; `null` clears it.
+        Rules: P-7, P-16.2, P-18.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettingsPatch'
+      responses:
+        '200':
+          description: The settings after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /projects:
+    get:
+      tags: [projects]
+      operationId: listProjects
+      summary: List all Projects
+      description: >-
+        Returns every Project in manual order (by Position), with the number
+        of Overdue Tasks for the sidebar badge.
+        Rules: P-2.
+      responses:
+        '200':
+          description: All Projects by Position.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Project'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      tags: [projects]
+      operationId: createProject
+      summary: Create a Project
+      description: >-
+        Creates a Project at the end of the Project order. The server also
+        creates the three default Columns of P-2, left to right; the last one
+        is a Final column. The name must be unique among
+        Projects, ignoring case (409 `name_taken`). The color defaults to
+        `blue`.
+        Rules: P-2.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectCreate'
+      responses:
+        '201':
+          description: The new Project.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /projects/{projectId}:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+    get:
+      tags: [projects]
+      operationId: getProject
+      summary: Get a Project
+      description: >-
+        Returns one Project.
+        Rules: P-2.
+      responses:
+        '200':
+          description: The Project.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+    patch:
+      tags: [projects]
+      operationId: updateProject
+      summary: Change a Project
+      description: >-
+        Merges the given fields into the Project. A new name must be unique
+        among Projects, ignoring case (409 `name_taken`). An empty
+        `description` clears it.
+        Rules: P-2.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectPatch'
+      responses:
+        '200':
+          description: The Project after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
+    delete:
+      tags: [projects]
+      operationId: deleteProject
+      summary: Delete a Project
+      description: >-
+        Deletes the Project permanently with its Columns, Tasks, Time entries
+        and Attachments (files too). The remaining Projects keep their order.
+        Rules: P-2.
+      responses:
+        '204':
+          description: The Project is deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /projects/{projectId}/move:
+    post:
+      tags: [projects]
+      operationId: moveProject
+      summary: Move a Project in the sidebar order
+      description: >-
+        Moves the Project to the start, to the end, or after the Project
+        `afterProjectId` (required only for `after`). `after` without
+        `afterProjectId` gives 400 `validation_failed` (field code
+        `required`). An anchor that is not another existing Project gives
+        409 `anchor_not_found`; the client refetches. Returns all Projects in
+        the new order.
+        Rules: P-2, P-5.
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoveProjectRequest'
+      responses:
+        '200':
+          description: All Projects by Position after the move.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /projects/{projectId}/board:
+    get:
+      tags: [board]
+      operationId: getBoard
+      summary: Get the Board of a Project
+      description: >-
+        Returns the Project, its Columns by Position (left to right) and the
+        Cards of its non-Archived Tasks, ordered by Column Position, then by
+        Task Position. Archived Tasks are never on the Board.
+        Rules: P-3, P-5, P-6, P-12, P-13.
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      responses:
+        '200':
+          description: The Board.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Board'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /projects/{projectId}/search:
+    get:
+      tags: [board]
+      operationId: searchTasks
+      summary: Search the Board of a Project
+      description: >-
+        Returns the ids of the non-Archived Tasks of the Project whose Title
+        or Description contains `q`, ignoring case, with Cyrillic yo equal to ie
+        (U+0451 = U+0435).
+        The client hides the other Cards.
+        Rules: P-12, P-13.
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+        - name: q
+          in: query
+          required: true
+          description: Search text.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+      responses:
+        '200':
+          description: Ids of the matching Tasks.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /projects/{projectId}/columns:
+    post:
+      tags: [columns]
+      operationId: createColumn
+      summary: Add a Column to a Project
+      description: >-
+        Appends a Column after the last Column of the Project. The name must
+        be unique within the Project, ignoring case (409 `name_taken`). A
+        Project has at most 20 Columns (409 `too_many_columns`).
+        Rules: P-3.
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ColumnCreate'
+      responses:
+        '201':
+          description: The new Column.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Column'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /projects/{projectId}/archive:
+    get:
+      tags: [archive]
+      operationId: listArchive
+      summary: List the Archived Tasks of a Project
+      description: >-
+        Returns one page of the Project's Archived Tasks, newest `archivedAt`
+        first, then highest Task `id` first. This is a total order:
+        `archiveColumn` gives many Tasks the same `archivedAt`. `q` filters by
+        Title and Description like Board search. Pass `nextCursor` of the
+        previous page as `cursor` to get the next page; `nextCursor` is `null`
+        on the last page. `cursor` and `nextCursor` encode `archivedAt` and
+        `id` of the last row of the page, so a page boundary inside a group
+        with the same `archivedAt` skips or repeats no row.
+        Rules: P-13.
+      parameters:
+        - $ref: '#/components/parameters/ProjectId'
+        - name: q
+          in: query
+          required: false
+          description: Search text; empty or absent means no filter.
+          schema:
+            type: string
+            maxLength: 200
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque cursor from `nextCursor` of the previous page.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: Page size.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        '200':
+          description: One page of Archived Tasks.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArchivePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /columns/{columnId}:
+    parameters:
+      - $ref: '#/components/parameters/ColumnId'
+    patch:
+      tags: [columns]
+      operationId: updateColumn
+      summary: Rename a Column or change its Final flag
+      description: >-
+        Merges the given fields into the Column. A new name must be unique
+        within the Project, ignoring case (409 `name_taken`). A change of
+        `isFinal` applies P-6 to every Task of the Column in one transaction:
+        setting it makes them Completed (`completedAt` = now); clearing it
+        clears `completedAt`, and Archived Tasks lose `archivedAt` and return
+        to the Board.
+        Rules: P-3, P-6.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ColumnPatch'
+      responses:
+        '200':
+          description: The Column after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Column'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
+    delete:
+      tags: [columns]
+      operationId: deleteColumn
+      summary: Delete a Column
+      description: >-
+        Deletes the Column. When it holds any Task (Archived ones count),
+        `targetColumnId` is required: the Tasks move to the end of that
+        Column of the same Project in their current order, and their
+        Completed state is recomputed (P-6). Without a target such a Column
+        gives 409 `column_not_empty`. The last Column of a Project cannot be
+        deleted (409 `last_column`). A target equal to the Column itself or
+        in another Project gives 400 `validation_failed` (field code
+        `invalid_format` on `targetColumnId`).
+        Rules: P-3, P-6.
+      parameters:
+        - name: targetColumnId
+          in: query
+          required: false
+          description: Column of the same Project that receives the Tasks.
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '204':
+          description: The Column is deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /columns/{columnId}/move:
+    post:
+      tags: [columns]
+      operationId: moveColumn
+      summary: Move a Column on its Board
+      description: >-
+        Moves the Column to the start, to the end, or after the Column
+        `afterColumnId` (required only for `after`). `after` without
+        `afterColumnId` gives 400 `validation_failed` (field code
+        `required`). An anchor that is not another Column of the same Project
+        gives 409 `anchor_not_found`; the client refetches. Returns all
+        Columns of the Project in the new order.
+        Rules: P-3, P-5.
+      parameters:
+        - $ref: '#/components/parameters/ColumnId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoveColumnRequest'
+      responses:
+        '200':
+          description: All Columns of the Project by Position after the move.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Column'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /columns/{columnId}/archive-all:
+    post:
+      tags: [columns]
+      operationId: archiveColumn
+      summary: Archive all Tasks of a Final column
+      description: >-
+        Archives every non-Archived Task of the Column (archive all).
+        Only a Final column allows it (409 `column_not_final`).
+        Rules: P-13.
+      parameters:
+        - $ref: '#/components/parameters/ColumnId'
+      responses:
+        '200':
+          description: The number of Tasks that were archived.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArchiveColumnResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /tasks:
+    post:
+      tags: [tasks]
+      operationId: createTask
+      summary: Create a Task
+      description: >-
+        Creates a Task with the given Title at the end of the Column. The
+        Column must belong to the Project (else 400 `validation_failed`,
+        field code `invalid_format` on `columnId`); a
+        missing Project or Column gives 404. A Task created in a Final column
+        is Completed at once (P-6).
+        Rules: P-4, P-6.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskCreate'
+      responses:
+        '201':
+          description: The new Task.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /tasks/{taskId}:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    get:
+      tags: [tasks]
+      operationId: getTask
+      summary: Get a Task
+      description: >-
+        Returns the full Task for the Task modal, Archived ones included
+        (they open read-only).
+        Rules: P-4, P-13, P-15.
+      responses:
+        '200':
+          description: The Task.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+    patch:
+      tags: [tasks]
+      operationId: updateTask
+      summary: Change Task fields
+      description: >-
+        Merges the given fields into the Task (autosave). `version` is
+        required. When the request changes `title` or `description` and
+        `version` is not the current one, the answer is 409
+        `version_conflict` with `currentVersion`; other fields apply
+        regardless of `version`. `deadlineTime` needs a `deadlineDate` (in the
+        request or already stored), else 400 with field code
+        `invalid_format`. Setting `deadlineDate` to `null` also clears
+        `deadlineTime`. A Deadline in the past is accepted. `null` clears
+        `estimateMinutes`. An Archived Task is read-only (409
+        `task_archived`). Every successful change returns the full Task with
+        the new `version`.
+        Rules: P-4, P-7, P-9, P-10, P-13, P-15, P-16.2.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskPatch'
+      responses:
+        '200':
+          description: The Task after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
+    delete:
+      tags: [tasks]
+      operationId: deleteTask
+      summary: Delete a Task
+      description: >-
+        Deletes the Task permanently with its Time entries and Attachments
+        (files too). Archived Tasks can be deleted too.
+        Rules: P-4, P-13.
+      responses:
+        '204':
+          description: The Task is deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /tasks/{taskId}/move:
+    post:
+      tags: [tasks]
+      operationId: moveTask
+      summary: Move a Task within its Board
+      description: >-
+        Moves the Task into `columnId` (a Column of the same Project, else 400
+        `validation_failed`, field code `invalid_format` on `columnId`) at
+        the start, at the end, or after the Task
+        `afterTaskId` (required only for `after`). `after` without
+        `afterTaskId` gives 400 `validation_failed` (field code `required`).
+        An anchor that is not a Task of the target Column gives 409
+        `anchor_not_found`; the client rolls back and refetches. Completed
+        state follows P-6. Archived Tasks cannot be moved (409
+        `task_archived`).
+        Rules: P-5, P-6.
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoveTaskRequest'
+      responses:
+        '200':
+          description: The Task after the move.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /tasks/{taskId}/move-to-project:
+    post:
+      tags: [tasks]
+      operationId: moveTaskToProject
+      summary: Move a Task to another Project
+      description: >-
+        Moves the Task to the end of `columnId` in Project `projectId` (the
+        Column must belong to that Project, else 400 `validation_failed`).
+        Completed state follows P-6 (Final to Final keeps `completedAt`).
+        Time entries and Attachments move with the Task. Archived Tasks
+        cannot be moved (409 `task_archived`).
+        Rules: P-6, P-11, P-14.
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoveTaskToProjectRequest'
+      responses:
+        '200':
+          description: The Task after the move.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /tasks/{taskId}/complete:
+    post:
+      tags: [tasks]
+      operationId: completeTask
+      summary: Complete a Task
+      description: >-
+        Moves the Task to the end of the leftmost Final column of its Project
+        (the done action of the Agenda). An Archived Task gives 409
+        `task_archived` (checked first). A non-Archived Task that is already
+        Completed is returned unchanged. A Project without a Final column
+        gives 409 `no_final_column`.
+        Rules: P-6, P-8, P-16.4.
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200':
+          description: The Completed Task.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /tasks/{taskId}/archive:
+    post:
+      tags: [tasks]
+      operationId: archiveTask
+      summary: Archive a Task
+      description: >-
+        Archives a Completed Task: it leaves the Board, Board
+        search, the Agenda and Reminders. A Task that is not Completed gives
+        409 `task_not_completed`. An already Archived Task is returned
+        unchanged (`archivedAt` keeps its value).
+        Rules: P-13.
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200':
+          description: The Archived Task.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /tasks/{taskId}/restore:
+    post:
+      tags: [tasks]
+      operationId: restoreTask
+      summary: Restore an Archived Task
+      description: >-
+        Clears `archivedAt` and puts the Task at the end of its Column (always
+        a Final column, so it stays Completed). A Task that is not Archived is
+        returned unchanged.
+        Rules: P-6, P-13.
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200':
+          description: The restored Task.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /tasks/{taskId}/attachments:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    get:
+      tags: [attachments]
+      operationId: listAttachments
+      summary: List the Attachments of a Task
+      description: >-
+        Returns the Task's Attachments, oldest first.
+        Rules: P-11.
+      responses:
+        '200':
+          description: The Attachments, oldest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Attachment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      tags: [attachments]
+      operationId: uploadAttachment
+      summary: Upload an image Attachment
+      description: >-
+        Stores one image as a new Attachment of the Task. The Description is
+        not changed; the editor inserts the image itself. The server checks
+        the real type by content (PNG, JPEG, GIF, WebP; else 415
+        `unsupported_media_type`) and ignores the file name and the client
+        MIME type. Limits: 10 MiB per file (413 `payload_too_large`), at most
+        20 000 px per side and 50 megapixels (422 `image_too_large`), at most
+        100 Attachments per Task (409 `too_many_attachments`). Archived Tasks
+        are read-only (409 `task_archived`). A body without the `file` part
+        gives 400 `validation_failed` (`errors.file` = `required`).
+        Rules: P-10, P-11, P-13.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AttachmentUpload'
+      responses:
+        '201':
+          description: The new Attachment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Attachment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /attachments/{attachmentId}:
+    parameters:
+      - $ref: '#/components/parameters/AttachmentId'
+    get:
+      tags: [attachments]
+      operationId: getAttachmentFile
+      summary: Download the image of an Attachment
+      description: >-
+        Returns the stored image with its sniffed content type,
+        `Content-Disposition: inline` with the original file name,
+        `X-Content-Type-Options: nosniff` and a private immutable cache
+        policy. The Description links images by this URL.
+        Rules: P-10, P-11.
+      responses:
+        '200':
+          description: The image file.
+          headers:
+            Content-Disposition:
+              description: >-
+                `inline; filename*=UTF-8''<file name>` (RFC 6266, RFC 8187).
+              required: true
+              schema:
+                type: string
+            Cache-Control:
+              description: Always `private, max-age=31536000, immutable`.
+              required: true
+              schema:
+                type: string
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/gif:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+    delete:
+      tags: [attachments]
+      operationId: deleteAttachment
+      summary: Delete an Attachment
+      description: >-
+        Deletes the Attachment and its file, and removes every image of it
+        from the Task Description in the same transaction (the Task gets a
+        new `version`). Archived Tasks are read-only (409 `task_archived`).
+        Rules: P-11, P-13, P-15.
+      responses:
+        '200':
+          description: The Task after the change, with the new `version`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /tasks/{taskId}/time-entries:
+    parameters:
+      - $ref: '#/components/parameters/TaskId'
+    get:
+      tags: [time-entries]
+      operationId: listTimeEntries
+      summary: List the Time entries of a Task
+      description: >-
+        Returns the Task's Time entries, newest `workDate` first, then newest
+        `createdAt` first.
+        Rules: P-9.
+      responses:
+        '200':
+          description: The Time entries.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TimeEntry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      tags: [time-entries]
+      operationId: createTimeEntry
+      summary: Add a Time entry to a Task
+      description: >-
+        Records time spent on the Task. `workDate` must not be after today in
+        the Owner time zone (field code `in_future`); `minutes` is 1 to 1440
+        (field code `out_of_range`). Completed Tasks accept Time entries;
+        Archived Tasks are read-only (409 `task_archived`).
+        Rules: P-7, P-9.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeEntryCreate'
+      responses:
+        '201':
+          description: The new Time entry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeEntry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /time-entries/{entryId}:
+    parameters:
+      - $ref: '#/components/parameters/EntryId'
+    patch:
+      tags: [time-entries]
+      operationId: updateTimeEntry
+      summary: Change a Time entry
+      description: >-
+        Merges the given fields into the Time entry, with the same checks as
+        on create. An empty `note` clears it. Archived Tasks are read-only
+        (409 `task_archived`).
+        Rules: P-9.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeEntryPatch'
+      responses:
+        '200':
+          description: The Time entry after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeEntry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
+    delete:
+      tags: [time-entries]
+      operationId: deleteTimeEntry
+      summary: Delete a Time entry
+      description: >-
+        Deletes the Time entry. Archived Tasks are read-only (409
+        `task_archived`).
+        Rules: P-9.
+      responses:
+        '204':
+          description: The Time entry is deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /timesheet:
+    get:
+      tags: [timesheet]
+      operationId: getTimesheet
+      summary: Get the Timesheet of one week
+      description: >-
+        Returns the Time entries of one ISO week (Monday to Sunday in the
+        Owner time zone) from all Projects, or from one Project when
+        `projectId` is given. `days` always has 7 items, Monday first.
+        Without `week` the current week in the Owner time zone is used.
+        Rules: P-7, P-9.
+      parameters:
+        - name: week
+          in: query
+          required: false
+          description: ISO week, for example `2026-W42`.
+          schema:
+            $ref: '#/components/schemas/IsoWeek'
+        - name: projectId
+          in: query
+          required: false
+          description: Only Time entries of Tasks of this Project.
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: The Timesheet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Timesheet'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /agenda:
+    get:
+      tags: [agenda]
+      operationId: getAgenda
+      summary: Get the Agenda
+      description: >-
+        Returns the Tasks from all Projects that have a Deadline and are
+        neither Completed nor Archived, in three groups. `overdue`: Deadline
+        passed, oldest first. `today`: Due today, by time, date-only last.
+        `upcoming`: Deadline date from tomorrow to today + 7 days, by date,
+        then timed before date-only, then by time. Ties: Project name, then
+        Title. `overdueTotal` is the total number of Overdue Tasks (the
+        Agenda badge in the sidebar).
+        Rules: P-6, P-7, P-8, P-13.
+      responses:
+        '200':
+          description: The Agenda.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Agenda'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /telegram:
+    get:
+      tags: [telegram]
+      operationId: getTelegramStatus
+      summary: Get the Bot status
+      description: >-
+        Returns the state of the Bot and the Linked chat for Settings. The
+        page polls it every 2 seconds while the state is `pending`.
+        Rules: P-16.1, P-16.5.
+      responses:
+        '200':
+          description: The Bot status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /telegram/link:
+    post:
+      tags: [telegram]
+      operationId: startTelegramLink
+      summary: Start linking a Telegram chat
+      description: >-
+        Creates a one-time code valid for 15 minutes and returns the deep
+        link `https://t.me/<bot>?start=<code>` (shown as a button and a QR
+        code). A new code replaces the previous one. Without a bot token the
+        answer is 409 `telegram_not_configured`. When the bot username is not
+        known (state `token_invalid`, or `getMe` has not succeeded since
+        start), the answer is 502 `telegram_error` and no code is created.
+        Rules: P-16.1.
+      responses:
+        '200':
+          description: The deep link and its expiry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramLink'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+    delete:
+      tags: [telegram]
+      operationId: unlinkTelegram
+      summary: Unlink the Linked chat
+      description: >-
+        Forgets the Linked chat and any pending code. The Bot
+        sends nothing until a new link.
+        Rules: P-16.1.
+      responses:
+        '204':
+          description: No chat is linked now.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /telegram/test:
+    post:
+      tags: [telegram]
+      operationId: sendTelegramTest
+      summary: Send a test message
+      description: >-
+        Sends a test message with a URL button to the Linked chat.
+        When Telegram rejects the public URL in a button,
+        the message is resent with the link as text and `urlButtonAccepted`
+        is `false`. Errors: 409 `telegram_not_configured`, 409
+        `telegram_not_linked`, 502 `telegram_error` (Telegram failed).
+        Rules: P-16.1, P-16.5.
+      responses:
+        '200':
+          description: The message was sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramTestResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+  /backup/archive:
+    get:
+      tags: [backup]
+      operationId: downloadBackup
+      summary: Download a backup archive
+      description: >-
+        Streams a tar archive with a consistent copy of the database and all
+        Attachment files; the same archive as
+        `microjira backup --out <file>`.
+        Rules: P-21.
+      responses:
+        '200':
+          description: The tar archive.
+          headers:
+            Content-Disposition:
+              description: >-
+                `attachment` with a `.tar` file name, for example
+                `attachment; filename="microjira-backup.tar"`.
+              required: true
+              schema:
+                type: string
+          content:
+            application/x-tar:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: mj_session
+      description: >-
+        Session cookie set by `login`. The real cookie name has an Instance
+        suffix: `mj_session_<instance_id>`, where `instance_id` is 8
+        lower-case hex characters fixed at the first start, so two Instances
+        on one host do not share cookies. The value is 32 random bytes,
+        base64url; the server stores only its SHA-256. Attributes: HttpOnly,
+        SameSite=Lax, Path=/, Max-Age 30 days with sliding expiry, Secure only
+        over HTTPS. A missing or expired session gives 401 `unauthorized`.
+  parameters:
+    ProjectId:
+      name: projectId
+      in: path
+      required: true
+      description: Project id.
+      schema:
+        type: integer
+        format: int64
+    ColumnId:
+      name: columnId
+      in: path
+      required: true
+      description: Column id.
+      schema:
+        type: integer
+        format: int64
+    TaskId:
+      name: taskId
+      in: path
+      required: true
+      description: Task id.
+      schema:
+        type: integer
+        format: int64
+    AttachmentId:
+      name: attachmentId
+      in: path
+      required: true
+      description: Attachment id.
+      schema:
+        type: integer
+        format: int64
+    EntryId:
+      name: entryId
+      in: path
+      required: true
+      description: Time entry id.
+      schema:
+        type: integer
+        format: int64
+  headers:
+    SetSessionCookie:
+      description: >-
+        `mj_session_<instance_id>=<token>; Path=/; Max-Age=2592000; HttpOnly;
+        SameSite=Lax`, plus `Secure` over HTTPS.
+      required: true
+      schema:
+        type: string
+    ClearSessionCookie:
+      description: >-
+        `mj_session_<instance_id>=; Path=/; Max-Age=0; HttpOnly;
+        SameSite=Lax`, which deletes the cookie in the browser.
+      required: true
+      schema:
+        type: string
+  responses:
+    BadRequest:
+      description: >-
+        `validation_failed`: the request is malformed or breaks a rule.
+        `errors` maps each bad field to a field code.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: >-
+        `unauthorized`: no valid session. On `login`: `invalid_password`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: >-
+        `not_found`: a resource in the path or the body does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: >-
+        A conflict with the current state. The operation description names
+        the possible codes: `version_conflict` (with `currentVersion`),
+        `anchor_not_found`, `name_taken`, `too_many_columns`, `last_column`,
+        `column_not_empty`, `column_not_final`, `task_archived`,
+        `task_not_completed`, `no_final_column`, `too_many_attachments`,
+        `telegram_not_configured`, `telegram_not_linked`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    PayloadTooLarge:
+      description: '`payload_too_large`: the file is larger than 10 MiB.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    UnsupportedMediaType:
+      description: >-
+        `unsupported_media_type`: the content is not PNG, JPEG, GIF or WebP.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    UnprocessableEntity:
+      description: >-
+        `image_too_large`: more than 20 000 px per side or more than 50
+        megapixels.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TooManyRequests:
+      description: >-
+        `too_many_attempts`: too many failed logins. `retryAfterSeconds` and
+        the `Retry-After` header give the wait time.
+      headers:
+        Retry-After:
+          description: Seconds to wait before the next attempt.
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Internal:
+      description: '`internal`: an unexpected server error.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    BadGateway:
+      description: '`telegram_error`: the Telegram Bot API call failed.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    LocalDate:
+      type: string
+      pattern: '^\d{4}-\d{2}-\d{2}$'
+      description: A local date `YYYY-MM-DD` in the Owner time zone.
+      example: '2026-10-20'
+    LocalTime:
+      type: string
+      pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+      description: A local time `HH:mm` (24 h) in the Owner time zone.
+      example: '14:30'
+    IsoWeek:
+      type: string
+      pattern: '^\d{4}-W\d{2}$'
+      description: An ISO 8601 week `YYYY-Www` (Monday to Sunday).
+      example: 2026-W42
+    ProjectColor:
+      type: string
+      enum: [blue, cyan, teal, green, yellow, orange, red, grape]
+      description: Project color (Mantine palette name).
+    Placement:
+      type: string
+      enum: [start, end, after]
+      description: >-
+        Where a moved item goes in its scope: first, last, or right after the
+        anchor item (the anchor id is required only for `after`).
+    ReminderLead:
+      type: integer
+      format: int32
+      enum: [0, 15, 60, 180, 1440]
+      x-enum-varnames: [Off, Min15, Hour1, Hour3, Day1]
+      description: >-
+        Minutes before a timed Deadline when the `before` Reminder is sent;
+        0 means no `before` Reminder.
+    TelegramState:
+      type: string
+      enum: [not_configured, token_invalid, none, pending, linked, blocked]
+      description: >-
+        `not_configured`: no bot token. `token_invalid`: Telegram rejects the
+        token. `none`: no Linked chat. `pending`: a link code waits for
+        `/start`. `linked`: a Linked chat exists. `blocked`: the Owner blocked
+        the Bot in Telegram.
+    FieldCode:
+      type: string
+      enum: [required, too_long, invalid_format, out_of_range, in_future, duplicate]
+      description: Machine code of a field error in `Problem.errors`.
+    ErrorCode:
+      type: string
+      enum:
+        - validation_failed
+        - unauthorized
+        - invalid_password
+        - too_many_attempts
+        - not_found
+        - version_conflict
+        - anchor_not_found
+        - name_taken
+        - too_many_columns
+        - last_column
+        - column_not_empty
+        - column_not_final
+        - task_archived
+        - task_not_completed
+        - no_final_column
+        - too_many_attachments
+        - unsupported_media_type
+        - payload_too_large
+        - image_too_large
+        - telegram_not_configured
+        - telegram_not_linked
+        - telegram_error
+        - not_implemented
+        - internal
+      description: Stable machine code of an error (architecture A-7).
+    Problem:
+      type: object
+      description: RFC 9457 problem details.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          description: Always `about:blank`.
+          example: about:blank
+        title:
+          type: string
+          description: Short English summary for logs; never shown in the UI.
+        status:
+          type: integer
+          format: int32
+          description: The HTTP status code.
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        errors:
+          type: object
+          description: Field errors, field name to field code (`validation_failed`).
+          additionalProperties:
+            $ref: '#/components/schemas/FieldCode'
+        currentVersion:
+          type: integer
+          format: int64
+          description: The current Task `version` (`version_conflict` only).
+        retryAfterSeconds:
+          type: integer
+          format: int32
+          description: Seconds to wait before the next login attempt (`too_many_attempts` only).
+    LoginRequest:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          description: The Owner password.
+    SessionStatus:
+      type: object
+      required: [authenticated]
+      properties:
+        authenticated:
+          type: boolean
+          description: Always `true`; a request without a valid session gets 401.
+    Meta:
+      type: object
+      required: [version, serverTime]
+      properties:
+        version:
+          type: string
+          description: Server version (git describe).
+        serverTime:
+          type: integer
+          format: int64
+          description: Current server time, Unix ms.
+    Settings:
+      type: object
+      required:
+        - timeZone
+        - publicUrl
+        - notificationsEnabled
+        - digestTime
+        - reminderLeadMinutes
+        - quietEnabled
+        - quietFrom
+        - quietTo
+        - lastBackupAt
+      properties:
+        timeZone:
+          type: string
+          nullable: true
+          description: Owner time zone, IANA name; `null` until the first login sets it.
+          example: Europe/Moscow
+        publicUrl:
+          type: string
+          nullable: true
+          description: >-
+            Public URL of the Instance for Bot buttons, without a trailing
+            slash; `null` when not set.
+          example: http://192.168.1.10:8080
+        notificationsEnabled:
+          type: boolean
+          description: Global notifications switch; when off, the Bot sends nothing.
+        digestTime:
+          $ref: '#/components/schemas/LocalTime'
+        reminderLeadMinutes:
+          $ref: '#/components/schemas/ReminderLead'
+        quietEnabled:
+          type: boolean
+          description: Quiet hours switch.
+        quietFrom:
+          $ref: '#/components/schemas/LocalTime'
+        quietTo:
+          $ref: '#/components/schemas/LocalTime'
+        lastBackupAt:
+          type: integer
+          format: int64
+          nullable: true
+          description: Time of the last automatic backup, Unix ms; `null` if none yet.
+    SettingsPatch:
+      type: object
+      description: Fields to change; an absent field stays unchanged.
+      properties:
+        timeZone:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Owner time zone, a known IANA name; cannot be cleared.
+        publicUrl:
+          type: string
+          nullable: true
+          maxLength: 2048
+          x-go-type: nullable.Nullable[string]
+          x-go-type-import:
+            path: github.com/oapi-codegen/nullable
+          x-go-type-skip-optional-pointer: true
+          description: >-
+            Absolute `http`/`https` URL without query or fragment; a trailing
+            slash is removed. `null` clears it.
+        notificationsEnabled:
+          type: boolean
+        digestTime:
+          $ref: '#/components/schemas/LocalTime'
+        reminderLeadMinutes:
+          $ref: '#/components/schemas/ReminderLead'
+        quietEnabled:
+          type: boolean
+        quietFrom:
+          $ref: '#/components/schemas/LocalTime'
+        quietTo:
+          $ref: '#/components/schemas/LocalTime'
+    Project:
+      type: object
+      required: [id, name, description, color, position, overdueCount, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          description: 1 to 60 characters, unique among Projects ignoring case.
+        description:
+          type: string
+          description: Plain text, up to 2000 characters; empty when not set.
+        color:
+          $ref: '#/components/schemas/ProjectColor'
+        position:
+          type: integer
+          format: int32
+          description: Position in the sidebar order, 0-based.
+        overdueCount:
+          type: integer
+          format: int32
+          description: Number of Overdue Tasks (sidebar badge).
+        createdAt:
+          type: integer
+          format: int64
+        updatedAt:
+          type: integer
+          format: int64
+    ProjectCreate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        description:
+          type: string
+          maxLength: 2000
+        color:
+          $ref: '#/components/schemas/ProjectColor'
+    ProjectPatch:
+      type: object
+      description: Fields to change; an absent field stays unchanged.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        description:
+          type: string
+          maxLength: 2000
+        color:
+          $ref: '#/components/schemas/ProjectColor'
+    MoveProjectRequest:
+      type: object
+      required: [placement]
+      properties:
+        placement:
+          $ref: '#/components/schemas/Placement'
+        afterProjectId:
+          type: integer
+          format: int64
+          description: The anchor Project; required only for `after`.
+    Column:
+      type: object
+      required: [id, projectId, name, isFinal, position, taskCount, archivedCount]
+      properties:
+        id:
+          type: integer
+          format: int64
+        projectId:
+          type: integer
+          format: int64
+        name:
+          type: string
+          description: 1 to 40 characters, unique within the Project ignoring case.
+        isFinal:
+          type: boolean
+          description: A Task in a Final column is Completed.
+        position:
+          type: integer
+          format: int32
+          description: Position on the Board, 0-based, left to right.
+        taskCount:
+          type: integer
+          format: int32
+          description: Number of non-Archived Tasks in the Column.
+        archivedCount:
+          type: integer
+          format: int32
+          description: Number of Archived Tasks in the Column.
+    ColumnCreate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+        isFinal:
+          type: boolean
+          default: false
+    ColumnPatch:
+      type: object
+      description: Fields to change; an absent field stays unchanged.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+        isFinal:
+          type: boolean
+    MoveColumnRequest:
+      type: object
+      required: [placement]
+      properties:
+        placement:
+          $ref: '#/components/schemas/Placement'
+        afterColumnId:
+          type: integer
+          format: int64
+          description: The anchor Column (same Project); required only for `after`.
+    Board:
+      type: object
+      required: [project, columns, cards]
+      properties:
+        project:
+          $ref: '#/components/schemas/Project'
+        columns:
+          type: array
+          description: Columns by Position, left to right.
+          items:
+            $ref: '#/components/schemas/Column'
+        cards:
+          type: array
+          description: >-
+            Cards of the non-Archived Tasks, by Column Position, then by Task
+            Position.
+          items:
+            $ref: '#/components/schemas/Card'
+    Card:
+      type: object
+      description: The compact view of a Task on the Board.
+      required:
+        - id
+        - projectId
+        - columnId
+        - position
+        - title
+        - deadlineDate
+        - deadlineTime
+        - deadlineAt
+        - estimateMinutes
+        - spentMinutes
+        - checklistTotal
+        - checklistDone
+        - attachmentCount
+        - timeEntryCount
+        - muted
+        - completedAt
+        - version
+      properties:
+        id:
+          type: integer
+          format: int64
+        projectId:
+          type: integer
+          format: int64
+        columnId:
+          type: integer
+          format: int64
+        position:
+          type: integer
+          format: int32
+          description: Position in the Column, 0-based.
+        title:
+          type: string
+        deadlineDate:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          nullable: true
+          description: Deadline local date (LocalDate); `null` = no Deadline.
+        deadlineTime:
+          type: string
+          pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+          nullable: true
+          description: Deadline local time (LocalTime); `null` = date-only or no Deadline.
+        deadlineAt:
+          type: integer
+          format: int64
+          nullable: true
+          description: >-
+            Absolute Deadline moment, Unix ms: the local date and time, or
+            00:00 of the next local day for a date-only Deadline.
+        estimateMinutes:
+          type: integer
+          format: int32
+          nullable: true
+          description: Estimate in minutes; `null` = no Estimate.
+        spentMinutes:
+          type: integer
+          format: int32
+          description: Spent time, the total of the Time entries.
+        checklistTotal:
+          type: integer
+          format: int32
+          description: Number of Checklist items in the Description.
+        checklistDone:
+          type: integer
+          format: int32
+          description: Number of checked Checklist items.
+        attachmentCount:
+          type: integer
+          format: int32
+        timeEntryCount:
+          type: integer
+          format: int32
+          description: Number of Time entries (used by the delete confirmation, P-4).
+        muted:
+          type: boolean
+          description: The Task gets no Reminders.
+        completedAt:
+          type: integer
+          format: int64
+          nullable: true
+          description: When the Task became Completed; `null` = not Completed.
+        version:
+          type: integer
+          format: int64
+    SearchResult:
+      type: object
+      required: [taskIds]
+      properties:
+        taskIds:
+          type: array
+          description: Ids of the matching non-Archived Tasks.
+          items:
+            type: integer
+            format: int64
+    ArchiveColumnResult:
+      type: object
+      required: [archivedCount]
+      properties:
+        archivedCount:
+          type: integer
+          format: int32
+          description: Number of Tasks archived by this request.
+    Task:
+      type: object
+      required:
+        - id
+        - projectId
+        - projectName
+        - projectColor
+        - columnId
+        - columnName
+        - columnIsFinal
+        - hasFinalColumn
+        - position
+        - title
+        - description
+        - deadlineDate
+        - deadlineTime
+        - deadlineAt
+        - estimateMinutes
+        - spentMinutes
+        - checklistTotal
+        - checklistDone
+        - attachmentCount
+        - timeEntryCount
+        - muted
+        - completedAt
+        - archivedAt
+        - version
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        projectId:
+          type: integer
+          format: int64
+        projectName:
+          type: string
+        projectColor:
+          $ref: '#/components/schemas/ProjectColor'
+        columnId:
+          type: integer
+          format: int64
+        columnName:
+          type: string
+        columnIsFinal:
+          type: boolean
+          description: The Task's Column is a Final column (the Task is Completed).
+        hasFinalColumn:
+          type: boolean
+          description: The Project has at least one Final column.
+        position:
+          type: integer
+          format: int32
+          description: Position in the Column, 0-based (Archived Tasks included).
+        title:
+          type: string
+          description: One line, 1 to 200 characters.
+        description:
+          type: string
+          description: GitHub-flavored Markdown, up to 100 000 characters.
+        deadlineDate:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          nullable: true
+          description: Deadline local date (LocalDate); `null` = no Deadline.
+        deadlineTime:
+          type: string
+          pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+          nullable: true
+          description: Deadline local time (LocalTime); `null` = date-only or no Deadline.
+        deadlineAt:
+          type: integer
+          format: int64
+          nullable: true
+          description: Absolute Deadline moment, Unix ms (see `Card.deadlineAt`).
+        estimateMinutes:
+          type: integer
+          format: int32
+          nullable: true
+          description: Estimate in minutes; `null` = no Estimate.
+        spentMinutes:
+          type: integer
+          format: int32
+          description: Spent time, the total of the Time entries.
+        checklistTotal:
+          type: integer
+          format: int32
+        checklistDone:
+          type: integer
+          format: int32
+        attachmentCount:
+          type: integer
+          format: int32
+        timeEntryCount:
+          type: integer
+          format: int32
+          description: Number of Time entries (used by the delete confirmation, P-4).
+        muted:
+          type: boolean
+          description: The Task gets no Reminders; it still appears in the Digest.
+        completedAt:
+          type: integer
+          format: int64
+          nullable: true
+          description: When the Task became Completed; `null` = not Completed.
+        archivedAt:
+          type: integer
+          format: int64
+          nullable: true
+          description: When the Task was archived; `null` = not Archived.
+        version:
+          type: integer
+          format: int64
+          description: >-
+            Incremented on every change of this Task: its own fields, its own
+            moves, its Completed or Archived state, and the Description rewrite
+            by `deleteAttachment`. Position shifts caused by moving, restoring
+            or deleting other Tasks do not increment it; neither do Time entry
+            changes or `uploadAttachment` (derived values such as
+            `spentMinutes` and `attachmentCount` do not count). Send it back in
+            `updateTask`.
+        createdAt:
+          type: integer
+          format: int64
+        updatedAt:
+          type: integer
+          format: int64
+    TaskCreate:
+      type: object
+      required: [projectId, columnId, title]
+      properties:
+        projectId:
+          type: integer
+          format: int64
+        columnId:
+          type: integer
+          format: int64
+          description: A Column of the Project; the Task goes to its end.
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: '^[^\r\n]*$'
+          description: >-
+            One line (a line break gives field code `invalid_format`); trimmed
+            by the server; 1 to 200 characters after trimming (empty gives
+            `required`).
+    TaskPatch:
+      type: object
+      description: >-
+        Fields to change; an absent field stays unchanged and `null` clears a
+        nullable field. `version` is always required.
+      required: [version]
+      properties:
+        version:
+          type: integer
+          format: int64
+          description: The `version` the client last saw.
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: '^[^\r\n]*$'
+          description: >-
+            One line (a line break gives field code `invalid_format`); trimmed
+            by the server; 1 to 200 characters after trimming (empty gives
+            `required`).
+        description:
+          type: string
+          maxLength: 100000
+        deadlineDate:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          nullable: true
+          x-go-type: nullable.Nullable[string]
+          x-go-type-import:
+            path: github.com/oapi-codegen/nullable
+          x-go-type-skip-optional-pointer: true
+          description: Deadline local date (LocalDate); `null` clears the whole Deadline.
+        deadlineTime:
+          type: string
+          pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+          nullable: true
+          x-go-type: nullable.Nullable[string]
+          x-go-type-import:
+            path: github.com/oapi-codegen/nullable
+          x-go-type-skip-optional-pointer: true
+          description: Deadline local time (LocalTime); `null` makes the Deadline date-only.
+        estimateMinutes:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 59940
+          nullable: true
+          x-go-type: nullable.Nullable[int32]
+          x-go-type-import:
+            path: github.com/oapi-codegen/nullable
+          x-go-type-skip-optional-pointer: true
+          description: Estimate in minutes (up to 999 h); `null` clears it.
+        muted:
+          type: boolean
+    MoveTaskRequest:
+      type: object
+      required: [columnId, placement]
+      properties:
+        columnId:
+          type: integer
+          format: int64
+          description: Target Column of the same Project.
+        placement:
+          $ref: '#/components/schemas/Placement'
+        afterTaskId:
+          type: integer
+          format: int64
+          description: The anchor Task in the target Column; required only for `after`.
+    MoveTaskToProjectRequest:
+      type: object
+      required: [projectId, columnId]
+      properties:
+        projectId:
+          type: integer
+          format: int64
+          description: Target Project.
+        columnId:
+          type: integer
+          format: int64
+          description: Column of the target Project; the Task goes to its end.
+    Attachment:
+      type: object
+      required: [id, taskId, fileName, contentType, sizeBytes, width, height, url, usedInDescription, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        taskId:
+          type: integer
+          format: int64
+        fileName:
+          type: string
+          description: Original file name, sanitized, for display only.
+        contentType:
+          type: string
+          enum: [image/png, image/jpeg, image/gif, image/webp]
+          description: >-
+            Sniffed image type: `image/png`, `image/jpeg`, `image/gif` or
+            `image/webp`.
+        sizeBytes:
+          type: integer
+          format: int64
+        width:
+          type: integer
+          format: int32
+          description: Width in pixels.
+        height:
+          type: integer
+          format: int32
+          description: Height in pixels.
+        url:
+          type: string
+          description: Relative URL of the image, `/api/v1/attachments/{id}`.
+          example: /api/v1/attachments/42
+        usedInDescription:
+          type: boolean
+          description: The Task Description shows this image at least once.
+        createdAt:
+          type: integer
+          format: int64
+    AttachmentUpload:
+      type: object
+      required: [file]
+      properties:
+        file:
+          type: string
+          format: binary
+          description: The image file (PNG, JPEG, GIF or WebP, up to 10 MiB).
+    TimeEntry:
+      type: object
+      required: [id, taskId, workDate, minutes, note, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        taskId:
+          type: integer
+          format: int64
+        workDate:
+          $ref: '#/components/schemas/LocalDate'
+        minutes:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1440
+        note:
+          type: string
+          description: Up to 500 characters; empty when not set.
+        createdAt:
+          type: integer
+          format: int64
+        updatedAt:
+          type: integer
+          format: int64
+    TimeEntryCreate:
+      type: object
+      required: [workDate, minutes]
+      properties:
+        workDate:
+          $ref: '#/components/schemas/LocalDate'
+        minutes:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1440
+        note:
+          type: string
+          maxLength: 500
+    TimeEntryPatch:
+      type: object
+      description: Fields to change; an absent field stays unchanged.
+      properties:
+        workDate:
+          $ref: '#/components/schemas/LocalDate'
+        minutes:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1440
+        note:
+          type: string
+          maxLength: 500
+    Timesheet:
+      type: object
+      required: [week, from, to, totalMinutes, days]
+      properties:
+        week:
+          $ref: '#/components/schemas/IsoWeek'
+        from:
+          $ref: '#/components/schemas/LocalDate'
+        to:
+          $ref: '#/components/schemas/LocalDate'
+        totalMinutes:
+          type: integer
+          format: int32
+          description: Week total.
+        days:
+          type: array
+          description: Exactly 7 days, Monday first.
+          minItems: 7
+          maxItems: 7
+          items:
+            $ref: '#/components/schemas/TimesheetDay'
+    TimesheetDay:
+      type: object
+      required: [date, totalMinutes, entries]
+      properties:
+        date:
+          $ref: '#/components/schemas/LocalDate'
+        totalMinutes:
+          type: integer
+          format: int32
+          description: Day total.
+        entries:
+          type: array
+          description: Time entries of this day, oldest `createdAt` first, then lowest `id` first.
+          items:
+            $ref: '#/components/schemas/TimesheetEntry'
+    TimesheetEntry:
+      type: object
+      required: [id, taskId, taskTitle, taskArchived, projectId, projectName, projectColor, workDate, minutes, note]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Time entry id.
+        taskId:
+          type: integer
+          format: int64
+        taskTitle:
+          type: string
+        taskArchived:
+          type: boolean
+          description: The Task is Archived, so the Time entry is read-only.
+        projectId:
+          type: integer
+          format: int64
+        projectName:
+          type: string
+        projectColor:
+          $ref: '#/components/schemas/ProjectColor'
+        workDate:
+          $ref: '#/components/schemas/LocalDate'
+        minutes:
+          type: integer
+          format: int32
+        note:
+          type: string
+    Agenda:
+      type: object
+      required: [overdue, today, upcoming, overdueTotal]
+      properties:
+        overdue:
+          type: array
+          description: Overdue Tasks, oldest Deadline first.
+          items:
+            $ref: '#/components/schemas/AgendaItem'
+        today:
+          type: array
+          description: Tasks due today, by time, date-only last.
+          items:
+            $ref: '#/components/schemas/AgendaItem'
+        upcoming:
+          type: array
+          description: >-
+            Tasks with a Deadline date from tomorrow to today + 7 days, by date,
+            timed before date-only, then by time.
+          items:
+            $ref: '#/components/schemas/AgendaItem'
+        overdueTotal:
+          type: integer
+          format: int32
+          description: Total number of Overdue Tasks (sidebar badge).
+    AgendaItem:
+      type: object
+      required:
+        - taskId
+        - title
+        - projectId
+        - projectName
+        - projectColor
+        - columnId
+        - columnName
+        - deadlineDate
+        - deadlineTime
+        - deadlineAt
+        - estimateMinutes
+        - spentMinutes
+        - hasFinalColumn
+        - version
+      properties:
+        taskId:
+          type: integer
+          format: int64
+        title:
+          type: string
+        projectId:
+          type: integer
+          format: int64
+        projectName:
+          type: string
+        projectColor:
+          $ref: '#/components/schemas/ProjectColor'
+        columnId:
+          type: integer
+          format: int64
+        columnName:
+          type: string
+        deadlineDate:
+          $ref: '#/components/schemas/LocalDate'
+        deadlineTime:
+          type: string
+          pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+          nullable: true
+          description: Deadline local time (LocalTime); `null` = date-only.
+        deadlineAt:
+          type: integer
+          format: int64
+          description: Absolute Deadline moment, Unix ms.
+        estimateMinutes:
+          type: integer
+          format: int32
+          nullable: true
+          description: Estimate in minutes; `null` = no Estimate.
+        spentMinutes:
+          type: integer
+          format: int32
+        hasFinalColumn:
+          type: boolean
+          description: The Project has a Final column, so the done action is shown.
+        version:
+          type: integer
+          format: int64
+    ArchivePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          description: >-
+            Archived Tasks, newest `archivedAt` first, then highest Task `id`
+            first.
+          items:
+            $ref: '#/components/schemas/ArchivedTask'
+        nextCursor:
+          type: string
+          nullable: true
+          description: >-
+            Opaque cursor of the next page; it encodes `archivedAt` and `id` of
+            the last row. `null` on the last page.
+    ArchivedTask:
+      type: object
+      required: [id, title, completedAt, archivedAt, spentMinutes, attachmentCount, timeEntryCount]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Task id.
+        title:
+          type: string
+        completedAt:
+          type: integer
+          format: int64
+        archivedAt:
+          type: integer
+          format: int64
+        spentMinutes:
+          type: integer
+          format: int32
+        attachmentCount:
+          type: integer
+          format: int32
+          description: Number of Attachments of the Task (delete confirm, P-4).
+        timeEntryCount:
+          type: integer
+          format: int32
+          description: Number of Time entries of the Task (delete confirm, P-4).
+    TelegramStatus:
+      type: object
+      required: [state, botUsername, displayName, linkedAt, pendingExpiresAt]
+      properties:
+        state:
+          $ref: '#/components/schemas/TelegramState'
+        botUsername:
+          type: string
+          nullable: true
+          description: Bot username without `@`; `null` when unknown.
+        displayName:
+          type: string
+          nullable: true
+          description: First name or @username of the Linked chat; `null` when not linked.
+        linkedAt:
+          type: integer
+          format: int64
+          nullable: true
+        pendingExpiresAt:
+          type: integer
+          format: int64
+          nullable: true
+          description: Expiry of the pending link code; `null` when not pending.
+    TelegramLink:
+      type: object
+      required: [deepLink, expiresAt]
+      properties:
+        deepLink:
+          type: string
+          description: '`https://t.me/<bot>?start=<code>`'
+        expiresAt:
+          type: integer
+          format: int64
+          description: Expiry of the code, Unix ms (15 minutes after creation).
+    TelegramTestResult:
+      type: object
+      required: [urlButtonAccepted]
+      properties:
+        urlButtonAccepted:
+          type: boolean
+          description: >-
+            `false` when Telegram rejected the public URL in a button and the
+            link was sent as text.

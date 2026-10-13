@@ -1,0 +1,57 @@
+# Tasks
+
+Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task below with status `todo` whose dependencies are all `done`. Create the branch `task/NNN-slug` from `main` and set the status to `in-progress`. Read the task file and every `P-n`, `A-n`, ADR, schema section, operation and design frame it cites. Then implement exactly its In scope. A task with a `## Parts` section is worked Part by Part, in order, without asking: `go tool task verify` is green at the end of every Part, and every Part is one commit (the task file names the commit message). Run the Verify commands, append the `## Report`, make the last commit and set the status to `review`. When a question blocks the task, write `NNN-slug.questions.md`, set the status to `blocked` and commit only that file. Status values are `todo`, `in-progress`, `review`, `blocked` and `done`. Only the Owner sets `done`, after the merge.
+
+## Before task 001 (Owner)
+
+- Run `git init -b main` and commit the planning documents. Task 001 needs a commit for `git describe`.
+- Run the Pencil design session from `docs/design/brief.md` before the first UI task that cites frames. If the frames are missing when a UI task starts, the worker builds from the brief and says so in the Report.
+
+## Index
+
+"Depends on" lists only the direct dependencies from each file's Dependencies section; their own dependencies come with them. "Parts" is the number of rows in the file's `## Parts` table, or 1 when the file has none.
+
+| # | Task | Depends on | Parts | Status | Summary |
+|---|---|---|---|---|---|
+| 001 | [Repo bootstrap and Go server shell](001-repo-bootstrap.md) | — | 2 | todo | Repo, Taskfile, tooling, config, clock; `serve` with `/healthz`, JSON 404 Problems, access log, graceful shutdown. |
+| 002 | [Database foundation](002-db-foundation.md) | 001 | 2 | todo | Data-dir lock and write check, embedded migrations, `settings` row, database health in `/healthz`. |
+| 003 | [Web scaffold: Vite, React and the Mantine app shell](003-web-scaffold.md) | 001 | 3 | todo | React 19 + Mantine 9 SPA with the brief §6 app frame on every P-19 route; lint, tests, render helper. |
+| 004 | [Date and duration helpers for the web client](004-web-time-libs.md) | 003 | 1 | todo | `dates.ts` and `duration.ts`: P-7, P-9, A-9 rules as pure, time-zone-independent functions. |
+| 005 | [Embedded SPA and dev mode](005-spa-embed.md) | 002, 003 | 1 | todo | One binary serves the SPA with A-7 cache headers and `index.html` fallback; `task dev` runs air + Vite. |
+| 006 | [Contract-first API pipeline](006-api-pipeline.md) | 002, 003 | 3 | todo | Generated, validated Go and TypeScript code for every operation; one Problem ↔ `ApiError` error format. |
+| 007 | [Password login, sessions and request hardening](007-auth-backend.md) | 006 | 3 | todo | Owner password login, sessions, CSRF, brute-force and header protection per A-8, on HTTP and behind HTTPS. |
+| 008 | [Login page, session guard and logout (web)](008-auth-web.md) | 007 | 1 | todo | `/login`, redirect back to the requested page, logout from the sidebar. |
+| 009 | [Settings: general, security, about; Owner time zone](009-settings-general.md) | 008 | 3 | todo | Owner time zone and public URL stored and editable; one Go place for local dates and Deadline moments. |
+| 010 | [Projects](010-projects.md) | 009 | 4 | todo | Create, edit, reorder and delete Projects; open a Board from the sidebar. |
+| 011 | [Columns API and Board read](011-columns-backend.md) | 010 | 3 | todo | `getBoard`; add, rename, reorder, delete and mark Final Columns, Completed state per P-6. |
+| 012 | [Board page and Column management (web)](012-board-web.md) | 011 | 3 | todo | Board page with Columns and Column management; owns the one `DndContext`. |
+| 013 | [Tasks API](013-tasks-backend.md) | 011 | 4 | todo | Create, read, edit, move, complete and delete Tasks with Positions, Deadline moments and version checks. |
+| 014 | [Cards on the Board](014-cards-web.md) | 004, 012, 013 | 2 | todo | Full Cards, quick add, create dialog, `N`; move and delete through the ⋯ menu and drag & drop. |
+| 015 | [Task modal](015-task-modal-web.md) | 014 | 2 | todo | Task modal with autosaving fields that survive refetches and report version conflicts. |
+| 016 | [Description editor](016-description-editor.md) | 015 | 2 | todo | WYSIWYG Description editor; Markdown survives load → save without loss. |
+| 017 | [Attachments](017-attachments.md) | 016 | 4 | todo | Add, view and delete image Attachments; uploaded images inline in the Description. |
+| 018 | [Time entries and Spent time](018-time-entries.md) | 004, 015 | 4 | todo | Estimate and Time entries in the Task modal; Spent time / Estimate on every Card per P-9. |
+| 019 | [Timesheet](019-timesheet.md) | 018 | 4 | todo | `/time`: Time entries week by week, Project filter, inline edit and delete, open the Task. |
+| 020 | [Board search and due filters](020-board-search.md) | 014 | 3 | todo | Server text search and one client due filter chip on the Board, both kept in the URL. |
+| 021 | [Archive](021-archive.md) | 015, 017, 018, 020 | 3 | todo | Archive Completed Tasks one by one or per Final column; browse, search, restore, delete, read-only view. |
+| 022 | [Move a Task to another Project](022-move-to-project.md) | 015, 017, 018 | 2 | todo | Move a non-Archived Task to the end of a chosen Column of another Project. |
+| 023 | [Agenda](023-agenda.md) | 018, 019 | 2 | todo | `/`: upcoming and overdue Deadlines across Projects, open or complete a Task, Overdue total in the sidebar. |
+| 024 | [Telegram Bot and linking](024-telegram-link.md) | 009 | 5 | todo | Link a Telegram chat from Settings, all Bot states, test message, unlink. |
+| 025 | [Reminders and Digest](025-reminders.md) | 013, 024 | 5 | todo | Each Reminder and the daily Digest sent at most once, on time, per A-10; notification settings. |
+| 026 | [Bot buttons «Готово» and «На завтра»](026-bot-buttons.md) | 025 | 2 | todo | Complete or postpone a Task from the Linked chat; the result shows in the message. |
+| 027 | [Backups](027-backups.md) | 017 | 4 | todo | Daily database copy at 03:00 Owner time (7 kept); full tar archive from the CLI and from Settings. |
+| 028 | [Demo data (`microjira seed`)](028-seed.md) | 017, 018, 019, 021, 023 | 2 | todo | `microjira seed` fills an empty database with the seed.md dataset; a test proves its derived values. |
+| 029 | [Docker image, compose example and deploy guide](029-docker.md) | 005, 027, 028 | 1 | todo | linux/amd64 + linux/arm64 image per A-16 that becomes healthy; compose example and deploy guide. |
+| 030 | [Mobile Board and header](030-mobile-board.md) | 014, 015, 017, 018, 020, 028 | 2 | todo | Below 48em: one Column at a time, Card moves through the ⋯ menu, compact header. |
+| 031 | [App resilience: banners, error boundary, Esc and Ctrl+Enter](031-app-resilience.md) | 008, 016, 018, 028 | 2 | todo | Offline and new-version banners, crash screen, one `Esc` and `Ctrl+Enter` rule everywhere. |
+| 032 | [E2E smoke flows and design screenshots](032-e2e-screenshots.md) | 019, 022, 023, 026, 027, 028, 030, 031 | 2 | todo | `task e2e` proves the main flows on the real binary; `task screenshots` writes one PNG per brief §13 frame variant. |
+
+## Phases
+
+The phases group the tasks by topic. The order of work comes from the Index and the dependencies: for example, 024 can start as soon as 009 is `done`.
+
+- **Phase 0 — Foundation (001–006):** repo, server shell, database, web scaffold, time helpers, embedded SPA, API pipeline.
+- **Phase 1 — Access and settings (007–009):** login and sessions, login page, general settings and the Owner time zone.
+- **Phase 2 — Projects, Board, Tasks (010–023):** Projects, Columns, Board, Tasks, Cards, Task modal, Description, Attachments, Time entries, Timesheet, search, Archive, move to another Project, Agenda.
+- **Phase 3 — Telegram (024–026):** Bot linking, Reminders and Digest, Bot buttons.
+- **Phase 4 — Ops and quality (027–032):** Backups, seed, Docker, mobile Board, app resilience, E2E and screenshots.

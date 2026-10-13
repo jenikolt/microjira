@@ -1,0 +1,208 @@
+# 023 — Agenda
+
+## Context
+
+P-8 makes the **Agenda** («Сроки», route `/`) the home page: every Task with a **Deadline** that is neither **Completed** nor **Archived**, from all Projects, in the groups «Просрочено», «Сегодня» and «Скоро», plus a red sidebar badge with the total **Overdue** count. Earlier tasks provide: 003 — the sidebar «Сроки» `NavLink` (in the sidebar and the Drawer) and the `/` placeholder page; 004 — `formatDeadline`, `todayLocal`, `deadlineState` in `web/src/lib/dates.ts`; 006 — the `getAgenda` 501 stub, the error-message helper of `web/src/api/errors.ts`; 009 — `tz.LoadOwnerLocation` (UTC while unset) and `tz.LocalToday` in `internal/tz`, the Owner time zone context; 010 — `NoProjectsState` (`web/src/features/projects/NoProjectsState.tsx`), which 010's `/` element `ProjectsHome` (`web/src/features/projects/ProjectsHome.tsx`) shows when there are no Projects, and the sidebar Project badges; 011 — Columns with the Final flag; 013 — `deadline_at` on every Deadline write and time-zone change, `completeTask`, and `listProjects.overdueCount` (Overdue = not Completed, not Archived, `deadline_at ≤ now`); 014 — the Card Deadline chip; 014 — `useOpenTask()` (`web/src/features/task/useOpenTask.ts`), which sets `?task=<id>`; 015 — the Task modal (`TaskModalHost`) opened by `?task=<id>` from any page; 018 — the `time_entries` table and `spentEstimateView` (`web/src/features/time/spentEstimate.ts`); 019 — `formatWeekdayDate` in `web/src/lib/dates.ts` («Пт, 16 окт.»). This task adds `getAgenda`, the Agenda page, the row ⋯ «Готово» and the «Сроки» badge. Later tasks: 025 sorts the Digest like P-8 with its own server code, 028 seeds data whose Agenda the test below mirrors, 032 covers «Готово» end to end.
+
+## Goal
+
+The Owner sees all upcoming and overdue Deadlines across Projects on `/`, can open or complete a Task from there, and sees the Overdue total in the sidebar.
+
+## Dependencies
+
+- 018 and 019 are `done` (planner decision D14; through them 015, 014, 013, 011, 010, 009, 006, 004). Assumed facts:
+  - `tasks.deadline_at` is non-NULL exactly when `deadline_date` is non-NULL: timed = that local moment, date-only = 00:00 of the next local day (A-9, 013).
+  - `internal/httpapi/problem.go` and the test harness `newTestAPI(t)` (`do`, `clock *clock.Fake`, `db *sql.DB`) exist; 011 fixtures `insertTask` / `readTask` exist.
+  - Web: orval hooks `useGetAgenda`, `useCompleteTask`, `useListProjects`, keys `getGetAgendaQueryKey`, `getGetTaskQueryKey`, `getGetBoardQueryKey`, `getListProjectsQueryKey`; the 014 Deadline chip component (Card style, input with `deadlineDate`, `deadlineTime`, `deadlineAt`, `completedAt`); 014's `useOpenTask()` (sets `?task=<id>`); 019's `formatWeekdayDate(date, tz, now)`; `renderWithProviders` / `renderRoute` in `web/src/test/render.tsx` (003) and the MSW `server` in `web/src/test/msw/server.ts` with `defaultHandlers` in `web/src/test/msw/handlers.ts` (006, `onUnhandledRequest: 'error'`); the 010 strings «Действия» (`common.actions`, D2) and the no-Projects copy.
+- If an earlier task used other internal names, use the names in the code and record them under Decisions (AGENTS.md, Ambiguity: internal names).
+
+## In scope
+
+- Operation `getAgenda` (P-6, P-7, P-8, P-13) with grouping and sorting in the Owner time zone, `spentMinutes`, `hasFinalColumn`, `overdueTotal`.
+- Agenda page on `/` (brief 10.2): groups with counts, «Скоро» day sub-headers, desktop and mobile rows, row click opens the Task modal, row ⋯ «Готово» → `completeTask`.
+- States: loading, all groups empty («Ближайших сроков нет»), no Projects (`NoProjectsState`).
+- Sidebar «Сроки» badge = `overdueTotal`, hidden when 0.
+
+## Out of scope
+
+- Digest content and sorting in Bot messages — 025.
+- Per-Project sidebar badges (`listProjects.overdueCount`) — already 010/013.
+- Seed data — 028; e2e «Готово» flow and screenshots spec — 032.
+- `Ctrl+Enter`, global `Esc`, network banners — 031.
+
+## Files
+
+| Path | Action | Purpose |
+|---|---|---|
+| `internal/db/queries/agenda.sql` | create | `ListAgendaCandidates` |
+| `internal/httpapi/agenda.go` | create | `(*Server).GetAgenda`, `buildAgenda` |
+| `internal/httpapi/agenda_test.go` | create | API tests |
+| `internal/httpapi/stubs.go` | modify | delete the `GetAgenda` stub (006) |
+| `web/src/i18n/ru.ts` | modify | strings below |
+| `web/src/features/agenda/agendaView.ts` | create | `groupUpcomingByDate`, `agendaDayLabel` |
+| `web/src/features/agenda/agendaView.test.tsx` | create | unit tests |
+| `web/src/features/agenda/AgendaRow.tsx` | create | desktop and mobile row with ⋯ |
+| `web/src/features/agenda/AgendaPage.tsx` | create | the page |
+| `web/src/features/agenda/AgendaBadge.tsx` | create | sidebar badge |
+| `web/src/features/agenda/AgendaPage.test.tsx` | create | page and badge tests (MSW) |
+| `web/src/components/AppShell/Sidebar.tsx` | modify | `rightSection={<AgendaBadge />}` on «Сроки» (sidebar and Drawer) |
+| `web/src/test/msw/handlers.ts` | modify | add `http.get('/api/v1/agenda', () => HttpResponse.json({overdue:[],today:[],upcoming:[],overdueTotal:0}))` to `defaultHandlers` (every test that renders the shell) |
+| `web/src/router.tsx` | modify | `/` → `AgendaPage` replacing 010's `ProjectsHome`; delete `web/src/features/projects/ProjectsHome.tsx` (010) and `web/src/components/PlaceholderPage.tsx` (003) once nothing imports them |
+
+Generated (do not edit): `internal/db/store/agenda.sql.go` (sqlc).
+
+## Contracts
+
+### API
+
+`getAgenda` — `GET /api/v1/agenda`, no parameters, 200 `api/openapi.yaml#/components/schemas/Agenda` with `AgendaItem` rows (P-6, P-7, P-8, P-13). Other codes: 401 `unauthorized`, 500 `internal`.
+
+- `loc = tz.LoadOwnerLocation(...)` (UTC while `settings.time_zone` is NULL); `nowMs = clock.Now().UnixMilli()`; `today = tz.LocalToday(loc, now)`; `tomorrow` and `last` = `today` + 1 and + 7 days, computed as `time.Parse("2006-01-02", today)` (UTC) `.AddDate(0, 0, n).Format("2006-01-02")` (date arithmetic without DST).
+- Candidates (`ListAgendaCandidates(nowMs, last)`): Deadline set, `completed_at IS NULL`, `archived_at IS NULL`, and `deadline_at ≤ nowMs` or `deadline_date ≤ last`. Muted Tasks are included (P-8 has no exception).
+- `buildAgenda` puts each candidate into the first group that matches, else drops it:
+  1. `overdue`: `deadline_at ≤ nowMs` (the 013 Overdue rule, so `overdueTotal` equals the sum of the Projects' `overdueCount`);
+  2. `today`: `deadline_date == today`;
+  3. `upcoming`: `tomorrow ≤ deadline_date ≤ last` (string compare of `YYYY-MM-DD`).
+- Sorting (`sort.SliceStable`), with the tie keys "Project name, then Title" as `project_name_key` (010's Go-lower-cased name) ascending, then `strings.ToLower(title)` ascending, then `id` ascending:
+  - `overdue`: `deadline_at` ascending (oldest first; a date-only Deadline counts as the end of its day), then ties;
+  - `today`: timed before date-only, timed by `deadline_time` ascending, then ties;
+  - `upcoming`: `deadline_date` ascending, then timed before date-only, then `deadline_time` ascending, then ties.
+- Item fields: `taskId`, `title`, `projectId`, `projectName`, `projectColor`, `columnId`, `columnName`, `deadlineDate`, `deadlineTime` (`null` = date-only), `deadlineAt`, `estimateMinutes` (`null` = none), `spentMinutes` (sum of Time entry minutes, 0 when none), `hasFinalColumn` (the Project has ≥ 1 Final column), `version`.
+- `overdueTotal = len(overdue)`. All three arrays are `[]` when empty, never `null` (A-7).
+
+### Database
+
+No migration. Create `internal/db/queries/agenda.sql`:
+
+```sql
+-- name: ListAgendaCandidates :many
+SELECT t.id, t.title, t.project_id, p.name AS project_name, p.name_key AS project_name_key,
+       p.color AS project_color, t.column_id, c.name AS column_name,
+       t.deadline_date, t.deadline_time, t.deadline_at, t.estimate_minutes, t.version,
+       CAST(COALESCE((SELECT SUM(te.minutes) FROM time_entries AS te WHERE te.task_id = t.id), 0) AS INTEGER) AS spent_minutes,
+       CAST((SELECT COUNT(*) FROM columns AS fc WHERE fc.project_id = t.project_id AND fc.is_final = 1) AS INTEGER) AS final_column_count
+FROM tasks AS t
+JOIN projects AS p ON p.id = t.project_id
+JOIN columns AS c ON c.id = t.column_id
+WHERE t.deadline_date IS NOT NULL
+  AND t.completed_at IS NULL
+  AND t.archived_at IS NULL
+  AND (t.deadline_at <= sqlc.arg(now_ms) OR t.deadline_date <= sqlc.arg(last_date));
+```
+
+`hasFinalColumn = final_column_count > 0`.
+
+### UI
+
+Route `/` (P-8, P-19); header title «Сроки» (the 003 static title for `/`). Frames (brief §13): `10-agenda-default` (D/L, M/L), `11-agenda-row-menu`, `12-agenda-empty`, `13-agenda-no-projects`.
+
+Strings (add to `ru.ts`; reuse an existing key with the same text and meaning — «Сроки» (003), «Завтра» (004), «Действия» (010 `common.actions`, D2)):
+
+| Key | String | Source |
+|---|---|---|
+| `agenda.group.overdue` | «Просрочено» | P-8 |
+| `agenda.group.today` | «Сегодня» | P-8 |
+| `agenda.group.upcoming` | «Скоро» | P-8 |
+| `agenda.empty` | «Ближайших сроков нет» | P-8 |
+| `agenda.done` | «Готово» | P-8 (row menu item) |
+
+`agendaView.ts` (no Cyrillic):
+
+- `groupUpcomingByDate(items: AgendaItem[]): { date: string; items: AgendaItem[] }[]` — consecutive runs of the same `deadlineDate`, API order kept.
+- `agendaDayLabel(date: string, tz: string, now: number): string` — `date === addDays(todayLocal(tz, now), 1)` (004) → the 004 «Завтра» string (`dates.tomorrow`); else `formatWeekdayDate(date, tz, now)` (019, `web/src/lib/dates.ts`: «Пт, 16 окт.», plus the year when it is not the current one).
+
+`AgendaPage` (brief 10.2):
+
+- Data: `useListProjects()`; `useGetAgenda({ query: { refetchInterval: 60_000 } })` (decision: groups and the badge follow the clock while the page stays open).
+- Content: max width 960, padding 24 (mobile 16), left-aligned.
+- States in this order: Projects loaded and `[]` → `NoProjectsState` (010) only; Agenda pending → three `Skeleton` blocks 40 px high, 8 px apart (decision); Agenda error → `notifications.show` with the 006 message, empty content; all three groups empty → Mantine `EmptyState`, Lucide `CalendarCheck` 24 dimmed, title «Ближайших сроков нет»; else the groups.
+- Groups in the order «Просрочено», «Сегодня», «Скоро»; a group without items is hidden; 16 px between groups (decision). Header bar: 32 px, background `var(--mj-column-bg)`, radius 4, padding 0 10: name (13/20 600) · 6 px · count (12/18 dimmed, tabular figures).
+- «Скоро»: one sub-header per `groupUpcomingByDate` entry: 28 px, 12/18 500 dimmed, 10 px left padding, text `agendaDayLabel(date, tz, Date.now())`.
+
+`AgendaRow` (props `item: AgendaItem`, `onOpen(taskId)`, `onDone(item)`):
+
+- Desktop (≥ 48em, `useMediaQuery('(min-width: 48em)')`): a `div` row 40 px, 1 px bottom border `var(--mj-border)`, `var(--mj-row-hover)` on hover. Inside, an `UnstyledButton` (flex 1, `onClick` → `onOpen`) holding: Project 120 px (8 px dot `var(--mantine-color-<color>-6)` + name 12/18 dimmed, ellipsis) · Title (13/20 500, flexible, ellipsis) · Column name 120 px (12/18 dimmed, ellipsis) · Deadline chip 128 px (014 chip with `completedAt: null`) · Spent time / Estimate 120 px (`spentEstimateView(item.spentMinutes, item.estimateMinutes)`: Lucide `Clock` 12 + text 12/18 dimmed, icon and text `var(--mj-overdue)` when `overrun`; empty cell when `null`). After the button, outside it: the ⋯ `ActionIcon` (28 px, Lucide `Ellipsis` 16, `aria-label` and Mantine `Tooltip` «Действия», key `common.actions`, D2) with a `Menu` (width 220, `position="bottom-end"`) holding «Готово» (Lucide `CircleCheck` 16 dimmed) → `onDone`. When `hasFinalColumn` is false neither the ⋯ nor the menu renders; a 28 px spacer keeps the columns aligned (brief 9.4 decision). The ⋯ has `opacity: 0` (still focusable) unless the row is hovered, focus is inside it, or its menu is open; under 48em or `(hover: none)` it is always shown. The ActionIcon gets `vars` `--ai-hover: var(--mj-card-hover)` (brief 10, 10.2).
+- Mobile (< 48em): 56 px, two lines: Title (13/20 500, ellipsis) with the ⋯ at the right; under it, 11/16 dimmed: dot + Project · Column · chip · Spent time / Estimate.
+- Seed row data (brief 10.2 table): «Обновить презентацию для клиента» · «Работа» · «На проверке» · red «Вчера, 15:00» · red «3 ч / 2 ч».
+
+`onOpen` = 014's `useOpenTask()`, which sets `?task=<id>` (015's modal opens over the Agenda). `onDone` = `useCompleteTask().mutate({ taskId })`; success → `setQueryData(getGetTaskQueryKey(task.id), task)` and invalidate `getGetAgendaQueryKey()`, `getGetBoardQueryKey(task.projectId)`, `getListProjectsQueryKey()` (A-14.3); error (`no_final_column`, `task_archived`, `not_found`) → `notifications.show` with the 006 message and invalidate `getGetAgendaQueryKey()`. No optimistic update (A-14.3).
+
+`AgendaBadge`: `useGetAgenda({ query: { refetchInterval: 60_000 } })`; `overdueTotal > 0` → Mantine `Badge` size sm, variant filled, color red, `circle` when `overdueTotal < 10` (same look as 010's Project badges); otherwise (also while loading or on error) renders nothing.
+
+## Parts
+
+| Part | Steps | Acceptance criteria | Hand-written files |
+|---|---|---|---|
+| A — backend | 1–5 | AC-1–AC-6 | 4 (≈ 470 lines) |
+| B — web | 6–13 | AC-7–AC-13 | 10 (≈ 550 lines) |
+
+- After A: `getAgenda` works and is tested; `/` still shows 010's `ProjectsHome`; `go tool task verify` is green. Commit A.
+- After B: the Agenda page, the row ⋯ «Готово» and the «Сроки» badge work; screenshots and the Report are done; `go tool task verify` is green. Commit B and set the status to `review`.
+
+## Steps
+
+1. Create `internal/db/queries/agenda.sql`; run `go tool task gen`.
+2. Delete the `GetAgenda` stub from `internal/httpapi/stubs.go` (006).
+3. Create `internal/httpapi/agenda.go`: `GetAgenda` (strict-server signature from `internal/apigen`) and the pure `func buildAgenda(rows []store.ListAgendaCandidatesRow, nowMs int64, today, tomorrow, last string) apigen.Agenda`.
+4. Create `internal/httpapi/agenda_test.go` with `TestGetAgenda` and the subtests of the acceptance criteria. Set the Owner time zone with `updateSettings`; build Projects with `createProject` (default Columns «Сделать», «В работе», «Готово» Final), Tasks with `createTask`, Deadlines and Muted with `updateTask`, Completed Tasks by creating them in «Готово», Archived ones by `UPDATE tasks SET archived_at = ? WHERE id = ?` on a Completed Task, Time entries with `createTimeEntry`; set `api.clock` to 2026-10-14T08:00:00Z (Wed 11:00 Europe/Moscow) unless a subtest says otherwise.
+5. Run Verify lines 1–2 until they pass, then `go tool task verify` (end of Part A).
+6. Add the strings to `web/src/i18n/ru.ts`.
+7. Create `web/src/features/agenda/agendaView.ts` and `web/src/features/agenda/agendaView.test.tsx`.
+8. Create `web/src/features/agenda/AgendaRow.tsx`, `web/src/features/agenda/AgendaPage.tsx` and `web/src/features/agenda/AgendaBadge.tsx`.
+9. In `web/src/router.tsx` route `/` to `AgendaPage` replacing 010's `ProjectsHome` (keep `handle.titleKey`); delete `web/src/features/projects/ProjectsHome.tsx`, and `web/src/components/PlaceholderPage.tsx` once nothing imports it any more.
+10. In `web/src/components/AppShell/Sidebar.tsx`, set `rightSection={<AgendaBadge />}` on the «Сроки» `NavLink` (sidebar and Drawer).
+11. Give every existing test that renders the AppShell sidebar or Drawer a `getAgenda` handler that returns `{overdue:[],today:[],upcoming:[],overdueTotal:0}` (the 006 MSW server uses `onUnhandledRequest: 'error'`). Add it to `defaultHandlers` in `web/src/test/msw/handlers.ts` (006): `http.get('/api/v1/agenda', () => HttpResponse.json({overdue:[],today:[],upcoming:[],overdueTotal:0}))`, so `server.use` overrides it per test and `server.resetHandlers()` keeps it.
+12. Create `web/src/features/agenda/AgendaPage.test.tsx` (render through 003's `renderRoute` / `renderWithProviders`, D9; MSW handlers via `server.use` for `getAgenda` with the brief 10.2 seed rows, `listProjects`, `completeTask`; `vi.setSystemTime(new Date('2026-10-14T08:00:00Z'))`, Owner time zone Europe/Moscow).
+13. Run Verify lines 2–5, then `go tool task verify` (end of Part B); take the screenshots of AC-13; write the Report.
+
+## Acceptance criteria
+
+- AC-1: with the seed Agenda Tasks of `docs/spec/seed.md` (Deadlines D-3 … D+7 at the reference now, «Купить краску» Muted) plus a Completed Task with a past Deadline, an Archived Task, a Task without Deadline and one at D+8, the answer lists exactly the seed.md "Expected derived values" in order: `overdue` «Купить краску», «Обновить презентацию для клиента», «Оплатить коммунальные услуги»; `today` «Починить кран на кухне», «Созвон с подрядчиком»; `upcoming` «Написать ТЗ на лендинг», «Купить продукты на неделю», «Выбрать плитку для ванной», «Подготовить отчёт за квартал», «Покрасить стены в спальне», «Разобрать балкон», «Настроить резервное копирование ноутбука»; `overdueTotal` 3. Proof: `internal/httpapi/agenda_test.go` `TestGetAgenda/seed_groups_and_order`.
+- AC-2: equal Deadlines sort by Project name (case-insensitive), then Title, then id. Proof: `TestGetAgenda/ties_by_project_then_title`.
+- AC-3: a timed Deadline equal to now is Overdue; a date-only Deadline today and a timed one 1 minute after now are in `today`; D+7 is in `upcoming`; D+8 is absent. Proof: `TestGetAgenda/boundaries`.
+- AC-4: with no Owner time zone set (UTC) and the clock at 2026-10-14T22:30:00Z, a date-only Deadline 2026-10-14 is in `today`; after `updateSettings` to Europe/Moscow it is in `overdue`. Proof: `TestGetAgenda/utc_until_time_zone_set`.
+- AC-5: items carry `spentMinutes` 90 after entries of 30 and 60, `estimateMinutes`, `projectColor`, `columnName`, `version`, and `hasFinalColumn` false after the Project's only Final column loses its flag. Proof: `TestGetAgenda/fields_and_flags`.
+- AC-6: an Instance without Deadlines answers a body that contains `"overdue":[]`, `"today":[]`, `"upcoming":[]` and `"overdueTotal":0` (check the raw body with `strings.Contains`; key order follows the generated struct); `overdueTotal` equals the sum of `overdueCount` in `listProjects` for the AC-1 data. Proof: `TestGetAgenda/empty_lists_are_arrays`, `TestGetAgenda/overdue_total_matches_project_badges`.
+- AC-7: `agendaDayLabel` at the reference now gives «Завтра» for 2026-10-15, «Пт, 16 окт.», «Пн, 19 окт.», «Ср, 21 окт.»; `groupUpcomingByDate` keeps API order and makes one group per date. Proof: `web/src/features/agenda/agendaView.test.tsx` "day labels", "groups upcoming items by date".
+- AC-8: the page shows «Просрочено» 3, «Сегодня» 2, «Скоро» 7, the sub-headers «Завтра», «Пт, 16 окт.», «Сб, 17 окт.», «Вс, 18 окт.», «Пн, 19 окт.», «Ср, 21 окт.», and the rows in API order. Proof: `web/src/features/agenda/AgendaPage.test.tsx` "renders groups with counts and day sub-headers".
+- AC-9: the row of «Обновить презентацию для клиента» shows «Работа», «На проверке», «Вчера, 15:00» and «3 ч / 2 ч» in `var(--mj-overdue)`; a click on the row sets `?task=<id>`. Proof: `AgendaPage.test.tsx` "row content and click".
+- AC-10: ⋯ → «Готово» posts `/api/v1/tasks/<id>/complete` and refetches the Agenda; a row with `hasFinalColumn: false` has no ⋯; a 409 `no_final_column` answer shows the `errors.no_final_column` text. Proof: `AgendaPage.test.tsx` "done completes the task", "no menu without a final column".
+- AC-11: empty groups show «Ближайших сроков нет»; `listProjects` `[]` shows «Проектов пока нет» and «Создать проект». Proof: `AgendaPage.test.tsx` "empty and no-projects states".
+- AC-12: `AgendaBadge` shows «3» for `overdueTotal` 3 and nothing for 0. Proof: `AgendaPage.test.tsx` "sidebar badge".
+- AC-13 (visual): the Report contains screenshots matching frames `10-agenda-default` (desktop and mobile light), `11-agenda-row-menu`, `12-agenda-empty` and `13-agenda-no-projects` (data entered by hand as in brief 10.2, since `seed` is task 028).
+
+## Verify
+
+```
+go tool task test:go:one PKG=./internal/httpapi RUN=TestGetAgenda
+go tool task gen:check
+go tool task test:web:one FILE=src/features/agenda/agendaView.test.tsx
+go tool task test:web:one FILE=src/features/agenda/AgendaPage.test.tsx
+go tool task test:web:one FILE=src/components/AppShell/AppLayout.test.tsx
+go tool task verify
+```
+
+After Part A: lines 1–2, then `go tool task verify`. After Part B: lines 2–5, then `go tool task verify`.
+
+## Definition of Done
+
+Global DoD in AGENTS.md, plus:
+
+- `getAgenda` no longer returns 501; `/` no longer renders 010's `ProjectsHome`.
+- The Agenda and `listProjects` use the same Overdue rule (`deadline_at ≤ now`, not Completed, not Archived).
+- Every string of this task comes from `ru.ts` (A-14.9).
+
+## Notes for the worker
+
+- Work the Parts in order without asking (D1): one commit per Part, each with `[task-023]`.
+- Tests render through 003's `web/src/test/render.tsx` (D9): it already holds `ModalsProvider`, `<Notifications />` and a fresh `QueryClient`; assert the `no_final_column` notification through it, never wrap providers per test.
+- The row ⋯ follows D2: `Menu.Target` > `Tooltip label={t('common.actions')}` > `ActionIcon aria-label={t('common.actions')}`. «Меню» is only the mobile Burger label.
+- `formatWeekdayDate` and its tests belong to 019 (a dependency); do not copy or re-test them here.
+- Never call `time.Now()` or use `time.Local` (A-9): read `clock.Clock` and the Owner location. Date-only Deadlines are Overdue from 00:00 of the next local day, which `deadline_at` already encodes; compare moments with `deadline_at`, dates with `deadline_date` strings.
+- sqlc 1.31.1 (SQLite): subquery results need the `CAST(… AS INTEGER)` to become `int64`; `deadline_date`, `deadline_time`, `estimate_minutes` come back as `sql.NullString` / `sql.NullInt64` even under the `IS NOT NULL` filter. If sqlc rejects a subquery, write the query by hand in `internal/db/store/store.go` per A-6 with `// hand-written: sqlc cannot parse <reason>`.
+- `project_name_key` is `strings.ToLower(strings.TrimSpace(name))` from Go (data-model.md); SQLite `lower()` folds ASCII only, so sort in Go, not with `ORDER BY lower(...)`.
+- A `button` inside a `button` is invalid HTML: keep the ⋯ `ActionIcon` outside the row's `UnstyledButton` (brief 11 still holds: the row is an `UnstyledButton`).
+- Two observers of `getAgenda` (page and badge) share one cache entry; TanStack Query 5.104.2 runs one refetch per interval for them.
+- Mantine 9.7.2 has `EmptyState` (brief §15). Never `c="red"` for state text; use `var(--mj-overdue)` (brief 3.2).
+- Test files with Russian text end in `.test.tsx` (A-14.9); close every DB handle in `t.Cleanup` (Windows).
+- Do not change the Digest (025), per-Project badges (010/013) or Board code here.

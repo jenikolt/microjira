@@ -395,7 +395,7 @@ temp directory, not into the worktree.
 
 ### Review-fix pass (commit `fix(server): address review findings [task-001]`)
 
-Five code fixes from the review, no behaviour or output text change:
+Five code fixes from the review: one input-validation fix (a leading sign is now rejected); CLI output text unchanged:
 
 1. `internal/config/config.go`: the port check uses `strconv.ParseUint(port, 10, 16)` instead of `strconv.Atoi`, which
    accepted a sign, so `:+8080` passed AC-3. New `TestLoad` subtest `listen_addr_port_with_sign` (`:+8080`) requires the
@@ -404,8 +404,9 @@ Five code fixes from the review, no behaviour or output text change:
 2. `internal/app/app.go`: `serverError` renamed to `dropErrServerClosed` (a Mysterious Name — it returns nil for the
    expected `http.ErrServerClosed`); doc comment kept, both call sites updated.
 3. `cmd/microjira`: two helpers in `package main` replace the repeated shapes — `rejectArgs(cmd, args, stderr) bool`
-   (was 3× in `main.go:51`, `main.go:79`, `healthcheck.go:31`) and `fail(cmd, stderr, err) int` (was 4× in
-   `healthcheck.go:40,47,54,61`). `fail` takes the command name as its first argument (the review's suggestion was
+   (was 3× in `main.go:51`, `main.go:79`, `healthcheck.go:31`) and `fail(cmd, err, stderr) int` (was 4× in
+   `healthcheck.go:40,47,54,61`) — both take the command name first and the writer last, and `fail` sits in
+   `healthcheck.go` next to its only caller. `fail` keeps the command name (the review's suggestion was
    `fail(stderr, err)`); without it the `healthcheck: ` prefix could not stay, and 027/028 reuse the same shape.
    Messages are byte-identical: `microjira: <cmd> takes no arguments` + usage, `<cmd>: <err>`; the status line
    `healthcheck: status <n>` is not an error and was left as it was.
@@ -421,8 +422,8 @@ Five code fixes from the review, no behaviour or output text change:
 - **`X-Request-Id` is read from the incoming header and also put into the request context** under the unexported
   `requestIDKey`. The header is set before the inner handler runs, so the value in the context and in the response
   always agree.
-- **`requestIDKey` in the request context stays** because the A-17 contract names it ("request id stored in the context
-  under an unexported key"); its consumer ships with task 007, which reads the id in its middleware and handlers.
+- **`requestIDKey` in the request context stays** because `001-repo-bootstrap.md:131` names it ("request id stored in the
+  context under an unexported key"); its consumer ships with task 007, which reads the id in its middleware and handlers.
 - **`statusRecorder.status` starts at 200**, so a handler that only writes a body logs `status` 200 exactly as A-17
   requires; `Write`/`WriteHeader` keep the first status.
 - **`serveOn` returns the `srv.Serve` error unless it is `http.ErrServerClosed`** (`errors.Is`), and after a timeout it
@@ -443,8 +444,8 @@ Five code fixes from the review, no behaviour or output text change:
 2. **Part A `run` with no argument** prints usage and exits 2 (Step 15) and Part B turns it into `serve` (Step 24) — the
    intermediate state existed only inside Part A's commit, so `TestRunServe` (AC-15) is Part B's test set.
 3. **Budget: both Parts exceed the hand-written line budget.** Real counts (insertions in the Part's own hand-written
-   files, excluding the generated `go.sum`/`tools/golangci-lint.sum` and the Report/index edits): **Part A ≈846 lines,
-   Part B ≈1045 lines.** AGENTS.md allows "at most about 500 hand-written lines" per commit, and the task file's own
+   files, excluding the four module files `go.mod` (201 lines), `go.sum`, `tools/golangci-lint.mod` (221 lines) and
+   `tools/golangci-lint.sum`, and the Report/index edits): **Part A ≈846 lines, Part B ≈1045 lines.** AGENTS.md allows "at most about 500 hand-written lines" per commit, and the task file's own
    estimate is "about 1 000 lines" for the whole task, so Part A is ≈1.7× and Part B ≈2.1× the per-commit budget, and
    the two Parts together ≈1.9× the task estimate. Nothing was cut to fit the budget: every In-scope file and test was
    written. If a smaller diff is required, the task needs more Parts (its `## Parts` table names two).

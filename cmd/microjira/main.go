@@ -100,13 +100,6 @@ func rejectArgs(cmd string, args []string, stderr io.Writer) bool {
 	return true
 }
 
-// fail writes one `<cmd>: <err>` line to stderr and returns the exit code 1.
-func fail(cmd string, stderr io.Writer, err error) int {
-	_, _ = fmt.Fprintf(stderr, "%s: %v\n", cmd, err)
-
-	return 1
-}
-
 const usageText = `usage: microjira [command]
 
 commands:

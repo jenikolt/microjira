@@ -8,6 +8,17 @@ import {
 
 const fontFamily = "'Inter Variable', -apple-system, 'Segoe UI', Roboto, sans-serif";
 
+/** The `other` keys the app frame reads. */
+export interface AppFrameSizes {
+  headerHeight: number;
+  sidebarWidth: number;
+  drawerWidth: number;
+}
+
+declare module '@mantine/core' {
+  interface MantineThemeOther extends AppFrameSizes {}
+}
+
 export const theme = createTheme({
   fontFamily,
   headings: {

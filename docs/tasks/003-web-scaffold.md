@@ -526,6 +526,8 @@ Parts B and C runs are unchanged and green.
 4. **Part C is 12 hand-written files and ~581 hand-written lines**, against the Parts table's 11 files and AGENTS.md's
    "at most about 500 hand-written lines" per commit. The extra file is the `theme.ts` `vars` fix (D1), which could not
    land in Part B because no Part B test renders a Mantine component.
+5. **AC-12 screenshots live in `docs/tasks/003-screens/`.** A-3 has no directory for proof images, so each task commits
+   its screenshots under `docs/tasks/NNN-screens/`; later tasks follow the same `docs/tasks/NNN-screens/` convention.
 
 ### Follow-ups
 

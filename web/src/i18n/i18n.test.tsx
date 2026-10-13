@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { plural } from './plural';
 import { ru } from './ru';
-import { format, type MessageKey, t } from './t';
+import { format, type MessageKey, type MessagePaths, t } from './t';
+
+type Probe = MessagePaths<{ d: { u: readonly [string, string]; h: string } }>;
+const probeScalar: Probe = 'd.h';
+// @ts-expect-error the two-element array leaf must not be a message key
+const probeArray: Probe = 'd.u.0';
+void probeScalar;
+void probeArray;
 
 describe('plural', () => {
   it('plural picks the Russian form', () => {

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockMatchMedia, renderRoute } from '../../test/render';
 import { AppLayout } from './AppLayout';
-import { HeaderActions, HeaderTitle, PageTitle } from './HeaderTitle';
+import { HeaderActions, HeaderTitle, PageTitle, type RouteHandle } from './HeaderTitle';
 
 describe('AppLayout', () => {
   it('unknown path shows the not-found page', () => {
@@ -106,7 +106,11 @@ describe('AppLayout', () => {
         {
           element: <AppLayout />,
           children: [
-            { path: '/custom', element: <CustomPage />, handle: { titleKey: 'nav.agenda' } },
+            {
+              path: '/custom',
+              element: <CustomPage />,
+              handle: { titleKey: 'nav.agenda' } satisfies RouteHandle,
+            },
           ],
         },
       ],

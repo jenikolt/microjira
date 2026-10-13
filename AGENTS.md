@@ -69,3 +69,17 @@ Budget: one commit holds at most about 15 hand-written files and 500 hand-writte
 - Tests close every DB handle, file and server in `t.Cleanup`; Windows cannot delete open files.
 - `.gitattributes` enforces LF; the machine has `core.autocrlf=true`.
 - The app must work over plain HTTP on a LAN address (ADR 0005): use only APIs available in non-secure browser contexts.
+
+## Agent skills
+
+### Issue tracker
+
+Issues are task files in `docs/tasks/`; the status is the `Status` cell of the index row in `docs/tasks/README.md`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+This tracker has no label field: a triage role is expressed as the task's `Status` value. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: the glossary is `CONTEXT.md` and the decisions are in `docs/adr/`. See `docs/agents/domain.md`.

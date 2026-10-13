@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -9,7 +10,26 @@ import (
 
 	"microjira/internal/clock"
 	"microjira/internal/config"
+	"microjira/internal/db"
 )
+
+// newTestDB starts a data directory in a temp dir and closes it in cleanup.
+func newTestDB(t *testing.T) *db.Handle {
+	t.Helper()
+
+	h, err := db.OpenDataDir(context.Background(), t.TempDir(), clock.NewFake(testNow), slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatalf("OpenDataDir: %v", err)
+	}
+
+	t.Cleanup(func() {
+		if err := h.Close(); err != nil {
+			t.Errorf("Close: %v", err)
+		}
+	})
+
+	return h
+}
 
 // newTestHandler builds the root handler the way Serve does.
 func newTestHandler(t *testing.T) http.Handler {
@@ -17,6 +37,7 @@ func newTestHandler(t *testing.T) http.Handler {
 
 	return NewHandler(HandlerDeps{
 		Config:  config.Config{},
+		DB:      newTestDB(t).DB,
 		Clock:   clock.NewFake(testNow),
 		Logger:  slog.New(slog.DiscardHandler),
 		Version: "test",

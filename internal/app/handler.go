@@ -2,18 +2,22 @@
 package app
 
 import (
+	"context"
+	"database/sql"
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"microjira/internal/clock"
 	"microjira/internal/config"
 )
 
-// HandlerDeps are the dependencies of the root handler. 002 adds DB, 005 to 007
-// add routes and layers inside NewHandler.
+// HandlerDeps are the dependencies of the root handler. 005 to 007 add routes
+// and layers inside NewHandler.
 type HandlerDeps struct {
 	Config  config.Config
+	DB      *sql.DB
 	Clock   clock.Clock
 	Logger  *slog.Logger
 	Version string
@@ -29,15 +33,29 @@ func NewHandler(d HandlerDeps) http.Handler {
 	return withRequestLog(mux, d.Clock, d.Logger)
 }
 
-// healthz answers 200 with the version (A-17). 002 adds the SELECT 1 check and
-// the 503 answer.
-func (d HandlerDeps) healthz(w http.ResponseWriter, _ *http.Request) {
+// healthz answers 200 with the version after one SELECT 1 through the
+// database, or 503 with a Problem when the check fails (A-17).
+func (d HandlerDeps) healthz(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), healthzTimeout)
+	defer cancel()
+
+	var one int
+	if err := d.DB.QueryRowContext(ctx, "SELECT 1").Scan(&one); err != nil {
+		d.Logger.Warn("healthz: database check failed", "err", err)
+		writeProblem(w, http.StatusServiceUnavailable, "internal")
+
+		return
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 
 	if err := json.NewEncoder(w).Encode(healthzResponse{Status: "ok", Version: d.Version}); err != nil {
 		d.Logger.Warn("healthz response", "error", err)
 	}
 }
+
+// healthzTimeout bounds the SELECT 1 of healthz (A-17).
+const healthzTimeout = 2 * time.Second
 
 // healthzResponse is the body of GET /healthz, which is outside api/openapi.yaml.
 type healthzResponse struct {

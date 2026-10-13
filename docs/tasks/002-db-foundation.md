@@ -319,3 +319,59 @@ Global DoD in AGENTS.md, plus:
 - 027: "a function that opens microjira.db with the A-6 DSN" = `db.Open(path)`; its fallback name `OpenExisting(path string)` is not needed; "the full startup function" = `db.OpenDataDir`; "an open 002 handle" = `*db.Handle`.
 - 028: "the startup function that serve uses up to ensure the settings row" = `db.OpenDataDir`; "close the DB (releasing the lock)" = `(*db.Handle).Close()`.
 - 005: "001/002 tests build that handler on a temp data dir" = `newTestHandler(t)` in `internal/app/handler_test.go`, which after this task passes `DB: newTestDB(t).DB`.
+
+## Report
+
+### What changed
+
+Part A (commit `feat(db): sqlite startup, lock, migrations and settings row [task-002 part A]`):
+
+- `internal/db/db.go` — `FileName`, `errLockHeld`, `DSN(path)`, `Open(path)`, `Handle`, `(*Handle).Close` (sync.Once, `errors.Join`).
+- `internal/db/startup.go` — `ErrDataDirNotWritable`, `ErrLocked`, `ErrDatabaseNewer`, `OpenDataDir(ctx, dataDir, clk, logger)`, the unexported `openDataDir(ctx, dataDir, clk, logger, migrations fs.FS)`, `checkWritable`, `networkFS`, `parseMountinfo`, `covers`, `ensureSettings`.
+- `internal/db/migrate.go` — `migrationFiles embed.FS`, `embeddedMigrations()`, `migrate` (goose Provider, downgrade guard, `VACUUM INTO` copy, rotation), `rotatePreMigrate`.
+- `internal/db/lock_unix.go` (`unix.Flock`), `internal/db/lock_windows.go` (`windows.LockFileEx`).
+- `internal/db/migrations/00001_settings.sql` (DDL copied verbatim from data-model.md, byte-identical after the `-- +goose Up` line), `internal/db/queries/settings.sql`, `sqlc.yaml`, generated `internal/db/store/{db,models,settings.sql.go}`.
+- `Taskfile.yml` — new `gen` task (`go tool sqlc generate` + desc); `verify` untouched.
+- `internal/db/startup_test.go` — `TestOpenDataDir/{fresh,restart_is_idempotent,lock_contention,downgrade_guard,pre-migrate_copy_keeps_3,not_writable}` (AC-1–AC-6), `TestParseMountinfo` (AC-7), `TestOpen` (AC-8).
+
+Part B (commit `feat(server): open database on serve, healthz SELECT 1 [task-002 part B]`):
+
+- `internal/app/handler.go` — `HandlerDeps.DB *sql.DB`; `healthz` runs `SELECT 1` under a 2 s context timeout, answers 001's 200 body or logs `healthz: database check failed` and writes `writeProblem(w, 503, "internal")`.
+- `internal/app/app.go` — `Serve` calls `db.OpenDataDir` first, defers `h.Close()` (warn `close database`), passes `DB: h.DB`.
+- `internal/app/handler_test.go` — `newTestDB(t) *db.Handle`; `newTestHandler` passes `DB: newTestDB(t).DB` (the only `NewHandler` call in the package's tests).
+- `internal/app/healthz_db_test.go` — `TestHealthzDatabase/{ok,database_down}` (AC-10, AC-11).
+- `cmd/microjira/main_test.go` — `TestRunServe` keeps its own `t.TempDir()` data dir and reopens it after `run` returns 0 (lock released); new `TestRunServeLocked` (AC-12).
+
+### Contracts → Go API for later tasks
+
+`db.FileName`, `db.DSN(path)`, `db.Open(path) (*sql.DB, error)`, `db.OpenDataDir(ctx, dataDir, clk, logger) (*db.Handle, error)`, `db.Handle` (field `DB *sql.DB`), `(*db.Handle).Close() error`, `db.ErrDataDirNotWritable`, `db.ErrLocked`, `db.ErrDatabaseNewer`, `store.New(db)`, `store.Queries.GetSettings`, `store.Queries.InsertSettings(store.InsertSettingsParams)`, `store.Setting` (fields `InstanceID`, `TimeZone`, `PublicUrl`, `PasswordFingerprint`, `PasswordSalt`, `LastBackupAt`, `UpdatedAt`, …), `app.HandlerDeps{Config, DB, Clock, Logger, Version}`, `newTestDB(t)` and `newTestHandler(t)` in `internal/app`, Taskfile `gen` = `go tool sqlc generate`.
+
+### Decisions
+
+- AC-1, AC-2, AC-3 and AC-6 exercise `db.OpenDataDir` (embedded migrations, target 1) because their expected copy name is `pre-migrate-0-1-…`; AC-4 and AC-5 use the `fstest.MapFS{1,2}` form, as the acceptance criteria word them.
+- The first start of a fresh Instance is a pending migration, so it writes `backups/pre-migrate-0-1-<ts>.db` before migrating (A-6 asks for a copy whenever migrations are pending). Intended; AC-1 asserts the file.
+- `pre-migrate-*` names use `clk.Now().UTC()` (`20060102-1504`): the Owner time zone may not exist before migrations run. Daily copies (027) stay local-time; that is 027's concern.
+- `.lock` is never deleted; `Handle.Close` only unlocks and closes the file. The OS releases the lock when the process dies.
+- `go get` of the two pinned modules recomputed indirect requirements, so `go.mod`/`go.sum` also move transitive packages of the `tool` entries (hugo, pgx, x/tools, genproto, …). Every A-2 pin is unchanged: `modernc.org/sqlite v1.60.1`, `github.com/pressly/goose/v3 v3.29.0`, `golang.org/x/sys v0.49.0` (direct now, resolved by `go mod tidy` next to x/crypto v0.57.0).
+- Commit trailers: the Parts table names `[task-002]`, AGENTS.md names `[task-NNN part X]`; each Part commit uses the Parts-table subject with `[task-002 part A]` / `[task-002 part B]`.
+- `networkFS` opens `/proc/self/mountinfo` with no build tags (any open error is `"", false`), so Windows and macOS never warn; the parser is unit-tested directly (`TestParseMountinfo`).
+
+### Deviations
+
+None from In scope. `internal/app/handler.go`'s `healthz` timeout lives in a small `healthzTimeout` const instead of an inline literal; behavior is the one A-17 asks for.
+
+### Follow-ups
+
+- 006 adds `gen:check` and oapi-codegen/orval to the Taskfile `gen` task and extracts `httpapi.WriteProblem`.
+- 007 reads `settings.password_salt`, sets `password_fingerprint` and adds `00002_sessions`.
+- 017 adds the data-dir `os.Root` and the Attachment sweep; 027 the daily backup and `backup --out`; 028 `seed`.
+- `golang.org/x/sys` in `go.mod` is a direct requirement now; 007's argon2 will make `golang.org/x/crypto` direct in the same way.
+
+### Evidence
+
+- `go tool task test:go:one PKG=./internal/db "RUN=TestOpenDataDir|TestParseMountinfo|TestOpen"` — ok (6/6 `TestOpenDataDir` subtests, 5/5 `TestParseMountinfo` cases).
+- `git add internal/db/store && go tool task gen && git status --porcelain -- internal/db/store` — three `A  ` lines, i.e. `gen` is deterministic (AC-9); after the Part A commit it prints nothing.
+- `go tool task test:go:one PKG=./internal/app "RUN=TestHealthz|TestAPINotFound"` — ok.
+- `go tool task test:go:one PKG=./cmd/microjira RUN=TestRunServe` — ok (`TestRunServe`, `TestRunServeLocked`, `TestRunServeInvalidConfig`).
+- `go tool task verify` — green: lint 0 issues, all packages ok, build ok.
+- No visual criteria, so no screenshots. Manual two-process smoke check on Windows (`bin/microjira.exe serve`, uncommitted tool output in a temp dir): first process answered `200 {"status":"ok","version":"ce49e5e-dirty"}` and wrote `.lock` plus `backups/pre-migrate-0-1-20261013-1936.db`; the second process exited 1 with exactly one line: `level=ERROR msg="server failed" error="open data dir: data directory is locked by another microjira process: C:\…\.lock"`.

@@ -3,12 +3,16 @@ package main
 import (
 	"bytes"
 	"context"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"microjira/internal/clock"
+	"microjira/internal/db"
 )
 
 // microjiraEnv lists every A-5 variable so a dev shell cannot leak a value in.
@@ -106,10 +110,30 @@ func TestRunUnknownCommand(t *testing.T) {
 	}
 }
 
+// openDataDir reopens dir the way serve does and closes it in cleanup.
+func openDataDir(t *testing.T, dir string) *db.Handle {
+	t.Helper()
+
+	h, err := db.OpenDataDir(context.Background(), dir, clock.Real{}, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatalf("OpenDataDir(%s): %v", dir, err)
+	}
+
+	t.Cleanup(func() {
+		if err := h.Close(); err != nil {
+			t.Errorf("Close(%s): %v", dir, err)
+		}
+	})
+
+	return h
+}
+
 func TestRunServe(t *testing.T) {
 	clearEnv(t)
 	t.Setenv("MICROJIRA_PASSWORD", "x")
-	t.Setenv("MICROJIRA_DATA_DIR", t.TempDir())
+
+	dataDir := t.TempDir()
+	t.Setenv("MICROJIRA_DATA_DIR", dataDir)
 
 	addr := freeAddr(t)
 	t.Setenv("MICROJIRA_LISTEN_ADDR", addr)
@@ -137,6 +161,35 @@ func TestRunServe(t *testing.T) {
 
 	if !strings.Contains(stdout.String(), "msg=listening") {
 		t.Fatalf("stdout %q does not contain the listening line", stdout.String())
+	}
+
+	// run returned only after the deferred handle Close, so the lock is free.
+	openDataDir(t, dataDir)
+}
+
+// TestRunServeLocked proves the A-6 lock: a second serve on a held data
+// directory exits 1 with the one `server failed` line of A-5.
+func TestRunServeLocked(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("MICROJIRA_PASSWORD", "p")
+	t.Setenv("MICROJIRA_LISTEN_ADDR", "127.0.0.1:0")
+
+	dataDir := t.TempDir()
+	t.Setenv("MICROJIRA_DATA_DIR", dataDir)
+
+	// The helper closes this handle in t.Cleanup, so the lock is held now.
+	openDataDir(t, dataDir)
+
+	var stdout, stderr bytes.Buffer
+
+	if got := run(t.Context(), nil, &stdout, &stderr); got != 1 {
+		t.Fatalf("run: got exit %d, want 1 (stderr %q)", got, stderr.String())
+	}
+
+	for _, want := range []string{"server failed", "locked by another microjira process"} {
+		if got := strings.Count(stdout.String(), want); got != 1 {
+			t.Fatalf("stdout %q: got %d lines with %q, want 1", stdout.String(), got, want)
+		}
 	}
 }
 

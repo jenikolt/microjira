@@ -538,18 +538,19 @@ in the same run.)
 
 ### Part B Verify output (After Part B lines)
 
-Run from the repo root in this worktree, after the review-fix pass; the five lines of `Verify → After Part B`, with
+Run from the repo root in this worktree, on a **clean tree at the tip of this review-fix pass** (`c8b625c`), so the
+`build` stamp below carries the commit sha without `-dirty`; the five lines of `Verify → After Part B`, with
 `TestNewLogger` added to the third `-run` pattern. The last block is the gate `go tool task verify`.
 
 ```
 task: [test:go:one] go test ./internal/app -run 'TestRequestID|TestAccessLog' -count=1
-ok  	microjira/internal/app	2.032s
+ok  	microjira/internal/app	1.972s
 task: [test:go:one] go test ./internal/app -run 'TestHealthz|TestAPINotFound' -count=1
-ok  	microjira/internal/app	2.077s
+ok  	microjira/internal/app	1.949s
 task: [test:go:one] go test ./internal/app -run 'TestNewServer|TestServeOnShutdown|TestNewLogger' -count=1
-ok  	microjira/internal/app	2.017s
+ok  	microjira/internal/app	1.939s
 task: [test:go:one] go test ./cmd/microjira -run 'TestRun' -count=1
-ok  	microjira/cmd/microjira	1.540s
+ok  	microjira/cmd/microjira	1.525s
 task: [lint] go tool -modfile=tools/golangci-lint.mod golangci-lint run
 0 issues.
 task: [test] go test ./...
@@ -557,7 +558,7 @@ ok  	microjira/cmd/microjira	(cached)
 ok  	microjira/internal/app	(cached)
 ok  	microjira/internal/clock	(cached)
 ok  	microjira/internal/config	(cached)
-task: [build] go build -trimpath -ldflags "-X main.version=6a8c7b2-dirty" -o bin/microjira.exe ./cmd/microjira
+task: [build] go build -trimpath -ldflags "-X main.version=c8b625c" -o bin/microjira.exe ./cmd/microjira
 ```
 
 `go tool task verify` exited 0 (its last command, `build`, printed no error).

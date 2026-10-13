@@ -405,7 +405,7 @@ Part C — app shell (commit `feat(web): app shell and routes [task-003]`, 12 fi
 
 ### Verification
 
-`go tool task verify` in this worktree after the review fixes, exit code 0:
+`go tool task verify` in this worktree at `1a971d7` on the clean tree, exit code 0:
 
 ```
 task: [lint] go tool -modfile=tools/golangci-lint.mod golangci-lint run
@@ -415,7 +415,7 @@ task: [lint:web] npm run lint
 > microjira-web@0.0.0 lint
 > biome ci .
 
-Checked 32 files in 11ms. No fixes applied.
+Checked 32 files in 13ms. No fixes applied.
 task: [lint:web] npm run typecheck
 
 > microjira-web@0.0.0 typecheck
@@ -440,7 +440,7 @@ task: [test:web] npm run test
 
  Test Files  4 passed (4)
       Tests  14 passed (14)
-   Duration  2.09s
+   Duration  2.09s (environment 47%, import 25%, tests 16%, setup 10%, transform 1%)
 
 task: [build:web] npm run build
 
@@ -453,16 +453,28 @@ transforming...
 rendering chunks...
 computing gzip size...
 dist/index.html                                              0.47 kB │ gzip:   0.29 kB
+dist/assets/inter-vietnamese-wght-normal-CBcvBZtf.woff2     10.25 kB
+dist/assets/inter-greek-ext-wght-normal-DlzME5K_.woff2      11.23 kB
+dist/assets/inter-cyrillic-wght-normal-DqGufNeO.woff2       18.74 kB
+dist/assets/inter-greek-wght-normal-CkhJZR-_.woff2          18.99 kB
+dist/assets/inter-cyrillic-ext-wght-normal-BOeWTOD4.woff2   25.96 kB
+dist/assets/inter-latin-wght-normal-Dx4kXJAl.woff2          48.25 kB
+dist/assets/inter-latin-ext-wght-normal-DO1Apj_S.woff2      85.06 kB
 dist/assets/index-BjSeG9-6.css                             278.48 kB │ gzip:  40.20 kB
 dist/assets/index-BR2eWdG8.js                              640.74 kB │ gzip: 198.03 kB
 
-(!) Some chunks are larger than 500 kB after minification. (expected, no code splitting in this task)
-✓ built in 328ms
-task: [build] go build -trimpath -ldflags "-X main.version=d305749-dirty" -o bin/microjira.exe ./cmd/microjira
+[plugin builtin:vite-reporter]
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 315ms
+task: [build] go build -trimpath -ldflags "-X main.version=1a971d7" -o bin/microjira.exe ./cmd/microjira
 ```
 
-The fix pass changed no test and no dictionary string, so the 14 web tests and the four Go test packages of the
-Parts B and C runs are unchanged and green.
+The stamp `-X main.version=1a971d7` reads the tip sha and has no `-dirty` suffix, so this is the run on the committed
+tree (the earlier paste was captured before `fcee4a6` existed). Neither review-fix pass changed a dictionary string,
+so the 14 web tests in 4 files and the four Go test packages stay as they were.
 
 ### Review fixes (`fix(web): address review findings [task-003]`)
 

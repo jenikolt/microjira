@@ -27,7 +27,7 @@ Pin exactly these versions. Do not upgrade inside a task unless the task says so
 
 | Area | Item | Version |
 |---|---|---|
-| Go | toolchain | go.mod `go 1.27.0`, `toolchain go1.27.2` (local Go 1.24+ from the go.dev tarball auto-downloads it via `GOTOOLCHAIN=auto`; needs network once) |
+| Go | toolchain | go.mod `go 1.27.0`, `toolchain go1.27.2` (local Go 1.24 auto-downloads it via `GOTOOLCHAIN=auto`; needs network once) |
 | Go | modernc.org/sqlite | v1.60.1 |
 | Go | github.com/pressly/goose/v3 | v3.29.0 |
 | Go | github.com/sqlc-dev/sqlc (tool) | v1.31.1 |
@@ -128,7 +128,7 @@ Rules:
 
 - Generated directories (`internal/apigen`, `internal/db/store/*.sql.go`, `web/src/api/gen`) are committed and never edited by hand.
 - `web/embed.go` has `//go:build embedspa` and `//go:embed all:dist`; `web/embed_stub.go` has `//go:build !embedspa` and exposes an empty FS. Production builds use `-tags embedspa,timetzdata`. Plain `go build ./...` and `go test ./...` work on a fresh clone without building the SPA.
-- `.gitattributes`: `* text=auto eol=lf` plus binary rules for images. The Ubuntu dev machine uses `core.autocrlf=input`.
+- `.gitattributes`: `* text=auto eol=lf` plus binary rules for images. This machine has `core.autocrlf=true`.
 
 ## A-4 Commands
 
@@ -150,9 +150,7 @@ All commands run from the repo root through go-task: `go tool task <name>`. They
 | `verify` | `gen:check`, `lint`, `test`, `build` — the gate for every task |
 | `docker` | `docker buildx build --platform linux/amd64,linux/arm64 -t microjira:dev .` |
 
-`go test -race` is not part of `verify`: it needs CGO and a C compiler (`build-essential` on Ubuntu). Run `CGO_ENABLED=1 go test -race ./...` by hand when useful.
-
-`setup` does not install the system libraries for Chromium (it needs sudo); on a fresh Ubuntu run `sudo npx playwright install-deps chromium` in `web/` once.
+`go test -race` is not used locally (no C compiler on the dev machine).
 
 ## A-5 Configuration, data directory, CLI
 

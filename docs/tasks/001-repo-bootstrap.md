@@ -13,8 +13,8 @@ A fresh clone runs `go tool task verify` green, and `bin/microjira` serves `GET 
 None. Assumed facts:
 
 - The repo has a `main` branch with at least one commit (the planning docs). `git describe --tags --always --dirty` needs a commit.
-- Local Go is 1.24+ (go.dev tarball) with `GOTOOLCHAIN=auto` and network access: the first `go` command in the repo downloads go1.27.2 (AGENTS.md, Environment notes).
-- Builds are pure Go: `CGO_ENABLED` stays unset or `0`.
+- Local Go is 1.24 with `GOTOOLCHAIN=auto` (the default) and network access: the first `go` command in the repo downloads go1.27.2 (AGENTS.md, Environment notes).
+- No C compiler: `CGO_ENABLED` stays unset or `0`.
 
 ## In scope
 
@@ -176,7 +176,7 @@ Part B
 25. Create `cmd/microjira/healthcheck.go`: `runHealthcheck` and `healthcheckURL(listenAddr string) (string, error)` per Contracts → CLI.
 26. In `cmd/microjira/main_test.go` add `TestRunHealthcheck` (AC-14), `TestRunServe` and `TestRunServeInvalidConfig`, `TestRunExtraArguments` (AC-15).
 27. Run `go tool -modfile=tools/golangci-lint.mod golangci-lint fmt`.
-28. Run `go tool task build`. In one bash command: start `bin/microjira &` in the background with `MICROJIRA_PASSWORD=x` and `MICROJIRA_LISTEN_ADDR=127.0.0.1:8080`, stdout and stderr redirected to a file in the scratchpad; run `curl -i http://127.0.0.1:8080/healthz` and `curl -i http://127.0.0.1:8080/api/x`; stop the process with `kill $!` (SIGTERM) and `wait`. Paste the two responses and the `listening`, `http request` and `shutting down` log lines into the Report.
+28. Run `go tool task build`. Start `bin\microjira.exe` (`bin/microjira` in Git Bash) in the background with `MICROJIRA_PASSWORD=x` and `MICROJIRA_LISTEN_ADDR=127.0.0.1:8080`, stdout redirected to a file in the scratchpad (the loopback address avoids a Windows Firewall prompt). Run `curl.exe -i http://127.0.0.1:8080/healthz` and `curl.exe -i http://127.0.0.1:8080/api/x` (plain `curl` in Git Bash; in Windows PowerShell 5.1 `curl` is an alias of `Invoke-WebRequest`), then stop the process (`Stop-Process -Name microjira`). Paste the two responses and the `listening` and `http request` log lines into the Report. A forced stop skips graceful shutdown, so no `shutting down` line is expected here; AC-13 and AC-15 prove graceful shutdown.
 29. Run the Part B Verify lines until they pass; write the Report; set the status to `review`; commit Part B.
 
 ## Acceptance criteria

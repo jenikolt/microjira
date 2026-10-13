@@ -15,7 +15,7 @@ ADR 0005 targets a home server or NAS: one container, plain HTTP on the LAN, Tel
   - `cmd/microjira seed` (028) takes the `.lock`, so it cannot run next to `serve`.
   - `cmd/microjira`: `healthcheck` GETs `http://127.0.0.1:<port>/healthz` (port from `MICROJIRA_LISTEN_ADDR`, default `:8080`) and exits 0/1; `version` prints `main.version`; `backup --out <file>` works while `serve` runs (027).
   - `.gitignore` already ignores `bin/`, `data/`, `web/node_modules/`, `web/dist/` (001).
-- Docker Engine with Buildx must be installed on the dev machine (Ubuntu), and `docker version` must work without sudo (user in the `docker` group). If `docker version` fails, stop and ask (AGENTS.md, Ambiguity: dependency).
+- Docker with Buildx must be installed on the dev machine. If `docker version` fails, stop and ask (AGENTS.md, Ambiguity: dependency).
 
 ## In scope
 
@@ -116,7 +116,7 @@ Taskfile (`Taskfile.yml`):
 2. `image_config`: `docker image inspect --format "{{json .Config}}" microjira:smoke`, unmarshal into a struct with `User string`, `Env []string`, `Entrypoint []string`, `ExposedPorts map[string]struct{}`, `Volumes map[string]struct{}`, `Healthcheck *struct{ Test []string }`. Expect: `User` not empty, not `0`, not `root`; `Env` contains `MICROJIRA_DATA_DIR=/data`; `Entrypoint` = `["/microjira"]`; `ExposedPorts` has `8080/tcp`; `Volumes` has `/data`; `Healthcheck.Test` = `["CMD","/microjira","healthcheck"]`.
 3. `healthy`: name = `microjira-smoke-<os.Getpid()>`; `docker run -d --name <name> -e MICROJIRA_PASSWORD=smoke-password microjira:smoke`; `t.Cleanup` runs `docker rm -f -v <name>` (ignore its error). Poll `docker inspect --format "{{.State.Health.Status}}" <name>` up to 60 times, 2 s apart (`time.Sleep`): `healthy` → pass; `unhealthy` or 60 polls → fail with `docker logs <name>` in the message. Docker's default health interval is 30 s, so expect about 30 s.
 4. `cli_in_container`: `docker exec <name> /microjira version` output contains `smoke`; `docker exec <name> /microjira backup --out /data/smoke.tar` exits 0 while `serve` runs (027).
-5. `multi_platform`: read `<root>/Dockerfile` and require the lines `FROM --platform=$BUILDPLATFORM node:24.21.0-bookworm-slim AS web` and `FROM --platform=$BUILDPLATFORM golang:1.27.2-trixie AS build` (a builder with QEMU can run foreign stages, so a successful build alone does not prove native builder stages); then `docker buildx build --platform linux/amd64,linux/arm64 --build-arg VERSION=smoke <root>` (no tag, no `--load`) exits 0. It needs a builder that supports several platforms (Step 7).
+5. `multi_platform`: read `<root>/Dockerfile` and require the lines `FROM --platform=$BUILDPLATFORM node:24.21.0-bookworm-slim AS web` and `FROM --platform=$BUILDPLATFORM golang:1.27.2-trixie AS build` (Docker Desktop ships QEMU, so a successful build alone does not prove native builder stages); then `docker buildx build --platform linux/amd64,linux/arm64 --build-arg VERSION=smoke <root>` (no tag, no `--load`) exits 0. It needs a builder that supports several platforms (Step 7).
 
 ## Steps
 
@@ -126,7 +126,7 @@ Taskfile (`Taskfile.yml`):
 4. In `Taskfile.yml`, add the tasks `docker` and `docker:smoke`; `docker` uses the top-level `VERSION` variable (001).
 5. Create `cmd/microjira/docker_smoke_test.go` as in Contracts.
 6. Run `go tool task docker:smoke` until the subtests `build` to `cli_in_container` pass.
-7. Run `go tool task docker`, then `go tool task docker:smoke` again until `multi_platform` passes too. If Buildx answers that the `docker` driver cannot build several platforms, run `docker buildx create --name microjira --driver docker-container --use` once (or enable the containerd image store in `/etc/docker/daemon.json`: `"features": {"containerd-snapshotter": true}`, then restart Docker), then rerun; record which one you used.
+7. Run `go tool task docker`, then `go tool task docker:smoke` again until `multi_platform` passes too. If Buildx answers that the `docker` driver cannot build several platforms, enable the containerd image store in Docker Desktop (Settings → General) or run `docker buildx create --name microjira --driver docker-container --use` once, then rerun; record which one you used.
 8. Add the README section "Deploy with Docker" after the dev section and before "Backup and restore", with these sub-sections:
    - Requirements: Docker with Compose v2 on a linux/amd64 or linux/arm64 host.
    - First start: clone the repo; `cp compose.example.yaml compose.yaml`; set `MICROJIRA_PASSWORD` (or `MICROJIRA_PASSWORD_FILE` with a mounted secret file); `mkdir data`; on a Linux host or NAS `sudo chown 65532:65532 data` (or uncomment `user:` and set it to the output of `id -u`:`id -g`), because the container runs as UID 65532 and a bind mount keeps the host owner, so the writable check stops the start and the container never becomes healthy; Docker Desktop on Windows and macOS needs neither; `docker compose up -d --build`; `docker compose ps` shows `healthy`; open `http://<host>:8080`.
@@ -173,5 +173,6 @@ Global DoD in AGENTS.md, plus:
 - The `healthcheck` subcommand reads the same configuration as `serve`; the container env (`MICROJIRA_PASSWORD`) is visible to it.
 - Official `golang` images set `GOTOOLCHAIN=local`; `go.mod` asks for `toolchain go1.27.2`, which the image has, so no download happens.
 - `npm ci` honours `web/.npmrc` (`engine-strict=true`); Node 24.21.0 satisfies `engines.node`. The build needs no Playwright browsers.
-- `go test -race` stays out of this task even though Docker could run it (A-4: not part of `verify`).
+- Windows: the build context is sent from the repo root; `.gitattributes` keeps `Dockerfile` in LF. Docker Desktop must run Linux containers.
+- `go test -race` stays out of this task even though Docker could run it (A-4: not used locally).
 - Do not add a registry push, a CI workflow, a reverse proxy or a second compose file.

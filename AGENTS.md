@@ -63,12 +63,9 @@ Budget: one commit holds at most about 15 hand-written files and 500 hand-writte
 
 ## Environment notes
 
-- Dev machine: Ubuntu, bash. Run every command through `go tool task`; `make` is not used.
-- Go: install Go 1.24+ from the go.dev tarball, not the apt `golang-go`. Keep `GOTOOLCHAIN=auto` (`go env -w GOTOOLCHAIN=auto` when the distro sets `local`); it downloads go1.27.2 on first use (network needed once). `go version` in the repo must print go1.27.2.
-- Node: install Node 24 with fnm or nvm (from `web/.node-version` once task 003 creates it); the apt Node is too old for `engine-strict`.
-- CGO stays off for builds. `go test -race` needs CGO and a C compiler (`build-essential`); run `CGO_ENABLED=1 go test -race ./...` by hand when useful. It is not part of `verify`.
-- Tests close every DB handle, file and server in `t.Cleanup`. Linux does not catch a leaked handle, but Windows cannot delete open files: keep the code portable.
-- `.gitattributes` enforces LF; set `core.autocrlf=input` (or `false`).
-- Playwright Chromium needs system libraries once: `sudo npx playwright install-deps chromium` in `web/`. It needs sudo, so it stays out of `setup`.
-- Docker Engine with Buildx; `docker version` must work without sudo (user in the `docker` group).
+- Dev machine: Windows 11, PowerShell and Git Bash. Run every command through `go tool task`; it behaves the same in both shells. `make` is not installed.
+- Local Go is 1.24; `GOTOOLCHAIN=auto` downloads go1.27.2 on first use (network needed once).
+- No C compiler: CGO stays off, so `go test -race` runs only in Docker or CI.
+- Tests close every DB handle, file and server in `t.Cleanup`; Windows cannot delete open files.
+- `.gitattributes` enforces LF; the machine has `core.autocrlf=true`.
 - The app must work over plain HTTP on a LAN address (ADR 0005): use only APIs available in non-secure browser contexts.

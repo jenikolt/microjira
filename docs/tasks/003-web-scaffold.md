@@ -13,7 +13,7 @@ The SPA (A-1, A-14) needs a build, lint and test toolchain and the app frame tha
 - 001 is `done`. Assumed facts:
   - `Taskfile.yml` (version '3') has `setup`, `lint`, `test`, `test:go:one`, `build` and `verify` with Go commands only; `verify` runs `lint`, `test`, `build`.
   - `.gitignore` lists `web/node_modules/` and `web/dist/`; `.gitattributes` has `* text=auto eol=lf`.
-- Machine: Node 24 and npm 11 on PATH (dev machine: Ubuntu, Node 24 with npm 11 installed with fnm or nvm; the apt Node is too old), network for `npm install`.
+- Machine: Node 24 and npm 11 on PATH (dev machine: Node 24.20.0, npm 11.19.0), network for `npm install`.
 - If 001 used other task names, use the names in the code and record them under Decisions (AGENTS.md, Ambiguity: internal names).
 
 ## In scope

@@ -18,7 +18,7 @@ The Owner sees a Project's Board with its Columns and can add, rename, reorder, 
 ## In scope
 
 - `BoardPage` on `getBoard`: header title + Project ⋯ from `board.project`; loading skeleton; load error state; 404 → not-found content.
-- Board canvas (brief 7.1): Columns 272 px in one row, 12 px apart, horizontal native scroll, vertical scroll inside each Column.
+- Board canvas (brief 7.1): Columns 300 px in one row, 12 px apart, horizontal native scroll, vertical scroll inside each Column.
 - Column (brief 7.2): header with name, count, Final icon + Tooltip, ⋯ «Действия» menu; Title-only Cards; empty Column = header only.
 - Column menu (brief 9.2 without «Архивировать все»): «Переименовать» inline (duplicate name → «Колонка с таким названием уже есть»), «Финальная колонка» with the 9.10 confirm, «Сдвинуть влево» / «Сдвинуть вправо», «Удалить» with the 9.11 dialog or at once when empty.
 - Ghost column «+ Колонка», hidden at 20 Columns.
@@ -96,15 +96,15 @@ The bracketed keys are 003 plural tuples (one, few, many). `columnText.ts` (no C
 Layout (CSS Modules, A-14.10; numbers from brief 3.3 and 7.1–7.3):
 
 - `BoardPage` main area: column flex, height `calc(100dvh - 48px)` (header 48); canvas `flex: 1; min-height: 0; overflow-x: auto; overflow-y: hidden; padding: 4px 16px 16px; display: flex; gap: 12px; align-items: flex-start`.
-- Column: width 272, `flex: none`, background `var(--mj-column-bg)`, radius 8, no border, padding 0 6 6, `max-height: 100%`, column flex; Card list `overflow-y: auto`, Cards 6 px apart.
+- Column: width 300, `flex: none`, background `var(--mj-column-bg)`, radius 8, no border, padding 0 6 6, `max-height: 100%`, column flex; Card list `overflow-y: auto`, Cards 6 px apart.
 - Header 40 px, 6 px left padding: name (13/20 600, one line, ellipsis) · 6 px · count `taskCount` (12/18 dimmed, tabular figures) · 6 px · Final icon (Lucide `CircleCheck` 14, color `var(--mj-final)`, Mantine `Tooltip` «Задачи в этой колонке считаются выполненными») · flexible gap · ⋯ `ActionIcon` (28 px, Lucide `Ellipsis` 16, `aria-label` and Mantine `Tooltip` «Действия» = `common.actions`, D2; always visible).
-- Title-only `Card`: background `var(--mj-card-bg)`, 1 px border `var(--mj-border)`, radius 6, padding 8 10, width 260, Title 13/20 500 clamped to 3 lines (`line-clamp: 3`). No click, no menu.
+- Title-only `Card`: background `var(--mj-card-bg)`, 1 px border `var(--mj-border)`, radius 6, padding 8 10, width 288, Title 13/20 500 clamped to 3 lines (`line-clamp: 3`). No click, no menu.
 - Empty Column: header only, no text (brief 7.2).
-- `AddColumn` 12 px after the last Column: 272×40, 1 px dashed `var(--mj-border)`, radius 8, transparent, `Plus` 14 + «Колонка» (13/20 500 dimmed), 12 px left padding, hover background `var(--mj-column-bg)`. Click → `TextInput` (placeholder «Название», `maxLength={40}`, autofocus). Enter with a trimmed non-empty value → `createColumn { name }`, then close; Enter with an empty value does nothing; Esc closes; blur closes only when empty. `name_taken` → input error «Колонка с таким названием уже есть», the input stays open with its text (brief 7.2); other errors → notification, the input stays with its text. Not rendered when the Board has 20 Columns.
+- `AddColumn` 12 px after the last Column: 300×40, 1 px dashed `var(--mj-border)`, radius 8, transparent, `Plus` 14 + «Колонка» (13/20 500 dimmed), 12 px left padding, hover background `var(--mj-column-bg)`. Click → `TextInput` (placeholder «Название», `maxLength={40}`, autofocus). Enter with a trimmed non-empty value → `createColumn { name }`, then close; Enter with an empty value does nothing; Esc closes; blur closes only when empty. `name_taken` → input error «Колонка с таким названием уже есть», the input stays open with its text (brief 7.2); other errors → notification, the input stays with its text. Not rendered when the Board has 20 Columns.
 
 States:
 
-- Loading (`getBoard` pending, brief 7.5): `Skeleton` 120×20 in the header title slot (no Project ⋯); canvas with three Column shells, each a name `Skeleton` 96×12 and Card `Skeleton`s 260×56 radius 6: 3, 2 and 1; no count, no ⋯, no ghost column.
+- Loading (`getBoard` pending, brief 7.5): `Skeleton` 120×20 in the header title slot (no Project ⋯); canvas with three Column shells, each a name `Skeleton` 96×12 and Card `Skeleton`s 288×56 radius 6: 3, 2 and 1; no count, no ⋯, no ghost column.
 - Error other than 404: no title, no Project ⋯; centered Mantine `EmptyState` with Lucide `TriangleAlert` 24 dimmed, title «Не удалось загрузить доску», Button «Повторить» (variant default, size sm, Lucide `RotateCw` 16) → `refetch()`.
 - 404: the 003 `NotFoundPage` content, no title (as in 010).
 - Loaded: header = `PageTitle` with `board.project.name` + `ProjectMenu` (010); Columns in `board.columns` order with their Cards (`board.cards` grouped by `columnId`, array order kept).

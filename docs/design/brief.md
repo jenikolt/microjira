@@ -119,7 +119,7 @@ Do not use `c="red"` or `c="orange"` for state text: Mantine resolves `--mantine
 | `sidebarWidth` | 240 | desktop sidebar (AppShell navbar) |
 | `headerHeight` | 48 | AppShell header, Task modal header |
 | `drawerWidth` | 280 | mobile drawer |
-| `columnWidth` | 272 | Column |
+| `columnWidth` | 300 | Column |
 | `columnGap` | 12 | gap between Columns |
 | `cardGap` | 6 | gap between Cards |
 | `cardPadding` | `'8px 10px'` | Card padding |
@@ -313,13 +313,13 @@ canvas      | +- Бэклог 2 --[...]+  +- Сделать 2 -[...]+  +- В р�
 
 ### 7.2 Column
 
-- Width 272, background `--mj-column-bg`, radius 8, no border, padding 0 6 6.
+- Width 300, background `--mj-column-bg`, radius 8, no border, padding 0 6 6.
 - Header, 40 px, 6 px left padding: name (13/20, 600, one line, ellipsis) · 6 px · count (12/18 dimmed: «4»; while searching or filtering «1 из 4», P-3) · 6 px · Final icon (circle-check 14, `--mj-final`, Tooltip «Задачи в этой колонке считаются выполненными», P-3) · flexible gap · ⋯ ActionIcon (28 px, always visible). On desktop the header is the drag source for reordering Columns.
 - Card list: Cards 6 px apart.
 - Quick add (P-4), 6 px under the last Card: Button «+ Добавить задачу», variant subtle, color gray, size compact-sm (26 px), leftSection plus 14, full width, left-aligned, dimmed text, hover background `--mj-hover`: set `vars` `--button-color: var(--mantine-color-dimmed)` and `--button-hover: var(--mj-hover)` (stock subtle gray: text gray.9 / gray.0, hover gray.2 / `darken(gray.9, 0.3)`, a near-black hole on the dark.8 Column). Open state: a TextInput (size sm, placeholder «Название») takes the place of the button; Enter creates the Task and keeps the input open; Esc closes it.
 - Empty Column: header and quick add only, no text (**decision**).
 - Rename (menu «Переименовать»): the name becomes a TextInput (size xs) inside the header; Enter or blur saves, Esc cancels. A name used by another Column of the Project (ignoring case, P-3) shows the TextInput error «Колонка с таким названием уже есть» and keeps the input open; an empty name is not saved (Enter does nothing; blur and Esc cancel). Drag & drop of that Column is off while the input is open (a mouse text selection would start a drag).
-- Ghost column «+ Колонка» (P-3), 12 px after the last Column: 272×40, 1 px dashed border, radius 8, transparent, plus 14 + «Колонка» (13/20, 500, dimmed), 12 px left padding; hover background `--mj-column-bg`. A click turns it into a TextInput (placeholder «Название»); Enter adds the Column at the end, Esc cancels; a duplicate or empty name behaves as in Rename. Hidden when the Project has 20 Columns (P-3 limit, **decision**).
+- Ghost column «+ Колонка» (P-3), 12 px after the last Column: 300×40, 1 px dashed border, radius 8, transparent, plus 14 + «Колонка» (13/20, 500, dimmed), 12 px left padding; hover background `--mj-column-bg`. A click turns it into a TextInput (placeholder «Название»); Enter adds the Column at the end, Esc cancels; a duplicate or empty name behaves as in Rename. Hidden when the Project has 20 Columns (P-3 limit, **decision**).
 
 ### 7.3 Card
 
@@ -328,10 +328,10 @@ canvas      | +- Бэклог 2 --[...]+  +- Сделать 2 -[...]+  +- В р�
 | (v) Заменить лампочку в коридоре   [...] |  (v) only when Completed; [...] on hover
 | [cal 12 окт.] [clk 10 мин / 15 мин]      |  meta row, 11/16, wraps
 +------------------------------------------+
-  260 = Column 272 - 2 x 6;  padding 8 10;  radius 6;  1 px border;  no shadow
+  288 = Column 300 - 2 x 6;  padding 8 10;  radius 6;  1 px border;  no shadow
 ```
 
-- Background `--mj-card-bg`, 1 px border, radius 6, padding 8 10, width 260.
+- Background `--mj-card-bg`, 1 px border, radius 6, padding 8 10, width 288.
 - Title: 13/20, 500, text; at most 3 lines, then «…» (`line-clamp: 3`).
 - Completed (P-6): circle-check 14 (`--mj-final`) before the Title, aligned with its first line, 6 px gap.
 - Meta row: only when it has at least one item; 6 px under the Title; items in this fixed order (**decision**), 8 px apart, wrapping with 4 px between lines; 11/16; icons 12; dimmed unless stated.
@@ -371,7 +371,7 @@ The Archive row shows only the Spent time (P-13), never the Estimate.
 
 - Search or filter active (P-12): non-matching Cards are hidden; Column counts read «1 из 4»; the hint of 7.1 shows; drag & drop is off; the Card ⋯ menu still works (P-5).
 - No Card matches on the whole Board: the canvas shows a centered `EmptyState` (search-x, «Ничего не найдено»); the toolbar stays.
-- Loading: a Skeleton (120×20) replaces the page title; the canvas shows three Column shells with a name Skeleton (96×12) and Card Skeletons (260×56, radius 6): 3, 2 and 1 of them. Header: no Project ⋯; search and «Новая задача» stay; the toolbar is hidden. Column shell: 272 px, `--mj-column-bg`, radius 8, padding 0 6 6, a 40 px header with only the name Skeleton; no count, no ⋯, no quick add, no ghost column.
+- Loading: a Skeleton (120×20) replaces the page title; the canvas shows three Column shells with a name Skeleton (96×12) and Card Skeletons (288×56, radius 6): 3, 2 and 1 of them. Header: no Project ⋯; search and «Новая задача» stay; the toolbar is hidden. Column shell: 300 px, `--mj-column-bg`, radius 8, padding 0 6 6, a 40 px header with only the name Skeleton; no count, no ⋯, no quick add, no ghost column.
 - Load error: no toolbar; the canvas shows a centered `EmptyState` (triangle-alert 24 dimmed, «Не удалось загрузить доску», Button «Повторить»: variant default, size sm, rotate-cw 16; both strings **pending**). Header: no title, no Project ⋯, no search; «Новая задача» and the theme control stay.
 - Drag & drop (desktop, A-14.8): Cards within and across Columns; Column headers. A failed move rolls back and shows a red notification (triangle-alert) «Не удалось переместить задачу» (P-5).
 
@@ -865,7 +865,7 @@ Open (found after the approval; not yet fixed in architecture.md):
 | 31-board-final-confirm | `/projects/<Дом>` | «Финальная колонка» unchecked on «Готово» | D/L | 9.10: «2 задачи перестанут быть выполненными, из них 1 вернётся из архива», «Отмена», «Подтвердить» | P-6 | 012 |
 | 32-board-archive-all | `/projects/<Дом>` | «Архивировать все» on «Готово» | D/L | 9.13: «Архивировать 1 задачу?», «Отмена», «В архив» | P-13 | 021 |
 | 33-board-project-menu | `/projects/<Дом>` | Project ⋯ in the header | D/L | 9.5: «Редактировать проект», «Архив», «Удалить проект» | P-2, P-13 | 010 |
-| 39-card-states | design-only sheet | — | D/L, D/D | Cards on a Column background (7.3): no meta («Записаться к стоматологу»); Overdue («Оплатить коммунальные услуги»); Due today with full meta («Починить кран на кухне»); checklist («Купить продукты на неделю»); zero Spent time («Разобрать балкон»); Muted («Купить краску»); overrun («Обновить презентацию для клиента»); Completed («Заменить лампочку в коридоре»); Completed + overrun («Демонтаж старой плитки»); Completed without meta («Перейти на новую CRM»); 3-line clamp («Разобрать входящую почту…»); hover with ⋯ and keyboard focus (both «Написать ТЗ на лендинг»); drag: placeholder of «Созвон с подрядчиком», its moving copy 16 px right of and below it. Frame 1440×900, body background, 16 px padding; four Column-background panels (272 px, radius 8, padding 6, no header) 12 px apart, four Cards per panel in the listed order (the fourth panel: focus and drag); no captions (the state goes only into Pencil layer names) | P-6, P-7, P-9 | 014 |
+| 39-card-states | design-only sheet | — | D/L, D/D | Cards on a Column background (7.3): no meta («Записаться к стоматологу»); Overdue («Оплатить коммунальные услуги»); Due today with full meta («Починить кран на кухне»); checklist («Купить продукты на неделю»); zero Spent time («Разобрать балкон»); Muted («Купить краску»); overrun («Обновить презентацию для клиента»); Completed («Заменить лампочку в коридоре»); Completed + overrun («Демонтаж старой плитки»); Completed without meta («Перейти на новую CRM»); 3-line clamp («Разобрать входящую почту…»); hover with ⋯ and keyboard focus (both «Написать ТЗ на лендинг»); drag: placeholder of «Созвон с подрядчиком», its moving copy 16 px right of and below it. Frame 1440×900, body background, 16 px padding; four Column-background panels (300 px, radius 8, padding 6, no header) 12 px apart, four Cards per panel in the listed order (the fourth panel: focus and drag); no captions (the state goes only into Pencil layer names) | P-6, P-7, P-9 | 014 |
 | 40-project-new | `/` | «+ Проект» clicked | D/L | 9.6: «Новый проект», empty fields, blue selected, «Отмена», «Создать» | P-2 | 010 |
 | 41-project-delete | `/projects/<Ремонт>` | Project ⋯ → «Удалить проект» | D/L | 9.7 with an empty field, «Удалить» disabled | P-2 | 010 |
 | 50-task-modal | `/projects/<Работа>?task=<Написать ТЗ на лендинг>` | Card clicked | D/L, D/D, M/L, M/D | 8.5 row 1 | P-9 to P-11, P-15 | 015, 016, 017, 018 |

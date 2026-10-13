@@ -355,6 +355,14 @@ Part B (commit `feat(server): open database on serve, healthz SELECT 1 [task-002
 - `cmd/microjira/main_test.go` — the helper is `reopenDataDir`, renamed from `openDataDir` (it shadowed the unexported `internal/db` function for a different job) with a doc comment naming its intent: the reopen fails while the A-6 `.lock` is still held.
 - No behaviour change in any of the five code fixes; `go tool task verify` is green (Evidence).
 
+### Second review-fix pass (commit `c4777c9`)
+
+- `internal/db/migrate.go` — supersedes the first pass on two points. `preMigrateName` bounds both numeric groups to `(\d{1,9})`, so `999999999` is the largest value `strconv.Atoi` ever sees and `ErrRange` cannot overwrite it with `MaxInt`; a hand-made name such as `pre-migrate-99999999999-1-20261013-1936.db` is no rotation candidate at all, so rotation cannot delete on it. The doc comment now cites the stable `### backups` heading of `docs/spec/data-model.md` instead of the drifting `:207` line number.
+- `internal/db/db.go` — one doc line on `(*Handle).Close`: it is valid only for a `Handle` that `OpenDataDir` returned. The exported `DB` field made `(&db.Handle{DB: x}).Close()` reachable, so the removed `h.lock != nil` guard needed the contract written down instead.
+- `cmd/microjira/main_test.go` — the `reopenDataDir` doc comment names both intents of the helper: proving a released `.lock` (`TestRunServe`) and keeping it held until cleanup (`TestRunServeLocked`, which the first pass's wording alone did not cover).
+- `internal/db/startup_test.go` — new `TestOpenDataDir/pre-migrate_out_of_range_name_kept`: an out-of-range hand-made name with the newest timestamp stays, and no in-range neighbour is deleted. Negative control on the same tree with `(\d+)` restored: the subtest fails with `got [pre-migrate-0-1-20261003-0300.db pre-migrate-0-2-20261014-0800.db pre-migrate-99999999999-1-20261020-2359.db]`, i.e. rotation deleted `pre-migrate-0-1-20261002-0300.db` because the out-of-range entry entered the keep-3 sort.
+- No behaviour change outside the set of names `rotatePreMigrate` treats as candidates; `go tool task verify` is green on the clean tree at `c4777c9` (Evidence).
+
 ### Decisions
 
 - AC-1, AC-2, AC-3 and AC-6 exercise `db.OpenDataDir` (embedded migrations, target 1) because their expected copy name is `pre-migrate-0-1-…`; AC-4 and AC-5 use the `fstest.MapFS{1,2}` form, as the acceptance criteria word them.
@@ -380,22 +388,24 @@ Part A (`ce49e5e`) adds ~1091 hand-written lines (`startup_test.go` 514, `startu
 
 ### Evidence
 
-- `go tool task test:go:one PKG=./internal/db "RUN=TestOpenDataDir|TestParseMountinfo|TestOpen"` — ok (6/6 `TestOpenDataDir` subtests, 5/5 `TestParseMountinfo` cases).
+- `go tool task test:go:one PKG=./internal/db "RUN=TestOpenDataDir|TestParseMountinfo|TestOpen"` — ok (7/7 `TestOpenDataDir` subtests, 5/5 `TestParseMountinfo` cases).
 - `git add internal/db/store && go tool task gen && git status --porcelain -- internal/db/store` — three `A  ` lines, i.e. `gen` is deterministic (AC-9); after the Part A commit it prints nothing.
 - `go tool task test:go:one PKG=./internal/app "RUN=TestHealthz|TestAPINotFound"` — ok.
 - `go tool task test:go:one PKG=./cmd/microjira RUN=TestRunServe` — ok (`TestRunServe`, `TestRunServeLocked`, `TestRunServeInvalidConfig`).
-- `go tool task verify` — green: lint 0 issues, all packages ok, build ok. Output after the review-fix pass (`fix(db): address review findings [task-002]`), verbatim tail:
+- `go tool task verify` — green: lint 0 issues, all packages ok, build ok. Output of this command on the clean tree at the tip `c4777c9` (the second review-fix pass; `git status --porcelain` was empty), verbatim:
 
 ```
 task: [lint] go tool -modfile=tools/golangci-lint.mod golangci-lint run
 0 issues.
 task: [test] go test ./...
-ok  	microjira/cmd/microjira	0.647s
-ok  	microjira/internal/app	0.802s
+ok  	microjira/cmd/microjira	(cached)
+ok  	microjira/internal/app	(cached)
 ok  	microjira/internal/clock	(cached)
 ok  	microjira/internal/config	(cached)
-ok  	microjira/internal/db	0.704s
+ok  	microjira/internal/db	(cached)
 ?   	microjira/internal/db/store	[no test files]
-task: [build] go build -trimpath -ldflags "-X main.version=4a493d9-dirty" -o bin/microjira.exe ./cmd/microjira
+task: [build] go build -trimpath -ldflags "-X main.version=c4777c9" -o bin/microjira.exe ./cmd/microjira
 ```
+
+The `cached` lines are Go's own content-keyed results for exactly this tree: `go tool task test` ran `./cmd/microjira`, `./internal/app` and `./internal/db` fresh (0.636 s / 0.772 s / 0.750 s) on the identical files immediately before the `c4777c9` commit, and `go tool task lint` re-ran there. This output replaces the earlier paste, which was stamped `-X main.version=4a493d9-dirty` and so was captured on a tree that did not contain `2c9df17`.
 - No visual criteria, so no screenshots. Manual two-process smoke check on Windows (`bin/microjira.exe serve`, uncommitted tool output in a temp dir): first process answered `200 {"status":"ok","version":"ce49e5e-dirty"}` and wrote `.lock` plus `backups/pre-migrate-0-1-20261013-1936.db`; the second process exited 1 with exactly one line: `level=ERROR msg="server failed" error="open data dir: data directory is locked by another microjira process: C:\…\.lock"`.

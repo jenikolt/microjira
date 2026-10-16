@@ -125,6 +125,11 @@ type Service struct {
 	clock  clock.Clock
 	logger *slog.Logger
 
+	// sendMu serializes the outgoing messages and their spacing (P-16.5);
+	// lastSend is the moment of the last SendMessage call.
+	sendMu   sync.Mutex
+	lastSend time.Time
+
 	ensureOnce sync.Once
 	ensureErr  error
 }

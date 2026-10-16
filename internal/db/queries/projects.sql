@@ -26,3 +26,9 @@ UPDATE projects SET position = ? WHERE id = ?;
 
 -- name: DeleteProject :exec
 DELETE FROM projects WHERE id = ?;
+
+-- name: ListOverdueCounts :many
+SELECT project_id, COUNT(*) AS overdue_count
+FROM tasks
+WHERE completed_at IS NULL AND archived_at IS NULL AND deadline_at IS NOT NULL AND deadline_at <= ?
+GROUP BY project_id;

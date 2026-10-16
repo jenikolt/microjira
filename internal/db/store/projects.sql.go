@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 )
 
 const countProjects = `-- name: CountProjects :one
@@ -98,6 +99,41 @@ func (q *Queries) InsertProject(ctx context.Context, arg InsertProjectParams) (P
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const listOverdueCounts = `-- name: ListOverdueCounts :many
+SELECT project_id, COUNT(*) AS overdue_count
+FROM tasks
+WHERE completed_at IS NULL AND archived_at IS NULL AND deadline_at IS NOT NULL AND deadline_at <= ?
+GROUP BY project_id
+`
+
+type ListOverdueCountsRow struct {
+	ProjectID    int64
+	OverdueCount int64
+}
+
+func (q *Queries) ListOverdueCounts(ctx context.Context, deadlineAt sql.NullInt64) ([]ListOverdueCountsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listOverdueCounts, deadlineAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOverdueCountsRow
+	for rows.Next() {
+		var i ListOverdueCountsRow
+		if err := rows.Scan(&i.ProjectID, &i.OverdueCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listProjects = `-- name: ListProjects :many

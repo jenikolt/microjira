@@ -25,7 +25,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 010 | [Projects](010-projects.md) | 009 | 4 | done | Create, edit, reorder and delete Projects; open a Board from the sidebar. |
 | 011 | [Columns API and Board read](011-columns-backend.md) | 010 | 3 | done | `getBoard`; add, rename, reorder, delete and mark Final Columns, Completed state per P-6. |
 | 012 | [Board page and Column management (web)](012-board-web.md) | 011 | 3 | todo | Board page with Columns and Column management; owns the one `DndContext`. |
-| 013 | [Tasks API](013-tasks-backend.md) | 011 | 4 | todo | Create, read, edit, move, complete and delete Tasks with Positions, Deadline moments and version checks. |
+| 013 | [Tasks API](013-tasks-backend.md) | 011 | 4 | review | Create, read, edit, move, complete and delete Tasks with Positions, Deadline moments and version checks. |
 | 014 | [Cards on the Board](014-cards-web.md) | 004, 012, 013 | 2 | todo | Full Cards, quick add, create dialog, `N`; move and delete through the ⋯ menu and drag & drop. |
 | 015 | [Task modal](015-task-modal-web.md) | 014 | 2 | todo | Task modal with autosaving fields that survive refetches and report version conflicts. |
 | 016 | [Description editor](016-description-editor.md) | 015 | 2 | todo | WYSIWYG Description editor; Markdown survives load → save without loss. |

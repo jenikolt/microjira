@@ -31,6 +31,11 @@ func (s *Server) GetBoard(ctx context.Context, request apigen.GetBoardRequestObj
 		return nil, s.projectsError(ctx, err)
 	}
 
+	counts, err := overdueCounts(ctx, s.q, s.clock.Now().UnixMilli())
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
 	// make, never nil: a Project without a Task answers `cards: []` (A-7).
 	cards := make([]apigen.Card, 0, len(rows))
 
@@ -39,7 +44,7 @@ func (s *Server) GetBoard(ctx context.Context, request apigen.GetBoardRequestObj
 	}
 
 	return apigen.GetBoard200JSONResponse{
-		Project: toAPIProject(row, 0),
+		Project: toAPIProject(row, counts[row.ID]),
 		Columns: columns,
 		Cards:   cards,
 	}, nil

@@ -43,7 +43,12 @@ func (s *Server) ListProjects(ctx context.Context, _ apigen.ListProjectsRequestO
 		return nil, s.projectsError(ctx, err)
 	}
 
-	return apigen.ListProjects200JSONResponse(toAPIProjects(rows)), nil
+	counts, err := overdueCounts(ctx, s.q, s.clock.Now().UnixMilli())
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
+	return apigen.ListProjects200JSONResponse(toAPIProjects(rows, counts)), nil
 }
 
 // CreateProject answers POST /api/v1/projects (P-2): the name must be unique
@@ -164,7 +169,12 @@ func (s *Server) GetProject(ctx context.Context, request apigen.GetProjectReques
 		return nil, s.projectsError(ctx, err)
 	}
 
-	return apigen.GetProject200JSONResponse(toAPIProject(row, 0)), nil
+	count, err := s.overdueCount(ctx, row.ID)
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
+	return apigen.GetProject200JSONResponse(toAPIProject(row, count)), nil
 }
 
 // UpdateProject answers PATCH /api/v1/projects/{projectId} (P-2): a merge of the
@@ -204,7 +214,12 @@ func (s *Server) UpdateProject(ctx context.Context, request apigen.UpdateProject
 	}
 
 	if trimmedName == nil && trimmedDescription == nil && patch.Color == nil {
-		return apigen.UpdateProject200JSONResponse(toAPIProject(row, 0)), nil
+		count, err := s.overdueCount(ctx, row.ID)
+		if err != nil {
+			return nil, s.projectsError(ctx, err)
+		}
+
+		return apigen.UpdateProject200JSONResponse(toAPIProject(row, count)), nil
 	}
 
 	name := row.Name
@@ -232,7 +247,12 @@ func (s *Server) UpdateProject(ctx context.Context, request apigen.UpdateProject
 		return nil, s.projectsError(ctx, err)
 	}
 
-	return apigen.UpdateProject200JSONResponse(toAPIProject(updated, 0)), nil
+	count, err := s.overdueCount(ctx, updated.ID)
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
+	return apigen.UpdateProject200JSONResponse(toAPIProject(updated, count)), nil
 }
 
 // projectUpdate is the field set the merge writes.
@@ -365,7 +385,12 @@ func (s *Server) MoveProject(ctx context.Context, request apigen.MoveProjectRequ
 		return nil, s.projectsError(ctx, err)
 	}
 
-	return apigen.MoveProject200JSONResponse(toAPIProjects(rows)), nil
+	counts, err := overdueCounts(ctx, s.q, s.clock.Now().UnixMilli())
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
+	return apigen.MoveProject200JSONResponse(toAPIProjects(rows, counts)), nil
 }
 
 // rewriteProjectPositions writes 0..n-1 into the Position of every Project in
@@ -418,9 +443,37 @@ func projectNameKey(name string) string {
 	return strings.ToLower(strings.TrimSpace(name))
 }
 
-// toAPIProject maps the projects row to the API schema (A-7). Every answer of
-// this task carries the Overdue count of the sidebar badge as 0; 013 makes it
-// real.
+// overdueCounts answers the Overdue count of every Project (P-6, P-7): a Task
+// with a Deadline moment not later than now that is neither Completed nor
+// Archived. A Project without such a Task is missing from the map, and a caller
+// reads 0 for it.
+func overdueCounts(ctx context.Context, q *store.Queries, now int64) (map[int64]int32, error) {
+	rows, err := q.ListOverdueCounts(ctx, sql.NullInt64{Int64: now, Valid: true})
+	if err != nil {
+		return nil, err
+	}
+
+	counts := make(map[int64]int32, len(rows))
+
+	for _, row := range rows {
+		counts[row.ProjectID] = int32(row.OverdueCount)
+	}
+
+	return counts, nil
+}
+
+// overdueCount answers the Overdue count of one Project.
+func (s *Server) overdueCount(ctx context.Context, projectID int64) (int32, error) {
+	counts, err := overdueCounts(ctx, s.q, s.clock.Now().UnixMilli())
+	if err != nil {
+		return 0, err
+	}
+
+	return counts[projectID], nil
+}
+
+// toAPIProject maps the projects row to the API schema (A-7). The Overdue count
+// of the sidebar badge is the one overdueCounts reads for this Project.
 func toAPIProject(row store.Project, overdueCount int32) apigen.Project {
 	return apigen.Project{
 		Id:           row.ID,
@@ -436,11 +489,11 @@ func toAPIProject(row store.Project, overdueCount int32) apigen.Project {
 
 // toAPIProjects maps a list; the answer is make'd, never nil, so an Instance
 // without a Project answers `[]` (A-7).
-func toAPIProjects(rows []store.Project) []apigen.Project {
+func toAPIProjects(rows []store.Project, counts map[int64]int32) []apigen.Project {
 	projects := make([]apigen.Project, 0, len(rows))
 
 	for _, row := range rows {
-		projects = append(projects, toAPIProject(row, 0))
+		projects = append(projects, toAPIProject(row, counts[row.ID]))
 	}
 
 	return projects

@@ -2,6 +2,7 @@ import { Box, CloseButton, Flex, Group, NavLink, Stack, Text } from '@mantine/co
 import { CalendarClock, LogOut, Plus, Settings, Timer } from 'lucide-react';
 import { NavLink as RouterNavLink } from 'react-router';
 import { useLogoutAction } from '../../features/auth/session';
+import { TimeZoneHint } from '../../features/settings/TimeZoneHint';
 import { t } from '../../i18n/t';
 import { ThemeControl } from './ThemeControl';
 
@@ -61,6 +62,7 @@ export function Sidebar({ inDrawer = false, onNavigate }: SidebarProps) {
       </Box>
 
       <Box p={8} style={{ borderTop: '1px solid var(--mj-border)' }}>
+        <TimeZoneHint />
         <NavLink
           component={RouterNavLink}
           to="/settings"

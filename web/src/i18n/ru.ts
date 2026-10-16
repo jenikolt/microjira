@@ -24,6 +24,9 @@ export const ru = {
     password: 'Пароль',
     submit: 'Войти',
   },
+  settings: {
+    timeZoneHint: 'Время показано в поясе {tz}',
+  },
   errors: {
     validation_failed: 'Проверьте введённые данные',
     unauthorized: 'Требуется вход',

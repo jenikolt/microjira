@@ -31,12 +31,6 @@ func (s *Server) DownloadBackup(_ context.Context, _ apigen.DownloadBackupReques
 	return nil, ErrNotImplemented
 }
 
-// DeleteColumn Delete a Column
-// (DELETE /columns/{columnId})
-func (s *Server) DeleteColumn(_ context.Context, _ apigen.DeleteColumnRequestObject) (apigen.DeleteColumnResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
 // UpdateColumn Rename a Column or change its Final flag
 // (PATCH /columns/{columnId})
 func (s *Server) UpdateColumn(_ context.Context, _ apigen.UpdateColumnRequestObject) (apigen.UpdateColumnResponseObject, error) {
@@ -58,12 +52,6 @@ func (s *Server) MoveColumn(_ context.Context, _ apigen.MoveColumnRequestObject)
 // ListArchive List the Archived Tasks of a Project
 // (GET /projects/{projectId}/archive)
 func (s *Server) ListArchive(_ context.Context, _ apigen.ListArchiveRequestObject) (apigen.ListArchiveResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// CreateColumn Add a Column to a Project
-// (POST /projects/{projectId}/columns)
-func (s *Server) CreateColumn(_ context.Context, _ apigen.CreateColumnRequestObject) (apigen.CreateColumnResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

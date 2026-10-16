@@ -8,6 +8,28 @@ import (
 	"database/sql"
 )
 
+type Column struct {
+	ID        int64
+	ProjectID int64
+	Name      string
+	NameKey   string
+	IsFinal   int64
+	Position  int64
+	CreatedAt int64
+	UpdatedAt int64
+}
+
+type Project struct {
+	ID          int64
+	Name        string
+	NameKey     string
+	Description string
+	Color       string
+	Position    int64
+	CreatedAt   int64
+	UpdatedAt   int64
+}
+
 type Session struct {
 	ID         int64
 	TokenHash  []byte

@@ -55,36 +55,6 @@ func (s *Server) MoveColumn(_ context.Context, _ apigen.MoveColumnRequestObject)
 	return nil, ErrNotImplemented
 }
 
-// ListProjects List all Projects
-// (GET /projects)
-func (s *Server) ListProjects(_ context.Context, _ apigen.ListProjectsRequestObject) (apigen.ListProjectsResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// CreateProject Create a Project
-// (POST /projects)
-func (s *Server) CreateProject(_ context.Context, _ apigen.CreateProjectRequestObject) (apigen.CreateProjectResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// DeleteProject Delete a Project
-// (DELETE /projects/{projectId})
-func (s *Server) DeleteProject(_ context.Context, _ apigen.DeleteProjectRequestObject) (apigen.DeleteProjectResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// GetProject Get a Project
-// (GET /projects/{projectId})
-func (s *Server) GetProject(_ context.Context, _ apigen.GetProjectRequestObject) (apigen.GetProjectResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// UpdateProject Change a Project
-// (PATCH /projects/{projectId})
-func (s *Server) UpdateProject(_ context.Context, _ apigen.UpdateProjectRequestObject) (apigen.UpdateProjectResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
 // ListArchive List the Archived Tasks of a Project
 // (GET /projects/{projectId}/archive)
 func (s *Server) ListArchive(_ context.Context, _ apigen.ListArchiveRequestObject) (apigen.ListArchiveResponseObject, error) {
@@ -100,12 +70,6 @@ func (s *Server) GetBoard(_ context.Context, _ apigen.GetBoardRequestObject) (ap
 // CreateColumn Add a Column to a Project
 // (POST /projects/{projectId}/columns)
 func (s *Server) CreateColumn(_ context.Context, _ apigen.CreateColumnRequestObject) (apigen.CreateColumnResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// MoveProject Move a Project in the sidebar order
-// (POST /projects/{projectId}/move)
-func (s *Server) MoveProject(_ context.Context, _ apigen.MoveProjectRequestObject) (apigen.MoveProjectResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

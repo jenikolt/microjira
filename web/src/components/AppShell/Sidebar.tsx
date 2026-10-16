@@ -1,7 +1,8 @@
 import { Box, CloseButton, Flex, Group, NavLink, Stack, Text } from '@mantine/core';
-import { CalendarClock, LogOut, Plus, Settings, Timer } from 'lucide-react';
+import { CalendarClock, LogOut, Settings, Timer } from 'lucide-react';
 import { NavLink as RouterNavLink } from 'react-router';
 import { useLogoutAction } from '../../features/auth/session';
+import { ProjectNavList } from '../../features/projects/ProjectNavList';
 import { TimeZoneHint } from '../../features/settings/TimeZoneHint';
 import { t } from '../../i18n/t';
 import { ThemeControl } from './ThemeControl';
@@ -46,18 +47,7 @@ export function Sidebar({ inDrawer = false, onNavigate }: SidebarProps) {
             label={t('nav.timesheet')}
             leftSection={<Timer size={16} />}
           />
-          <Text fz={11} lh="16px" fw={500} c="dimmed" h={24} mt={14} px={8}>
-            {t('nav.projects')}
-          </Text>
-          <NavLink
-            component="button"
-            type="button"
-            disabled
-            aria-disabled
-            c="dimmed"
-            label={t('nav.newProject')}
-            leftSection={<Plus size={16} />}
-          />
+          <ProjectNavList onNavigate={onNavigate} />
         </Stack>
       </Box>
 

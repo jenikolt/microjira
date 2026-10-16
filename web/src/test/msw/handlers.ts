@@ -35,4 +35,7 @@ export const defaultHandlers: HttpHandler[] = [
   http.get('/api/v1/auth/session', () => HttpResponse.json(session)),
   http.get('/api/v1/settings', () => HttpResponse.json(freshSettings)),
   http.get('/api/v1/meta', () => HttpResponse.json(meta)),
+  // The sidebar lists the Projects on every route, so a fresh Instance answers
+  // the empty list until a test adds its own handler (010).
+  http.get('/api/v1/projects', () => HttpResponse.json([])),
 ];

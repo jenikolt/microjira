@@ -20,7 +20,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 005 | [Embedded SPA and dev mode](005-spa-embed.md) | 002, 003 | 1 | review | One binary serves the SPA with A-7 cache headers and `index.html` fallback; `task dev` runs air + Vite. |
 | 006 | [Contract-first API pipeline](006-api-pipeline.md) | 002, 003 | 3 | review | Generated, validated Go and TypeScript code for every operation; one Problem ↔ `ApiError` error format. |
 | 007 | [Password login, sessions and request hardening](007-auth-backend.md) | 006 | 3 | review | Owner password login, sessions, CSRF, brute-force and header protection per A-8, on HTTP and behind HTTPS. |
-| 008 | [Login page, session guard and logout (web)](008-auth-web.md) | 007 | 1 | todo | `/login`, redirect back to the requested page, logout from the sidebar. |
+| 008 | [Login page, session guard and logout (web)](008-auth-web.md) | 007 | 1 | review | `/login`, redirect back to the requested page, logout from the sidebar. |
 | 009 | [Settings: general, security, about; Owner time zone](009-settings-general.md) | 008 | 3 | todo | Owner time zone and public URL stored and editable; one Go place for local dates and Deadline moments. |
 | 010 | [Projects](010-projects.md) | 009 | 4 | todo | Create, edit, reorder and delete Projects; open a Board from the sidebar. |
 | 011 | [Columns API and Board read](011-columns-backend.md) | 010 | 3 | todo | `getBoard`; add, rename, reorder, delete and mark Final Columns, Completed state per P-6. |

@@ -1,6 +1,7 @@
 import { Box, CloseButton, Flex, Group, NavLink, Stack, Text } from '@mantine/core';
 import { CalendarClock, LogOut, Plus, Settings, Timer } from 'lucide-react';
 import { NavLink as RouterNavLink } from 'react-router';
+import { useLogoutAction } from '../../features/auth/session';
 import { t } from '../../i18n/t';
 import { ThemeControl } from './ThemeControl';
 
@@ -11,6 +12,8 @@ interface SidebarProps {
 
 /** The navigation of brief §6.1; the drawer of §6.2 reuses it. */
 export function Sidebar({ inDrawer = false, onNavigate }: SidebarProps) {
+  const { logout } = useLogoutAction();
+
   return (
     <Flex direction="column" h="100%">
       <Flex h={48} px={16} align="center" wrap="nowrap">
@@ -68,6 +71,10 @@ export function Sidebar({ inDrawer = false, onNavigate }: SidebarProps) {
         <NavLink
           component="button"
           type="button"
+          onClick={() => {
+            onNavigate?.();
+            logout();
+          }}
           label={t('nav.logout')}
           leftSection={<LogOut size={16} />}
         />

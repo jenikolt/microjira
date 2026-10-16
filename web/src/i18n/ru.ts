@@ -20,6 +20,10 @@ export const ru = {
   common: {
     close: 'Закрыть',
   },
+  login: {
+    password: 'Пароль',
+    submit: 'Войти',
+  },
   errors: {
     validation_failed: 'Проверьте введённые данные',
     unauthorized: 'Требуется вход',

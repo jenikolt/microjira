@@ -6,7 +6,9 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
+import { setUnauthorizedHandler } from './api/fetcher';
 import { createQueryClient } from './api/queryClient';
+import { redirectToLogin } from './features/auth/session';
 import { router } from './router';
 import { cssVariablesResolver, theme } from './theme/theme';
 import 'dayjs/locale/ru';
@@ -22,6 +24,9 @@ if (container === null) {
 }
 
 const queryClient = createQueryClient();
+
+// An expired session anywhere in the app returns the Owner to the login page (P-17).
+setUnauthorizedHandler(() => redirectToLogin(router));
 
 createRoot(container).render(
   <StrictMode>

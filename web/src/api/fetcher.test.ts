@@ -1,7 +1,7 @@
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { server } from '../test/msw/server';
-import { ApiError, customFetch } from './fetcher';
+import { ApiError, customFetch, setUnauthorizedHandler } from './fetcher';
 import type { Meta, Problem } from './gen/model';
 
 const meta: Meta = { version: 'test', serverTime: 1791964800000 };
@@ -134,6 +134,53 @@ describe('customFetch', () => {
 
     expect(new URL(seen.request?.url ?? '').pathname).toBe('/api/v1/meta');
     expect(seen.request?.credentials).toBe('same-origin');
+  });
+
+  it('401 calls the unauthorized handler', async () => {
+    const problem: Problem = {
+      type: 'about:blank',
+      title: 'Unauthorized',
+      status: 401,
+      code: 'unauthorized',
+    };
+    let called = 0;
+    setUnauthorizedHandler(() => {
+      called += 1;
+    });
+    server.use(http.get('/api/v1/agenda', () => HttpResponse.json(problem, { status: 401 })));
+
+    try {
+      const error = await fetchError('/api/v1/agenda', { method: 'GET' });
+
+      expect(error.status).toBe(401);
+      expect(error.code).toBe('unauthorized');
+      expect(called).toBe(1);
+    } finally {
+      setUnauthorizedHandler(null);
+    }
+  });
+
+  it('login 401 does not', async () => {
+    const problem: Problem = {
+      type: 'about:blank',
+      title: 'Unauthorized',
+      status: 401,
+      code: 'invalid_password',
+    };
+    let called = 0;
+    setUnauthorizedHandler(() => {
+      called += 1;
+    });
+    server.use(http.post('/api/v1/auth/login', () => HttpResponse.json(problem, { status: 401 })));
+
+    try {
+      const error = await fetchError('/api/v1/auth/login', { method: 'POST' });
+
+      expect(error.code).toBe('invalid_password');
+      expect(called).toBe(0);
+    } finally {
+      setUnauthorizedHandler(null);
+    }
   });
 
   it('network error is not an ApiError', async () => {

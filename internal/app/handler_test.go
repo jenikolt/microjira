@@ -105,7 +105,9 @@ func TestAPINotFound(t *testing.T) {
 		path   string
 	}{
 		{name: "get_unknown", method: http.MethodGet, path: "/api/x"},
-		{name: "post_below_v1", method: http.MethodPost, path: "/api/v1/projects"},
+		// /api/v1/ belongs to the generated API of 006 now; this path stays
+		// with the catch-all.
+		{name: "post_below_v1", method: http.MethodPost, path: "/api/projects"},
 		{name: "delete_root", method: http.MethodDelete, path: "/api/"},
 	}
 

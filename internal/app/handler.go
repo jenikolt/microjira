@@ -11,6 +11,8 @@ import (
 
 	"microjira/internal/clock"
 	"microjira/internal/config"
+	"microjira/internal/spa"
+	"microjira/web"
 )
 
 // HandlerDeps are the dependencies of the root handler. 005 to 007 add routes
@@ -29,6 +31,10 @@ func NewHandler(d HandlerDeps) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", d.healthz)
 	mux.HandleFunc("/api/", apiNotFound)
+	// The SPA is the least specific pattern, so /healthz, /api/ and the routes
+	// of 006 stay in front of it (A-3, A-7). It is registered without a method
+	// because `GET /` next to `/api/` would panic in Go 1.22+.
+	mux.Handle("/", spa.Handler(web.DistFS()))
 
 	return withRequestLog(mux, d.Clock, d.Logger)
 }

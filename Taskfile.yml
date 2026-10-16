@@ -40,7 +40,7 @@ tasks:
     desc: Build bin/microjira
     cmds:
       - task: build:web
-      - go build -trimpath -ldflags "-X main.version={{.VERSION}}" -o bin/microjira{{exeExt}} ./cmd/microjira
+      - go build -tags embedspa,timetzdata -trimpath -ldflags "-X main.version={{.VERSION}}" -o bin/microjira{{exeExt}} ./cmd/microjira
 
   setup:web:
     desc: Install the web dependencies
@@ -75,6 +75,23 @@ tasks:
     dir: web
     cmds:
       - npm run build
+
+  dev:
+    desc: Run the API under air on :8080 and the Vite server on :5173
+    deps: [dev:api, dev:web]
+
+  dev:api:
+    desc: Run the API with air (rebuild and restart on change)
+    requires:
+      vars: [MICROJIRA_PASSWORD]
+    cmds:
+      - go tool air -c .air.toml
+
+  dev:web:
+    desc: Run the Vite dev server on :5173
+    dir: web
+    cmds:
+      - npm run dev
 
   verify:
     desc: The gate for every task (lint, test, build)

@@ -170,3 +170,175 @@ Global DoD in AGENTS.md, plus:
 - If `go test ./...` lists packages under `web/node_modules`, 001's `ignore ./web/node_modules` directive is missing: stop and report.
 - The 404 row of the file handler table narrows A-7 ("Other GET paths that match no file return `index.html`"; plan 005: fallback only for non-file paths), so a missing hashed asset never gets HTML with an immutable cache. Record it under Decisions in the Report.
 - Do not add compression, ETags, a custom 404 page for assets, or caching for `index.html`.
+
+## Report
+
+### What changed
+
+| Path | Action | What |
+|---|---|---|
+| `web/embed.go` | create | `//go:build embedspa`, `//go:embed all:dist`, `DistFS()` returning `fs.Sub(dist, "dist")` |
+| `web/embed_stub.go` | create | `//go:build !embedspa`, `DistFS()` over `emptyFS` (`Open` → `fs.ErrNotExist`) |
+| `internal/spa/spa.go` | create | `StubMessage`, `Handler`, `fileHandler`, `stubHandler`, `Allow: GET, HEAD`, the A-7 cache and 404 table |
+| `internal/spa/spa_test.go` | create | `TestHandler` with `index_and_fallback`, `assets`, `public_files`, `missing_files`, `methods`, `stub_mode` |
+| `internal/app/handler.go` | modify | `mux.Handle("/", spa.Handler(web.DistFS()))` after `GET /healthz` and `/api/` |
+| `internal/app/spa_test.go` | create | `//go:build !embedspa`; `TestSPAMounted` (AC-7) |
+| `Taskfile.yml` | modify | `build` with `-tags embedspa,timetzdata` and `{{exeExt}}`; new `dev`, `dev:api`, `dev:web` |
+| `.air.toml` | create | the air config of the task file |
+| `.gitignore` | modify | add `tmp/` |
+| `README.md` | modify | "Development" replaces the 001 quick-start placeholder |
+
+Ten hand-written files; nothing generated changed. Steps 12 and 14 of the task file were not run (see Deviations).
+
+### Decisions
+
+1. **`docs/tasks/README.md` Status-cell merge conflict** between `task/002-db-foundation` and `task/003` is resolved to the union
+   (`002 = review`, `003 = review`), as the supervisor directed; the Owner owns the merge into `main`.
+2. **The 404 row narrows A-7 for file-like paths** (required by the task file): a missing path under `assets/` or whose last
+   segment contains `.` gets `http.NotFound` with `no-cache`, everything else falls back to `index.html`. A stale hashed asset
+   therefore never receives HTML with a one-year `immutable` cache.
+3. **Every body goes through `http.ServeContent`**, for both handlers, with a zero mod time (embedded files have none), so
+   HEAD, Range and Content-Length come from the standard library and no response carries `Last-Modified`. A file that is not an
+   `io.ReadSeeker` is read into memory first; the embed, `os` and `fstest.MapFS` files are seekable, so the fallback is not
+   exercised in practice.
+4. **Content types come from the explicit map** of the contract; any other extension is left to `http.ServeContent`'s default,
+   which is what the contract asks for. The map is applied by lower-case extension so `index.JS` cannot dodge it.
+5. **`spa.Handler` treats any `fs.ReadFile("index.html")` error as "no SPA"** and returns the stub handler; the stub FS of a
+   default build reports `fs.ErrNotExist`, which is the only case that can happen.
+6. **The method guard lives in the handlers**, not in the mux pattern: `/` is registered without a method so that it does not
+   panic next to `/api/` in Go 1.22+ (`GET /` would match fewer methods than `/api/`). `POST /` is therefore 405 with
+   `Allow: GET, HEAD` instead of reaching a route.
+7. **`internal/app/spa_test.go` carries `//go:build !embedspa`**, so `go test -tags embedspa ./...` does not assert the stub page
+   for a binary that has the SPA inside.
+8. **`dev:api` requires the `MICJIRA_PASSWORD` Task variable**. Task exposes environment variables as variables, so the task
+   stops with "missing required variables" when the shell has none, and no secret is written into `Taskfile.yml`, `.air.toml`
+   or the README.
+9. **The visual proof lives next to the task file.** 005 has no asset directory of its own, so the three PNGs are committed as
+   `docs/tasks/005-spa-embed.AC-*.png`; 032 keeps its regenerated screens in the git-ignored `web/e2e/__screens__/`.
+
+### Deviations from the task file
+
+- **The visual criteria needed a second, evidence-only pass.** The first pass of this task produced no screenshot and no
+  `curl -sI` header dump, because:
+  1. No Playwright browser build was installed for the pinned `@playwright/test` 1.64.0 (`chromium_headless_shell-1248` was
+     missing from `%LOCALAPPDATA%\ms-playwright`, and `task setup` does not run `npx playwright install chromium`); the
+     evidence pass ran `npx playwright install chromium` in `web/`, without touching `package.json` or `package-lock.json`.
+  2. The first server attempts exported `MICJIRA_PASSWORD` (the `RO` of the name was missing), so `bin/microjira.exe` refused
+     to start with `invalid configuration: MICJIRA_PASSWORD: required (or MICJIRA_PASSWORD_FILE)`.
+  Both criteria are now proven by the committed evidence below and are no longer open. No Go file, test, task or README text
+  changed in that pass.
+- **Step 13 was run as written**: `rm -rf web/dist`, then `go tool task test` was green without the SPA, then
+  `go tool task build` rebuilt `web/dist`.
+- Everything else follows the In scope without addition: no compression, ETags, service worker or PWA, and no change to
+  `web/src` or the Vite config.
+
+### Follow-ups
+
+- `task setup` should install the Chromium build (`npx playwright install chromium`, A-4) before any screenshot task.
+- The first pass's password observation was a worker typo (the variable was written without its `RO`), not a product issue;
+  the variable name in `internal/config` is right as it is.
+- Vite binds `[::1]:5173` in this shell, and the harness denies IPv6 loopback to Chromium and curl; the evidence pass set
+  `NODE_OPTIONS=--dns-result-order=ipv4first` to get `127.0.0.1:5173`. 032 should account for that.
+
+### Verification
+
+`go tool task verify` in this worktree at the tree of this commit, exit code 0:
+
+```
+task: [lint] go tool -modfile=tools/golangci-lint.mod golangci-lint run
+0 issues.
+task: [lint:web] npm run lint
+> biome ci .
+Checked 32 files. No fixes applied.
+> tsc -b
+> node scripts/check-cyrillic.mjs
+task: [test] go test ./...
+ok  	microjira/cmd/microjira
+ok  	microjira/internal/app
+ok  	microjira/internal/clock
+ok  	microjira/internal/config
+ok  	microjira/internal/db
+?   	microjira/internal/db/store	[no test files]
+ok  	microjira/internal/spa
+?   	microjira/web	[no test files]
+task: [test:web] npm run test
+Test Files  4 passed (4)
+     Tests  14 passed (14)
+task: [build:web] npm run build
+✓ built in 324ms
+task: [build] go build -tags embedspa,timetzdata -trimpath -ldflags "-X main.version=…" -o bin/microjira.exe ./cmd/microjira
+```
+
+Step 13, without the SPA (`web/dist` deleted): `go tool task test` — `ok microjira/internal/spa`,
+`? microjira/web [no test files]`, 4 web test files, 14 tests passed. `go test ./...` lists no package under
+`web/node_modules`, so 001's `ignore ./web/node_modules` directive holds.
+`go tool task --list` shows `dev`, `dev:api` and `dev:web`, each with a `desc`.
+
+### Acceptance criteria
+
+| AC | Proof |
+|---|---|
+| AC-1 | `internal/spa/spa_test.go` › `TestHandler/index_and_fallback` |
+| AC-2 | `internal/spa/spa_test.go` › `TestHandler/assets` |
+| AC-3 | `internal/spa/spa_test.go` › `TestHandler/public_files` |
+| AC-4 | `internal/spa/spa_test.go` › `TestHandler/missing_files` |
+| AC-5 | `internal/spa/spa_test.go` › `TestHandler/methods` |
+| AC-6 | `internal/spa/spa_test.go` › `TestHandler/stub_mode` |
+| AC-7 | `internal/app/spa_test.go` › `TestSPAMounted` (`stub root and client route`, `api stays a problem`, `healthz stays json`, `method not allowed`) |
+| AC-8 | committed `docs/tasks/005-spa-embed.AC-8-nope-1440x900-light.png` (real binary, `/nope`, 1440×900, light) and the `curl -sI` dump in Screenshots |
+| AC-9 | committed `docs/tasks/005-spa-embed.AC-9-dev-5173.png` and `docs/tasks/005-spa-embed.AC-9-dev-8080.png` under `go tool task dev`, see Screenshots |
+
+### Screenshots (AC-8, AC-9)
+
+Three committed images, all 1440×900, light, Chromium of the pinned `@playwright/test` 1.64.0 (`npx playwright install chromium`
+in `web/`), captured through a throwaway script outside the repository. Commands: `go tool task build`, then
+`MICROJIRA_PASSWORD=devpassword MICROJIRA_DATA_DIR=<temp dir> ./bin/microjira.exe serve`, and `go tool task dev` with
+`MICJIRA_PASSWORD` exported and `NODE_OPTIONS=--dns-result-order=ipv4first` (Vite otherwise binds `[::1]:5173` only, which this
+machine's Chromium is denied).
+
+- `docs/tasks/005-spa-embed.AC-8-nope-1440x900-light.png` — `bin/microjira` at `http://localhost:8080/nope`: sidebar
+  («Сроки», «Журнал времени», «Проекты»/disabled «Проект», «Настройки», «Выйти»), header with the theme control,
+  `EmptyState` «Страница не найдена» with the file-question-mark icon. The 003 shell of frame `90-not-found`, with 003's
+  documented gaps (no Project items, no badges, no «Новая задача»).
+- `docs/tasks/005-spa-embed.AC-9-dev-5173.png` — `go tool task dev`, Vite at `http://127.0.0.1:5173/`: the shell with «Сроки»
+  active and the page title «Сроки».
+- `docs/tasks/005-spa-embed.AC-9-dev-8080.png` — the same `task dev` run at `http://localhost:8080/`: the stub page
+  «SPA is not embedded: run `go tool task dev` or build with -tags embedspa».
+
+`curl -sI` of `bin/microjira` on :8080 (headers `Date` and `X-Request-Id` vary):
+
+```
+$ for p in / /projects/1 /color-scheme.js /assets/index-BR2eWdG8.js /nope; do echo "--- $p"; curl -sI "http://localhost:8080$p"; done
+--- /
+HTTP/1.1 200 OK
+Accept-Ranges: bytes
+Cache-Control: no-cache
+Content-Length: 477
+Content-Type: text/html; charset=utf-8
+--- /projects/1
+HTTP/1.1 200 OK
+Accept-Ranges: bytes
+Cache-Control: no-cache
+Content-Length: 477
+Content-Type: text/html; charset=utf-8
+--- /color-scheme.js
+HTTP/1.1 200 OK
+Accept-Ranges: bytes
+Cache-Control: no-cache
+Content-Length: 581
+Content-Type: text/javascript; charset=utf-8
+--- /assets/index-BR2eWdG8.js
+HTTP/1.1 200 OK
+Accept-Ranges: bytes
+Cache-Control: public, max-age=31536000, immutable
+Content-Length: 640742
+Content-Type: text/javascript; charset=utf-8
+--- /nope
+HTTP/1.1 200 OK
+Accept-Ranges: bytes
+Cache-Control: no-cache
+Content-Length: 477
+Content-Type: text/html; charset=utf-8
+```
+
+No response carries `Last-Modified`; the immutable asset and the `no-cache` pages answer exactly as `TestHandler` asserts.

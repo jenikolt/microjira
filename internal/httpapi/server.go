@@ -23,18 +23,22 @@ type Deps struct {
 	// CSRF is the cross-origin guard of A-8; 009 refreshes its trusted origin
 	// after updateSettings.
 	CSRF *security.CSRF
+	// Telegram is the Bot of the Instance (P-16.1); nil only in a Server built
+	// without one.
+	Telegram TelegramService
 }
 
 // Server implements the generated strict server. It holds the sqlc queries, the
 // one database handle (one transaction per multi-row change, A-6), the clock and
 // the services; each feature task adds its file next to stubs.go.
 type Server struct {
-	q       *store.Queries
-	db      *sql.DB
-	clock   clock.Clock
-	version string
-	auth    *auth.Service
-	csrf    *security.CSRF
+	q        *store.Queries
+	db       *sql.DB
+	clock    clock.Clock
+	version  string
+	auth     *auth.Service
+	csrf     *security.CSRF
+	telegram TelegramService
 }
 
 var _ apigen.StrictServerInterface = (*Server)(nil)
@@ -42,12 +46,13 @@ var _ apigen.StrictServerInterface = (*Server)(nil)
 // New builds the Server over the Instance database.
 func New(d Deps) *Server {
 	return &Server{
-		q:       store.New(d.DB),
-		db:      d.DB,
-		clock:   d.Clock,
-		version: d.Version,
-		auth:    d.Auth,
-		csrf:    d.CSRF,
+		q:        store.New(d.DB),
+		db:       d.DB,
+		clock:    d.Clock,
+		version:  d.Version,
+		auth:     d.Auth,
+		csrf:     d.CSRF,
+		telegram: d.Telegram,
 	}
 }
 

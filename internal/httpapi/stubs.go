@@ -127,30 +127,6 @@ func (s *Server) CreateTimeEntry(_ context.Context, _ apigen.CreateTimeEntryRequ
 	return nil, ErrNotImplemented
 }
 
-// GetTelegramStatus Get the Bot status
-// (GET /telegram)
-func (s *Server) GetTelegramStatus(_ context.Context, _ apigen.GetTelegramStatusRequestObject) (apigen.GetTelegramStatusResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// UnlinkTelegram Unlink the Linked chat
-// (DELETE /telegram/link)
-func (s *Server) UnlinkTelegram(_ context.Context, _ apigen.UnlinkTelegramRequestObject) (apigen.UnlinkTelegramResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// StartTelegramLink Start linking a Telegram chat
-// (POST /telegram/link)
-func (s *Server) StartTelegramLink(_ context.Context, _ apigen.StartTelegramLinkRequestObject) (apigen.StartTelegramLinkResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// SendTelegramTest Send a test message
-// (POST /telegram/test)
-func (s *Server) SendTelegramTest(_ context.Context, _ apigen.SendTelegramTestRequestObject) (apigen.SendTelegramTestResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
 // DeleteTimeEntry Delete a Time entry
 // (DELETE /time-entries/{entryId})
 func (s *Server) DeleteTimeEntry(_ context.Context, _ apigen.DeleteTimeEntryRequestObject) (apigen.DeleteTimeEntryResponseObject, error) {

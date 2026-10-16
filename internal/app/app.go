@@ -87,6 +87,17 @@ func Serve(ctx context.Context, cfg config.Config, logger *slog.Logger, version 
 		services.Auth.RunCleanup(loopCtx)
 	}()
 
+	// The Telegram poller of A-11 runs on the same context: serve stops it and
+	// waits for it before the deferred close of the database. Without a bot
+	// token its Run returns at once.
+	loops.Add(1)
+
+	go func() {
+		defer loops.Done()
+
+		services.Telegram.Run(loopCtx)
+	}()
+
 	ln, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)

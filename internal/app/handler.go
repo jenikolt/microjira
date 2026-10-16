@@ -69,11 +69,12 @@ func unauthorized(w http.ResponseWriter, r *http.Request) {
 // only cause is an unreadable embedded spec, which is a broken build.
 func newAPIHandler(d HandlerDeps) http.Handler {
 	server := httpapi.New(httpapi.Deps{
-		DB:      d.DB,
-		Clock:   d.Clock,
-		Version: d.Version,
-		Auth:    d.Services.Auth,
-		CSRF:    d.Services.CSRF,
+		DB:       d.DB,
+		Clock:    d.Clock,
+		Version:  d.Version,
+		Auth:     d.Services.Auth,
+		CSRF:     d.Services.CSRF,
+		Telegram: d.Services.Telegram,
 	})
 
 	handler, err := httpapi.NewHandler(server)

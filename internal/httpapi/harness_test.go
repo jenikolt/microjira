@@ -24,6 +24,8 @@ import (
 	"microjira/internal/config"
 	"microjira/internal/db"
 	"microjira/internal/db/store"
+	"microjira/internal/telegram"
+	"microjira/internal/telegram/telegramtest"
 )
 
 const (
@@ -80,8 +82,9 @@ func newAnonTestAPI(t *testing.T) *testAPI {
 // handler, built the way Serve builds it: NewServices first, then NewHandler.
 // It logs the client in when login is true and closes the server, the client
 // and the database in t.Cleanup, in that order: Windows cannot delete an open
-// file.
-func newTestAPIWith(t *testing.T, login bool) *testAPI {
+// file. An option changes the Instance after NewServices and before the root
+// handler, which is the one moment both see.
+func newTestAPIWith(t *testing.T, login bool, options ...testOption) *testAPI {
 	t.Helper()
 
 	clk := clock.NewFake(testNow)
@@ -105,6 +108,12 @@ func newTestAPIWith(t *testing.T, login bool) *testAPI {
 		t.Fatalf("app.NewServices: %v", err)
 	}
 
+	harness := &harnessDeps{DB: handle.DB, Clock: clk, Services: &services}
+
+	for _, option := range options {
+		option(harness)
+	}
+
 	settings, err := store.New(handle.DB).GetSettings(context.Background())
 	if err != nil {
 		t.Fatalf("GetSettings: %v", err)
@@ -116,7 +125,7 @@ func newTestAPIWith(t *testing.T, login bool) *testAPI {
 		Clock:    clk,
 		Logger:   logger,
 		Version:  testVersion,
-		Services: services,
+		Services: *harness.Services,
 	})
 
 	srv := httptest.NewServer(handler)
@@ -135,6 +144,65 @@ func newTestAPIWith(t *testing.T, login bool) *testAPI {
 	}
 
 	return instance
+}
+
+// harnessDeps is what one testOption sees: the database, the fake clock and the
+// services the root handler is built from.
+type harnessDeps struct {
+	DB       *sql.DB
+	Clock    *clock.Fake
+	Services *app.Services
+}
+
+// testOption changes one Instance of newTestAPIWith before the root handler
+// exists (A-15).
+type testOption func(harness *harnessDeps)
+
+// newTestAPIWithTelegram starts an Instance whose Bot client is fake, with the
+// poller running and an instant sleep, and returns the service behind it, so a
+// test can hand it updates and read what the Bot sent. The poller stops before
+// the database closes (D8).
+func newTestAPIWithTelegram(t *testing.T, fake *telegramtest.FakeAPI) (*testAPI, *telegram.Service) {
+	t.Helper()
+
+	var (
+		service *telegram.Service
+		ctx     context.Context
+		cancel  context.CancelFunc
+		poller  = make(chan struct{})
+	)
+
+	instance := newTestAPIWith(t, true, func(harness *harnessDeps) {
+		ctx, cancel = context.WithCancel(context.Background())
+
+		service = telegram.NewService(telegram.Options{
+			API:        fake,
+			DB:         harness.DB,
+			Clock:      harness.Clock,
+			Logger:     slog.New(slog.DiscardHandler),
+			Configured: true,
+		})
+		// Neither the poll loop nor the 1.1 s spacing of P-16.5 may slow a test
+		// down (A-15).
+		service.SetSleep(func(ctx context.Context, _ time.Duration) error {
+			return ctx.Err()
+		})
+
+		harness.Services.Telegram = service
+
+		go func() {
+			defer close(poller)
+
+			service.Run(ctx)
+		}()
+	})
+
+	t.Cleanup(func() {
+		cancel()
+		<-poller
+	})
+
+	return instance, service
 }
 
 // newTestClient returns a client with a fresh cookie jar.

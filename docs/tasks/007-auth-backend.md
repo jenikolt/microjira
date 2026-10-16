@@ -244,3 +244,68 @@ Global DoD in AGENTS.md, plus:
 - Strict handlers get only `ctx`: client IP and HTTPS come from `security.ClientFromContext(ctx)`, the session from `auth.SessionFromContext(ctx)`.
 - `time.NewTicker` is fine for the cleanup loop; "now" always comes from `clock.Clock` (A-9).
 - Close every DB and server in `t.Cleanup` (Windows). Do not build any UI, settings endpoint or Telegram code here.
+
+## Report
+
+### What changed
+
+Login, sessions and request hardening per A-8, in the three Parts of this file.
+
+**Part A — request hardening** (`f1e4e82`)
+
+- `internal/security/client.go`: `TrustedProxies`/`NewTrustedProxies`/`Contains` (IPv4-in-IPv6 unmapped first), `Client{IP, HTTPS}`, `ClientInfo`, `ClientFromContext`. Peer from `netip.ParseAddrPort(r.RemoteAddr)`; an untrusted peer ignores `X-Forwarded-For`/`X-Forwarded-Proto`; a trusted peer walks `X-Forwarded-For` right to left (first untrusted hop, all-trusted → left-most, unparseable → peer) and takes HTTPS from `r.TLS` or `X-Forwarded-Proto`.
+- `internal/security/security.go`: `Headers` (exact A-8 CSP, `X-Content-Type-Options`, `Referrer-Policy`; no HSTS, no CORS), `RequireBodyMediaType` (POST/PUT/PATCH/DELETE with `ContentLength != 0`, `-1` counts as a body, only `application/json` and `multipart/form-data` pass), `CSRF`/`NewCSRF`/`SetPublicURL`/`Handler` over `http.CrossOriginProtection` with an `atomic.Pointer` swap.
+- `internal/app/services.go`: `Services{CSRF, Proxies}` and `NewServices` (settings `publicUrl` → `CSRF.SetPublicURL`).
+- `internal/app/handler.go`: `HandlerDeps.Services`; middleware order request log → `Headers` → `ClientInfo` → `CSRF.Handler` → mux; `/api/v1/` → `RequireBodyMediaType` → 006 handler; `unsupportedMediaType` writes the 415 Problem.
+- `internal/app/app.go`: `Serve` calls `NewServices` after `OpenDataDir` and wraps the error as `services: %w`.
+- `internal/app/handler_test.go`, `internal/app/healthz_db_test.go`, `internal/httpapi/harness_test.go`: build `Services` from `NewServices` and pass them in `HandlerDeps`.
+
+**Part B — auth package** (`3cbcc75`)
+
+- `internal/db/migrations/00002_sessions.sql` (verbatim data-model DDL), `internal/db/queries/sessions.sql`, `UpdatePasswordFingerprint` in `internal/db/queries/settings.sql`; `go tool task gen` wrote `internal/db/store/sessions.sql.go`, `settings.sql.go` and `models.go` (`store.Session`). `golang.org/x/crypto` moved from indirect to direct, still pinned v0.58.0.
+- `internal/auth/password.go`: `Fingerprint` (argon2id t=2, m=19 MiB, p=1, 32 bytes) and the token helpers (32 random bytes, base64url, SHA-256 in the DB).
+- `internal/auth/throttle.go`: `Throttle` (5 failures per IP and 30 globally per 15-minute window, wait from the oldest counted failure of the hit limit, larger wait when both are hit, rounded up to at least one second, pruning on every call).
+- `internal/auth/service.go`: `New` (fingerprint check, one transaction for a changed fingerprint that also ends every session, info log `"password changed: all sessions ended"` only when one existed), `CheckPassword` (constant time), `CreateSession`, `Validate`, `Touch`, `DeleteSession`, `DeleteAll`, `SessionCookie`, `ClearCookie`, `CookieName`, `CleanupExpired`, `RunCleanup`, `Throttle`.
+- `internal/auth/middleware.go`: `Middleware`, `SessionFromContext`; `POST /api/v1/auth/login` passes, everything else needs a cookie; a session older than one hour slides and gets the refreshed cookie.
+- `internal/auth/auth_test.go`: AC-6, AC-7, AC-8.
+- `internal/db/startup_test.go` (002): made the migration-horizon assertions version-independent (see Decisions).
+
+**Part C — login API and wiring** (this commit)
+
+- `internal/httpapi/server.go`: `Deps.Auth`/`Deps.CSRF`, kept on `Server`.
+- `internal/httpapi/auth.go`: `Login` (throttle → password → session → 204 with `Set-Cookie`), `Logout`, `LogoutAll`, `GetSession`, plus the shared 500-internal helper.
+- `internal/httpapi/stubs.go`: the four stubs deleted.
+- `internal/app/services.go`: `Services.Auth` from `auth.New`; `internal/app/handler.go`: `httpapi.Deps{Auth, CSRF}` and `auth.Middleware(d.Services.Auth, unauthorized)` between `RequireBodyMediaType` and the 006 handler; `internal/app/app.go`: `svc.Auth.RunCleanup` in a goroutine on a `WaitGroup` that `Serve` stops and waits for before the deferred database close.
+- `internal/httpapi/harness_test.go`: `newTestAPIWith(t, login bool)`, `newTestAPI` (logged in), `newAnonTestAPI`, `newClient`, `use(client)`, `instanceID`, `doWith`.
+- `internal/httpapi/auth_test.go`: AC-1 to AC-5 and AC-13.
+
+### Decisions
+
+- **D8 shutdown order**: `Serve` derives `loopCtx` from the serve context, starts `RunCleanup` in a `WaitGroup`-tracked goroutine, and a deferred function stops the loops and waits for them; it is registered after the database-close defer, so it runs first on every path (including a failed `net.Listen` and a failed `NewServices`). 025 and 027 add their loops to the same `WaitGroup` (outside the `defer` closure, to keep the order readable).
+- **Cleanup interval**: daily (`24 * time.Hour`), not hourly — A-8 wins over the task plan wording, as the task file already noted.
+- **Database error inside the session middleware**: `deny func(http.ResponseWriter, *http.Request)` has no channel for a 500, so the middleware logs the failure at error level and denies like a missing session (401). The four auth handlers answer 500 `internal` on their own database errors, which is what the contract asks for. Recorded as a follow-up below.
+- **Invalid cookie representation**: `Validate` returns the zero `Session` (`ID == 0`) for a cookie it does not accept, because the contract's signature has no `ok` flag; the middleware tests `session.ID == 0`.
+- **Token helpers**: `newToken`, `hashToken`, `encodeToken`, `decodeToken` live in `password.go` (no `session.go` in the Files table).
+- **Test helpers beyond the Files table**: `(a *testAPI) use(client *http.Client)` (switch the client of the harness for the two-session tests) and `(a *testAPI) doWith(...)` in `harness_test.go`; local `sessionRow`/`sessions`/`sessionCookie` helpers and a `database_error` subtest in `auth_test.go` (500 `internal` on a closed database, which also proves the 500 body holds no password).
+- **002's `internal/db/startup_test.go` was made migration-horizon independent** (one extra hand-written file beyond the Files table, AGENTS.md allows three): `mapFS` now copies every embedded migration and adds one synthetic migration above the newest one, and the version assertions and pre-migrate copy names are computed from `newestMigrationVersion(t)`. Adding `00002_sessions.sql` otherwise fails `TestOpenDataDir/fresh|restart_is_idempotent|downgrade_guard|pre-migrate_copy_keeps_3`, which hardcoded version 1. No production code changed.
+- **`store` imported in the harness** to read `instance_id` for the cookie-name assertions.
+
+### Deviations from the task file
+
+- `internal/db/startup_test.go` is touched although it is not in the Files table (see Decisions; it is 002's test, not behaviour).
+- The Report and the `docs/tasks/README.md` status cell are part of the Part C commit (Steps 18–19 write the Report and then commit Part C).
+
+### Evidence
+
+- `go tool task verify` — pass (gen:check, lint, Go and web tests, build) at the end of every Part.
+- Part C Verify lines: `test:go:one PKG=./internal/security RUN=.`, `PKG=./internal/auth RUN=.`, `PKG=./internal/httpapi RUN=TestLogin|TestSession|TestLogout|TestRequestHardening`, `RUN=.` and `gen:check` — all pass.
+- Smoke test on the built binary (`MICROJIRA_PASSWORD=smoke-pass`, fresh data dir, port 18099): login → `204` with `Set-Cookie: mj_session_62e70c73=…; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax`; `GET /api/v1/auth/session` without a cookie → `401`; with the cookie → `200 {"authenticated":true}`; wrong password → `401 invalid_password`; `POST /api/v1/projects` with `text/plain` → `415 unsupported_media_type`; the same POST with `Origin: http://evil.example` → `403`; logout → `204` with `mj_session_62e70c73=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax` and the old cookie → `401`. The server log holds neither the password nor the cookie value (`grep -c` → 0).
+- The migration DDL is byte-identical to `docs/spec/data-model.md` below the goose annotation (scripted comparison → `IDENTICAL`).
+- No visual criteria in this task; no screenshots.
+
+### Follow-ups
+
+- The session middleware turns a database failure into `401 unauthorized`; a later task could extend it with a 500 writer (it would import `internal/httpapi`'s Problem writer, which is why 007 kept the given `Middleware` signature).
+- `Serve`'s own loop shutdown (start, wait, close order) is not covered end to end: only `auth.RunCleanup` and `serveOn` are tested separately today; `task e2e` (032) can observable-ise it.
+- 009 must call `CSRF.SetPublicURL` when `updateSettings` changes `publicUrl`; the pointer received through `httpapi.Deps.CSRF` is the one this task wires.
+

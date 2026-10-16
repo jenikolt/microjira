@@ -35,13 +35,30 @@ func newTestDB(t *testing.T) *db.Handle {
 func newTestHandler(t *testing.T) http.Handler {
 	t.Helper()
 
-	return NewHandler(HandlerDeps{
-		Config:  config.Config{},
-		DB:      newTestDB(t).DB,
-		Clock:   clock.NewFake(testNow),
-		Logger:  slog.New(slog.DiscardHandler),
-		Version: "test",
-	})
+	return NewHandler(testHandlerDeps(t, newTestDB(t), config.Config{}))
+}
+
+// testHandlerDeps builds the HandlerDeps of the root handler the way Serve
+// does: the services first, then the handler with them.
+func testHandlerDeps(t *testing.T, handle *db.Handle, cfg config.Config) HandlerDeps {
+	t.Helper()
+
+	clk := clock.NewFake(testNow)
+	logger := slog.New(slog.DiscardHandler)
+
+	services, err := NewServices(context.Background(), cfg, handle.DB, clk, logger)
+	if err != nil {
+		t.Fatalf("NewServices: %v", err)
+	}
+
+	return HandlerDeps{
+		Config:   cfg,
+		DB:       handle.DB,
+		Clock:    clk,
+		Logger:   logger,
+		Version:  "test",
+		Services: services,
+	}
 }
 
 func TestHealthz(t *testing.T) {

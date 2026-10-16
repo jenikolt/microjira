@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"sync"
 	"time"
 
 	"microjira/internal/clock"
@@ -47,18 +48,43 @@ func NewServer(h http.Handler, logger *slog.Logger) *http.Server {
 
 // Serve starts the data directory, then listens on cfg.ListenAddr and serves
 // until ctx is done. The caller logs the returned error and exits 1; Serve logs
-// nothing itself (A-5).
+// nothing itself except the startup line (A-5).
 func Serve(ctx context.Context, cfg config.Config, logger *slog.Logger, version string) error {
 	h, err := db.OpenDataDir(ctx, cfg.DataDir, clock.Real{}, logger)
 	if err != nil {
 		return fmt.Errorf("open data dir: %w", err)
 	}
 
-	// Runs after serveOn has drained, and also when net.Listen fails.
+	// Runs after serveOn has drained and after every background loop returned,
+	// and also on the error paths below (A-6, D8).
 	defer func() {
 		if err := h.Close(); err != nil {
 			logger.Warn("close database", "err", err)
 		}
+	}()
+
+	services, err := NewServices(ctx, cfg, h.DB, clock.Real{}, logger)
+	if err != nil {
+		return fmt.Errorf("services: %w", err)
+	}
+
+	// The background loops of A-6 run on their own context: serve shuts them
+	// down and waits for them before the deferred close of the database.
+	loopCtx, stopLoops := context.WithCancel(ctx)
+
+	var loops sync.WaitGroup
+
+	defer func() {
+		stopLoops()
+		loops.Wait()
+	}()
+
+	loops.Add(1)
+
+	go func() {
+		defer loops.Done()
+
+		services.Auth.RunCleanup(loopCtx)
 	}()
 
 	ln, err := net.Listen("tcp", cfg.ListenAddr)
@@ -69,11 +95,12 @@ func Serve(ctx context.Context, cfg config.Config, logger *slog.Logger, version 
 	logger.Info("listening", "addr", cfg.ListenAddr, "version", version)
 
 	deps := HandlerDeps{
-		Config:  cfg,
-		DB:      h.DB,
-		Clock:   clock.Real{},
-		Logger:  logger,
-		Version: version,
+		Config:   cfg,
+		DB:       h.DB,
+		Clock:    clock.Real{},
+		Logger:   logger,
+		Version:  version,
+		Services: services,
 	}
 
 	return serveOn(ctx, NewServer(NewHandler(deps), logger), ln, logger)

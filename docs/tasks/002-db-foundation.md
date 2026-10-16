@@ -319,3 +319,93 @@ Global DoD in AGENTS.md, plus:
 - 027: "a function that opens microjira.db with the A-6 DSN" = `db.Open(path)`; its fallback name `OpenExisting(path string)` is not needed; "the full startup function" = `db.OpenDataDir`; "an open 002 handle" = `*db.Handle`.
 - 028: "the startup function that serve uses up to ensure the settings row" = `db.OpenDataDir`; "close the DB (releasing the lock)" = `(*db.Handle).Close()`.
 - 005: "001/002 tests build that handler on a temp data dir" = `newTestHandler(t)` in `internal/app/handler_test.go`, which after this task passes `DB: newTestDB(t).DB`.
+
+## Report
+
+### What changed
+
+Part A (commit `feat(db): sqlite startup, lock, migrations and settings row [task-002 part A]`):
+
+- `internal/db/db.go` — `FileName`, `errLockHeld`, `DSN(path)`, `Open(path)`, `Handle`, `(*Handle).Close` (sync.Once, `errors.Join`).
+- `internal/db/startup.go` — `ErrDataDirNotWritable`, `ErrLocked`, `ErrDatabaseNewer`, `OpenDataDir(ctx, dataDir, clk, logger)`, the unexported `openDataDir(ctx, dataDir, clk, logger, migrations fs.FS)`, `checkWritable`, `networkFS`, `parseMountinfo`, `covers`, `ensureSettings`.
+- `internal/db/migrate.go` — `migrationFiles embed.FS`, `embeddedMigrations()`, `migrate` (goose Provider, downgrade guard, `VACUUM INTO` copy, rotation), `rotatePreMigrate`.
+- `internal/db/lock_unix.go` (`unix.Flock`), `internal/db/lock_windows.go` (`windows.LockFileEx`).
+- `internal/db/migrations/00001_settings.sql` (DDL copied verbatim from data-model.md, byte-identical after the `-- +goose Up` line), `internal/db/queries/settings.sql`, `sqlc.yaml`, generated `internal/db/store/{db,models,settings.sql.go}`.
+- `Taskfile.yml` — new `gen` task (`go tool sqlc generate` + desc); `verify` untouched.
+- `internal/db/startup_test.go` — `TestOpenDataDir/{fresh,restart_is_idempotent,lock_contention,downgrade_guard,pre-migrate_copy_keeps_3,not_writable}` (AC-1–AC-6), `TestParseMountinfo` (AC-7), `TestOpen` (AC-8).
+
+Part B (commit `feat(server): open database on serve, healthz SELECT 1 [task-002 part B]`):
+
+- `internal/app/handler.go` — `HandlerDeps.DB *sql.DB`; `healthz` runs `SELECT 1` under a 2 s context timeout, answers 001's 200 body or logs `healthz: database check failed` and writes `writeProblem(w, 503, "internal")`.
+- `internal/app/app.go` — `Serve` calls `db.OpenDataDir` first, defers `h.Close()` (warn `close database`), passes `DB: h.DB`.
+- `internal/app/handler_test.go` — `newTestDB(t) *db.Handle`; `newTestHandler` passes `DB: newTestDB(t).DB` (the only `NewHandler` call in the package's tests).
+- `internal/app/healthz_db_test.go` — `TestHealthzDatabase/{ok,database_down}` (AC-10, AC-11).
+- `cmd/microjira/main_test.go` — `TestRunServe` keeps its own `t.TempDir()` data dir and reopens it after `run` returns 0 (lock released); new `TestRunServeLocked` (AC-12).
+
+### Contracts → Go API for later tasks
+
+`db.FileName`, `db.DSN(path)`, `db.Open(path) (*sql.DB, error)`, `db.OpenDataDir(ctx, dataDir, clk, logger) (*db.Handle, error)`, `db.Handle` (field `DB *sql.DB`), `(*db.Handle).Close() error`, `db.ErrDataDirNotWritable`, `db.ErrLocked`, `db.ErrDatabaseNewer`, `store.New(db)`, `store.Queries.GetSettings`, `store.Queries.InsertSettings(store.InsertSettingsParams)`, `store.Setting` (fields `InstanceID`, `TimeZone`, `PublicUrl`, `PasswordFingerprint`, `PasswordSalt`, `LastBackupAt`, `UpdatedAt`, …), `app.HandlerDeps{Config, DB, Clock, Logger, Version}`, `newTestDB(t)` and `newTestHandler(t)` in `internal/app`, Taskfile `gen` = `go tool sqlc generate`.
+
+### Review-fix pass (commit `fix(db): address review findings [task-002]`)
+
+- `internal/db/migrate.go` — `rotatePreMigrate` collapses the two unreachable `strconv.Atoi` error branches into `from, _ := strconv.Atoi(match[1])` / `to, _ := …` (`preMigrateName` matches ASCII digits only); `preMigrateName`'s doc comment now cites A-6 and `docs/spec/data-model.md:207` instead of A-5 for the copy-name format.
+- `internal/db/db.go` — `(*Handle).Close` drops the `h.lock != nil` check, which can never be false (`openDataDir` always builds `&Handle{lock: lock}`); the `h.DB != nil` check stays for the pre-`Open` failure path.
+- `internal/db/startup.go` — `networkFS` passes `dir` to `parseMountinfo` unchanged, so the code matches its own contract line; the doc comment now states the slash-separated input. `path/filepath` stays used (lines 39, 48, 71).
+- `internal/db/startup_test.go` — the `count` middle man is gone; `tableCount` and the settings-row assertion call `queryInt` directly.
+- `cmd/microjira/main_test.go` — the helper is `reopenDataDir`, renamed from `openDataDir` (it shadowed the unexported `internal/db` function for a different job) with a doc comment naming its intent: the reopen fails while the A-6 `.lock` is still held.
+- No behaviour change in any of the five code fixes; `go tool task verify` is green (Evidence).
+
+### Second review-fix pass (commit `c4777c9`)
+
+- `internal/db/migrate.go` — supersedes the first pass on two points. `preMigrateName` bounds both numeric groups to `(\d{1,9})`, so `999999999` is the largest value `strconv.Atoi` ever sees and `ErrRange` cannot overwrite it with `MaxInt`; a hand-made name such as `pre-migrate-99999999999-1-20261013-1936.db` is no rotation candidate at all, so rotation cannot delete on it. The doc comment now cites the stable `### backups` heading of `docs/spec/data-model.md` instead of the drifting `:207` line number.
+- `internal/db/db.go` — one doc line on `(*Handle).Close`: it is valid only for a `Handle` that `OpenDataDir` returned. The exported `DB` field made `(&db.Handle{DB: x}).Close()` reachable, so the removed `h.lock != nil` guard needed the contract written down instead.
+- `cmd/microjira/main_test.go` — the `reopenDataDir` doc comment names both intents of the helper: proving a released `.lock` (`TestRunServe`) and keeping it held until cleanup (`TestRunServeLocked`, which the first pass's wording alone did not cover).
+- `internal/db/startup_test.go` — new `TestOpenDataDir/pre-migrate_out_of_range_name_kept`: an out-of-range hand-made name with the newest timestamp stays, and no in-range neighbour is deleted. Negative control on the same tree with `(\d+)` restored: the subtest fails with `got [pre-migrate-0-1-20261003-0300.db pre-migrate-0-2-20261014-0800.db pre-migrate-99999999999-1-20261020-2359.db]`, i.e. rotation deleted `pre-migrate-0-1-20261002-0300.db` because the out-of-range entry entered the keep-3 sort.
+- No behaviour change outside the set of names `rotatePreMigrate` treats as candidates; `go tool task verify` is green on the clean tree at `c4777c9` (Evidence).
+
+### Decisions
+
+- AC-1, AC-2, AC-3 and AC-6 exercise `db.OpenDataDir` (embedded migrations, target 1) because their expected copy name is `pre-migrate-0-1-…`; AC-4 and AC-5 use the `fstest.MapFS{1,2}` form, as the acceptance criteria word them.
+- The first start of a fresh Instance is a pending migration, so it writes `backups/pre-migrate-0-1-<ts>.db` before migrating (A-6 asks for a copy whenever migrations are pending). Intended; AC-1 asserts the file.
+- `pre-migrate-*` names use `clk.Now().UTC()` (`20060102-1504`): the Owner time zone may not exist before migrations run. Daily copies (027) stay local-time; that is 027's concern.
+- `.lock` is never deleted; `Handle.Close` only unlocks and closes the file. The OS releases the lock when the process dies.
+- `go get` of the two pinned modules recomputed indirect requirements, so `go.mod`/`go.sum` also move transitive packages of the `tool` entries (hugo, pgx, x/tools, genproto, …). Every A-2 pin is unchanged: `modernc.org/sqlite v1.60.1`, `github.com/pressly/goose/v3 v3.29.0`, `golang.org/x/sys v0.49.0` (direct now, resolved by `go mod tidy`) and `golang.org/x/crypto` 0.57.0 → 0.58.0 (now equals A-2); x/sys v0.49.0 resolved next to it.
+- Commit trailers: the Parts table names `[task-002]`, AGENTS.md names `[task-NNN part X]`; each Part commit uses the Parts-table subject with `[task-002 part A]` / `[task-002 part B]`.
+- `networkFS` opens `/proc/self/mountinfo` with no build tags (any open error is `"", false`), so Windows and macOS never warn; the parser is unit-tested directly (`TestParseMountinfo`).
+
+### Deviations
+
+None from In scope. `internal/app/handler.go`'s `healthz` timeout lives in a small `healthzTimeout` const instead of an inline literal; behavior is the one A-17 asks for.
+
+Part A (`ce49e5e`) adds ~1091 hand-written lines (`startup_test.go` 514, `startup.go` 238, `migrate.go` 146, `db.go` 90, `lock_windows.go` 34, `lock_unix.go` 30, `migrations/00001_settings.sql` 18, `sqlc.yaml` 9, `queries/settings.sql` 7, `Taskfile.yml` 5) against the task's own Parts estimate of "about 550" and AGENTS.md's "at most about 500 hand-written lines" per commit; the file count is inside the Files table.
+
+### Follow-ups
+
+- 006 adds `gen:check` and oapi-codegen/orval to the Taskfile `gen` task and extracts `httpapi.WriteProblem`.
+- 007 reads `settings.password_salt`, sets `password_fingerprint` and adds `00002_sessions`.
+- 017 adds the data-dir `os.Root` and the Attachment sweep; 027 the daily backup and `backup --out`; 028 `seed`.
+- `golang.org/x/sys` in `go.mod` is a direct requirement now; 007's argon2 will make `golang.org/x/crypto` direct in the same way.
+
+### Evidence
+
+- `go tool task test:go:one PKG=./internal/db "RUN=TestOpenDataDir|TestParseMountinfo|TestOpen"` — ok (7/7 `TestOpenDataDir` subtests, 5/5 `TestParseMountinfo` cases).
+- `git add internal/db/store && go tool task gen && git status --porcelain -- internal/db/store` — three `A  ` lines, i.e. `gen` is deterministic (AC-9); after the Part A commit it prints nothing.
+- `go tool task test:go:one PKG=./internal/app "RUN=TestHealthz|TestAPINotFound"` — ok.
+- `go tool task test:go:one PKG=./cmd/microjira RUN=TestRunServe` — ok (`TestRunServe`, `TestRunServeLocked`, `TestRunServeInvalidConfig`).
+- `go tool task verify` — green: lint 0 issues, all packages ok, build ok. Output of this command on the clean tree at the tip `c4777c9` (the second review-fix pass; `git status --porcelain` was empty), verbatim:
+
+```
+task: [lint] go tool -modfile=tools/golangci-lint.mod golangci-lint run
+0 issues.
+task: [test] go test ./...
+ok  	microjira/cmd/microjira	(cached)
+ok  	microjira/internal/app	(cached)
+ok  	microjira/internal/clock	(cached)
+ok  	microjira/internal/config	(cached)
+ok  	microjira/internal/db	(cached)
+?   	microjira/internal/db/store	[no test files]
+task: [build] go build -trimpath -ldflags "-X main.version=c4777c9" -o bin/microjira.exe ./cmd/microjira
+```
+
+The `cached` lines are Go's own content-keyed results for exactly this tree: `go tool task test` ran `./cmd/microjira`, `./internal/app` and `./internal/db` fresh (0.636 s / 0.772 s / 0.750 s) on the identical files immediately before the `c4777c9` commit, and `go tool task lint` re-ran there. This output replaces the earlier paste, which was stamped `-X main.version=4a493d9-dirty` and so was captured on a tree that did not contain `2c9df17`.
+- No visual criteria, so no screenshots. Manual two-process smoke check on Windows (`bin/microjira.exe serve`, uncommitted tool output in a temp dir): first process answered `200 {"status":"ok","version":"ce49e5e-dirty"}` and wrote `.lock` plus `backups/pre-migrate-0-1-20261013-1936.db`; the second process exited 1 with exactly one line: `level=ERROR msg="server failed" error="open data dir: data directory is locked by another microjira process: C:\…\.lock"`.

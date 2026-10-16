@@ -13,6 +13,7 @@ import (
 
 	"microjira/internal/clock"
 	"microjira/internal/config"
+	"microjira/internal/db"
 )
 
 // shutdownTimeout is how long Serve drains in-flight requests (A-6).
@@ -44,9 +45,22 @@ func NewServer(h http.Handler, logger *slog.Logger) *http.Server {
 	}
 }
 
-// Serve listens on cfg.ListenAddr and serves until ctx is done. The caller logs
-// the returned error and exits 1.
+// Serve starts the data directory, then listens on cfg.ListenAddr and serves
+// until ctx is done. The caller logs the returned error and exits 1; Serve logs
+// nothing itself (A-5).
 func Serve(ctx context.Context, cfg config.Config, logger *slog.Logger, version string) error {
+	h, err := db.OpenDataDir(ctx, cfg.DataDir, clock.Real{}, logger)
+	if err != nil {
+		return fmt.Errorf("open data dir: %w", err)
+	}
+
+	// Runs after serveOn has drained, and also when net.Listen fails.
+	defer func() {
+		if err := h.Close(); err != nil {
+			logger.Warn("close database", "err", err)
+		}
+	}()
+
 	ln, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
@@ -56,6 +70,7 @@ func Serve(ctx context.Context, cfg config.Config, logger *slog.Logger, version 
 
 	deps := HandlerDeps{
 		Config:  cfg,
+		DB:      h.DB,
 		Clock:   clock.Real{},
 		Logger:  logger,
 		Version: version,

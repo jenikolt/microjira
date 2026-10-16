@@ -31,6 +31,11 @@ tasks:
     cmds:
       - go test {{.PKG}} -run '{{.RUN}}' -count=1
 
+  gen:
+    desc: Generate code (sqlc; 006 adds oapi-codegen and orval)
+    cmds:
+      - go tool sqlc generate
+
   build:
     desc: Build bin/microjira
     cmds:

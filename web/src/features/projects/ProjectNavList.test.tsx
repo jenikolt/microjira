@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
 import { getListProjectsQueryKey } from '../../api/gen/endpoints/projects/projects';
-import type { Project } from '../../api/gen/model';
+import type { Board, Project } from '../../api/gen/model';
 import { server } from '../../test/msw/server';
 import { renderRoute } from '../../test/render';
 import { useMoveProjectOptimistic } from './reorder';
@@ -49,6 +49,14 @@ function serveProjects(): void {
   server.use(http.get('/api/v1/projects', () => HttpResponse.json(projects)));
 }
 
+/** The Board of one Project: its header title comes from `getBoard` (011). */
+function serveBoard(projectId: number): void {
+  const project = projects.find((item) => item.id === projectId) as Project;
+  const board: Board = { project, columns: [], cards: [] };
+
+  server.use(http.get(`/api/v1/projects/${projectId}/board`, () => HttpResponse.json(board)));
+}
+
 /** The order of the Project links as the sidebar draws them. */
 function projectLinks(): string[] {
   return screen
@@ -63,6 +71,7 @@ afterEach(() => {
 describe('ProjectNavList', () => {
   it('lists projects with badges and active state', async () => {
     serveProjects();
+    serveBoard(2);
 
     const board = renderRoute('/projects/2');
 
@@ -91,6 +100,7 @@ describe('ProjectNavList', () => {
 
   it('enter opens the project', async () => {
     serveProjects();
+    serveBoard(1);
 
     const user = userEvent.setup();
     const { router } = renderRoute('/');

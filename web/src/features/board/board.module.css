@@ -1,0 +1,135 @@
+/* The Board, Column and Card layouts of brief 7.1-7.3 (A-14.10): the only custom
+   boxes of the app; every control inside them is a Mantine component. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 48px);
+}
+
+.canvas {
+  flex: 1;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 16px 16px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.column {
+  width: 300px;
+  flex: none;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0 6px 6px;
+  background: var(--mj-column-bg);
+  border-radius: 8px;
+}
+
+.columnHeader {
+  height: 40px;
+  padding-left: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.columnName {
+  min-width: 0;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.columnCount {
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--mantine-color-dimmed);
+}
+
+.finalIcon {
+  display: flex;
+  color: var(--mj-final);
+}
+
+.headerSpacer {
+  flex: 1 1 auto;
+}
+
+.cardList {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.card {
+  width: 288px;
+  padding: 8px 10px;
+  background: var(--mj-card-bg);
+  border: 1px solid var(--mj-border);
+  border-radius: 6px;
+}
+
+.cardTitle {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+.ghostColumn {
+  width: 300px;
+  height: 40px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 12px;
+  background: transparent;
+  border: 1px dashed var(--mj-border);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--mantine-color-dimmed);
+}
+
+.ghostColumn:hover {
+  background: var(--mj-column-bg);
+}
+
+.ghostInput {
+  width: 300px;
+  flex: none;
+}
+
+.skeletonColumn {
+  width: 300px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 6px 6px;
+  background: var(--mj-column-bg);
+  border-radius: 8px;
+}
+
+.skeletonHeader {
+  height: 40px;
+  padding-left: 6px;
+  display: flex;
+  align-items: center;
+}

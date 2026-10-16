@@ -77,7 +77,7 @@ func validationErrorHandler(_ context.Context, err error, w http.ResponseWriter,
 	case http.StatusNotFound:
 		WriteProblem(w, r, NotFound())
 	case http.StatusBadRequest:
-		WriteProblem(w, r, Validation(nil))
+		WriteProblem(w, r, problemFromValidation(err))
 	default:
 		slog.ErrorContext(r.Context(), "api validation", "method", r.Method, "path", r.URL.Path, "err", err)
 		WriteProblem(w, r, NewError(http.StatusInternalServerError, apigen.ErrorCodeInternal))

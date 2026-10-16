@@ -283,3 +283,203 @@ Global DoD in AGENTS.md, plus:
 - Mantine 9.7.2 `Modal size="sm"` is 380 px and `"md"` 440 px (brief 9.1). Do not use `modals.openConfirmModal` for the delete dialog: its confirm button must follow the typed text.
 - Windows: close every DB handle in `t.Cleanup`.
 - Do not add the Board canvas, Column menus or the «Новая задача» button here.
+
+## Report
+
+Four commits on `task/010-projects`: `adb8ad5` (A), `0d500c4` (B), `3ec1200` (C), `8fe8ce7` (D).
+
+### What changed
+
+Part A — the Project API without move:
+
+- `internal/db/migrations/00003_projects_columns.sql`: the `projects` and `columns` DDL of
+  data-model.md, byte-identical below the goose annotation (checked with a diff of the two
+  code blocks, not by eye).
+- `internal/db/queries/projects.sql` (eight queries of the Contracts table) and
+  `internal/db/queries/columns.sql` (`InsertColumn`); sqlc parsed every one, so
+  `internal/db/store/store.go` was not needed. Generated: `internal/db/store/projects.sql.go`,
+  `internal/db/store/columns.sql.go`, `internal/db/store/models.go`.
+- `internal/httpapi/tx.go`: `(*Server).inTx`.
+- `internal/httpapi/projects.go`: `ListProjects`, `CreateProject` (name check, row and the three
+  default Columns in one transaction), `GetProject`, `UpdateProject` (merge), `DeleteProject`
+  (dense positions in one transaction), plus `checkProjectFields`, `projectNameKey`,
+  `toAPIProject`, `toAPIProjects`, `rewriteProjectPositions`, `projectsError` and
+  `defaultColumns`. `internal/httpapi/stubs.go` lost the five stubs.
+- `internal/httpapi/projects_test.go` (package `httpapi_test`): `TestCreateProject`
+  (`default_columns`, `validation`), `TestProjectNameTaken`, `TestListAndGetProjects`,
+  `TestUpdateProject` (`merge`, `clear_description`, `empty_body`, `blank_name`,
+  `several_errors`, `unknown_id`), `TestDeleteProject`; Columns are read with direct SQL on
+  `a.db`.
+
+Part B — `moveProject`:
+
+- `internal/httpapi/placement.go`: `placeID`, `errAnchorRequired`, `errAnchorNotFound`.
+- `internal/httpapi/placement_test.go` (package `httpapi`): `TestPlaceID`.
+- `internal/httpapi/projects.go`: `MoveProject`; `internal/httpapi/stubs.go` lost its stub;
+  `internal/httpapi/projects_test.go`: `TestMoveProject` (`start`, `end`, `after_first`,
+  `after_last`, `failures` with `after_without_anchor`, `anchor_is_the_moved_project`,
+  `unknown_anchor`, `unknown_project`).
+
+Part C — the sidebar Project list:
+
+- `web/src/lib/dnd.ts`: `KEYBOARD_CODES` and `useDndSensors()` (A-14.8).
+- `web/src/features/projects/reorder.ts`: `computeMove`, `useMoveProjectOptimistic`;
+  `reorder.test.ts` covers `computeMove`.
+- `web/src/features/projects/ProjectNavList.tsx` (list, color dot, Overdue badge, active link,
+  drag & drop) and `ProjectNavList.test.tsx`; `web/src/components/AppShell/Sidebar.tsx` renders
+  it instead of the placeholder label and the disabled item; `web/src/test/msw/handlers.ts` got
+  the default `GET /api/v1/projects` → `[]`; `web/src/i18n/ru.ts` got every string of the task
+  table (`common.actions`/`save`/`cancel`/`delete` and all of `projects.*`).
+- `web/package.json` was not touched: `@dnd-kit/core@6.3.1`, `@dnd-kit/sortable@10.0.0` and
+  `@dnd-kit/utilities@3.2.2` were already pinned (step 13 was a no-op).
+
+Part D — dialogs, Board header, no-Projects state:
+
+- `web/src/features/projects/ProjectModal.tsx` (create and edit, `@mantine/form`, eight
+  swatches) and `ProjectModal.test.tsx` (`creates a project`, `validates and shows server
+  errors`, `edits a project`, `no projects state`).
+- `web/src/features/projects/DeleteProjectModal.tsx` (typed name, red confirm) and
+  `web/src/features/projects/ProjectMenu.tsx`; `ProjectMenu.test.tsx` (`board header and not
+  found`, `project menu and delete`).
+- `web/src/features/projects/NoProjectsState.tsx`, `web/src/features/projects/ProjectsHome.tsx`,
+  `web/src/features/board/BoardPage.tsx`; `web/src/router.tsx` routes `/` and
+  `/projects/:projectId` (the `/` route keeps its `handle`).
+- `web/src/features/projects/ProjectNavList.tsx`: «+ Проект» is an enabled button that opens the
+  modal; `web/src/components/AppShell/AppLayout.test.tsx`: "sidebar items" now expects «Проект»
+  as an enabled button.
+- `docs/tasks/010-screens/*.png`: the four screenshots of AC-14.
+
+### Decisions
+
+1. `checkProjectFields(name *string, description *string, fields)` treats `nil` as "not in the
+   request", so create and update share one helper. The validator of D5 answers the two lengths
+   first when the raw value is long; the handler counts Unicode code points after trimming and is
+   the one that answers `errors.name = required` for a whitespace-only name (its raw value passes
+   `minLength`).
+2. Every handler maps failures through `projectsError`: an `*Error` a handler already built
+   (also from inside `inTx`, which returns the error of `fn` unchanged), `sql.ErrNoRows` as 404,
+   anything else as a logged 500. A `Conflict`/`Validation` built inside the transaction thus
+   survives the rollback.
+3. `MoveProject` follows the contract order: existence (404) → `placeID` (400, then 409). The
+   target scope excludes the moved Project, so its own id as anchor answers 409
+   `anchor_not_found`. A move writes only `position`; `updated_at` keeps its value.
+4. `rewriteProjectPositions` rewrites only the rows that are not at their index and keeps the
+   order of the rows it reads (delete and move both rely on dense, unique positions).
+5. `applyMove` (in `reorder.ts`) rebuilds the optimistic order from the placement and the anchor
+   the way the server does, so the cache and the request cannot drift; an unknown anchor leaves
+   the list alone and the 409 then restores the snapshot.
+6. `computeMove` follows dnd-kit's `arrayMove` (the item takes the place of the item it was
+   dropped on) and derives `placement`/`afterId` from the new predecessor, so the server
+   reproduces exactly the order the Owner saw.
+7. `ProjectNavList` spreads the dnd-kit `attributes` without `role`
+   (`const { role: _role, ...dragAttributes } = attributes;`) so the item stays a link with
+   `aria-current`. Dropping the role with `role={undefined}` after the spread is a
+   `lint/a11y/useValidAriaRole` error, and `attributes` carries `tabIndex`; Space still picks an
+   item up because the item is its own activator node (A-14.8).
+8. The body of `ProjectModal` and of `DeleteProjectModal` is a separate component keyed by
+   `project.id` (or `'new'`), so a second open never shows the values of the Project before it;
+   an effect on `opened` would need `form` in its dependency list and could loop.
+9. The edit sends only the fields that differ (AC-11). A body that changes nothing sends `{}`;
+   A-7 answers the stored Project and nothing is written.
+10. `DeleteProjectModal` is a `Modal` with a controlled `TextInput`, not
+    `modals.openConfirmModal`: the red button must follow the typed name (brief 9.7).
+11. «+ Проект» and every Project item call `onNavigate` before they act, so the mobile Drawer
+    closes (brief 6.2). The create modal lives in `ProjectNavList`, which both the navbar and the
+    Drawer render; only the open one mounts its modal (Mantine does not keep a closed Modal
+    mounted).
+12. The name input carries no `required`: frame `40-project-new` shows a plain «Название» label
+    (no asterisk), and an asterisk would also change the accessible name. The empty-name rule of
+    brief 9.1 stays a disabled action button.
+13. The colour swatches use `var(--mantine-color-<color>-6)` (the design token of the frame) and
+    carry `aria-pressed`, which makes "blue is the default" and "the selected one holds the
+    check" testable.
+
+### Deviations from the task file
+
+- Step 28 asks to take the screenshots; they come from this branch's production build
+  (`go tool task build` → `bin/microjira.exe serve` on `127.0.0.1:8099` with a temp
+  `MICROJIRA_DATA_DIR`), the way 008 and 009 did it: one origin serves the SPA and the API, and
+  the binary under test is the shipped one. The three Projects «Дом» (teal), «Работа» (blue),
+  «Ремонт» (orange) were created by hand through the modal (D15: no `microjira seed` before
+  028).
+- The temporary capture script (`web/screenshot-010.mjs`, marked "not committed") is not part of
+  the Files table, so it was removed before the Part D commit; the capture method is the
+  paragraph above.
+- No frame spec from the `microjira-design-reader` agent is cited: a worker cannot start that
+  agent (008 and 009 hit the same limit). The comparison below is against
+  `docs/design/screens/*.png` and the `docs/design/README.md` frame table, the readable side of
+  R14.
+- Frame 13 shows the header button «Новая задача» and frames 33/41 show the Board canvas, the
+  chips, the search field and «Новая задача»: 012, 014 and 023 own them, and this task's Out of
+  scope keeps them out. The sidebar, the header title, the ⋯ button, the menu, the two modals and
+  the empty state match.
+- `web/src/features/projects/ProjectNavList.tsx` builds its own `DndContext` for the sidebar;
+  012 owns the one of the Board canvas. Two containers, one sensor set from `web/src/lib/dnd.ts`.
+
+### Acceptance criteria
+
+| AC | Proof |
+|---|---|
+| AC-1 | `TestCreateProject/default_columns` — «Дом» from `"  Дом  "`, color `blue`, position 0, `overdueCount` 0, the three Columns at 0/1/2 with `is_final` 0/0/1, and the second Project at position 1 |
+| AC-2 | `TestProjectNameTaken` — `ДОМ`, `дом`, `"  Дом  "`, `дОм` 409 `name_taken`; renaming «Дом» to «дом» 200; renaming «Работа» to «ДОМ» 409; the rejected creates wrote nothing |
+| AC-3 | `TestCreateProject/validation` — `""`/`"   "` `required`, 61 Cyrillic characters `too_long`, a 2001-character description `too_long`, `pink` `invalid_format`, a missing `name` `required`, and 60/2000 accepted. `TestUpdateProject/blank_name` and `/several_errors` |
+| AC-4 | `TestListAndGetProjects` — `[]` on an empty Instance, the list in Position order, the read of one Project, an unknown id 404 |
+| AC-5 | `TestUpdateProject` — only `color` changes, `description: ""` clears, `{}` keeps `updatedAt` and every field, a change sets `updatedAt` to the fake clock |
+| AC-6 | `TestDeleteProject` — 204, the Columns of the deleted Project are gone, the other two hold positions 0 and 1, an unknown id 404 |
+| AC-7 | `TestMoveProject` — `start`, `end`, `after` first and last with dense positions and an unchanged `updatedAt`, `after` without an anchor 400 `errors.afterProjectId = required`, the moved Project and an unknown id as anchor 409 `anchor_not_found`, an unknown Project 404, and no rejected move wrote anything |
+| AC-8 | `internal/httpapi/placement_test.go` `TestPlaceID` — start, end, after first/last/middle, a missing anchor, an unknown anchor, the moved id itself, an empty scope, and the caller's slice untouched |
+| AC-9 | `web/src/features/projects/reorder.test.ts` "computes placements" and "keeps the given order" |
+| AC-10 | `ProjectNavList.test.tsx` "lists projects with badges and active state" (order, dot colors from the fixture, badge only when > 0, `aria-current` on the Board and on the Archive), "enter opens the project", "rolls back a failed move" (409 restores the cache and the DOM order and shows «Порядок изменился, повторите действие»), "reports a list failure" |
+| AC-11 | `ProjectModal.test.tsx` "creates a project" (blue selected, «Создать» disabled for empty and blank, POST `{name, description, color}`, navigation to the new Board), "validates and shows server errors" (409 → «Проект с таким названием уже есть», 400 `errors.name = too_long` → «Слишком длинное значение», a 61-character name sends nothing), "edits a project" (prefilled, PATCH `{description}` only) |
+| AC-12 | `ProjectModal.test.tsx` "no projects state" |
+| AC-13 | `ProjectMenu.test.tsx` "board header and not found" (heading «Дом», ⋯ named «Действия», `/projects/99` → «Страница не найдена» and no heading) and "project menu and delete" (the three items, edit mode prefilled, «Архив» → `/projects/1/archive`, «Удалить» disabled until the exact name, DELETE, navigation to `/` and the empty state) |
+| AC-14 | the four screenshots below |
+
+### Screenshots (AC-14)
+
+Capture log: a fresh `MICROJIRA_DATA_DIR` served `/` with «Проектов пока нет»; the three Projects
+were then created through the modal (frame 40 happens to show them in the sidebar), and the Board
+screenshots were taken on the Project ids 1 («Дом») and 3 («Ремонт»).
+
+| Frame | File | Compared with the frame |
+|---|---|---|
+| `13-agenda-no-projects` D/L | `docs/tasks/010-screens/13-agenda-no-projects.desktop.light.png` | sidebar with «Сроки», «Журнал времени», the dimmed «Проекты» label and «+ Проект»; `EmptyState` with `folder-plus` 24, «Проектов пока нет» and the filled «Создать проект» with `plus`, centred at a third of the main height. The header button «Новая задача» is absent on purpose (014) |
+| `40-project-new` D/L | `docs/tasks/010-screens/40-project-new.desktop.light.png` | `Modal` md «Новый проект», empty «Название» with the focus ring and no asterisk, «Описание» (3 rows), «Цвет» with the eight 24 px swatches in P-2 order and the white check on «Синий», footer «Отмена» (default) then the greyed-out filled «Создать». The sidebar behind it carries «Дом» (teal), «Работа» (blue), «Ремонт» (orange) like the mockup; its Agenda rows are 023's |
+| `33-board-project-menu` D/L | `docs/tasks/010-screens/33-board-project-menu.desktop.light.png` | header «Дом» + ⋯ (28 px, 4 px after the title) and the menu at `bottom-start`: «Редактировать проект» (pencil), «Архив» (archive), divider, «Удалить проект» (trash, red); «Дом» active in the sidebar. The Board canvas, the chips, the search field and «Новая задача» are absent on purpose (012, 014) |
+| `41-project-delete` D/L | `docs/tasks/010-screens/41-project-delete.desktop.light.png` | `Modal` sm «Удалить проект?», the P-2 deletion text, «Введите название проекта» with the Project name as the placeholder and an empty field, footer «Отмена» then the greyed-out red «Удалить»; «Ремонт» active in the sidebar |
+
+### Verification
+
+`go tool task verify` on this tree after the Part D commit, exit code 0:
+
+```
+task: [gen:check] … git diff --exit-code --stat -- internal/apigen internal/db/store web/src/api/gen  (clean)
+task: [lint] golangci-lint run → 0 issues.
+task: [lint:web] biome ci . → Checked 73 files, no fixes applied; tsc -b clean; check:cyrillic clean
+task: [test] go test ./... → ok (10 packages)
+task: [test:web] vitest run → Test Files 19 passed (19), Tests 95 passed (95)
+task: [build] go build -tags embedspa,timetzdata … -o bin/microjira.exe ./cmd/microjira
+```
+
+The nine Verify lines of the task file, each green:
+
+1. `test:go:one PKG=./internal/httpapi RUN='TestCreateProject|…|TestDeleteProject'` → ok
+2. `gen:check` → clean
+3. `test:go:one PKG=./internal/httpapi RUN='TestPlaceID|TestMoveProject'` → ok
+4. `test:web:one FILE=src/features/projects/reorder.test.ts` → 2 passed
+5. `test:web:one FILE=src/features/projects/ProjectNavList.test.tsx` → 4 passed
+6. `test:web:one FILE=src/features/projects/ProjectModal.test.tsx` → 4 passed
+7. `test:web:one FILE=src/features/projects/ProjectMenu.test.tsx` → 2 passed
+8. `test:web:one FILE=src/components/AppShell/AppLayout.test.tsx` → 6 passed
+9. `go tool task verify` → pass
+
+### Follow-ups
+
+- 011 adds the rest of `internal/db/queries/columns.sql` and reuses `placeID`, `inTx` and the
+  pattern of `rewriteProjectPositions` for Column positions.
+- 012 owns the Board canvas, the Board loading skeleton and the error state; `BoardPage` keeps
+  the empty main area and the header.
+- 013 makes `overdueCount` real (every answer of this task sends 0) and 017 deletes the
+  Attachment files of a deleted Project.
+- 021 fills `/projects/:projectId/archive` (the ⋯ item only navigates there) and 023 replaces the
+  `/` element with the Agenda page, reusing `NoProjectsState`.

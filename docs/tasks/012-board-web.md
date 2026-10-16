@@ -363,8 +363,8 @@ the modal, and the `board` answer was overridden with the «Дом» fixture of 
 
 `go tool task verify` (gen:check, lint, test, build) passes on `b1cc139` — exit 0,
 `Test Files 23 passed (23), Tests 109 passed (109)`, the build stamped `main.version=b1cc139` — and on
-the review-fix commit that follows it — exit 0, `Test Files 23 passed (23), Tests 110 passed (110)`
-(the new drop test is the 110th), the build stamped with that commit id — plus the single-file lines
+`4c089b8` — exit 0, `Test Files 23 passed (23), Tests 110 passed (110)`, the build stamped
+`main.version=4c089b8` (the new drop test is the 110th) — plus the single-file lines
 `go tool task test:web:one FILE=src/features/board/Column.test.tsx` (5 tests),
 `... FILE=src/features/board/columnText.test.tsx` and `... FILE=src/features/board/ColumnDialogs.test.tsx`.
 As a check that the new drop test is not vacuous, removing the `moveColumnOptimistic` call from

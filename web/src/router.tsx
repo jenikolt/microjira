@@ -5,6 +5,7 @@ import { NotFoundPage } from './components/NotFoundPage';
 import { PlaceholderPage } from './components/PlaceholderPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RequireSession } from './features/auth/RequireSession';
+import { SettingsPage } from './features/settings/SettingsPage';
 
 /** The P-19 routes; later tasks replace the placeholder elements and keep the `handle`. */
 export const routes: RouteObject[] = [
@@ -29,7 +30,7 @@ export const routes: RouteObject[] = [
           },
           {
             path: 'settings',
-            element: <PlaceholderPage />,
+            element: <SettingsPage />,
             handle: { titleKey: 'nav.settings' } satisfies RouteHandle,
           },
           { path: 'tasks/:taskId', element: <PlaceholderPage /> },

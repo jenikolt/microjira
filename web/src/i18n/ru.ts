@@ -24,6 +24,18 @@ export const ru = {
     password: 'Пароль',
     submit: 'Войти',
   },
+  settings: {
+    general: 'Общие',
+    timeZone: 'Часовой пояс',
+    publicUrl: 'Адрес приложения',
+    publicUrlHelp:
+      'Этот адрес открывается из Telegram. Телефон должен иметь доступ к нему (LAN или VPN).',
+    security: 'Безопасность',
+    logoutAll: 'Выйти на всех устройствах',
+    about: 'О программе',
+    version: 'Версия {version}',
+    timeZoneHint: 'Время показано в поясе {tz}',
+  },
   errors: {
     validation_failed: 'Проверьте введённые данные',
     unauthorized: 'Требуется вход',

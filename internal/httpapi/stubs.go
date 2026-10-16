@@ -115,18 +115,6 @@ func (s *Server) SearchTasks(_ context.Context, _ apigen.SearchTasksRequestObjec
 	return nil, ErrNotImplemented
 }
 
-// GetSettings Get the Instance settings
-// (GET /settings)
-func (s *Server) GetSettings(_ context.Context, _ apigen.GetSettingsRequestObject) (apigen.GetSettingsResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// UpdateSettings Change the Instance settings
-// (PATCH /settings)
-func (s *Server) UpdateSettings(_ context.Context, _ apigen.UpdateSettingsRequestObject) (apigen.UpdateSettingsResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
 // CreateTask Create a Task
 // (POST /tasks)
 func (s *Server) CreateTask(_ context.Context, _ apigen.CreateTaskRequestObject) (apigen.CreateTaskResponseObject, error) {

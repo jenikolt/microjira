@@ -231,3 +231,141 @@ Global DoD in AGENTS.md, plus:
 - `SettingsPatch.publicUrl` is `nullable.Nullable[string]` in Go: `IsSpecified()`, `IsNull()`, `Get()`. `ReminderLead` constants are `apigen.ReminderLeadOff` … `apigen.ReminderLeadDay1`.
 - The transaction in `updateSettings` must stay even though it holds one statement now: 013 adds the `deadline_at` recompute to it (data-model.md: same transaction).
 - Do not build the Telegram, notifications or backups sections, and do not touch Task dates here (024, 025, 027, 013).
+
+## Report
+
+Three commits on `task/009-settings-general`, one per Part: `6acd936` (A), `6f16037` (B) and the Part C commit
+below. Parts A and B were implemented by an earlier run that ended inside Part C; that run handed its unfinished
+work over in `6ba0823`, which Part C folded in with `git reset --soft` (the branch is not shared). Part C was
+completed and verified here.
+
+### What changed
+
+Hand-written in Part C: 6 files, all from the Files table, 475 added lines; no generated file was touched
+(`gen:check` clean). Parts A and B add their own 6 + 8 files.
+
+- `web/src/i18n/ru.ts`: the eight P-18 strings of Part C (`settings.general`, `timeZone`, `publicUrl`,
+  `publicUrlHelp`, `security`, `logoutAll`, `about`, `version`); `settings.timeZoneHint` came with Part B.
+- `web/src/features/settings/GeneralSection.tsx`: «Общие» — the `Select` of `Intl.supportedValuesOf('timeZone')`
+  plus the stored value, `searchable`, `allowDeselect={false}`, saved on change; the «Адрес приложения»
+  `TextInput` with local text state, saved on blur and Enter, `Esc` restoring.
+- `web/src/features/settings/SettingsPage.tsx`: the page of brief §10.5 — `maw={640}`
+  (`theme.other.settingsMaxWidth`), padding 24 (16 below 48em), a 32 px `Stack` of sections, each `Title
+  order={2}` + 12 px + controls. Sections: `GeneralSection`, «Безопасность» (`useLogoutAll` → `afterLogout`),
+  «О программе» (`useGetMeta`). Nothing renders before `useGetSettings()` has data; 024, 025 and 027 insert
+  their sections after «Общие».
+- `web/src/router.tsx`: `/settings` points at `SettingsPage` instead of 003's placeholder, `handle` unchanged.
+- `web/src/test/msw/handlers.ts`: the default `GET /api/v1/meta` → `{ version: 'test', serverTime: … }`
+  handler (003's shell test opens `/settings`, which now calls `getMeta`).
+- `web/src/features/settings/SettingsPage.test.tsx`: the six tests of AC-7, AC-8 and AC-9.
+- `docs/tasks/009-screens/*.png`: the five screenshots of AC-11.
+
+### Decisions
+
+Parts A and B (read back and confirmed while finishing C, nothing changed):
+
+1. `UpdateSettings` runs both handler checks before answering, collects them in one `map[string]FieldCode` and
+   returns a single 400 `validation_failed`, so `{"timeZone":"Nope/Zone","publicUrl":"ftp://x"}` carries both
+   fields (AC-4). A patch without any field is answered from `GetSettings` with no write and no `updated_at`
+   bump (`anySettingsField`).
+2. `mergeSettings` reads the row inside the `BEGIN IMMEDIATE` transaction, captures the stored `public_url`
+   *before* the merge, and compares it with the normalized value after the commit: only a real change calls
+   `s.csrf.SetPublicURL`, and the call is logged at error level because a normalized URL cannot fail.
+   The `013: recompute tasks.deadline_at here …` comment sits inside the transaction.
+3. `normalizePublicURL` rejects `#` on the raw input before `url.Parse`, because a fragment survives parsing but
+   never reaches a Telegram button (A-11).
+4. `ownerTimeZone.tsx` reads `data.timeZone ?? 'UTC'` and renders `children` on error, so a failing
+   `getSettings` degrades to UTC instead of a blank app; only the pending state renders `null`.
+5. `TimeZoneHint` asks `useGetSettings()` for the *stored* value (a hint only makes sense when the zone is set)
+   and `useOwnerTimeZone()` for the name it prints.
+
+Part C:
+
+6. The description of «Адрес приложения» is drawn *below* the input (`inputWrapperOrder`) because brief §10.5
+   and frame `80-settings` put it there, while Mantine renders a `description` above the input by default.
+7. The address field keeps a local `address` state and an `editing` ref: a background refetch of `getSettings`
+   updates the field only while it is unfocused, so a refetch can never drop what the Owner is typing.
+8. A save that fails leaves the caches untouched, so the `Select` keeps rendering `settings.timeZone` — the
+   stored value — and the field shows either `fieldErrorMessage` (400 with `errors.publicUrl`) or a red
+   notification (AC-8).
+9. `SettingsPage.test.tsx` models the server with a small `applyPatch` (the A-7 merge plus the trailing-slash
+   rule) instead of a stateful mock, so each test's expectations do not depend on MSW handler order.
+10. The `Section` helper in `SettingsPage.tsx` is the only place that draws the h2 + 12 px rhythm; 024, 025 and
+    027 can reuse it by importing it when they insert their sections (it is local for now, and the task does not
+    ask for an export).
+
+### Deviations from the task file
+
+- Step 17 asks for `go tool task dev`; the screenshots were taken from this branch's production build
+  (`go tool task build` → `bin/microjira.exe serve` on `127.0.0.1:8099`, a temp `MICROJIRA_DATA_DIR`), the way
+  008 did it: one origin serves the SPA and the API, so there is no CORS in the capture loop and the binary
+  under test is the shipped one. Settings were entered by hand over the API (D15: no `microjira seed` before
+  028).
+- The handover commit staged a temporary capture script (`web/screenshot-009.mjs`, marked "not committed" in its
+  own header). It is not part of the Files table and 008 did not commit its equivalent, so it was removed from
+  the index and from the tree instead of being committed; the capture method is the paragraph above.
+- No frame spec from the `microjira-design-reader` agent is cited: a worker cannot start that agent (008 hit the
+  same limit). The comparison below is against `docs/design/screens/*.png` and the `docs/design/README.md` frame
+  table, the readable side of R14.
+
+### Acceptance criteria
+
+| AC | Proof |
+|---|---|
+| AC-1 | `internal/tz/tz_test.go` › `TestDeadlineAt` — the Berlin gap `2026-03-29 02:30` → `01:30Z`, the overlap `2026-10-25 02:30` → `00:30Z`, the overlap edges `02:00` → `00:00Z` and `03:00` → `02:00Z`, date-only `2026-03-28` → `23:00Z`, Moscow `18:00` → `15:00Z` and date-only → `21:00Z`, and `2026-02-30` / `24:00` / `9:00` errors |
+| AC-2 | `TestLoadOwnerLocation` (`""` → UTC, `Local` and `Mars/Olympus` → errors), `TestLocalToday`, `TestWeekDates` (`2026-W42`, `2026-W01`, `2026-W53`, `2025-W53`, `2026-W00`), `TestIsoWeek` (`2027-01-03` → `2026-W53`, `2025-12-29` → `2026-W01`) |
+| AC-3 | `internal/httpapi/settings_test.go` › `TestGetSettings`, `TestUpdateSettings/merge`, `TestUpdateSettings/empty_body` |
+| AC-4 | `TestUpdateSettings/invalid_time_zone`, `TestUpdateSettings/several_errors` |
+| AC-5 | `TestUpdateSettings/public_url_normalized`, `TestUpdateSettings/public_url_rejected` |
+| AC-6 | `TestUpdateSettingsRefreshesTrustedOrigin` |
+| AC-7 | `web/src/features/settings/SettingsPage.test.tsx` › "shows general, security and about" |
+| AC-8 | `SettingsPage.test.tsx` › "saves the time zone", "saves the address on blur", "shows the address error", "empty address restores" |
+| AC-9 | `SettingsPage.test.tsx` › "logs out everywhere" |
+| AC-10 | `web/src/features/settings/ownerTimeZone.test.tsx` › "provides the owner zone", "bootstraps missing settings once", "patches only missing fields", "no bootstrap when set", "hint only when zones differ" |
+| AC-11 | the five screenshots below |
+
+### Screenshots (AC-11)
+
+Capture log of the run: `setSettings` stored `Europe/Moscow` / `http://192.168.1.10:8080` and every settings
+frame reported `hint 0`; the `93-tz-hint` frame reported `hint 1`.
+
+| Frame | File | Compared with the frame |
+|---|---|---|
+| `80-settings` D/L | `docs/tasks/009-screens/80-settings.desktop.light.png` | header «Настройки»; «Общие» with the 400 px `Select` = `Europe/Moscow` and `http://192.168.1.10:8080` plus the help text under the input; «Безопасность» with the default button + `log-out` icon; «О программе» with the dimmed version line. The frame's «Telegram», «Уведомления» and «Резервные копии» sections are absent on purpose (024, 025, 027). The frame's version reads `1.0.0`; here it is the build stamp `6f16037-dirty` from `getMeta` |
+| `80-settings` D/D | `docs/tasks/009-screens/80-settings.desktop.dark.png` | same as D/L on the dark tokens (`#242424` body, `#1f1f1f` sidebar, `#424242` borders) |
+| `80-settings` M/L | `docs/tasks/009-screens/80-settings.mobile.light.png` | 390×844, burger header «Настройки», page padding 16, the controls across the width minus that padding, sections in the same order |
+| `80-settings` M/D | `docs/tasks/009-screens/80-settings.mobile.dark.png` | same as M/L on the dark tokens |
+| `93-tz-hint` D/L | `docs/tasks/009-screens/93-tz-hint.desktop.light.png` | browser zone `Europe/Berlin` against the stored `Europe/Moscow`: the dimmed 11/16 «Время показано в поясе Europe/Moscow» with the `info` icon sits in the sidebar's bottom block, directly above «Настройки», wrapping onto a second line (the Agenda rows arrive with 023; the frame's list is what `/` shows after 023) |
+
+### Verification
+
+`go tool task verify` on this tree before the commit, exit code 0:
+
+```
+task: [gen:check] … git diff --exit-code --stat -- internal/apigen internal/db/store web/src/api/gen  (clean)
+task: [gen:check] … test -z "$(… git ls-files --others --exclude-standard -- …)"                     (clean)
+task: [lint] go tool -modfile=tools/golangci-lint.mod golangci-lint run
+0 issues.
+task: [lint:web] biome ci .                 → Checked 60 files. No fixes applied.
+task: [lint:web] tsc -b                     (clean)
+task: [lint:web] node scripts/check-cyrillic.mjs  (clean)
+task: [test] go test ./...                  (cmd/microjira, app, auth, clock, config, db, httpapi, security, spa, tz: ok)
+task: [test:web] vitest run                 → Test Files 15 passed (15), Tests 83 passed (83)
+task: [build:web] vite build                → built in 347ms
+task: [build] go build -tags embedspa,timetzdata …
+```
+
+Every Verify line of the task file was also run on its own: lines 1 and 2 (`internal/tz` ok, `internal/httpapi`
+`-run Settings` ok), line 3 (`AppLayout.test.tsx` 6 passed), line 4 (`RequireSession.test.tsx` 4 passed), line 5
+(`ownerTimeZone.test.tsx` 6 passed), line 6 (`SettingsPage.test.tsx` 6 passed).
+
+### Follow-ups
+
+- 013 must put the `deadline_at` recompute inside `mergeSettings`' transaction at the `// 013:` comment; the
+  transaction is already there and `TestUpdateSettings` covers the merge.
+- No test asserts what the `Select` shows after a failed time-zone save (it keeps the stored value because the
+  caches are untouched); no acceptance criterion asks for it.
+- `SettingsPage` has no test for its own pending state (`data === undefined` → nothing).
+- 032 replaces the five screenshots with `task screenshots` output in `web/e2e/__screens__/` (git-ignored) for
+  every frame of brief §13; the temporary capture script of this task is gone with this commit.
+

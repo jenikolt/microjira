@@ -1,8 +1,29 @@
 import type { HttpHandler } from 'msw';
 import { HttpResponse, http } from 'msw';
-import type { SessionStatus } from '../../api/gen/model';
+import type { Meta, SessionStatus, Settings } from '../../api/gen/model';
 
 const session: SessionStatus = { authenticated: true };
+
+/** The version and server time GET /api/v1/meta answers (P-18, P-19). */
+const meta: Meta = { version: 'test', serverTime: 1791964800000 };
+
+/**
+ * freshSettings is the settings row of a fresh Instance (Contracts → API), with
+ * the two values the tests need: the Vitest jsdom origin, so the first-login
+ * bootstrap of P-18 has nothing to send, and UTC, which is also the zone of the
+ * test environment, so the sidebar hint stays hidden.
+ */
+const freshSettings: Settings = {
+  timeZone: 'UTC',
+  publicUrl: 'http://localhost:3000',
+  notificationsEnabled: true,
+  digestTime: '09:00',
+  reminderLeadMinutes: 60,
+  quietEnabled: true,
+  quietFrom: '23:00',
+  quietTo: '08:00',
+  lastBackupAt: null,
+};
 
 /**
  * The handlers every web test starts with (A-15). The session of the layout
@@ -12,4 +33,6 @@ const session: SessionStatus = { authenticated: true };
  */
 export const defaultHandlers: HttpHandler[] = [
   http.get('/api/v1/auth/session', () => HttpResponse.json(session)),
+  http.get('/api/v1/settings', () => HttpResponse.json(freshSettings)),
+  http.get('/api/v1/meta', () => HttpResponse.json(meta)),
 ];

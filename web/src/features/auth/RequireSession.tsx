@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { ApiError } from '../../api/fetcher';
 import { useGetSession } from '../../api/gen/endpoints/auth/auth';
+import { OwnerTimeZoneProvider } from '../settings/ownerTimeZone';
 import { loginPath } from './next';
 
 /**
@@ -8,6 +9,9 @@ import { loginPath } from './next';
  * renders until the answer arrives; the 401 answer redirects to the login page
  * with the requested location. Any other error lets the page show its own error
  * (031 adds the offline banner).
+ *
+ * The session also publishes the Owner time zone, which every screen below
+ * reads and which the first login stores (P-7, P-18).
  */
 export function RequireSession() {
   const location = useLocation();
@@ -22,5 +26,9 @@ export function RequireSession() {
     return null;
   }
 
-  return <Outlet />;
+  return (
+    <OwnerTimeZoneProvider>
+      <Outlet />
+    </OwnerTimeZoneProvider>
+  );
 }

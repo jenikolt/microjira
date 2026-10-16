@@ -26,9 +26,11 @@ type Deps struct {
 }
 
 // Server implements the generated strict server. It holds the sqlc queries, the
-// clock and the services; each feature task adds its file next to stubs.go.
+// one database handle (one transaction per multi-row change, A-6), the clock and
+// the services; each feature task adds its file next to stubs.go.
 type Server struct {
 	q       *store.Queries
+	db      *sql.DB
 	clock   clock.Clock
 	version string
 	auth    *auth.Service
@@ -41,6 +43,7 @@ var _ apigen.StrictServerInterface = (*Server)(nil)
 func New(d Deps) *Server {
 	return &Server{
 		q:       store.New(d.DB),
+		db:      d.DB,
 		clock:   d.Clock,
 		version: d.Version,
 		auth:    d.Auth,

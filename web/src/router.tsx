@@ -5,6 +5,8 @@ import { NotFoundPage } from './components/NotFoundPage';
 import { PlaceholderPage } from './components/PlaceholderPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RequireSession } from './features/auth/RequireSession';
+import { BoardPage } from './features/board/BoardPage';
+import { ProjectsHome } from './features/projects/ProjectsHome';
 import { SettingsPage } from './features/settings/SettingsPage';
 
 /** The P-19 routes; later tasks replace the placeholder elements and keep the `handle`. */
@@ -18,10 +20,10 @@ export const routes: RouteObject[] = [
         children: [
           {
             index: true,
-            element: <PlaceholderPage />,
+            element: <ProjectsHome />,
             handle: { titleKey: 'nav.agenda' } satisfies RouteHandle,
           },
-          { path: 'projects/:projectId', element: <PlaceholderPage /> },
+          { path: 'projects/:projectId', element: <BoardPage /> },
           { path: 'projects/:projectId/archive', element: <PlaceholderPage /> },
           {
             path: 'time',

@@ -48,10 +48,8 @@ describe('AppLayout', () => {
 
     expect(within(nav).getByText('microjira')).toBeInTheDocument();
     expect(within(nav).getByText('Проекты')).toBeInTheDocument();
-    expect(within(nav).getByRole('button', { name: 'Проект' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    // 010: «Проект» opens the create modal of P-2 instead of staying disabled.
+    expect(within(nav).getByRole('button', { name: 'Проект' })).toBeEnabled();
     expect(within(nav).getByRole('button', { name: 'Выйти' })).toBeInTheDocument();
   });
 

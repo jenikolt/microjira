@@ -5,13 +5,14 @@ import { Badge, ColorSwatch, NavLink, Text } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { Plus } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink as RouterNavLink } from 'react-router';
 import { errorMessage } from '../../api/errors';
 import { useListProjects } from '../../api/gen/endpoints/projects/projects';
 import type { Project } from '../../api/gen/model';
 import { t } from '../../i18n/t';
 import { useDndSensors } from '../../lib/dnd';
+import { ProjectModal } from './ProjectModal';
 import { computeMove, useMoveProjectOptimistic } from './reorder';
 
 /** Desktop only: below 48em the sidebar lives in the drawer and drag is off (A-14.8). */
@@ -33,6 +34,7 @@ export function ProjectNavList({ onNavigate }: ProjectNavListProps) {
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const sensors = useDndSensors();
   const { move } = useMoveProjectOptimistic();
+  const [creating, setCreating] = useState(false);
 
   const failure = projects.error;
 
@@ -88,12 +90,15 @@ export function ProjectNavList({ onNavigate }: ProjectNavListProps) {
       <NavLink
         component="button"
         type="button"
-        disabled
-        aria-disabled
         c="dimmed"
         label={t('nav.newProject')}
         leftSection={<Plus size={16} />}
+        onClick={() => {
+          onNavigate?.();
+          setCreating(true);
+        }}
       />
+      <ProjectModal opened={creating} onClose={() => setCreating(false)} />
     </>
   );
 }

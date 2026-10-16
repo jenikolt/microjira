@@ -383,16 +383,7 @@ func (s *Server) DeleteTask(ctx context.Context, request apigen.DeleteTaskReques
 			return err
 		}
 
-		for index, id := range ids {
-			if err := q.SetTaskPosition(ctx, store.SetTaskPositionParams{
-				Position: int64(index),
-				ID:       id,
-			}); err != nil {
-				return err
-			}
-		}
-
-		return nil
+		return renumber(ctx, q, ids)
 	})
 	if err != nil {
 		return nil, s.tasksError(ctx, err)

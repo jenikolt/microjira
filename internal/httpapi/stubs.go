@@ -67,18 +67,6 @@ func (s *Server) UploadAttachment(_ context.Context, _ apigen.UploadAttachmentRe
 	return nil, ErrNotImplemented
 }
 
-// CompleteTask Complete a Task
-// (POST /tasks/{taskId}/complete)
-func (s *Server) CompleteTask(_ context.Context, _ apigen.CompleteTaskRequestObject) (apigen.CompleteTaskResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// MoveTask Move a Task within its Board
-// (POST /tasks/{taskId}/move)
-func (s *Server) MoveTask(_ context.Context, _ apigen.MoveTaskRequestObject) (apigen.MoveTaskResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
 // MoveTaskToProject Move a Task to another Project
 // (POST /tasks/{taskId}/move-to-project)
 func (s *Server) MoveTaskToProject(_ context.Context, _ apigen.MoveTaskToProjectRequestObject) (apigen.MoveTaskToProjectResponseObject, error) {

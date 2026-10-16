@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"reflect"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -31,22 +33,75 @@ func testLogger() *slog.Logger {
 	return slog.New(slog.DiscardHandler)
 }
 
-// mapFS returns migrations with the embedded 00001_settings.sql plus a second
-// migration that creates the `extra` table.
+// mapFS returns every embedded migration plus one synthetic migration one
+// version above them, which creates the `extra` table. The upgrade and the
+// downgrade tests therefore keep working when a task adds a migration.
 func mapFS(t *testing.T) fstest.MapFS {
 	t.Helper()
 
-	up, err := fs.ReadFile(embeddedMigrations(), "00001_settings.sql")
+	files := fstest.MapFS{}
+
+	entries, err := fs.ReadDir(embeddedMigrations(), ".")
 	if err != nil {
-		t.Fatalf("read embedded migration: %v", err)
+		t.Fatalf("read embedded migrations: %v", err)
 	}
 
-	return fstest.MapFS{
-		"00001_settings.sql": &fstest.MapFile{Data: up},
-		"00002_test.sql": &fstest.MapFile{
-			Data: []byte("-- +goose Up\nCREATE TABLE extra (id INTEGER PRIMARY KEY);\n"),
-		},
+	for _, entry := range entries {
+		up, err := fs.ReadFile(embeddedMigrations(), entry.Name())
+		if err != nil {
+			t.Fatalf("read embedded migration %s: %v", entry.Name(), err)
+		}
+
+		files[entry.Name()] = &fstest.MapFile{Data: up}
 	}
+
+	files[migrationName(t, newestMigrationVersion(t)+1, "test")] = &fstest.MapFile{
+		Data: []byte("-- +goose Up\nCREATE TABLE extra (id INTEGER PRIMARY KEY);\n"),
+	}
+
+	return files
+}
+
+// newestMigrationVersion is the highest version of the embedded migrations, the
+// version a fresh data directory ends up at.
+func newestMigrationVersion(t *testing.T) int64 {
+	t.Helper()
+
+	entries, err := fs.ReadDir(embeddedMigrations(), ".")
+	if err != nil {
+		t.Fatalf("read embedded migrations: %v", err)
+	}
+
+	var newest int64
+
+	for _, entry := range entries {
+		prefix, _, ok := strings.Cut(strings.TrimSuffix(entry.Name(), ".sql"), "_")
+		if !ok {
+			continue
+		}
+
+		version, err := strconv.ParseInt(prefix, 10, 64)
+		if err != nil {
+			t.Fatalf("migration %s: %v", entry.Name(), err)
+		}
+
+		if version > newest {
+			newest = version
+		}
+	}
+
+	if newest == 0 {
+		t.Fatal("the embedded migrations hold no NNNNN_slug.sql file")
+	}
+
+	return newest
+}
+
+// migrationName builds the NNNNN_slug.sql name of a migration version.
+func migrationName(t *testing.T, version int64, slug string) string {
+	t.Helper()
+
+	return fmt.Sprintf("%05d_%s.sql", version, slug)
 }
 
 // startOpenDataDir opens dir through OpenDataDir, the sequence serve uses, and
@@ -206,8 +261,8 @@ func TestOpenDataDir(t *testing.T) {
 		dir := t.TempDir()
 		h := startOpenDataDir(t, dir, clock.NewFake(testNow))
 
-		if got := queryInt(t, h.DB, "SELECT MAX(version_id) FROM goose_db_version"); got != 1 {
-			t.Errorf("migration version: got %d, want 1", got)
+		if got, want := queryInt(t, h.DB, "SELECT MAX(version_id) FROM goose_db_version"), newestMigrationVersion(t); got != want {
+			t.Errorf("migration version: got %d, want %d", got, want)
 		}
 
 		settings, err := store.New(h.DB).GetSettings(t.Context())
@@ -267,7 +322,7 @@ func TestOpenDataDir(t *testing.T) {
 
 		for _, path := range []string{
 			filepath.Join(abs, ".lock"),
-			filepath.Join(abs, "backups", "pre-migrate-0-1-20261014-0800.db"),
+			filepath.Join(abs, "backups", fmt.Sprintf("pre-migrate-0-%d-20261014-0800.db", newestMigrationVersion(t))),
 		} {
 			if _, err := os.Stat(path); err != nil {
 				t.Errorf("stat %s: %v", path, err)
@@ -310,8 +365,8 @@ func TestOpenDataDir(t *testing.T) {
 		if got := queryInt(t, second.DB, "SELECT COUNT(*) FROM settings"); got != 1 {
 			t.Errorf("settings rows: got %d, want 1", got)
 		}
-		if got := queryInt(t, second.DB, "SELECT MAX(version_id) FROM goose_db_version"); got != 1 {
-			t.Errorf("migration version: got %d, want 1", got)
+		if got, want := queryInt(t, second.DB, "SELECT MAX(version_id) FROM goose_db_version"), newestMigrationVersion(t); got != want {
+			t.Errorf("migration version: got %d, want %d", got, want)
 		}
 
 		backups := filepath.Join(relativeToAbs(t, dir), "backups")
@@ -367,7 +422,8 @@ func TestOpenDataDir(t *testing.T) {
 			t.Fatalf("OpenDataDir on a newer database: got %v, want ErrDatabaseNewer", err)
 		}
 
-		want := "database is newer than this binary: database version 2, newest migration 1"
+		want := fmt.Sprintf("database is newer than this binary: database version %d, newest migration %d",
+			newestMigrationVersion(t)+1, newestMigrationVersion(t))
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q does not contain %q", err, want)
 		}
@@ -400,7 +456,9 @@ func TestOpenDataDir(t *testing.T) {
 		second := startDataDir(t, dir, clock.NewFake(testNow), mapFS(t))
 
 		backups := filepath.Join(relativeToAbs(t, dir), "backups")
-		copyPath := filepath.Join(backups, "pre-migrate-1-2-20261014-0800.db")
+		newest := newestMigrationVersion(t)
+		copyName := fmt.Sprintf("pre-migrate-%d-%d-20261014-0800.db", newest, newest+1)
+		copyPath := filepath.Join(backups, copyName)
 
 		if _, err := os.Stat(copyPath); err != nil {
 			t.Fatalf("stat %s: %v", copyPath, err)
@@ -409,7 +467,7 @@ func TestOpenDataDir(t *testing.T) {
 		want := []string{
 			"pre-migrate-0-1-20261002-0300.db",
 			"pre-migrate-0-1-20261003-0300.db",
-			"pre-migrate-1-2-20261014-0800.db",
+			copyName,
 		}
 		if got := preMigrateNames(t, backups); !reflect.DeepEqual(got, want) {
 			t.Errorf("pre-migrate copies: got %v, want %v", got, want)
@@ -421,18 +479,18 @@ func TestOpenDataDir(t *testing.T) {
 			}
 		}
 
-		if got := queryInt(t, second.DB, "SELECT MAX(version_id) FROM goose_db_version"); got != 2 {
-			t.Errorf("migration version: got %d, want 2", got)
+		if got, want := queryInt(t, second.DB, "SELECT MAX(version_id) FROM goose_db_version"), newest+1; got != want {
+			t.Errorf("migration version: got %d, want %d", got, want)
 		}
 		if got := tableCount(t, second.DB, "extra"); got != 1 {
 			t.Errorf("table extra: got %d, want 1", got)
 		}
 
-		// The copy was taken before p.Up: version 1, no `extra` table.
+		// The copy was taken before p.Up: the embedded version, no `extra` table.
 		copyDB := openDB(t, copyPath)
 
-		if got := queryInt(t, copyDB, "SELECT MAX(version_id) FROM goose_db_version"); got != 1 {
-			t.Errorf("copy migration version: got %d, want 1", got)
+		if got, want := queryInt(t, copyDB, "SELECT MAX(version_id) FROM goose_db_version"), newest; got != want {
+			t.Errorf("copy migration version: got %d, want %d", got, want)
 		}
 		if got := tableCount(t, copyDB, "extra"); got != 0 {
 			t.Errorf("copy table extra: got %d, want 0", got)
@@ -463,10 +521,12 @@ func TestOpenDataDir(t *testing.T) {
 
 		backups := filepath.Join(relativeToAbs(t, dir), "backups")
 
+		newest := newestMigrationVersion(t)
+
 		want := []string{
 			"pre-migrate-0-1-20261002-0300.db",
 			"pre-migrate-0-1-20261003-0300.db",
-			"pre-migrate-0-2-20261014-0800.db",
+			fmt.Sprintf("pre-migrate-0-%d-20261014-0800.db", newest+1),
 			handmade,
 		}
 		if got := preMigrateNames(t, backups); !reflect.DeepEqual(got, want) {

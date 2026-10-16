@@ -8,6 +8,14 @@ import (
 	"database/sql"
 )
 
+type Session struct {
+	ID         int64
+	TokenHash  []byte
+	CreatedAt  int64
+	LastSeenAt int64
+	ExpiresAt  int64
+}
+
 type Setting struct {
 	ID                   int64
 	InstanceID           string

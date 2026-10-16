@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 )
 
 const getSettings = `-- name: GetSettings :one
@@ -50,5 +51,19 @@ type InsertSettingsParams struct {
 
 func (q *Queries) InsertSettings(ctx context.Context, arg InsertSettingsParams) error {
 	_, err := q.db.ExecContext(ctx, insertSettings, arg.InstanceID, arg.PasswordSalt, arg.UpdatedAt)
+	return err
+}
+
+const updatePasswordFingerprint = `-- name: UpdatePasswordFingerprint :exec
+UPDATE settings SET password_fingerprint = ?, updated_at = ? WHERE id = 1
+`
+
+type UpdatePasswordFingerprintParams struct {
+	PasswordFingerprint sql.NullString
+	UpdatedAt           int64
+}
+
+func (q *Queries) UpdatePasswordFingerprint(ctx context.Context, arg UpdatePasswordFingerprintParams) error {
+	_, err := q.db.ExecContext(ctx, updatePasswordFingerprint, arg.PasswordFingerprint, arg.UpdatedAt)
 	return err
 }

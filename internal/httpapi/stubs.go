@@ -49,24 +49,6 @@ func (s *Server) SearchTasks(_ context.Context, _ apigen.SearchTasksRequestObjec
 	return nil, ErrNotImplemented
 }
 
-// CreateTask Create a Task
-// (POST /tasks)
-func (s *Server) CreateTask(_ context.Context, _ apigen.CreateTaskRequestObject) (apigen.CreateTaskResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// DeleteTask Delete a Task
-// (DELETE /tasks/{taskId})
-func (s *Server) DeleteTask(_ context.Context, _ apigen.DeleteTaskRequestObject) (apigen.DeleteTaskResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// GetTask Get a Task
-// (GET /tasks/{taskId})
-func (s *Server) GetTask(_ context.Context, _ apigen.GetTaskRequestObject) (apigen.GetTaskResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
 // UpdateTask Change Task fields
 // (PATCH /tasks/{taskId})
 func (s *Server) UpdateTask(_ context.Context, _ apigen.UpdateTaskRequestObject) (apigen.UpdateTaskResponseObject, error) {

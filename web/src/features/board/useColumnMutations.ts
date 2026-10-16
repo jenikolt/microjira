@@ -4,13 +4,16 @@ import { TriangleAlert } from 'lucide-react';
 import { createElement } from 'react';
 import { errorMessage } from '../../api/errors';
 import { ApiError } from '../../api/fetcher';
+import { getGetAgendaQueryKey } from '../../api/gen/endpoints/agenda/agenda';
 import { getGetBoardQueryKey } from '../../api/gen/endpoints/board/board';
 import {
   useCreateColumn,
+  useDeleteColumn,
   useMoveColumn,
   useUpdateColumn,
 } from '../../api/gen/endpoints/columns/columns';
-import type { Board, MoveColumnRequest } from '../../api/gen/model';
+import { getListProjectsQueryKey } from '../../api/gen/endpoints/projects/projects';
+import type { Board, DeleteColumnParams, MoveColumnRequest } from '../../api/gen/model';
 import { t } from '../../i18n/t';
 
 /** How many Columns one Project holds (P-3). */
@@ -38,6 +41,16 @@ export interface ColumnMutations {
   moveColumn: (columnId: number, request: MoveColumnRequest) => void;
   /** Moves one Column after a drop: the cache follows first, then rolls back. */
   moveColumnOptimistic: (columnId: number, request: MoveColumnRequest) => void;
+  /** Turns the Final flag of one Column on or off (P-6). */
+  setFinal: (columnId: number, isFinal: boolean) => void;
+  /** Deletes one Column; `params` names the target of its Tasks (P-3). */
+  deleteColumn: (
+    columnId: number,
+    params?: DeleteColumnParams,
+    callbacks?: ColumnCallbacks,
+  ) => void;
+  /** True while a delete runs, for the loading button of the dialog. */
+  deleting: boolean;
 }
 
 /**
@@ -61,6 +74,17 @@ export function useColumnMutations(projectId: number): ColumnMutations {
     void queryClient.invalidateQueries({ queryKey: boardKey });
   };
 
+  // A Completed Task leaves the Overdue count of its Project and the Agenda
+  // (P-6): a Final flag change and a delete touch both lists too (decision).
+  const invalidateLists = () => {
+    void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: getGetAgendaQueryKey() });
+  };
+
+  const reportFailure = (error: unknown) => {
+    notifications.show({ color: 'red', message: errorMessage(error) });
+  };
+
   const create = useCreateColumn({ mutation: { onSuccess: invalidateBoard } });
 
   const rename = useUpdateColumn({ mutation: { onSuccess: invalidateBoard } });
@@ -76,6 +100,26 @@ export function useColumnMutations(projectId: number): ColumnMutations {
         });
       },
       onSettled: invalidateBoard,
+    },
+  });
+
+  const final = useUpdateColumn({
+    mutation: {
+      onSuccess: () => {
+        invalidateBoard();
+        invalidateLists();
+      },
+      onError: reportFailure,
+    },
+  });
+
+  const remove = useDeleteColumn({
+    mutation: {
+      onSuccess: () => {
+        invalidateBoard();
+        invalidateLists();
+      },
+      onError: reportFailure,
     },
   });
 
@@ -137,6 +181,16 @@ export function useColumnMutations(projectId: number): ColumnMutations {
     moveColumnOptimistic: (columnId, request) => {
       optimistic.mutate({ columnId, data: request });
     },
+    setFinal: (columnId, isFinal) => {
+      final.mutate({ columnId, data: { isFinal } });
+    },
+    deleteColumn: (columnId, params, callbacks = {}) => {
+      remove.mutate(
+        { columnId, params },
+        { onSuccess: callbacks.onSuccess, onError: callbacks.onError },
+      );
+    },
+    deleting: remove.isPending,
   };
 }
 

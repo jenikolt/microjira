@@ -23,7 +23,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 008 | [Login page, session guard and logout (web)](008-auth-web.md) | 007 | 1 | done | `/login`, redirect back to the requested page, logout from the sidebar. |
 | 009 | [Settings: general, security, about; Owner time zone](009-settings-general.md) | 008 | 3 | done | Owner time zone and public URL stored and editable; one Go place for local dates and Deadline moments. |
 | 010 | [Projects](010-projects.md) | 009 | 4 | review | Create, edit, reorder and delete Projects; open a Board from the sidebar. |
-| 011 | [Columns API and Board read](011-columns-backend.md) | 010 | 3 | todo | `getBoard`; add, rename, reorder, delete and mark Final Columns, Completed state per P-6. |
+| 011 | [Columns API and Board read](011-columns-backend.md) | 010 | 3 | review | `getBoard`; add, rename, reorder, delete and mark Final Columns, Completed state per P-6. |
 | 012 | [Board page and Column management (web)](012-board-web.md) | 011 | 3 | todo | Board page with Columns and Column management; owns the one `DndContext`. |
 | 013 | [Tasks API](013-tasks-backend.md) | 011 | 4 | todo | Create, read, edit, move, complete and delete Tasks with Positions, Deadline moments and version checks. |
 | 014 | [Cards on the Board](014-cards-web.md) | 004, 012, 013 | 2 | todo | Full Cards, quick add, create dialog, `N`; move and delete through the ⋯ menu and drag & drop. |

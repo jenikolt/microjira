@@ -65,6 +65,25 @@ export const ru = {
     about: 'О программе',
     version: 'Версия {version}',
     timeZoneHint: 'Время показано в поясе {tz}',
+    telegram: {
+      title: 'Telegram',
+      notConfigured: 'Бот не настроен',
+      notConfiguredHint:
+        'Укажите токен в переменной MICROJIRA_TELEGRAM_TOKEN и перезапустите сервер.',
+      tokenInvalid: 'Токен недействителен',
+      none: 'Не подключено',
+      pending: 'Ожидание подключения…',
+      linked: 'Подключено: {name}',
+      blocked: 'Бот заблокирован в Telegram',
+      connect: 'Подключить Telegram',
+      openInTelegram: 'Открыть в Telegram',
+      sendTest: 'Отправить тест',
+      unlink: 'Отключить',
+      urlButtonRejected:
+        'Telegram не принимает этот адрес в кнопке — ссылки будут приходить текстом',
+      testSent: 'Тестовое сообщение отправлено',
+      testFailed: 'Не удалось отправить тестовое сообщение',
+    },
   },
   errors: {
     validation_failed: 'Проверьте введённые данные',

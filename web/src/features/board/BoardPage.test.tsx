@@ -105,7 +105,11 @@ describe('BoardPage', () => {
     renderRoute('/projects/1');
 
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Дом');
-    expect(screen.getByRole('button', { name: 'Действия' })).toBeInTheDocument();
+
+    // The Project ⋯ sits in the page header, next to the title (010).
+    const header = document.querySelector('header') as HTMLElement;
+
+    expect(within(header).getByRole('button', { name: 'Действия' })).toBeInTheDocument();
 
     // Columns in Board order with the count of P-3 (brief 7.2).
     const regions = screen.getAllByRole('region');
@@ -122,10 +126,10 @@ describe('BoardPage', () => {
     ]);
 
     // The Final icon is on «Готово» alone and carries the P-3 tooltip.
-    expect(regions[0].querySelector('svg')).toBeNull();
-    expect(regions[1].querySelector('svg')).toBeNull();
+    expect(regions[0].querySelector(`.${classes.finalIcon}`)).toBeNull();
+    expect(regions[1].querySelector(`.${classes.finalIcon}`)).toBeNull();
 
-    const finalIcon = regions[2].querySelector('svg');
+    const finalIcon = regions[2].querySelector(`.${classes.finalIcon} svg`);
 
     expect(finalIcon).not.toBeNull();
 

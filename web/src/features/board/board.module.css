@@ -47,6 +47,11 @@
   text-overflow: ellipsis;
 }
 
+.columnNameInput {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .columnCount {
   font-size: 12px;
   line-height: 18px;

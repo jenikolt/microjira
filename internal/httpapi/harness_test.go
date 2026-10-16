@@ -1,5 +1,7 @@
 // Package httpapi_test drives the real root handler over HTTP: every later API
-// task builds its tests on newTestAPI and the helpers below (A-15).
+// task builds its tests on newTestAPI and the helpers below (A-15). The client
+// of newTestAPI is logged in, so a test that needs an anonymous one asks for
+// newAnonTestAPI.
 package httpapi_test
 
 import (
@@ -21,6 +23,7 @@ import (
 	"microjira/internal/clock"
 	"microjira/internal/config"
 	"microjira/internal/db"
+	"microjira/internal/db/store"
 )
 
 const (
@@ -32,6 +35,10 @@ const (
 	contentTypeJSON = "application/json"
 	// contentTypeProblem is the media type of an RFC 9457 Problem (A-7).
 	contentTypeProblem = "application/problem+json"
+	// loginPath is the one API path that needs no session (A-8).
+	loginPath = "/api/v1/auth/login"
+	// sessionCookiePrefix is the name prefix of the session cookie (A-8).
+	sessionCookiePrefix = "mj_session_"
 )
 
 // testNow is the fixed start of the fake clock: 2026-10-14T08:00:00Z.
@@ -39,12 +46,13 @@ var testNow = time.Date(2026, 10, 14, 8, 0, 0, 0, time.UTC)
 
 // testAPI is one started Instance: a data directory with real migrations, a
 // fake clock, the real root handler behind httptest and a client with a cookie
-// jar (the session cookie of 007 travels through it).
+// jar. instanceID is the settings suffix of the session cookie name.
 type testAPI struct {
-	db     *sql.DB
-	clock  *clock.Fake
-	srv    *httptest.Server
-	client *http.Client
+	db         *sql.DB
+	clock      *clock.Fake
+	srv        *httptest.Server
+	client     *http.Client
+	instanceID string
 }
 
 // apiResponse is one answer of the Instance, fully read.
@@ -54,10 +62,26 @@ type apiResponse struct {
 	Body   []byte
 }
 
-// newTestAPI starts a data directory in a temp dir and the real root handler.
-// It closes the server, the client and the database in t.Cleanup, in that
-// order: Windows cannot delete an open file.
+// newTestAPI starts an Instance whose client is logged in.
 func newTestAPI(t *testing.T) *testAPI {
+	t.Helper()
+
+	return newTestAPIWith(t, true)
+}
+
+// newAnonTestAPI starts an Instance whose client holds no session.
+func newAnonTestAPI(t *testing.T) *testAPI {
+	t.Helper()
+
+	return newTestAPIWith(t, false)
+}
+
+// newTestAPIWith starts a data directory in a temp dir and the real root
+// handler, built the way Serve builds it: NewServices first, then NewHandler.
+// It logs the client in when login is true and closes the server, the client
+// and the database in t.Cleanup, in that order: Windows cannot delete an open
+// file.
+func newTestAPIWith(t *testing.T, login bool) *testAPI {
 	t.Helper()
 
 	clk := clock.NewFake(testNow)
@@ -81,6 +105,11 @@ func newTestAPI(t *testing.T) *testAPI {
 		t.Fatalf("app.NewServices: %v", err)
 	}
 
+	settings, err := store.New(handle.DB).GetSettings(context.Background())
+	if err != nil {
+		t.Fatalf("GetSettings: %v", err)
+	}
+
 	handler := app.NewHandler(app.HandlerDeps{
 		Config:   cfg,
 		DB:       handle.DB,
@@ -93,6 +122,25 @@ func newTestAPI(t *testing.T) *testAPI {
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
 
+	instance := &testAPI{
+		db:         handle.DB,
+		clock:      clk,
+		srv:        srv,
+		client:     newTestClient(t),
+		instanceID: settings.InstanceID,
+	}
+
+	if login {
+		instance.login(t)
+	}
+
+	return instance
+}
+
+// newTestClient returns a client with a fresh cookie jar.
+func newTestClient(t *testing.T) *http.Client {
+	t.Helper()
+
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		t.Fatalf("cookie jar: %v", err)
@@ -101,7 +149,43 @@ func newTestAPI(t *testing.T) *testAPI {
 	client := &http.Client{Jar: jar, Timeout: 30 * time.Second}
 	t.Cleanup(client.CloseIdleConnections)
 
-	return &testAPI{db: handle.DB, clock: clk, srv: srv, client: client}
+	return client
+}
+
+// newClient returns one more client of this Instance, logged in with its own
+// session: two clients hold two sessions (P-17 «Выйти на всех устройствах»).
+func (a *testAPI) newClient(t *testing.T) *http.Client {
+	t.Helper()
+
+	client := newTestClient(t)
+	a.loginWith(t, client)
+
+	return client
+}
+
+// use switches the client the helpers below send with.
+func (a *testAPI) use(client *http.Client) {
+	a.client = client
+}
+
+// login sends the Owner password through the client of the Instance.
+func (a *testAPI) login(t *testing.T) {
+	t.Helper()
+
+	a.loginWith(t, a.client)
+}
+
+// loginWith sends the Owner password through client and expects the 204 of
+// P-17; the cookie jar of client then holds the session.
+func (a *testAPI) loginWith(t *testing.T, client *http.Client) {
+	t.Helper()
+
+	res := a.doWith(client, http.MethodPost, loginPath, contentTypeJSON,
+		bytes.NewReader([]byte(`{"password":"`+testPassword+`"}`)), nil)
+
+	if res.Status != http.StatusNoContent {
+		t.Fatalf("login: status %d, want %d (body %q)", res.Status, http.StatusNoContent, res.Body)
+	}
 }
 
 // do sends one request with a JSON body, marshalled with encoding/json. A test
@@ -123,6 +207,11 @@ func (a *testAPI) do(method, path string, jsonBody any) apiResponse {
 
 // doRaw sends one request as it is and reads the whole answer.
 func (a *testAPI) doRaw(method, path, contentType string, body io.Reader, header http.Header) apiResponse {
+	return a.doWith(a.client, method, path, contentType, body, header)
+}
+
+// doWith sends one request through client and reads the whole answer.
+func (a *testAPI) doWith(client *http.Client, method, path, contentType string, body io.Reader, header http.Header) apiResponse {
 	req, err := http.NewRequestWithContext(context.Background(), method, a.srv.URL+path, body)
 	if err != nil {
 		panic(fmt.Sprintf("httpapi: build %s %s: %v", method, path, err))
@@ -136,7 +225,7 @@ func (a *testAPI) doRaw(method, path, contentType string, body io.Reader, header
 		req.Header[name] = values
 	}
 
-	res, err := a.client.Do(req)
+	res, err := client.Do(req)
 	if err != nil {
 		panic(fmt.Sprintf("httpapi: %s %s: %v", method, path, err))
 	}

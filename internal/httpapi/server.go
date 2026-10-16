@@ -5,24 +5,34 @@ import (
 	"database/sql"
 
 	"microjira/internal/apigen"
+	"microjira/internal/auth"
 	"microjira/internal/clock"
 	"microjira/internal/db/store"
+	"microjira/internal/security"
 )
 
 // Deps are the dependencies every handler of internal/httpapi shares: the
-// Instance database, the one time source and the version string (A-9).
+// Instance database, the one time source and the version string (A-9), plus the
+// services internal/app started before the server (007).
 type Deps struct {
 	DB      *sql.DB
 	Clock   clock.Clock
 	Version string
+	// Auth owns the password check, the sessions and the login throttle (A-8).
+	Auth *auth.Service
+	// CSRF is the cross-origin guard of A-8; 009 refreshes its trusted origin
+	// after updateSettings.
+	CSRF *security.CSRF
 }
 
-// Server implements the generated strict server. It holds the sqlc queries and
-// the clock; each feature task adds its file next to stubs.go.
+// Server implements the generated strict server. It holds the sqlc queries, the
+// clock and the services; each feature task adds its file next to stubs.go.
 type Server struct {
 	q       *store.Queries
 	clock   clock.Clock
 	version string
+	auth    *auth.Service
+	csrf    *security.CSRF
 }
 
 var _ apigen.StrictServerInterface = (*Server)(nil)
@@ -33,6 +43,8 @@ func New(d Deps) *Server {
 		q:       store.New(d.DB),
 		clock:   d.Clock,
 		version: d.Version,
+		auth:    d.Auth,
+		csrf:    d.CSRF,
 	}
 }
 

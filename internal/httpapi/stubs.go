@@ -25,30 +25,6 @@ func (s *Server) GetAttachmentFile(_ context.Context, _ apigen.GetAttachmentFile
 	return nil, ErrNotImplemented
 }
 
-// Login Log in with the Owner password
-// (POST /auth/login)
-func (s *Server) Login(_ context.Context, _ apigen.LoginRequestObject) (apigen.LoginResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// Logout End the current session
-// (POST /auth/logout)
-func (s *Server) Logout(_ context.Context, _ apigen.LogoutRequestObject) (apigen.LogoutResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// LogoutAll End all sessions
-// (POST /auth/logout-all)
-func (s *Server) LogoutAll(_ context.Context, _ apigen.LogoutAllRequestObject) (apigen.LogoutAllResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// GetSession Check the current session
-// (GET /auth/session)
-func (s *Server) GetSession(_ context.Context, _ apigen.GetSessionRequestObject) (apigen.GetSessionResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
 // DownloadBackup Download a backup archive
 // (GET /backup/archive)
 func (s *Server) DownloadBackup(_ context.Context, _ apigen.DownloadBackupRequestObject) (apigen.DownloadBackupResponseObject, error) {

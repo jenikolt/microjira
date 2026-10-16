@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"microjira/internal/apigen"
+	"microjira/internal/auth"
 	"microjira/internal/clock"
 	"microjira/internal/config"
 	"microjira/internal/httpapi"
@@ -38,7 +39,8 @@ func NewHandler(d HandlerDeps) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", d.healthz)
 	mux.HandleFunc("/api/", apiNotFound)
-	mux.Handle("/api/v1/", security.RequireBodyMediaType(unsupportedMediaType)(newAPIHandler(d)))
+	mux.Handle("/api/v1/", security.RequireBodyMediaType(unsupportedMediaType)(
+		auth.Middleware(d.Services.Auth, unauthorized)(newAPIHandler(d))))
 	// The SPA is the least specific pattern, so /healthz, /api/ and the routes
 	// of 006 stay in front of it (A-3, A-7). It is registered without a method
 	// because `GET /` next to `/api/` would panic in Go 1.22+.
@@ -57,10 +59,22 @@ func unsupportedMediaType(w http.ResponseWriter, r *http.Request) {
 	httpapi.WriteProblem(w, r, httpapi.NewError(http.StatusUnsupportedMediaType, apigen.ErrorCodeUnsupportedMediaType))
 }
 
+// unauthorized is the 401 of every /api/v1 request without a valid session
+// (A-8). Only POST /api/v1/auth/login passes the session check.
+func unauthorized(w http.ResponseWriter, r *http.Request) {
+	httpapi.WriteProblem(w, r, httpapi.ErrUnauthorized)
+}
+
 // newAPIHandler builds the /api/v1 pipeline of A-7 and panics on its error: the
 // only cause is an unreadable embedded spec, which is a broken build.
 func newAPIHandler(d HandlerDeps) http.Handler {
-	server := httpapi.New(httpapi.Deps{DB: d.DB, Clock: d.Clock, Version: d.Version})
+	server := httpapi.New(httpapi.Deps{
+		DB:      d.DB,
+		Clock:   d.Clock,
+		Version: d.Version,
+		Auth:    d.Services.Auth,
+		CSRF:    d.Services.CSRF,
+	})
 
 	handler, err := httpapi.NewHandler(server)
 	if err != nil {

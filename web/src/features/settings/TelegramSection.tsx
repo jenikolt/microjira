@@ -148,7 +148,10 @@ export function TelegramSection() {
       case 'not_configured':
         body = (
           <>
-            <StatusLine icon={<Info size={16} />} text={t('settings.telegram.notConfigured')} />
+            <StatusLine
+              icon={<Info size={16} color="var(--mantine-color-dimmed)" />}
+              text={t('settings.telegram.notConfigured')}
+            />
             <Text fz={12} lh="18px" c="dimmed">
               {t('settings.telegram.notConfiguredHint')}
             </Text>

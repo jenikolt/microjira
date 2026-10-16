@@ -69,7 +69,6 @@ const implItems = lanes.map((lane) => ({
   baseRef: lane.base,
   gate: { command: "go tool task verify", timeoutMs: 5400000 },
   output: "tasks/" + lane.task + ".md",
-  outputMode: "file-only",
   lane: {
     version: 1,
     key: key("impl", lane),
@@ -119,7 +118,6 @@ const reviewItems = finished
     cwd: repo,
     task: reviewBrief(row.lane, row.branch, { output: row.implOutput }),
     output: "reviews/" + row.lane.task + ".md",
-    outputMode: "file-only",
     lane: { version: 1, key: key("review", row.lane), mode: "review" },
   }));
 
@@ -142,9 +140,16 @@ if (reviewItems.length) {
     cursor += 1;
     row.reviewRunId = result.runId;
     row.reviewPath = result.savedOutputPath;
+    // outputMode is intentionally inline for this stage: "file-only" replaces the
+    // reviewer's text with an `Output saved to: ...` pointer, which hides the verdict.
     const text = String(result.output || "");
-    row.verdict = /VERDICT:\s*OK/i.test(text) ? "OK" : "BLOCKED";
-    if (!/VERDICT:\s*(OK|BLOCKED)/i.test(text)) row.error = "reviewer returned no verdict";
+    const match = /VERDICT:\s*(OK|BLOCKED)/i.exec(text);
+    if (match) {
+      row.verdict = match[1].toUpperCase() === "OK" ? "OK" : "BLOCKED";
+    } else {
+      row.verdict = "BLOCKED";
+      row.error = "reviewer returned no verdict";
+    }
   }
 }
 

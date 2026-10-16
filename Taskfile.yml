@@ -36,6 +36,12 @@ tasks:
     cmds:
       - go tool sqlc generate
 
+  gen:go:
+    desc: oapi-codegen and sqlc
+    cmds:
+      - go tool oapi-codegen -config api/oapi-codegen.yaml api/openapi.yaml
+      - go tool sqlc generate
+
   build:
     desc: Build bin/microjira
     cmds:

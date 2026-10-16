@@ -78,3 +78,15 @@ type Task struct {
 	CreatedAt       int64
 	UpdatedAt       int64
 }
+
+type TelegramLink struct {
+	ID               int64
+	ChatID           sql.NullInt64
+	UserID           sql.NullInt64
+	DisplayName      sql.NullString
+	State            string
+	PendingCodeHash  []byte
+	PendingExpiresAt sql.NullInt64
+	LinkedAt         sql.NullInt64
+	UpdatedAt        int64
+}

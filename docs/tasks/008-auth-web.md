@@ -174,3 +174,146 @@ Global DoD in AGENTS.md, plus:
 - On plain HTTP the app runs in a non-secure context (ADR 0005): do not use `crypto.randomUUID` or the Clipboard API.
 - Files with Russian text in tests end in `.test.tsx` (A-14.9); `next.test.ts` has no Cyrillic.
 - Do not add a settings page, a time-zone context, banners or an "already logged in" redirect here.
+
+## Report
+
+One commit, no Parts. `go tool task verify` is green on this tree (gen:check clean, golangci-lint `0 issues`,
+Biome `53 files`, `tsc -b` clean, Cyrillic check clean, Go tests ok, Vitest `13 files / 71 tests passed`,
+`vite build` + `go build -tags embedspa,timetzdata`).
+
+### What changed
+
+Hand-written: 16 files (15 from the Files table plus 003's `AppLayout.test.tsx`, see Decisions) — 465 new lines in
+`web/src/features/auth/*` and 135 added lines in the seven modified files; no generated file was touched
+(`gen:check` clean).
+
+- `web/src/i18n/ru.ts`: `login.password` «Пароль», `login.submit` «Войти» (the wordmark and «Выйти» keys of 003 are
+  reused unchanged; `errors.invalid_password` and `errors.too_many_attempts` come from 006).
+- `web/src/features/auth/next.ts`: `safeNext` and `loginPath` exactly as Contracts → UI say, plus
+  `hasControlCharacter` (see Decisions).
+- `web/src/features/auth/session.ts`: `redirectToLogin(router)`, `afterLogout(queryClient, navigate)`,
+  `useLogoutAction()` and the `SessionRouter` type.
+- `web/src/features/auth/RequireSession.tsx`: `useGetSession()`; 401 → `<Navigate to={loginPath(location)} replace />`;
+  pending → `null`; a session or any other error → `<Outlet />`.
+- `web/src/features/auth/LoginPage.tsx`: brief §10.1 — `Center mih="100dvh" px={16}` + `Paper withBorder maw={360}
+  radius="lg" p={24} bg="var(--mj-card-bg)"`, wordmark 15/22 600 centered, `PasswordInput` («Пароль», autofocus,
+  `autoComplete="current-password"`), `Button type="submit" fullWidth loading`. `@mantine/form`, empty value → no
+  request and no message, success → `queryClient.clear()` + `navigate(safeNext(...), { replace: true })`, failures →
+  the field error.
+- `web/src/api/fetcher.ts`: `setUnauthorizedHandler` plus the call in `customFetch` for a 401 `unauthorized` that is
+  not the login call.
+- `web/src/router.tsx`: `{ path: '/login', element: <LoginPage /> }` next to the app route, and 003's AppShell layout
+  route (NotFound included) wrapped in `{ element: <RequireSession />, children: […] }`.
+- `web/src/main.tsx`: `setUnauthorizedHandler(() => redirectToLogin(router))` before the render.
+- `web/src/components/AppShell/Sidebar.tsx`: the «Выйти» `NavLink` (desktop navbar and drawer) calls
+  `useLogoutAction().logout` and closes the drawer through the existing `onNavigate`.
+- `web/src/test/msw/handlers.ts`: the default `GET /api/v1/auth/session` → 200 handler.
+- Tests: `next.test.ts`, `RequireSession.test.tsx`, `LoginPage.test.tsx`, `logout.test.tsx` (new),
+  `fetcher.test.ts` (AC-6 cases), `AppLayout.test.tsx` (awaits, see Decisions).
+- `docs/tasks/008-screens/*.png`: the four screenshots of AC-8.
+
+### Decisions
+
+1. **003's `AppLayout.test.tsx` awaits the guard (16th file, beyond the Files table).** The task file's step 12 and
+   its Notes claim that the default `getSession` handler alone keeps 003's test green. That does not hold: MSW answers
+   asynchronously, and 003's test bodies are synchronous, so with the guard in place the five shell tests find an empty
+   document (`Tests 5 failed | 1 passed`). Choices were: render the children while the session is pending (breaks the
+   explicit rule "Pending (no data yet) → render nothing"), pre-seed the session in `test/render.tsx` (makes every
+   route test a fake logged-in app and hides the guard), or let the affected lookups await the shell. I kept the guard
+   as specified and made the five lookups await it: the assertions themselves are unchanged (`getBy` → `await
+   findBy` on the same element, with each negative check now running after the shell exists, so it is stronger, not
+   weaker). 010 already modifies this file for its own reasons; 009's pending `OwnerTimeZoneProvider` will need the
+   same treatment only if it goes in front of the page content.
+2. `customFetch` recognises the login call by its exact URL (`url === loginUrl` or the same path with a query) instead
+   of comparing raw strings, and calls the handler only for `status === 401 && code === 'unauthorized'`: a login 401
+   is `invalid_password`, and both guards are in place so a failed login can never bounce the Owner to `/login`.
+3. `safeNext` uses `hasControlCharacter` (a code-point loop) instead of a character-class regex: Biome 2.5.15's
+   `suspicious/noControlCharactersInRegex` rejects `[\u0000-\u001f\u007f]` outright. Same rule, same order (backslash
+   and control characters before the origin check, so `//evil.com`, `/\evil.com` and `/<TAB>/evil.com` all give `/`).
+4. `redirectToLogin` takes `SessionRouter = Pick<typeof router, 'state' | 'navigate'>` with a **type-only** import of
+   `router.tsx`, so `router → LoginPage → session.ts` has no runtime cycle. The task file's `Pick<typeof router, …>`
+   is kept as named.
+5. `afterLogout` types its first parameter as the real `QueryClient` (not a structural `{ clear }`), and the login
+   page maps the two P-17 codes with its own `passwordError` helper before falling back to 006's `errorMessage`, as
+   Contracts → UI spells the mapping out.
+6. The sidebar item keeps 003's markup (Lucide `LogOut` 16 without an inline color): the dimming comes from the
+   existing `.mj-nav-section` rule in `theme/global.css`, which is also what dims every other sidebar item.
+
+### Deviations from the task file
+
+- Step 12's premise is wrong (see Decisions 1); the default handler was still added as asked, and 003's test needed
+  the awaits above.
+- The design frames came from `docs/design/screens/*.png` and `docs/design/README.md` (both readable by a worker, R14)
+  plus brief §10.1: this worker cannot start the `microjira-design-reader` agent, so no frame spec from that agent is
+  cited. The comparison below is against the PNGs themselves.
+- No `useLogoutAction` test asserts the `pending` flag; nothing in the acceptance criteria asks for it.
+
+### Acceptance criteria
+
+| AC | Proof |
+|---|---|
+| AC-1 | `web/src/features/auth/next.test.ts` › "keeps same-origin paths", "rejects unsafe next" (8 values: `null`, `''`, `projects`, `//evil.com`, `/\evil.com`, `https://evil.com`, `/<TAB>/evil.com`, `/login?next=/x`), "builds the login path" |
+| AC-2 | `RequireSession.test.tsx` › "redirects to login with next" (`/projects/1?task=5` → `/login?next=%2Fprojects%2F1%3Ftask%3D5`), "renders the page with a session" (`/time` keeps its location, h1 «Журнал времени») |
+| AC-3 | `LoginPage.test.tsx` › "logs in and returns to next" (POST body `{"password":"right horse"}`, then `/projects/1?task=5`), "unsafe next goes home" |
+| AC-4 | `LoginPage.test.tsx` › "wrong password" («Неверный пароль» + the error element), "throttled" (`retryAfterSeconds: 661` → «Слишком много попыток. Повторите через 12 мин.»), "server error" (500 `internal` → «Ошибка сервера»), "empty password sends nothing" (0 requests, no error element) |
+| AC-5 | `logout.test.tsx` › "logs out" (204 → `/login`), "expired session still logs out" (401 → `/login`), "server error keeps the page" (500 → notification «Ошибка сервера», location `/`) |
+| AC-6 | `fetcher.test.ts` › "401 calls the unauthorized handler", "login 401 does not"; `RequireSession.test.tsx` › "redirectToLogin keeps next" (memory router at `/time?week=2026-W42` → `/login?next=%2Ftime%3Fweek%3D2026-W42`), "redirectToLogin does nothing on login" |
+| AC-7 | `go tool task lint` › `npm run check:cyrillic` reports nothing (it flagged two of my doc comments first; they no longer hold Cyrillic) |
+| AC-8 | the four screenshots below |
+
+### Screenshots (AC-8)
+
+Captured on this branch's binary: `npm run build` + `go build -tags embedspa,timetzdata`, then
+`bin/microjira.exe serve` on `127.0.0.1:8099` with a temp `MICROJIRA_DATA_DIR` and `MICROJIRA_PASSWORD`, Chromium
+(Playwright 1.64 from `web/node_modules`, `colorScheme: 'light'`), the viewports of A-15.
+
+| Frame | File | Compared with the frame |
+|---|---|---|
+| `01-login-default` D/L | `docs/tasks/008-screens/01-login-default.desktop.light.png` | panel 360 × ~195 centered on 1440×900, `microjira` 15/22 600 centered, «Пароль», focused input with the eye, filled «Войти» — matches; the mockup's panel sits ~26 px below the exact centre (drawn by hand) |
+| `01-login-default` M/L | `docs/tasks/008-screens/01-login-default.mobile.light.png` | 390×844, panel across the width minus 16 px, 24 px padding, centered vertically — matches |
+| `02-login-error` D/L | `docs/tasks/008-screens/02-login-error.desktop.light.png` | 8 masked dots kept in the field, red input border, red «Неверный пароль» 11/16 under it, button unmoved — matches |
+| `03-login-throttled` D/L | `docs/tasks/008-screens/03-login-throttled.desktop.light.png` | same as 02 with «Слишком много попыток. Повторите через 12 мин.»; the real 429 of the server after five failures (the frame's N is what the window has left, so the three-minute pause before the sixth attempt makes it 12) |
+
+Live check of the same build through Playwright, after logging in and out against the real server:
+
+```
+no session: http://127.0.0.1:8099/login?next=%2Ftime%3Fweek%3D2026-W42
+after login: http://127.0.0.1:8099/time?week=2026-W42
+page title: Журнал времени
+after logout: http://127.0.0.1:8099/login
+```
+
+That run also proves the round trip of P-17 (the guard's 401 keeps `next`, login returns to it) and the sidebar
+«Выйти» against the real API, which no unit test covers.
+
+### Verification
+
+`go tool task verify` on this tree before the commit, exit code 0:
+
+```
+task: [gen:check] … git diff --exit-code --stat -- internal/apigen internal/db/store web/src/api/gen
+task: [gen:check] … test -z "$(… git ls-files --others --exclude-standard -- internal/apigen internal/db/store web/src/api/gen)"
+task: [lint] go tool -modfile=tools/golangci-lint.mod golangci-lint run
+0 issues.
+task: [lint:web] biome ci . -> Checked 53 files in 19ms. No fixes applied.
+task: [lint:web] tsc -b  (clean)
+task: [lint:web] node scripts/check-cyrillic.mjs  (clean)
+task: [test] go test ./...  (all packages ok)
+task: [test:web] vitest run -> Test Files 13 passed (13), Tests 71 passed (71)
+task: [build:web] vite build -> built in 369ms
+task: [build] go build -tags embedspa,timetzdata …
+```
+
+Every Verify line of the task file was also run on its own while the file it names was written
+(`next.test.ts` 3, `fetcher.test.ts` 10, `RequireSession.test.tsx` 4, `LoginPage.test.tsx` 6, `logout.test.tsx` 3,
+`AppLayout.test.tsx` 6 tests, all passing).
+
+### Follow-ups
+
+- 009 adds its own pending gate inside the guard (`OwnerTimeZoneProvider`) and another default handler; its Plan says
+  003's tests then pass unchanged, which will not hold for the same reason as Decisions 1.
+- No test covers the `main.tsx` wiring line `setUnauthorizedHandler(() => redirectToLogin(router))`; the live run
+  above exercises the guard's own path, and both lead to the same URL.
+- The screenshots live under `docs/tasks/008-screens/`; 032 replaces them with `task screenshots` output in
+  `web/e2e/__screens__/` (git-ignored) for every frame of brief §13.
+

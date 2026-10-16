@@ -6,23 +6,24 @@ import { AppLayout } from './AppLayout';
 import { HeaderActions, HeaderTitle, PageTitle, type RouteHandle } from './HeaderTitle';
 
 describe('AppLayout', () => {
-  it('unknown path shows the not-found page', () => {
+  it('unknown path shows the not-found page', async () => {
     renderRoute('/nope');
 
+    // 008: the route content mounts only after the guard checked the session.
+    expect(await screen.findByText('Страница не найдена')).toBeInTheDocument();
     expect(screen.getByText('microjira')).toBeInTheDocument();
-    expect(screen.getByText('Страница не найдена')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
     expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(0);
   });
 
-  it('static titles and active item', () => {
+  it('static titles and active item', async () => {
     const agenda = renderRoute('/');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Сроки');
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Сроки');
     expect(screen.getByRole('link', { name: 'Сроки' })).toHaveAttribute('aria-current', 'page');
     agenda.unmount();
 
     const timesheet = renderRoute('/time');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Журнал времени');
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Журнал времени');
     expect(screen.getByRole('link', { name: 'Журнал времени' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -31,18 +32,19 @@ describe('AppLayout', () => {
     timesheet.unmount();
 
     const settings = renderRoute('/settings');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Настройки');
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Настройки');
     expect(screen.getByRole('link', { name: 'Настройки' })).toHaveAttribute('aria-current', 'page');
     settings.unmount();
 
     renderRoute('/projects/1');
+    await screen.findByRole('link', { name: 'Сроки' });
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
     expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(0);
   });
 
-  it('sidebar items', () => {
+  it('sidebar items', async () => {
     renderRoute('/');
-    const nav = screen.getByRole('navigation');
+    const nav = await screen.findByRole('navigation');
 
     expect(within(nav).getByText('microjira')).toBeInTheDocument();
     expect(within(nav).getByText('Проекты')).toBeInTheDocument();
@@ -56,10 +58,11 @@ describe('AppLayout', () => {
   it('theme menu sets and persists the color scheme', async () => {
     const user = userEvent.setup();
     renderRoute('/');
+    const themeButton = await screen.findByRole('button', { name: 'Тема' });
 
     expect(screen.queryByRole('button', { name: 'Меню' })).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'Тема' }));
+    await user.click(themeButton);
     await user.click(await screen.findByRole('menuitemradio', { name: 'Тёмная' }));
 
     expect(window.localStorage.getItem('mantine-color-scheme-value')).toBe('dark');
@@ -71,9 +74,11 @@ describe('AppLayout', () => {
     const user = userEvent.setup();
     const { router } = renderRoute('/');
 
+    const burger = await screen.findByRole('button', { name: 'Меню' });
+
     expect(screen.queryByRole('button', { name: 'Тема' })).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'Меню' }));
+    await user.click(burger);
     const drawer = await screen.findByRole('dialog');
 
     expect(within(drawer).getByRole('button', { name: 'Тема' })).toBeInTheDocument();

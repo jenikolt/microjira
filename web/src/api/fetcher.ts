@@ -35,6 +35,17 @@ export type ErrorType<E> = ApiError & { readonly problem: E | null };
 /** The body type of one operation, for orval's generated signatures. */
 export type BodyType<B> = B;
 
+/** The one public operation: its 401 is a failed login, not an ended session (P-17). */
+const loginUrl = '/api/v1/auth/login';
+
+/** The reaction to an ended session; main.tsx registers the redirect to `/login`. */
+let unauthorizedHandler: (() => void) | null = null;
+
+/** setUnauthorizedHandler replaces the one 401 `unauthorized` reaction; `null` clears it. */
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
 /**
  * customFetch is the orval mutator of every generated call (A-7): it always
  * sends the session cookie, and it turns a Problem body into an ApiError. The
@@ -44,7 +55,14 @@ export async function customFetch<T>(url: string, options: RequestInit): Promise
   const response = await fetch(url, { ...options, credentials: 'same-origin' });
 
   if (!response.ok) {
-    throw await toApiError(response);
+    const error = await toApiError(response);
+    const fromLogin = url === loginUrl || url.startsWith(`${loginUrl}?`);
+
+    if (error.status === 401 && error.code === 'unauthorized' && !fromLogin) {
+      unauthorizedHandler?.();
+    }
+
+    throw error;
   }
 
   return (await readBody(response)) as T;

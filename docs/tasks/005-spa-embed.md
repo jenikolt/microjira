@@ -213,19 +213,20 @@ Ten hand-written files; nothing generated changed. Steps 12 and 14 of the task f
 8. **`dev:api` requires the `MICJIRA_PASSWORD` Task variable**. Task exposes environment variables as variables, so the task
    stops with "missing required variables" when the shell has none, and no secret is written into `Taskfile.yml`, `.air.toml`
    or the README.
+9. **The visual proof lives next to the task file.** 005 has no asset directory of its own, so the three PNGs are committed as
+   `docs/tasks/005-spa-embed.AC-*.png`; 032 keeps its regenerated screens in the git-ignored `web/e2e/__screens__/`.
 
 ### Deviations from the task file
 
-- **AC-8 and AC-9 (visual) are OPEN.** No screenshot and no `curl -sI` header dump were produced, so the Report does not claim
-  either criterion. Reasons, in order:
-  1. No Playwright browsers are installed on this machine (`chromium_headless_shell-1248` is missing from
-     `%LOCALAPPDATA%\ms-playwright`, and `task setup` does not run `npx playwright install chromium`), so `90-not-found`
-     could not be captured.
-  2. The built `bin/microjira.exe` exited 1 with `invalid configuration: MICJIRA_PASSWORD: required (or MICJIRA_PASSWORD_FILE)`
-     although the variable was set in the same shell, while a control Go program started from that shell read the value; the
-     password path belongs to 007, and this observation is recorded as a follow-up rather than chased here.
-  3. The parent orchestrator then directed the visual steps (12 and 14) to be deferred: `90-not-found` is already in 032's
-     frame table.
+- **The visual criteria needed a second, evidence-only pass.** The first pass of this task produced no screenshot and no
+  `curl -sI` header dump, because:
+  1. No Playwright browser build was installed for the pinned `@playwright/test` 1.64.0 (`chromium_headless_shell-1248` was
+     missing from `%LOCALAPPDATA%\ms-playwright`, and `task setup` does not run `npx playwright install chromium`); the
+     evidence pass ran `npx playwright install chromium` in `web/`, without touching `package.json` or `package-lock.json`.
+  2. The first server attempts exported `MICJIRA_PASSWORD` (the `RO` of the name was missing), so `bin/microjira.exe` refused
+     to start with `invalid configuration: MICJIRA_PASSWORD: required (or MICJIRA_PASSWORD_FILE)`.
+  Both criteria are now proven by the committed evidence below and are no longer open. No Go file, test, task or README text
+  changed in that pass.
 - **Step 13 was run as written**: `rm -rf web/dist`, then `go tool task test` was green without the SPA, then
   `go tool task build` rebuilt `web/dist`.
 - Everything else follows the In scope without addition: no compression, ETags, service worker or PWA, and no change to
@@ -233,9 +234,11 @@ Ten hand-written files; nothing generated changed. Steps 12 and 14 of the task f
 
 ### Follow-ups
 
-- 032 (or the next 005 run) proves AC-8 and AC-9: the header dump of Step 12 and the two screenshots of Step 14.
 - `task setup` should install the Chromium build (`npx playwright install chromium`, A-4) before any screenshot task.
-- A `bin/microjira` run in this worktree shell needs a check of how `MICJIRA_PASSWORD` reaches `config.Load` (007).
+- The first pass's password observation was a worker typo (the variable was written without its `RO`), not a product issue;
+  the variable name in `internal/config` is right as it is.
+- Vite binds `[::1]:5173` in this shell, and the harness denies IPv6 loopback to Chromium and curl; the evidence pass set
+  `NODE_OPTIONS=--dns-result-order=ipv4first` to get `127.0.0.1:5173`. 032 should account for that.
 
 ### Verification
 
@@ -282,9 +285,60 @@ Step 13, without the SPA (`web/dist` deleted): `go tool task test` — `ok micro
 | AC-5 | `internal/spa/spa_test.go` › `TestHandler/methods` |
 | AC-6 | `internal/spa/spa_test.go` › `TestHandler/stub_mode` |
 | AC-7 | `internal/app/spa_test.go` › `TestSPAMounted` (`stub root and client route`, `api stays a problem`, `healthz stays json`, `method not allowed`) |
-| AC-8 | **OPEN** — no screenshot and no header dump; see Deviations |
-| AC-9 | **OPEN** — `go tool task dev` was not run; see Deviations |
+| AC-8 | committed `docs/tasks/005-spa-embed.AC-8-nope-1440x900-light.png` (real binary, `/nope`, 1440×900, light) and the `curl -sI` dump in Screenshots |
+| AC-9 | committed `docs/tasks/005-spa-embed.AC-9-dev-5173.png` and `docs/tasks/005-spa-embed.AC-9-dev-8080.png` under `go tool task dev`, see Screenshots |
 
 ### Screenshots (AC-8, AC-9)
 
-None. No proof image is committed, so no visual criterion is claimed as satisfied.
+Three committed images, all 1440×900, light, Chromium of the pinned `@playwright/test` 1.64.0 (`npx playwright install chromium`
+in `web/`), captured through a throwaway script outside the repository. Commands: `go tool task build`, then
+`MICROJIRA_PASSWORD=devpassword MICROJIRA_DATA_DIR=<temp dir> ./bin/microjira.exe serve`, and `go tool task dev` with
+`MICJIRA_PASSWORD` exported and `NODE_OPTIONS=--dns-result-order=ipv4first` (Vite otherwise binds `[::1]:5173` only, which this
+machine's Chromium is denied).
+
+- `docs/tasks/005-spa-embed.AC-8-nope-1440x900-light.png` — `bin/microjira` at `http://localhost:8080/nope`: sidebar
+  («Сроки», «Журнал времени», «Проекты»/disabled «Проект», «Настройки», «Выйти»), header with the theme control,
+  `EmptyState` «Страница не найдена» with the file-question-mark icon. The 003 shell of frame `90-not-found`, with 003's
+  documented gaps (no Project items, no badges, no «Новая задача»).
+- `docs/tasks/005-spa-embed.AC-9-dev-5173.png` — `go tool task dev`, Vite at `http://127.0.0.1:5173/`: the shell with «Сроки»
+  active and the page title «Сроки».
+- `docs/tasks/005-spa-embed.AC-9-dev-8080.png` — the same `task dev` run at `http://localhost:8080/`: the stub page
+  «SPA is not embedded: run `go tool task dev` or build with -tags embedspa».
+
+`curl -sI` of `bin/microjira` on :8080 (headers `Date` and `X-Request-Id` vary):
+
+```
+$ for p in / /projects/1 /color-scheme.js /assets/index-BR2eWdG8.js /nope; do echo "--- $p"; curl -sI "http://localhost:8080$p"; done
+--- /
+HTTP/1.1 200 OK
+Accept-Ranges: bytes
+Cache-Control: no-cache
+Content-Length: 477
+Content-Type: text/html; charset=utf-8
+--- /projects/1
+HTTP/1.1 200 OK
+Accept-Ranges: bytes
+Cache-Control: no-cache
+Content-Length: 477
+Content-Type: text/html; charset=utf-8
+--- /color-scheme.js
+HTTP/1.1 200 OK
+Accept-Ranges: bytes
+Cache-Control: no-cache
+Content-Length: 581
+Content-Type: text/javascript; charset=utf-8
+--- /assets/index-BR2eWdG8.js
+HTTP/1.1 200 OK
+Accept-Ranges: bytes
+Cache-Control: public, max-age=31536000, immutable
+Content-Length: 640742
+Content-Type: text/javascript; charset=utf-8
+--- /nope
+HTTP/1.1 200 OK
+Accept-Ranges: bytes
+Cache-Control: no-cache
+Content-Length: 477
+Content-Type: text/html; charset=utf-8
+```
+
+No response carries `Last-Modified`; the immutable asset and the `no-cache` pages answer exactly as `TestHandler` asserts.

@@ -1,0 +1,302 @@
+// settings_test.go proves AC-3 to AC-6 over the real router: the settings row
+// on the wire, the merge of a patch, the two checks the schema cannot express,
+// the public URL normalization and the trusted origin the CSRF guard gains
+// (P-7, P-16.2, P-18, A-8).
+package httpapi_test
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"microjira/internal/apigen"
+	"microjira/internal/db/store"
+)
+
+// defaultSettingsJSON is the fresh-Instance answer of Contracts → API: a NULL
+// column is `null`, a 0/1 column is a boolean, and the defaults of the schema
+// come back (A-7).
+const defaultSettingsJSON = `{"digestTime":"09:00","lastBackupAt":null,"notificationsEnabled":true,` +
+	`"publicUrl":null,"quietEnabled":true,"quietFrom":"23:00","quietTo":"08:00",` +
+	`"reminderLeadMinutes":60,"timeZone":null}`
+
+// storedSettings reads the one settings row of the Instance.
+func storedSettings(t *testing.T, a *testAPI) store.Setting {
+	t.Helper()
+
+	row, err := store.New(a.db).GetSettings(t.Context())
+	if err != nil {
+		t.Fatalf("read settings: %v", err)
+	}
+
+	return row
+}
+
+// TestGetSettings is AC-3: a fresh Instance answers the default settings, a
+// change comes back, and the two strings of P-18 are stored as given.
+func TestGetSettings(t *testing.T) {
+	a := newTestAPI(t)
+
+	res := a.do(http.MethodGet, "/api/v1/settings", nil)
+
+	if res.Status != http.StatusOK {
+		t.Fatalf("status: got %d, want %d (body %q)", res.Status, http.StatusOK, res.Body)
+	}
+
+	if got := strings.TrimSpace(string(res.Body)); got != defaultSettingsJSON {
+		t.Errorf("body:\n got %s\nwant %s", got, defaultSettingsJSON)
+	}
+
+	settings := decodeJSON[apigen.Settings](t, res)
+
+	if settings.TimeZone != nil || settings.PublicUrl != nil || settings.LastBackupAt != nil {
+		t.Errorf("fresh Instance: got %+v, want three nulls", settings)
+	}
+
+	if !settings.NotificationsEnabled || !settings.QuietEnabled {
+		t.Errorf("fresh Instance switches: got %+v, want both on", settings)
+	}
+
+	if got, want := settings.ReminderLeadMinutes, apigen.ReminderLead(60); got != want {
+		t.Errorf("reminderLeadMinutes: got %d, want %d", got, want)
+	}
+}
+
+// TestUpdateSettings is AC-3, AC-4 and AC-5: the merge of A-7, the fields the
+// handler checks itself, and the one stored form of a public URL.
+func TestUpdateSettings(t *testing.T) {
+	t.Run("merge", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		res := a.do(http.MethodPatch, "/api/v1/settings", map[string]any{
+			"notificationsEnabled": false,
+			"digestTime":           "07:30",
+			"reminderLeadMinutes":  15,
+			"quietEnabled":         false,
+			"quietFrom":            "22:00",
+			"quietTo":              "07:00",
+		})
+
+		if res.Status != http.StatusOK {
+			t.Fatalf("status: got %d, want %d (body %q)", res.Status, http.StatusOK, res.Body)
+		}
+
+		settings := decodeJSON[apigen.Settings](t, res)
+
+		if settings.NotificationsEnabled || settings.QuietEnabled {
+			t.Errorf("switches: got %+v, want both off", settings)
+		}
+
+		if got, want := settings.DigestTime, "07:30"; got != want {
+			t.Errorf("digestTime: got %q, want %q", got, want)
+		}
+
+		if got, want := settings.QuietFrom, "22:00"; got != want {
+			t.Errorf("quietFrom: got %q, want %q", got, want)
+		}
+
+		if got, want := settings.QuietTo, "07:00"; got != want {
+			t.Errorf("quietTo: got %q, want %q", got, want)
+		}
+
+		// The two nullable fields nothing patched stay null.
+		if settings.TimeZone != nil || settings.PublicUrl != nil {
+			t.Errorf("untouched fields: got %+v, want null", settings)
+		}
+
+		row := storedSettings(t, a)
+
+		if got, want := row.UpdatedAt, testNow.UnixMilli(); got != want {
+			t.Errorf("updated_at: got %d, want %d", got, want)
+		}
+
+		if row.TimeZone.Valid || row.PublicUrl.Valid {
+			t.Errorf("stored row: got %+v, want two NULLs", row)
+		}
+	})
+
+	t.Run("empty_body", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		res := a.do(http.MethodPatch, "/api/v1/settings", map[string]any{"digestTime": "07:30"})
+		if res.Status != http.StatusOK {
+			t.Fatalf("first PATCH: got %d, want %d (body %q)", res.Status, http.StatusOK, res.Body)
+		}
+
+		before := storedSettings(t, a)
+
+		a.clock.Advance(time.Hour)
+
+		res = a.do(http.MethodPatch, "/api/v1/settings", map[string]any{})
+
+		if res.Status != http.StatusOK {
+			t.Fatalf("empty PATCH: got %d, want %d (body %q)", res.Status, http.StatusOK, res.Body)
+		}
+
+		if got, want := decodeJSON[apigen.Settings](t, res).DigestTime, "07:30"; got != want {
+			t.Errorf("digestTime: got %q, want %q", got, want)
+		}
+
+		after := storedSettings(t, a)
+
+		if after.UpdatedAt != before.UpdatedAt {
+			t.Errorf("updated_at: got %d, want the unchanged %d", after.UpdatedAt, before.UpdatedAt)
+		}
+
+		if after.DigestTime != before.DigestTime {
+			t.Errorf("digest_time: got %q, want the unchanged %q", after.DigestTime, before.DigestTime)
+		}
+	})
+
+	t.Run("invalid_time_zone", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		for _, body := range []map[string]any{
+			{"timeZone": "Mars/Olympus"},
+			{"timeZone": "Local"},
+			{"timeZone": nil},
+			{"timeZone": "   "},
+		} {
+			res := a.do(http.MethodPatch, "/api/v1/settings", body)
+
+			wantValidation(t, res, map[string]apigen.FieldCode{"timeZone": apigen.FieldCodeInvalidFormat})
+		}
+
+		// The contract rejects an empty name before the handler runs (D5).
+		res := a.do(http.MethodPatch, "/api/v1/settings", map[string]any{"timeZone": ""})
+
+		wantValidation(t, res, map[string]apigen.FieldCode{"timeZone": apigen.FieldCodeRequired})
+
+		if row := storedSettings(t, a); row.TimeZone.Valid {
+			t.Errorf("time_zone: got %q, want NULL", row.TimeZone.String)
+		}
+	})
+
+	t.Run("several_errors", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		res := a.do(http.MethodPatch, "/api/v1/settings", map[string]any{
+			"timeZone":  "Nope/Zone",
+			"publicUrl": "ftp://x",
+		})
+
+		wantValidation(t, res, map[string]apigen.FieldCode{
+			"timeZone":  apigen.FieldCodeInvalidFormat,
+			"publicUrl": apigen.FieldCodeInvalidFormat,
+		})
+
+		row := storedSettings(t, a)
+
+		if row.TimeZone.Valid || row.PublicUrl.Valid {
+			t.Errorf("stored row: got %+v, want two NULLs", row)
+		}
+	})
+
+	t.Run("public_url_normalized", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		for raw, want := range map[string]string{
+			"http://192.168.1.10:8080/":     "http://192.168.1.10:8080",
+			" https://NAS.example.com/mj/ ": "https://nas.example.com/mj",
+			"http://nas.local:8080":         "http://nas.local:8080",
+		} {
+			res := a.do(http.MethodPatch, "/api/v1/settings", map[string]any{"publicUrl": raw})
+
+			if res.Status != http.StatusOK {
+				t.Fatalf("PATCH %q: got %d, want %d (body %q)", raw, res.Status, http.StatusOK, res.Body)
+			}
+
+			settings := decodeJSON[apigen.Settings](t, res)
+			if settings.PublicUrl == nil {
+				t.Fatalf("PATCH %q: publicUrl is null", raw)
+			}
+
+			if got := *settings.PublicUrl; got != want {
+				t.Errorf("PATCH %q: got %q, want %q", raw, got, want)
+			}
+
+			if got := storedSettings(t, a).PublicUrl.String; got != want {
+				t.Errorf("PATCH %q: stored %q, want %q", raw, got, want)
+			}
+		}
+
+		// `null` clears the URL again (A-7).
+		res := a.do(http.MethodPatch, "/api/v1/settings", map[string]any{"publicUrl": nil})
+
+		if res.Status != http.StatusOK {
+			t.Fatalf("clear: got %d, want %d (body %q)", res.Status, http.StatusOK, res.Body)
+		}
+
+		if settings := decodeJSON[apigen.Settings](t, res); settings.PublicUrl != nil {
+			t.Errorf("clear: got %q, want null", *settings.PublicUrl)
+		}
+
+		if row := storedSettings(t, a); row.PublicUrl.Valid {
+			t.Errorf("clear: stored %q, want NULL", row.PublicUrl.String)
+		}
+	})
+
+	t.Run("public_url_rejected", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		for _, raw := range []string{
+			"ftp://x",
+			"192.168.1.10:8080",
+			"/relative",
+			"http://x/?a=1",
+			"http://x/#top",
+			"http://user:pw@x",
+			"http://",
+			"",
+		} {
+			res := a.do(http.MethodPatch, "/api/v1/settings", map[string]any{"publicUrl": raw})
+
+			wantValidation(t, res, map[string]apigen.FieldCode{"publicUrl": apigen.FieldCodeInvalidFormat})
+		}
+
+		if row := storedSettings(t, a); row.PublicUrl.Valid {
+			t.Errorf("public_url: got %q, want NULL", row.PublicUrl.String)
+		}
+	})
+}
+
+// TestUpdateSettingsRefreshesTrustedOrigin is AC-6: after the public URL
+// changed, the CSRF guard trusts its origin, and clearing the URL forgets it
+// again (A-8).
+func TestUpdateSettingsRefreshesTrustedOrigin(t *testing.T) {
+	a := newTestAPI(t)
+
+	const publicURL = "http://nas.local:8080"
+
+	origin := http.Header{"Origin": {publicURL}}
+
+	res := a.do(http.MethodPatch, "/api/v1/settings", map[string]any{"publicUrl": publicURL})
+	if res.Status != http.StatusOK {
+		t.Fatalf("set the public URL: got %d, want %d (body %q)", res.Status, http.StatusOK, res.Body)
+	}
+
+	res = a.doRaw(http.MethodPost, "/api/v1/auth/logout", "", nil, origin)
+
+	if res.Status != http.StatusNoContent {
+		t.Fatalf("logout from the public origin: got %d, want %d (body %q)",
+			res.Status, http.StatusNoContent, res.Body)
+	}
+
+	// The session of this client is gone, so the second half runs on a new one.
+	second := a.newClient(t)
+
+	res = a.doWith(second, http.MethodPatch, "/api/v1/settings", contentTypeJSON,
+		strings.NewReader(`{"publicUrl":null}`), nil)
+
+	if res.Status != http.StatusOK {
+		t.Fatalf("clear the public URL: got %d, want %d (body %q)", res.Status, http.StatusOK, res.Body)
+	}
+
+	res = a.doWith(second, http.MethodPost, "/api/v1/auth/logout", "", nil, origin)
+
+	if res.Status != http.StatusForbidden {
+		t.Fatalf("logout after the URL was cleared: got %d, want %d (body %q)",
+			res.Status, http.StatusForbidden, res.Body)
+	}
+}

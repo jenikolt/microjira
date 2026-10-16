@@ -67,3 +67,37 @@ func (q *Queries) UpdatePasswordFingerprint(ctx context.Context, arg UpdatePassw
 	_, err := q.db.ExecContext(ctx, updatePasswordFingerprint, arg.PasswordFingerprint, arg.UpdatedAt)
 	return err
 }
+
+const updateSettings = `-- name: UpdateSettings :exec
+UPDATE settings
+SET time_zone = ?, public_url = ?, notifications_enabled = ?, digest_time = ?,
+    reminder_lead_minutes = ?, quiet_enabled = ?, quiet_from = ?, quiet_to = ?, updated_at = ?
+WHERE id = 1
+`
+
+type UpdateSettingsParams struct {
+	TimeZone             sql.NullString
+	PublicUrl            sql.NullString
+	NotificationsEnabled int64
+	DigestTime           string
+	ReminderLeadMinutes  int64
+	QuietEnabled         int64
+	QuietFrom            string
+	QuietTo              string
+	UpdatedAt            int64
+}
+
+func (q *Queries) UpdateSettings(ctx context.Context, arg UpdateSettingsParams) error {
+	_, err := q.db.ExecContext(ctx, updateSettings,
+		arg.TimeZone,
+		arg.PublicUrl,
+		arg.NotificationsEnabled,
+		arg.DigestTime,
+		arg.ReminderLeadMinutes,
+		arg.QuietEnabled,
+		arg.QuietFrom,
+		arg.QuietTo,
+		arg.UpdatedAt,
+	)
+	return err
+}

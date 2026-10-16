@@ -8,3 +8,9 @@ ON CONFLICT (id) DO NOTHING;
 
 -- name: UpdatePasswordFingerprint :exec
 UPDATE settings SET password_fingerprint = ?, updated_at = ? WHERE id = 1;
+
+-- name: UpdateSettings :exec
+UPDATE settings
+SET time_zone = ?, public_url = ?, notifications_enabled = ?, digest_time = ?,
+    reminder_lead_minutes = ?, quiet_enabled = ?, quiet_from = ?, quiet_to = ?, updated_at = ?
+WHERE id = 1;

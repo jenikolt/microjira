@@ -73,12 +73,6 @@ func (s *Server) CreateColumn(_ context.Context, _ apigen.CreateColumnRequestObj
 	return nil, ErrNotImplemented
 }
 
-// MoveProject Move a Project in the sidebar order
-// (POST /projects/{projectId}/move)
-func (s *Server) MoveProject(_ context.Context, _ apigen.MoveProjectRequestObject) (apigen.MoveProjectResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
 // SearchTasks Search the Board of a Project
 // (GET /projects/{projectId}/search)
 func (s *Server) SearchTasks(_ context.Context, _ apigen.SearchTasksRequestObject) (apigen.SearchTasksResponseObject, error) {

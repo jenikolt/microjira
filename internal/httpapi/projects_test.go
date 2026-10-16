@@ -480,3 +480,151 @@ func TestDeleteProject(t *testing.T) {
 		t.Fatalf("unknown id: status %d, want %d (body %q)", res.Status, http.StatusNotFound, res.Body)
 	}
 }
+
+// TestMoveProject is AC-7: the three placements rewrite every Position to
+// 0..n-1, the anchor checks answer 400 and 409, and an unknown Project is a 404.
+func TestMoveProject(t *testing.T) {
+	names := []string{"Дом", "Работа", "Ремонт"}
+
+	tests := []struct {
+		name      string
+		moved     string
+		placement apigen.Placement
+		after     string
+		want      []string
+	}{
+		{name: "start", moved: "Ремонт", placement: apigen.PlacementStart, want: []string{"Ремонт", "Дом", "Работа"}},
+		{name: "end", moved: "Дом", placement: apigen.PlacementEnd, want: []string{"Работа", "Ремонт", "Дом"}},
+		{
+			name:      "after_first",
+			moved:     "Ремонт",
+			placement: apigen.PlacementAfter,
+			after:     "Дом",
+			want:      []string{"Дом", "Ремонт", "Работа"},
+		},
+		{
+			name:      "after_last",
+			moved:     "Дом",
+			placement: apigen.PlacementAfter,
+			after:     "Ремонт",
+			want:      []string{"Работа", "Ремонт", "Дом"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			a := newTestAPI(t)
+
+			ids := map[string]int64{}
+
+			for _, name := range names {
+				ids[name] = newProject(t, a, map[string]any{"name": name}).Id
+			}
+
+			body := map[string]any{"placement": tt.placement}
+			if tt.after != "" {
+				body["afterProjectId"] = ids[tt.after]
+			}
+
+			res := a.do(http.MethodPost, projectURL(ids[tt.moved])+"/move", body)
+
+			if res.Status != http.StatusOK {
+				t.Fatalf("status: got %d, want %d (body %q)", res.Status, http.StatusOK, res.Body)
+			}
+
+			projects := decodeJSON[[]apigen.Project](t, res)
+
+			if got := projectNames(projects); !slices.Equal(got, tt.want) {
+				t.Fatalf("order: got %v, want %v", got, tt.want)
+			}
+
+			for index, project := range projects {
+				if got, want := project.Position, int32(index); got != want {
+					t.Errorf("%q position: got %d, want %d", project.Name, got, want)
+				}
+				if got, want := project.UpdatedAt, testNow.UnixMilli(); got != want {
+					t.Errorf("%q updatedAt: got %d, want %d", project.Name, got, want)
+				}
+			}
+
+			if got := listProjectNames(t, a); !slices.Equal(got, tt.want) {
+				t.Errorf("list after the move: got %v, want %v", got, tt.want)
+			}
+		})
+	}
+
+	t.Run("failures", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		ids := map[string]int64{}
+
+		for _, name := range names {
+			ids[name] = newProject(t, a, map[string]any{"name": name}).Id
+		}
+
+		t.Run("after_without_anchor", func(t *testing.T) {
+			res := a.do(http.MethodPost, projectURL(ids["Дом"])+"/move", map[string]any{"placement": "after"})
+
+			wantValidation(t, res, map[string]apigen.FieldCode{"afterProjectId": apigen.FieldCodeRequired})
+		})
+
+		t.Run("anchor_is_the_moved_project", func(t *testing.T) {
+			res := a.do(http.MethodPost, projectURL(ids["Дом"])+"/move", map[string]any{
+				"placement":      "after",
+				"afterProjectId": ids["Дом"],
+			})
+
+			wantAnchorNotFound(t, res)
+		})
+
+		t.Run("unknown_anchor", func(t *testing.T) {
+			res := a.do(http.MethodPost, projectURL(ids["Дом"])+"/move", map[string]any{
+				"placement":      "after",
+				"afterProjectId": 9999,
+			})
+
+			wantAnchorNotFound(t, res)
+		})
+
+		t.Run("unknown_project", func(t *testing.T) {
+			res := a.do(http.MethodPost, projectURL(9999)+"/move", map[string]any{"placement": "start"})
+
+			if res.Status != http.StatusNotFound {
+				t.Fatalf("status: got %d, want %d (body %q)", res.Status, http.StatusNotFound, res.Body)
+			}
+
+			if got, want := readProblem(t, res).Code, apigen.ErrorCodeNotFound; got != want {
+				t.Errorf("code: got %q, want %q", got, want)
+			}
+		})
+
+		// Every rejected move wrote nothing.
+		if got := listProjectNames(t, a); !slices.Equal(got, names) {
+			t.Errorf("order after the rejected moves: got %v, want %v", got, names)
+		}
+	})
+}
+
+// wantAnchorNotFound proves the 409 `anchor_not_found` of A-7.
+func wantAnchorNotFound(t *testing.T, res apiResponse) {
+	t.Helper()
+
+	if res.Status != http.StatusConflict {
+		t.Fatalf("status: got %d, want %d (body %q)", res.Status, http.StatusConflict, res.Body)
+	}
+
+	if got, want := readProblem(t, res).Code, apigen.ErrorCodeAnchorNotFound; got != want {
+		t.Fatalf("code: got %q, want %q", got, want)
+	}
+}
+
+// projectNames answers the names of a list answer, in order.
+func projectNames(projects []apigen.Project) []string {
+	names := make([]string, 0, len(projects))
+
+	for _, project := range projects {
+		names = append(names, project.Name)
+	}
+
+	return names
+}

@@ -300,6 +300,74 @@ func (s *Server) DeleteProject(ctx context.Context, request apigen.DeleteProject
 	return apigen.DeleteProject204Response{}, nil
 }
 
+// MoveProject answers POST /api/v1/projects/{projectId}/move (P-2, P-5). The
+// checks run in the order of the contract: the Project must exist (404), `after`
+// needs an `afterProjectId` (400 `errors.afterProjectId = required`) and that
+// anchor must be another existing Project (409 `anchor_not_found`). Then every
+// Position is rewritten to 0..n-1 in one transaction; a move never touches
+// `updated_at`.
+func (s *Server) MoveProject(ctx context.Context, request apigen.MoveProjectRequestObject) (apigen.MoveProjectResponseObject, error) {
+	if request.Body == nil {
+		return nil, Validation(map[string]apigen.FieldCode{"placement": apigen.FieldCodeRequired})
+	}
+
+	rows, err := s.q.ListProjects(ctx)
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
+	// The target scope is every other Project in its current order (A-7: the
+	// anchor of a move is never the moved item itself).
+	ids := make([]int64, 0, len(rows))
+	moved := false
+
+	for _, row := range rows {
+		if row.ID == request.ProjectId {
+			moved = true
+
+			continue
+		}
+
+		ids = append(ids, row.ID)
+	}
+
+	if !moved {
+		return nil, NotFound()
+	}
+
+	order, err := placeID(ids, request.ProjectId, request.Body.Placement, request.Body.AfterProjectId)
+	if err != nil {
+		if errors.Is(err, errAnchorRequired) {
+			return nil, Validation(map[string]apigen.FieldCode{"afterProjectId": apigen.FieldCodeRequired})
+		}
+
+		return nil, Conflict(apigen.ErrorCodeAnchorNotFound)
+	}
+
+	err = s.inTx(ctx, func(q *store.Queries) error {
+		for index, id := range order {
+			if err := q.SetProjectPosition(ctx, store.SetProjectPositionParams{
+				Position: int64(index),
+				ID:       id,
+			}); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
+	rows, err = s.q.ListProjects(ctx)
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
+	return apigen.MoveProject200JSONResponse(toAPIProjects(rows)), nil
+}
+
 // rewriteProjectPositions writes 0..n-1 into the Position of every Project in
 // its current order (P-5, data-model.md Conventions). It runs inside a
 // transaction and keeps the order of the rows it reads.

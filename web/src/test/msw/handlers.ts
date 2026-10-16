@@ -1,8 +1,11 @@
 import type { HttpHandler } from 'msw';
 import { HttpResponse, http } from 'msw';
-import type { SessionStatus, Settings } from '../../api/gen/model';
+import type { Meta, SessionStatus, Settings } from '../../api/gen/model';
 
 const session: SessionStatus = { authenticated: true };
+
+/** The version and server time GET /api/v1/meta answers (P-18, P-19). */
+const meta: Meta = { version: 'test', serverTime: 1791964800000 };
 
 /**
  * freshSettings is the settings row of a fresh Instance (Contracts → API), with
@@ -31,4 +34,5 @@ const freshSettings: Settings = {
 export const defaultHandlers: HttpHandler[] = [
   http.get('/api/v1/auth/session', () => HttpResponse.json(session)),
   http.get('/api/v1/settings', () => HttpResponse.json(freshSettings)),
+  http.get('/api/v1/meta', () => HttpResponse.json(meta)),
 ];

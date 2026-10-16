@@ -355,3 +355,271 @@ This file defines `app.NewHandler(app.HandlerDeps{…})`, `app.Serve`, `app.NewS
 - 027: "the access-log middleware wraps `http.ResponseWriter`" / `Unwrap` → `statusRecorder` already has `Unwrap()`.
 - 002: "`startup failed`" log line / "001's error path" → 001 has no such line. `app.Serve` returns the wrapped error (for example `open data dir: %w`), and `runServe` writes the one `server failed` line with `error=<err>` and exits 1. Do not log inside `Serve` as well.
 - A-4 describes `test` as `test:go` + `test:web` → 001 has no `test:go` task; `test` runs `go test ./...` directly and 003 appends `task: test:web`.
+
+## Report
+
+### What changed
+
+Part A (commit `chore(repo): bootstrap repo, tooling, config and clock [task-001]`):
+
+- Repo files: `.gitignore`, `.editorconfig`, `README.md` (Quick start text verbatim from the task file), `go.mod`
+  (`module microjira`, `go 1.27.0`, `toolchain go1.27.2`, `ignore ./web/node_modules`, four `tool` lines),
+  `tools/golangci-lint.mod` (+ generated `.sum`), `Taskfile.yml`, `.golangci.yml`.
+  `go version` from the repo root prints `go1.27.2` (the first `go` command downloaded the toolchain).
+- `internal/clock`: `Clock`, `Real` (the only `time.Now()` in the repo), `Fake` with `NewFake`/`Now`/`Set`/`Advance`,
+  mutex-guarded.
+- `internal/config`: `Config`, `Load(getenv)` for every A-5 variable, defaults, validation, `_FILE` variants with the
+  A-5 trim rule, first-error-in-table-order, no secret in an error text.
+- `cmd/microjira`: `main` with `signal.NotifyContext`, `run`, `usage`, `runVersion`; no argument printed usage and exited 2
+  until Part B.
+
+Part B (commit `feat(server): http server shell with healthz and access log [task-001]`):
+
+- `internal/app/app.go`: `NewLogger`, `NewServer` (10/120/120/120 s, `ErrorLog` from the logger handler), `Serve`
+  (`net.Listen` → `listening` log → `NewServer(NewHandler(...))` → `serveOn`), `serveOn` (serve in a goroutine,
+  `shutting down` + `Shutdown` with a fresh 8 s context, `shutdown timed out` + `Close` on timeout, `nil` on a clean stop).
+- `internal/app/handler.go`: `HandlerDeps`, `NewHandler` (one `ServeMux`, `GET /healthz`, `/api/`, wrapped in
+  `withRequestLog`), `healthz`, `apiNotFound`, `writeProblem`, `problem`.
+- `internal/app/middleware.go`: `withRequestLog` (X-Request-Id, one `http request` record after the inner handler,
+  `request_id` in the context), `requestID` (1–128 bytes of `0x21`–`0x7E`, else 32 hex characters from `crypto/rand`),
+  `statusRecorder` with `Unwrap()`.
+- `cmd/microjira`: `run` dispatches `serve` (default), `healthcheck`, `version`, rejects extra arguments and unknown
+  commands; `runServe` (config → logger → `app.Serve`); `healthcheck.go` with `runHealthcheck` and `healthcheckURL`.
+- Tests: `internal/clock/clock_test.go`, `internal/config/config_test.go`, `internal/app/{middleware,handler,app}_test.go`,
+  `cmd/microjira/main_test.go` — one test per acceptance criterion, plus `TestLoadSecretsNotInErrors`.
+
+Hand-written files: **20 of the 21** in the Files table, not 21: `.gitattributes` was **not** created (see the open
+items below). Part A touched 13 files, Part B touched 10 — 7 new plus 3 modified, `.golangci.yml` being the third
+modified file and not a new one. `bin/` is git-ignored; the smoke-test log and the curl output were written to the OS
+temp directory, not into the worktree.
+
+### Review-fix pass (commit `fix(server): address review findings [task-001]`)
+
+Five code fixes from the review: one input-validation fix (a leading sign is now rejected); CLI output text unchanged:
+
+1. `internal/config/config.go`: the port check uses `strconv.ParseUint(port, 10, 16)` instead of `strconv.Atoi`, which
+   accepted a sign, so `:+8080` passed AC-3. New `TestLoad` subtest `listen_addr_port_with_sign` (`:+8080`) requires the
+   `MICROJIRA_LISTEN_ADDR: ` error and the text `invalid port "+8080"`; the other port cases (`8080`, `:70000`,
+   `:http`) keep their errors (`ParseUint` rejects the sign and the range, `SplitHostPort` still rejects `8080`).
+2. `internal/app/app.go`: `serverError` renamed to `dropErrServerClosed` (a Mysterious Name — it returns nil for the
+   expected `http.ErrServerClosed`); doc comment kept, both call sites updated.
+3. `cmd/microjira`: two helpers in `package main` replace the repeated shapes — `rejectArgs(cmd, args, stderr) bool`
+   (was 3× in `main.go:51`, `main.go:79`, `healthcheck.go:31`) and `fail(cmd, err, stderr) int` (was 4× in
+   `healthcheck.go:40,47,54,61`) — both take the command name first and the writer last, and `fail` sits in
+   `healthcheck.go` next to its only caller. `fail` keeps the command name (the review's suggestion was
+   `fail(stderr, err)`); without it the `healthcheck: ` prefix could not stay, and 027/028 reuse the same shape.
+   Messages are byte-identical: `microjira: <cmd> takes no arguments` + usage, `<cmd>: <err>`; the status line
+   `healthcheck: status <n>` is not an error and was left as it was.
+4. `internal/app/handler_test.go`: `TestHealthz/get` now decodes the body into a map and requires exactly the keys
+   `status` and `version` with the values `ok` and `test`, and asserts a non-empty `X-Request-Id`; `TestAPINotFound`
+   asserts a non-empty `X-Request-Id` on every `/api/` 404 from `NewHandler`.
+5. `internal/app/app_test.go`: new `TestNewLogger` — `LogFormat: "json"` must write exactly one parseable JSON record
+   with the keys `time`, `level`, `msg` and the attribute, and `LogLevel: slog.LevelWarn` must drop an `Info` record
+   while keeping a `Warn` one.
+
+### Decisions
+
+- **`X-Request-Id` is read from the incoming header and also put into the request context** under the unexported
+  `requestIDKey`. The header is set before the inner handler runs, so the value in the context and in the response
+  always agree.
+- **`requestIDKey` in the request context stays** because `001-repo-bootstrap.md:131` names it ("request id stored in the
+  context under an unexported key"); its consumer ships with task 007, which reads the id in its middleware and handlers.
+- **`statusRecorder.status` starts at 200**, so a handler that only writes a body logs `status` 200 exactly as A-17
+  requires; `Write`/`WriteHeader` keep the first status.
+- **`serveOn` returns the `srv.Serve` error unless it is `http.ErrServerClosed`** (`errors.Is`), and after a timeout it
+  still drains the `Serve` goroutine before returning, so no goroutine writes to the logger after `Serve` returns.
+- **`healthcheck` attaches the serve context to the request** (`NewRequestWithContext`) instead of dropping it, and closes
+  the response body with `defer`.
+- **`Load` returns `Config{}` with the error** and builds its error with `%w`/named variables only, so no secret can leak
+  into the text (proved by `TestLoadSecretsNotInErrors`).
+- **Tests avoid `time.Now`/`time.Since`** (A-9): the serve tests poll `/healthz` at most 100 × 50 ms and bound the waits
+  with `time.After(10 * time.Second)`.
+- **`.gitattributes` was left untouched**, see the open items below.
+
+### Deviations from the task file
+
+1. **Step 0** (`git rev-parse --abbrev-ref HEAD` must be `main`, then create the branch): the run happens in a managed
+   worktree whose branch is created by the harness, so the branch was renamed to `task/001-repo-bootstrap` as the worker
+   instructions say and no `docs/tasks/001-repo-bootstrap.questions.md` was written.
+2. **Part A `run` with no argument** prints usage and exits 2 (Step 15) and Part B turns it into `serve` (Step 24) — the
+   intermediate state existed only inside Part A's commit, so `TestRunServe` (AC-15) is Part B's test set.
+3. **Budget: both Parts exceed the hand-written line budget.** Real counts (insertions in the Part's own hand-written
+   files, excluding the four module files `go.mod` (201 lines), `go.sum`, `tools/golangci-lint.mod` (221 lines) and
+   `tools/golangci-lint.sum`, and the Report/index edits): **Part A ≈846 lines, Part B ≈1045 lines.** AGENTS.md allows "at most about 500 hand-written lines" per commit, and the task file's own
+   estimate is "about 1 000 lines" for the whole task, so Part A is ≈1.7× and Part B ≈2.1× the per-commit budget, and
+   the two Parts together ≈1.9× the task estimate. Nothing was cut to fit the budget: every In-scope file and test was
+   written. If a smaller diff is required, the task needs more Parts (its `## Parts` table names two).
+
+### Open items requiring Owner ratification
+
+These two are **not** self-approved deviations. Both stand as they are in the branch, and the Owner decides whether they
+stand or are reverted; the code fix that would revert either one is named for each.
+
+1. **`.gitattributes` (Step 1) was not created: the repo already had one, committed in `2435136`.** It is a superset of
+   Step 1 (`* text=auto eol=lf` plus the binary rules for png/jpg/jpeg/gif/webp/ico and more: avif/woff/woff2/ttf/otf/
+   pdf/zip/wasm/db/sqlite, CRLF for `*.bat`/`*.cmd`, and `docs/design/design.pen text eol=lf`). Step 1 asks for
+   `*.pen binary`, which would contradict that committed comment and make the Pencil source unreviewable; the Owner's
+   committed file wins. `git add --renormalize .` was run as Step 1 requires and staged nothing (all tracked files are
+   already LF in the index), so no line endings were rewritten. **Ratification needed:** `*.pen binary` was not added;
+   the Owner's committed `docs/design/design.pen text eol=lf` line is the deliberate choice, and adding `binary` to it
+   is a one-line change the Owner can ask for.
+2. **`.golangci.yml`: one line was added beyond the Notes' exact text** —
+   `formatters.settings.gofumpt.module-path: microjira`. The Notes' config as written cannot pass its own gate: for any
+   file that imports a std package and a `microjira/...` package, `gofumpt` (invoked by golangci-lint without a module
+   path) demands one single import group, while `goimports` with `local-prefixes: microjira` demands the separate local
+   group, and golangci-lint checks each formatter on its own:
+   - split group, Notes' config → `cmd/microjira/main.go:8:1: File is not properly formatted (gofumpt)` (3 files),
+   - merged group, Notes' config → `internal/app/app.go:10:1: File is not properly formatted (goimports)` (3 files),
+   - split group with `gofumpt.module-path: microjira` → `0 issues.`, and `golangci-lint fmt` then changes nothing
+     (it is idempotent: with the Notes' config `fmt` merged the group and `run` still failed afterwards).
+   Part A did not show this because no Part A file imports a `microjira/...` package next to std ones. The added line
+   aligns gofumpt with the `goimports` local-prefix that the Notes themselves set; it disables no linter and no check.
+   Everything else in `.golangci.yml` is byte-for-byte the Notes' text (errcheck was never weakened: every discarded
+   error is an explicit `_ =` or `_ = fmt.Fprintf`). **Ratification needed:** this is one line beyond the Notes' exact
+   config; dropping it and `formatters.settings.goimports.local-prefixes` together is the alternative the Owner can ask
+   for (all imports in one group in every file).
+
+### Acceptance criteria — proof
+
+| AC | Proof |
+|---|---|
+| AC-1 | Part A Verify lines 1–7 (quoted below); `go tool task --list` lists exactly `build`, `lint`, `setup`, `test`, `verify`, `test:go:one` |
+| AC-2 | `TestLoad/defaults`, `TestLoad/all_set` (`internal/config/config_test.go`) |
+| AC-3 | `TestLoad` subtest per input: `password_missing`, `password_and_file`, `listen_addr_without_port`, `listen_addr_port_out_of_range`, `listen_addr_port_not_a_number`, `listen_addr_port_with_sign` (`:+8080`, added in the review-fix pass), `log_level_upper_case`, `log_level_unknown`, `log_format_unknown`, `telegram_api_url_wrong_scheme`, `telegram_api_url_without_host`, `trusted_proxies_without_mask` (message contains `"10.0.0.1"`), `telegram_token_and_file` |
+| AC-4 | `TestLoadFileVariants` (`trailing_lf`, `trailing_crlf`, `two_trailing_lf`, `spaces_kept`, `token_file`, `missing_file`, `empty_file`, `newline_only`, `token_newline_only`), `TestLoadSecretsNotInErrors` |
+| AC-5 | `TestFake` (`internal/clock/clock_test.go`): `NewFake`, `Advance(90s)`, `Set`, 10 goroutines × `Advance(1s)`, compile-time `Clock` assertions for `Real` and `*Fake` |
+| AC-6 | `TestRunVersion`, `TestRunUnknownCommand` (`cmd/microjira/main_test.go`) |
+| AC-7 | Part A Verify lines 12–13 (quoted below) |
+| AC-8 | `TestHealthz/get` (200, `application/json`, non-empty `X-Request-Id`, body decoding to exactly the keys `status`/`version` = `ok`/`test`), `TestHealthz/head` (200), `TestHealthz/post` (405) |
+| AC-9 | `TestAPINotFound/get_unknown`, `/post_below_v1`, `/delete_root`: 404, `application/problem+json`, `no-store`, non-empty `X-Request-Id`, body keys exactly `type`/`title`/`status`/`code` = `about:blank`/`Not Found`/404/`not_found` |
+| AC-10 | `TestRequestID/generated`, `/echoed`, `/too_long` (129 bytes), `/with_space`, `/access_log_matches_header` |
+| AC-11 | `TestAccessLog/details` (one JSON record, `msg`/`method`/`path`/`status` 201/`duration_ms` 1500/`request_id`, no `secret`, `Unwrap()` returns the original writer), `TestAccessLog/implicit_status` (200) |
+| AC-12 | `TestNewServer` (`internal/app/app_test.go`); `TestNewLogger` proves the logger the same file's `NewLogger` builds (JSON record + level threshold) |
+| AC-13 | `TestServeOnShutdown`: the in-flight request answers 200 after the release, `serveOn` returns nil, a new connection fails |
+| AC-14 | `TestRunHealthcheck/ok` (0, no output), `/status_503` (1, `healthcheck: status 503`), `/nothing_listening` (1) |
+| AC-15 | `TestRunServe` (200 within 5 s, `run` returns 0 within 10 s, stdout has `msg=listening`), `TestRunServeInvalidConfig` (exit 1, stdout names `MICROJIRA_LOG_LEVEL`), `TestRunExtraArguments` (`serve`/`healthcheck`/`version` + extra → 2 with `takes no arguments`) |
+
+DoD extras: `go.mod` has no direct requirement besides the `tool` lines; `tools/golangci-lint.mod` has
+`golangci-lint v2.14.0`; `git grep -n --untracked -e "time.Now()" -e "time.Since(" -- "*.go" ":!internal/clock"` prints
+nothing (exit 1); `web/` does not exist, so no UI text; no screenshot criterion (no UI in this task).
+
+### AC-1 and AC-7 outputs (Part A Verify)
+
+```
+### go version
+go version go1.27.2 windows/amd64
+### go tool task --version
+3.54.0
+### go tool air -v
+v1.67.4, built with Go go1.27.2
+### go tool sqlc version
+v1.31.1
+### go tool oapi-codegen -version
+github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen
+v2.8.0
+### golangci-lint version
+golangci-lint has version 2.14.0 built with go1.27.2 from (unknown, modified: ?, mod sum: "h1:ot8QffRa4LzAAEgtvNYrVs9esxQ7xoTwoAv6uhp4ngA=") on (unknown)
+### go tool task --list
+* build:             Build bin/microjira
+* lint:              Run the linters
+* setup:             Download Go modules and build the lint tool
+* test:              Run all tests
+* verify:            The gate for every task (lint, test, build)
+* test:go:one:       Run Go tests matching RUN in package PKG
+### bin/microjira version
+6fc4661
+### git describe
+6fc4661
+```
+
+(`go tool task test:go:one PKG=./internal/clock RUN=TestFake`, `… PKG=./internal/config RUN=TestLoad`,
+`… PKG=./cmd/microjira "RUN=TestRunVersion|TestRunUnknownCommand"` and `go tool task verify` all printed `ok` / `0 issues.`
+in the same run.)
+
+### Part B Verify output (After Part B lines)
+
+Run from the repo root in this worktree, on a **clean tree at the tip of this review-fix pass** (`c8b625c`), so the
+`build` stamp below carries the commit sha without `-dirty`; the five lines of `Verify → After Part B`, with
+`TestNewLogger` added to the third `-run` pattern. The last block is the gate `go tool task verify`.
+
+```
+task: [test:go:one] go test ./internal/app -run 'TestRequestID|TestAccessLog' -count=1
+ok  	microjira/internal/app	1.972s
+task: [test:go:one] go test ./internal/app -run 'TestHealthz|TestAPINotFound' -count=1
+ok  	microjira/internal/app	1.949s
+task: [test:go:one] go test ./internal/app -run 'TestNewServer|TestServeOnShutdown|TestNewLogger' -count=1
+ok  	microjira/internal/app	1.939s
+task: [test:go:one] go test ./cmd/microjira -run 'TestRun' -count=1
+ok  	microjira/cmd/microjira	1.525s
+task: [lint] go tool -modfile=tools/golangci-lint.mod golangci-lint run
+0 issues.
+task: [test] go test ./...
+ok  	microjira/cmd/microjira	(cached)
+ok  	microjira/internal/app	(cached)
+ok  	microjira/internal/clock	(cached)
+ok  	microjira/internal/config	(cached)
+task: [build] go build -trimpath -ldflags "-X main.version=c8b625c" -o bin/microjira.exe ./cmd/microjira
+```
+
+`go tool task verify` exited 0 (its last command, `build`, printed no error).
+
+### Port-check proof (review-fix pass)
+
+`strconv.Atoi` versus `strconv.ParseUint(p, 10, 16)`, run in a throwaway module outside the worktree:
+
+```
++8080   Atoi: n=8080 err=<nil> | ParseUint: err=strconv.ParseUint: parsing "+8080": invalid syntax
+8080    Atoi: n=8080 err=<nil> | ParseUint: err=<nil>
+70000   Atoi: n=70000 err=<nil> | ParseUint: err=strconv.ParseUint: parsing "70000": value out of range
+http    Atoi: n=0 err=strconv.Atoi: parsing "http": invalid syntax | ParseUint: err=strconv.ParseUint: parsing "http": invalid syntax
+```
+
+So `:+8080` passed AC-3 before the fix and the other three cases keep their errors after it.
+
+### Step 28 responses and log lines
+
+```
+### curl -i http://127.0.0.1:8080/healthz
+HTTP/1.1 200 OK
+Content-Type: application/json
+X-Request-Id: 1f96ff92c882bb9ccdc90be9949935c1
+Date: Tue, 13 Oct 2026 19:18:26 GMT
+Content-Length: 42
+
+{"status":"ok","version":"a98714d-dirty"}
+
+### curl -i http://127.0.0.1:8080/api/x
+HTTP/1.1 404 Not Found
+Cache-Control: no-store
+Content-Type: application/problem+json
+X-Request-Id: 38e511d79b271784b5d848538270d70e
+Date: Tue, 13 Oct 2026 19:18:26 GMT
+Content-Length: 75
+
+{"type":"about:blank","title":"Not Found","status":404,"code":"not_found"}
+
+### server log (stdout, text format, MICROJIRA_PASSWORD=x, MICROJIRA_LISTEN_ADDR=127.0.0.1:8080)
+time=2026-10-13T23:18:24.407+04:00 level=INFO msg=listening addr=127.0.0.1:8080 version=a98714d-dirty
+time=2026-10-13T23:18:26.125+04:00 level=INFO msg="http request" method=GET path=/healthz status=200 duration_ms=0 request_id=1f96ff92c882bb9ccdc90be9949935c1
+time=2026-10-13T23:18:26.190+04:00 level=INFO msg="http request" method=GET path=/api/x status=404 duration_ms=0 request_id=38e511d79b271784b5d848538270d70e
+```
+
+The process was stopped with `kill` (a forced stop), so no `shutting down` line appears here; AC-13 (`TestServeOnShutdown`)
+and AC-15 (`TestRunServe` cancels the context and expects exit 0) prove the graceful path.
+
+### Screenshots
+
+None: this task has no visual criterion and creates no UI (`web/` is out of scope).
+
+### Follow-ups
+
+- **Owner ratification is pending for the two open items above** (`.gitattributes` untouched and the one extra line in
+  `.golangci.yml`). If the Owner prefers the Notes' `.golangci.yml` byte-for-byte, the alternative is to drop
+  `goimports.local-prefixes` and `gofumpt.module-path` together and keep all imports in one group in every file; the
+  current state is green and idempotent under `golangci-lint fmt`.
+- The review-fix pass left no follow-up code work: `fail`/`rejectArgs` in `package main` are the helpers 027 (`runBackup`)
+  and 028 (`runSeed`) reuse, and `dropErrServerClosed` is the single place that drops `http.ErrServerClosed`.
+- 002 can rely on: `HandlerDeps.Config`, `HandlerDeps.Clock`, `HandlerDeps.Logger`, `HandlerDeps.Version` (it adds `DB`);
+  `app.Serve` returns the error wrapped as `listen: %w`; `runServe` logs the single `server failed` line.
+- A-2's runtime versions are untouched: this task added no runtime dependency, only the four `tool` lines, so `go.sum`
+  holds tool dependencies only.

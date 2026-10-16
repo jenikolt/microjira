@@ -1,0 +1,130 @@
+package app
+
+import (
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"microjira/internal/clock"
+	"microjira/internal/config"
+)
+
+// newTestHandler builds the root handler the way Serve does.
+func newTestHandler(t *testing.T) http.Handler {
+	t.Helper()
+
+	return NewHandler(HandlerDeps{
+		Config:  config.Config{},
+		Clock:   clock.NewFake(testNow),
+		Logger:  slog.New(slog.DiscardHandler),
+		Version: "test",
+	})
+}
+
+func TestHealthz(t *testing.T) {
+	h := newTestHandler(t)
+
+	t.Run("get", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status: got %d, want %d", rec.Code, http.StatusOK)
+		}
+		if got, want := rec.Header().Get("Content-Type"), "application/json"; got != want {
+			t.Fatalf("Content-Type: got %q, want %q", got, want)
+		}
+		if rec.Header().Get("X-Request-Id") == "" {
+			t.Error("X-Request-Id is empty")
+		}
+
+		var body map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatalf("body %q: %v", rec.Body.String(), err)
+		}
+
+		want := map[string]any{"status": "ok", "version": "test"}
+		if len(body) != len(want) {
+			t.Fatalf("body keys: got %v, want %v", body, want)
+		}
+		for key, value := range want {
+			if body[key] != value {
+				t.Errorf("body field %q: got %v, want %v", key, body[key], value)
+			}
+		}
+	})
+
+	t.Run("head", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodHead, "/healthz", nil))
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status: got %d, want %d", rec.Code, http.StatusOK)
+		}
+	})
+
+	t.Run("post", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/healthz", nil))
+
+		if rec.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("status: got %d, want %d", rec.Code, http.StatusMethodNotAllowed)
+		}
+	})
+}
+
+func TestAPINotFound(t *testing.T) {
+	h := newTestHandler(t)
+
+	tests := []struct {
+		name   string
+		method string
+		path   string
+	}{
+		{name: "get_unknown", method: http.MethodGet, path: "/api/x"},
+		{name: "post_below_v1", method: http.MethodPost, path: "/api/v1/projects"},
+		{name: "delete_root", method: http.MethodDelete, path: "/api/"},
+	}
+
+	want := map[string]any{
+		"type":   "about:blank",
+		"title":  "Not Found",
+		"status": float64(http.StatusNotFound),
+		"code":   "not_found",
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
+
+			if rec.Code != http.StatusNotFound {
+				t.Fatalf("status: got %d, want %d", rec.Code, http.StatusNotFound)
+			}
+			if got, wantCT := rec.Header().Get("Content-Type"), "application/problem+json"; got != wantCT {
+				t.Fatalf("Content-Type: got %q, want %q", got, wantCT)
+			}
+			if got, wantCC := rec.Header().Get("Cache-Control"), "no-store"; got != wantCC {
+				t.Fatalf("Cache-Control: got %q, want %q", got, wantCC)
+			}
+			if rec.Header().Get("X-Request-Id") == "" {
+				t.Error("X-Request-Id is empty")
+			}
+
+			var body map[string]any
+			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+				t.Fatalf("body %q: %v", rec.Body.String(), err)
+			}
+			if len(body) != len(want) {
+				t.Fatalf("body keys: got %v, want %v", body, want)
+			}
+			for key, value := range want {
+				if body[key] != value {
+					t.Errorf("body field %q: got %v, want %v", key, body[key], value)
+				}
+			}
+		})
+	}
+}

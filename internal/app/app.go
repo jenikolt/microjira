@@ -1,0 +1,101 @@
+// Package app wires configuration, the clock and the HTTP server of the Instance.
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"time"
+
+	"microjira/internal/clock"
+	"microjira/internal/config"
+)
+
+// shutdownTimeout is how long Serve drains in-flight requests (A-6).
+const shutdownTimeout = 8 * time.Second
+
+// NewLogger builds the process logger, text or JSON per the configuration (A-17).
+func NewLogger(w io.Writer, cfg config.Config) *slog.Logger {
+	opts := &slog.HandlerOptions{Level: cfg.LogLevel}
+
+	var handler slog.Handler
+	if cfg.LogFormat == "json" {
+		handler = slog.NewJSONHandler(w, opts)
+	} else {
+		handler = slog.NewTextHandler(w, opts)
+	}
+
+	return slog.New(handler)
+}
+
+// NewServer builds the http.Server with the timeouts of A-6.
+func NewServer(h http.Handler, logger *slog.Logger) *http.Server {
+	return &http.Server{
+		Handler:           h,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       120 * time.Second,
+		WriteTimeout:      120 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelWarn),
+	}
+}
+
+// Serve listens on cfg.ListenAddr and serves until ctx is done. The caller logs
+// the returned error and exits 1.
+func Serve(ctx context.Context, cfg config.Config, logger *slog.Logger, version string) error {
+	ln, err := net.Listen("tcp", cfg.ListenAddr)
+	if err != nil {
+		return fmt.Errorf("listen: %w", err)
+	}
+
+	logger.Info("listening", "addr", cfg.ListenAddr, "version", version)
+
+	deps := HandlerDeps{
+		Config:  cfg,
+		Clock:   clock.Real{},
+		Logger:  logger,
+		Version: version,
+	}
+
+	return serveOn(ctx, NewServer(NewHandler(deps), logger), ln, logger)
+}
+
+// serveOn serves ln until ctx is done, then drains for shutdownTimeout and
+// closes. It returns nil on a clean shutdown.
+func serveOn(ctx context.Context, srv *http.Server, ln net.Listener, logger *slog.Logger) error {
+	errc := make(chan error, 1)
+	go func() {
+		errc <- srv.Serve(ln)
+	}()
+
+	select {
+	case err := <-errc:
+		return dropErrServerClosed(err)
+	case <-ctx.Done():
+	}
+
+	logger.Info("shutting down")
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		logger.Warn("shutdown timed out", "error", err)
+		_ = srv.Close()
+	}
+
+	return dropErrServerClosed(<-errc)
+}
+
+// dropErrServerClosed drops the expected http.ErrServerClosed.
+func dropErrServerClosed(err error) error {
+	if err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+
+	return nil
+}

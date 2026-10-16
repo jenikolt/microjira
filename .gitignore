@@ -1,5 +1,6 @@
 bin/
 data/
+tmp/
 web/node_modules/
 web/dist/
 web/e2e/__screens__/

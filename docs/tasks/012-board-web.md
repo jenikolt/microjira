@@ -310,11 +310,13 @@ No generated file changed; nothing was hand-edited in `web/src/api/gen`.
   that PNG showed the Column menu open behind the confirm dialog, which frame 31 does not. It was
   re-taken from the production build that holds the fix (`web/shot-012-31.mjs`, one attempt) and now
   matches frame 31: the dialog alone over the dimmed Board.
-- The review of this task asked for two test fixes that are in `Column.test.tsx`: the rename
-  cases assert the visible header text (`headerNames()` reads the name nodes of
-  `board.module.css`, and the `getBoard` handler answers with the renamed Column), and the rollback
-  test proves the drag wiring by requiring the ⋯ of a Column to sit inside the element with
-  `aria-roledescription="sortable"` whose `aria-describedby` holds the dnd-kit instructions.
+- The review of this task asked for three test fixes, all in `Column.test.tsx` plus
+  `BoardCanvas.tsx`: the rename cases assert the visible header text (`headerNames()` reads the name
+  nodes of `board.module.css`, and the `getBoard` handler answers with the renamed Column); the drop
+  of a Column drag is driven as one synthetic `DragEndEvent` through `useColumnDrag` — the handler
+  `BoardCanvas` hands to `onDragEnd` — so `computeMove` and `moveColumnOptimistic` are proven to be
+  composed there; and the `aria-describedby` node of the sortable activator is only required to be
+  non-empty, because its wording is dnd-kit's English default and not copy of `ru.ts`.
 - The dialog of `30-board-column-delete` sits at `5dvh` (Mantine's default) while the mockup draws
   it lower; the same difference exists in the 009 and 010 frames and comes from the shared `Modal`
   styling, which this task does not own.
@@ -337,7 +339,7 @@ No generated file changed; nothing was hand-edited in `web/src/api/gen`.
 | AC-5 | `Column.test.tsx` `menu items and disabled states` |
 | AC-6 | `Column.test.tsx` `inline rename` (the assertion reads the visible header text of the renamed Column, not the fixture's `aria-label`) |
 | AC-7 | `ColumnDialogs.test.tsx` `final flag change` |
-| AC-8 | `Column.test.tsx` `move left and right`, `rolls back a failed drag move` (which also requires the Column header to be the `aria-roledescription="sortable"` activator of the Board `DndContext`) |
+| AC-8 | `Column.test.tsx` `move left and right`, `sends the drop of a column drag` (one synthetic `DragEndEvent` through the handler of `onDragEnd`: the placement reaches the move request), `rolls back a failed drag move` (which also requires the Column header to be the `aria-roledescription="sortable"` activator of the Board `DndContext`) |
 | AC-9 | `ColumnDialogs.test.tsx` `delete column` |
 | AC-10 | the three desktop light PNGs below |
 | AC-11 | the three desktop light PNGs below |
@@ -359,13 +361,20 @@ the modal, and the `board` answer was overridden with the «Дом» fixture of 
 
 ### Verification
 
-`go tool task verify` (gen:check, lint, test, build) passes on `2924f8e`; the single Part-C lines
-`go tool task test:web:one FILE=src/features/board/columnText.test.tsx` and
-`... FILE=src/features/board/ColumnDialogs.test.tsx` pass as well. Web tests: 23 files, 109 tests (the four files of this task contribute 14).
-No Go file changed, so `go test ./...` is unaffected.
+`go tool task verify` (gen:check, lint, test, build) passes on `b1cc139` — exit 0,
+`Test Files 23 passed (23), Tests 109 passed (109)`, the build stamped `main.version=b1cc139` — and on
+the review-fix commit that follows it — exit 0, `Test Files 23 passed (23), Tests 110 passed (110)`
+(the new drop test is the 110th), the build stamped with that commit id — plus the single-file lines
+`go tool task test:web:one FILE=src/features/board/Column.test.tsx` (5 tests),
+`... FILE=src/features/board/columnText.test.tsx` and `... FILE=src/features/board/ColumnDialogs.test.tsx`.
+As a check that the new drop test is not vacuous, removing the `moveColumnOptimistic` call from
+`useColumnDrag` makes `sends the drop of a column drag` fail. No Go file changed, so
+`go test ./...` is unaffected.
 
 ### Follow-ups
 
+- The instructions of the Board `DndContext` are dnd-kit's English default; a Russian
+  `accessibility.screenReaderInstructions` is copy and would belong to `ru.ts`, so it is left out.
 - The `name_taken` string of a Column is `board.column.nameTaken`; `errors.name_taken` stays the
   fallback for anything else (006).
 - A failed `createColumn` other than `name_taken` (`too_many_columns`) and a failed delete

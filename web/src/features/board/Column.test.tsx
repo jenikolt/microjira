@@ -1,3 +1,4 @@
+import type { DragEndEvent } from '@dnd-kit/core';
 import { notifications } from '@mantine/notifications';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, screen, waitFor, within } from '@testing-library/react';
@@ -8,6 +9,7 @@ import { getGetBoardQueryKey } from '../../api/gen/endpoints/board/board';
 import type { Board, Card, Column as ColumnModel, MoveColumnRequest } from '../../api/gen/model';
 import { server } from '../../test/msw/server';
 import { renderRoute } from '../../test/render';
+import { useColumnDrag } from './BoardCanvas';
 import classes from './board.module.css';
 import { useColumnMutations } from './useColumnMutations';
 
@@ -280,6 +282,55 @@ describe('Column', () => {
     expect(headerName('На проверке')).toBe('На проверке');
   });
 
+  it('sends the drop of a column drag', async () => {
+    const moves: { columnId: string; body: MoveColumnRequest }[] = [];
+
+    server.use(
+      http.get(boardPath, () => HttpResponse.json(homeBoard)),
+      http.post('/api/v1/columns/:columnId/move', async ({ request, params }) => {
+        moves.push({
+          columnId: String(params.columnId),
+          body: (await request.json()) as MoveColumnRequest,
+        });
+
+        return HttpResponse.json(homeBoard.columns);
+      }),
+    );
+
+    const { queryClient } = renderRoute('/projects/1');
+
+    await screen.findByRole('heading', { level: 1 });
+
+    // The very handler `BoardCanvas` hands to `onDragEnd` of the Board
+    // `DndContext` (D10): a drop of «Сделать» on «В работе».
+    const { result } = renderHook(() => useColumnDrag(homeBoard), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      ),
+    });
+
+    await act(async () => {
+      result.current({
+        active: { id: 'column-11' },
+        over: { id: 'column-12' },
+      } as unknown as DragEndEvent);
+    });
+
+    await waitFor(() => {
+      expect(moves).toEqual([{ columnId: '11', body: { placement: 'after', afterColumnId: 12 } }]);
+    });
+
+    // A drop that changes nothing sends nothing (010's `computeMove`).
+    await act(async () => {
+      result.current({
+        active: { id: 'column-11' },
+        over: { id: 'column-11' },
+      } as unknown as DragEndEvent);
+    });
+
+    expect(moves).toHaveLength(1);
+  });
+
   it('move left and right', async () => {
     const user = userEvent.setup();
     const moves: { columnId: string; body: MoveColumnRequest }[] = [];
@@ -349,9 +400,12 @@ describe('Column', () => {
 
     expect(header).not.toBeNull();
     expect(header).toHaveAttribute('aria-roledescription', 'sortable');
-    expect(
-      document.getElementById(header?.getAttribute('aria-describedby') ?? ''),
-    ).toHaveTextContent('press the space bar');
+
+    // The instructions node of dnd-kit; its wording is not our copy (ru.ts).
+    const instructions = document.getElementById(header?.getAttribute('aria-describedby') ?? '');
+
+    expect(instructions).not.toBeNull();
+    expect(instructions?.textContent?.trim()).not.toBe('');
 
     const { result } = renderHook(() => useColumnMutations(1), {
       wrapper: ({ children }) => (

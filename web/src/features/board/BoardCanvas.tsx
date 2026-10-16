@@ -20,26 +20,8 @@ const COLUMN_ID_PREFIX = 'column-';
  */
 export function BoardCanvas({ board }: { board: Board }) {
   const sensors = useDndSensors();
-  const { moveColumnOptimistic } = useColumnMutations(board.project.id);
+  const handleDragEnd = useColumnDrag(board);
   const cardsByColumn = groupCards(board.cards);
-  const columnIds = board.columns.map((column) => column.id);
-
-  function handleDragEnd(event: DragEndEvent) {
-    const active = columnId(event.active.id);
-    const over = event.over === null ? null : columnId(event.over.id);
-
-    if (active === null || over === null) {
-      return;
-    }
-
-    const result = computeMove(columnIds, active, over);
-
-    if (result === null) {
-      return;
-    }
-
-    moveColumnOptimistic(active, { placement: result.placement, afterColumnId: result.afterId });
-  }
 
   return (
     <div className={classes.canvas}>
@@ -61,6 +43,34 @@ export function BoardCanvas({ board }: { board: Board }) {
       <AddColumn projectId={board.project.id} columnCount={board.columns.length} />
     </div>
   );
+}
+
+/**
+ * useColumnDrag is the drop rule of the Board (A-14.8, D10): the one handler the
+ * `DndContext` gets on `onDragEnd`. It reads the Column ids of a finished drag,
+ * turns them into the placement of 010's `computeMove` and hands that to the
+ * optimistic move, which is also what the ⋯ menu does.
+ */
+export function useColumnDrag(board: Board): (event: DragEndEvent) => void {
+  const { moveColumnOptimistic } = useColumnMutations(board.project.id);
+  const columnIds = board.columns.map((column) => column.id);
+
+  return (event) => {
+    const active = columnId(event.active.id);
+    const over = event.over === null ? null : columnId(event.over.id);
+
+    if (active === null || over === null) {
+      return;
+    }
+
+    const result = computeMove(columnIds, active, over);
+
+    if (result === null) {
+      return;
+    }
+
+    moveColumnOptimistic(active, { placement: result.placement, afterColumnId: result.afterId });
+  };
 }
 
 /** columnId reads the id of a sortable Column; anything else answers null. */

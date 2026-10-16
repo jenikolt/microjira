@@ -224,3 +224,139 @@ Global DoD in AGENTS.md, plus:
 - `targetColumnId` arrives as `*int64` in the generated params. The field code `invalid_format` for a target equal to the Column or in another Project comes from the contract (D6); the web Column delete dialog (012) never sends such a target.
 - Do not call `time.Now()`; use the injected `clock.Clock` (A-9).
 - Do not add Task operations or `archiveColumn` here.
+
+## Report
+
+Worked Part by Part, three commits, `go tool task verify` green after each of them.
+
+### What changed
+
+The `tasks` table and the five Board and Column operations of P-3 and P-6.
+
+- `internal/db/migrations/00004_tasks.sql` — the `tasks` table and its four indexes, copied
+  verbatim from data-model.md (byte-identical below the goose annotation, proven with `diff`).
+- `internal/db/queries/columns.sql` — the twelve Column queries of the task;
+  `internal/db/queries/board.sql` — `ListBoardCards` and `ListColumnTaskCounts`.
+  `internal/db/store/board.sql.go`, `columns.sql.go` and `models.go` were regenerated with
+  `go tool task gen` (never edited by hand).
+- `internal/httpapi/board.go` — `GetBoard`, `toAPICard`, `nullableInt32`.
+- `internal/httpapi/columns.go` — `toAPIColumn`, `columnsWithCounts`, `CreateColumn`,
+  `DeleteColumn`, `UpdateColumn`, `MoveColumn` and the helpers they share: `checkColumnName`,
+  `deleteColumnTarget`, `invalidColumnTarget`, `moveColumnTasks`, `rewriteColumnPositions`,
+  `updatedColumn`, `completeColumnTasks`.
+- `internal/httpapi/completion.go` — `completionOnMove` (P-6).
+- `internal/httpapi/fixtures_test.go` — `taskFixture`, `insertTask`, `taskRow`, `readTask` (direct
+  SQL: no API operation creates a Task before 013), package `httpapi_test`.
+- `internal/httpapi/completion_test.go` — `TestCompletionOnMove`, package `httpapi` (unexported
+  helper).
+- `internal/httpapi/board_test.go` — `boardURL`, `getBoard`, `TestGetBoard`.
+- `internal/httpapi/columns_test.go` — `columnURL`, `projectColumnsURL`, `deleteColumnURL`,
+  `createColumn`, `updateColumn`, `moveColumn`, `columnUpdatedAt`, `wantNoContent`,
+  `wantConflict`, `wantNotFound`, `wantInvalidTarget`, `columnNames`, `TestCreateColumn`,
+  `TestDeleteColumn`, `TestUpdateColumnRename`, `TestUpdateColumnFinalFlag`, `TestMoveColumn`.
+- `internal/httpapi/projects_test.go` — `TestDeleteProjectWithTasks`.
+- `internal/httpapi/stubs.go` — `GetBoard`, `CreateColumn`, `DeleteColumn`, `UpdateColumn` and
+  `MoveColumn` deleted; `archiveColumn` and the other 26 stubs still answer 501.
+
+### Decisions
+
+1. `projectsError` (010) answers every failure of the Board and Column operations: it already maps
+   an `*Error` a handler built (also from inside `inTx`, which returns it unchanged),
+   `sql.ErrNoRows` to 404 and anything else to a logged 500, and `projects.go` is not in this
+   task's Files table. A second, identical mapper named for Columns would only duplicate it; the
+   log line of a 500 still reads "projects failed" (see Follow-ups).
+2. `GetBoard` is a read and stays outside `inTx` (A-6): `GetProject` (404), `columnsWithCounts` and
+   `ListBoardCards`. `columnsWithCounts` reads the Columns and their counts in two queries and
+   joins them in Go, so a Column without a Task answers 0 and 0.
+3. `completionOnMove` takes and returns `sql.NullInt64` pairs, which is exactly what
+   `ListColumnTasksForMove` and `MoveTaskRow` use, so `moveColumnTasks` passes a row through
+   unchanged. 013 and 022 reuse it as the task file says.
+4. `checkColumnName(name *string, fields)` treats `nil` as "not in the request" and is shared by
+   create and update, the way 010's `checkProjectFields` is. The validator of D5 answers the raw
+   length first when a request carries more than 40 characters; the handler is the one that
+   answers `errors.name = required` for a whitespace-only name (its raw value passes `minLength`).
+5. `UpdateColumn` answers with `updatedColumn`, which picks the Column out of `columnsWithCounts`,
+   so the counts of the answer are the counts after the change — also on the `{}` path, which
+   writes nothing and answers the stored Column.
+6. `DeleteColumn` runs the four checks of the contract outside the transaction and the four steps
+   inside one `inTx`: `ListColumnTasksForMove`, `CountColumnTasks` of the target (Archived Tasks
+   included, it is the Position of the first moved Task), one `MoveTaskRow` per Task in Position
+   order, `DeleteColumn` and `rewriteColumnPositions`. The target row read by the check phase
+   supplies `is_final` to `completionOnMove`; one Owner makes a second read inside the transaction
+   pointless.
+7. `completeColumnTasks` maps a Final flag change to `CompleteColumnTasks` (only Tasks with
+   `completed_at IS NULL`, each `version + 1`) or to `UncompleteColumnTasks` (every Task of the
+   Column, clearing both state columns in one `UPDATE`, so the
+   `CHECK (archived_at IS NULL OR completed_at IS NOT NULL)` of data-model.md always holds).
+8. `MoveColumn` builds the target scope from `ListColumnsByProject` without the moved Column and
+   hands it to `placeID`, so the Column itself and a Column of another Project both answer 409
+   `anchor_not_found` (AC-6) and only the Positions are written — `updated_at` keeps its value
+   (P-5), which `columnUpdatedAt` in the test proves.
+9. `nullableInt32` joins 009's `nullableString` and `nullableInt64` for `Card.estimateMinutes`;
+   `estimate_minutes` is bounded by the schema well inside int32.
+10. Test helpers keep the assertions short: `getBoard`, `createColumn`, `updateColumn` and
+    `moveColumn` fail the test on an unexpected status, and `columnUpdatedAt` reads the
+    `updated_at` of a Column row, which the Column schema does not carry.
+
+### Deviations from the task file
+
+- Nothing of the In scope was left out and no file outside the Files table was touched. The helper
+  names above are internal names the task file does not fix (AGENTS.md, Ambiguity).
+- `internal/httpapi/columns.go` also carries the helpers the two deletes and the two moves share
+  (Decisions 4, 6, 7, 8); they live next to the operations that use them. That is the one
+  deviation from the file split the Steps describe, in which Part B and Part C add only two
+  operations each.
+- The three Parts came out at about 540 / 640 / 670 hand-written lines (the Parts table estimated
+  400 / 450 / 400). Most of the difference is test assertions: AC-2, AC-5, AC-6, AC-7 and AC-8 each
+  need several sub-cases, and every one of them is proven. No file was added beyond the Files
+  table.
+- Parts B and C were formatted with `go tool -modfile=tools/golangci-lint.mod golangci-lint fmt`
+  after the first `verify` of Part C reported one gofumpt issue.
+
+### Acceptance criteria
+
+| AC | Proof |
+|---|---|
+| AC-1 | `internal/httpapi/completion_test.go` `TestCompletionOnMove` — non-Final → Final gives `now`, Final → Final keeps both values, Final → non-Final gives NULL/NULL (the input row is Archived), non-Final → non-Final keeps both |
+| AC-2 | `board_test.go` `TestGetBoard/unknown_project` (404 `not_found`), `/new_project` (three Columns at Positions 0..2 with counts 0 and 0, `isFinal` on the third, the literal `"cards":[]`, `overdueCount` 0), `/columns_and_cards` (a Task inserted at Position 3 before one at Position 0 comes first, an Archived Task is no Card but counts in `archivedCount`, the placeholders `spentMinutes`/`attachmentCount`/`timeEntryCount` are 0, `completedAt` and `version` come from the row, a null Deadline and Estimate stay null), `/column_of_another_project` |
+| AC-3 | `columns_test.go` `TestCreateColumn/appends_at_the_end` («  На проверке  » → «На проверке», `isFinal` as sent, Position 3, counts 0, the default `false`, «Пусто» last on the Board), `/name_taken` («готово», «ГОТОВО», «  Готово  » → 409 `name_taken`, still three Columns), `/too_many_columns` (the 20th Column passes, the 21st gives 409 `too_many_columns` and the Board keeps 20), `/validation` (`"   "` → `errors.name = required`, 41 characters → `too_long`), `/unknown_project` (404) |
+| AC-4 | `TestUpdateColumnRename` — «  Бэклог  » → «Бэклог» with `updated_at` = the fake clock and the other fields unchanged, «БЭКЛОГ» on the same Column 200, the name of the next Column 409 `name_taken`, `{}` keeps both `updated_at` and the order |
+| AC-5 | `TestUpdateColumnFinalFlag/set_final` (two Tasks: `completedAt` = the fake-clock ms, `version` 2, `archivedAt` NULL, `taskCount` 2), `/clear_final` (one Completed and one Archived Task: both columns NULL, `version` 2 each, the answer shows `taskCount` 2 and `archivedCount` 0), `/stored_value` (the stored `false` changes no Task: `version` 1, no state) |
+| AC-6 | `TestMoveColumn/start`, `/end` and `/after` (the answer and the Board carry all four Columns in the new order with Positions 0..3, and no Column `updated_at` changed), `/guards` (`after` without an anchor 400 `errors.afterColumnId = required`, the Column itself and a Column of another Project as anchor 409 `anchor_not_found`, an unknown Column 404, the order and the timestamps unchanged) |
+| AC-7 | `TestDeleteColumn/empty_column` (204 with an empty body, the remaining names in order at Positions 0..1), `/guards/last_column` (the only Column gives 409 `last_column` and stays), `/guards/column_not_empty` (a Column with only an Archived Task and no target gives 409 `column_not_empty`), `/guards/targets` (the Column itself and a Column of another Project 400 `errors.targetColumnId = invalid_format`, an unknown target and an unknown Column 404, still three Columns) |
+| AC-8 | `TestDeleteColumn/moves_tasks_and_recomputes_completion/non_final_to_final` (A → Position 2, B → Position 3, `completedAt` = the fake-clock ms, `archivedAt` NULL, `version` 2 each, the Task of the target keeps Position 1 and `version` 1), `/final_to_non_final` (a Completed and an Archived Task lose both values, `version` 2, the Board counts 4 and 0), `/final_to_final` (both values kept, `version` 2, Position 1 of the target) |
+| AC-9 | `projects_test.go` `TestDeleteProjectWithTasks` — three Tasks in the three Columns, DELETE 204, no `tasks` and no `columns` row of the Project left, the Task of the other Project keeps its Column |
+
+No visual criterion: this task has no UI, so there are no screenshots.
+
+### Verification
+
+`go tool task verify` after the Part A and the Part B commit, and on this tree (exit code 0):
+
+```
+task: [gen:check] … git diff --exit-code --stat -- internal/apigen internal/db/store web/src/api/gen  (clean)
+task: [lint] golangci-lint run → 0 issues.
+task: [lint:web] biome ci . → Checked 73 files, no fixes applied; tsc -b clean; check:cyrillic clean
+task: [test] go test ./... → ok (10 packages)
+task: [test:web] vitest run → Test Files 19 passed (19), Tests 95 passed (95)
+task: [build] go build -tags embedspa,timetzdata … -o bin/microjira.exe ./cmd/microjira
+```
+
+The five Verify lines of the task file, each green:
+
+1. `test:go:one PKG=./internal/httpapi RUN='TestGetBoard|TestDeleteProjectWithTasks'` → ok
+2. `gen:check` → clean (the migration and the two query files regenerate nothing)
+3. `test:go:one PKG=./internal/httpapi RUN='TestCompletionOnMove|TestCreateColumn|TestDeleteColumn'` → ok
+4. `test:go:one PKG=./internal/httpapi RUN='TestUpdateColumnRename|TestUpdateColumnFinalFlag|TestMoveColumn'` → ok
+5. `go tool task verify` → pass
+
+### Follow-ups
+
+- 012 builds the Board on `getBoard`, `createColumn`, `updateColumn`, `moveColumn` and
+  `deleteColumn`; the Column delete dialog of P-3 never sends the two 400 targets of AC-7.
+- 013 makes `overdueCount` real (every answer here sends 0), adds the Task operations and reuses
+  `completionOnMove`, `insertTask` and `readTask`; 017 and 018 replace the Card placeholders.
+- 021 fills `archiveColumn`; `internal/httpapi/stubs.go` still holds it.
+- A 500 of a Board or Column operation is logged as `projects failed` because `s.projectsError`
+  (Decision 1) is shared; a later task that touches `projects.go` can give the mapper a neutral
+  name and one message per resource.

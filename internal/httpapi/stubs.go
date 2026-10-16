@@ -31,21 +31,9 @@ func (s *Server) DownloadBackup(_ context.Context, _ apigen.DownloadBackupReques
 	return nil, ErrNotImplemented
 }
 
-// UpdateColumn Rename a Column or change its Final flag
-// (PATCH /columns/{columnId})
-func (s *Server) UpdateColumn(_ context.Context, _ apigen.UpdateColumnRequestObject) (apigen.UpdateColumnResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
 // ArchiveColumn Archive all Tasks of a Final column
 // (POST /columns/{columnId}/archive-all)
 func (s *Server) ArchiveColumn(_ context.Context, _ apigen.ArchiveColumnRequestObject) (apigen.ArchiveColumnResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// MoveColumn Move a Column on its Board
-// (POST /columns/{columnId}/move)
-func (s *Server) MoveColumn(_ context.Context, _ apigen.MoveColumnRequestObject) (apigen.MoveColumnResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

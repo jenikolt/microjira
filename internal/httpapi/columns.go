@@ -301,3 +301,201 @@ func checkColumnName(name *string, fields map[string]apigen.FieldCode) {
 		}
 	}
 }
+
+// UpdateColumn answers PATCH /api/v1/columns/{columnId} (P-3, P-6): a merge of the
+// fields the body carries. A body without fields answers the stored Column and
+// writes nothing; a name another Column of the Project holds is a 409
+// `name_taken`, while a change of the case of its own name is allowed. A change
+// of the Final flag applies P-6 to every Task of the Column in the same
+// transaction as the write of the row (A-6).
+func (s *Server) UpdateColumn(ctx context.Context, request apigen.UpdateColumnRequestObject) (apigen.UpdateColumnResponseObject, error) {
+	row, err := s.q.GetColumn(ctx, request.ColumnId)
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
+	var patch apigen.ColumnPatch
+
+	if request.Body != nil {
+		patch = *request.Body
+	}
+
+	var trimmedName *string
+
+	if patch.Name != nil {
+		trimmed := strings.TrimSpace(*patch.Name)
+		trimmedName = &trimmed
+	}
+
+	fields := make(map[string]apigen.FieldCode)
+
+	checkColumnName(trimmedName, fields)
+
+	if len(fields) > 0 {
+		return nil, Validation(fields)
+	}
+
+	if trimmedName == nil && patch.IsFinal == nil {
+		stored, err := s.updatedColumn(ctx, row.ProjectID, row.ID)
+		if err != nil {
+			return nil, s.projectsError(ctx, err)
+		}
+
+		return apigen.UpdateColumn200JSONResponse(stored), nil
+	}
+
+	name := row.Name
+	if trimmedName != nil {
+		name = *trimmedName
+	}
+
+	isFinal := row.IsFinal
+	if patch.IsFinal != nil {
+		isFinal = boolColumn(*patch.IsFinal)
+	}
+
+	now := s.clock.Now().UnixMilli()
+	nameKey := projectNameKey(name)
+
+	err = s.inTx(ctx, func(q *store.Queries) error {
+		holder, err := q.GetColumnIDByNameKey(ctx, store.GetColumnIDByNameKeyParams{
+			ProjectID: row.ProjectID,
+			NameKey:   nameKey,
+		})
+
+		switch {
+		case err == nil && holder != row.ID:
+			return Conflict(apigen.ErrorCodeNameTaken)
+		case err != nil && !errors.Is(err, sql.ErrNoRows):
+			return err
+		}
+
+		if isFinal != row.IsFinal {
+			if err := completeColumnTasks(ctx, q, row, isFinal, now); err != nil {
+				return err
+			}
+		}
+
+		_, err = q.UpdateColumn(ctx, store.UpdateColumnParams{
+			Name:      name,
+			NameKey:   nameKey,
+			IsFinal:   isFinal,
+			UpdatedAt: now,
+			ID:        row.ID,
+		})
+
+		return err
+	})
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
+	updated, err := s.updatedColumn(ctx, row.ProjectID, row.ID)
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
+	return apigen.UpdateColumn200JSONResponse(updated), nil
+}
+
+// updatedColumn answers one Column of a Project with the counts it holds now
+// (P-3); the Board read and both answers of updateColumn use it.
+func (s *Server) updatedColumn(ctx context.Context, projectID, columnID int64) (apigen.Column, error) {
+	columns, err := columnsWithCounts(ctx, s.q, projectID)
+	if err != nil {
+		return apigen.Column{}, err
+	}
+
+	for _, column := range columns {
+		if column.Id == columnID {
+			return column, nil
+		}
+	}
+
+	// Unreachable: the caller read the Column before the write and nothing of
+	// this task deletes one outside DeleteColumn.
+	return apigen.Column{}, sql.ErrNoRows
+}
+
+// completeColumnTasks applies a new Final flag to every Task of a Column (P-6):
+// setting it makes the not yet Completed Tasks Completed, clearing it clears
+// `completedAt` and sends the Archived Tasks back to the Board. It runs inside
+// the one transaction of the Column write.
+func completeColumnTasks(ctx context.Context, q *store.Queries, column store.Column, isFinal int64, now int64) error {
+	if isFinal != 0 {
+		return q.CompleteColumnTasks(ctx, store.CompleteColumnTasksParams{
+			CompletedAt: sql.NullInt64{Int64: now, Valid: true},
+			UpdatedAt:   now,
+			ColumnID:    column.ID,
+		})
+	}
+
+	return q.UncompleteColumnTasks(ctx, store.UncompleteColumnTasksParams{
+		UpdatedAt: now,
+		ColumnID:  column.ID,
+	})
+}
+
+// MoveColumn answers POST /api/v1/columns/{columnId}/move (P-3, P-5). The checks
+// run in the order of the contract: the Column must exist (404), `after` needs an
+// `afterColumnId` (400 `errors.afterColumnId = required`) and that anchor must be
+// another Column of the same Project (409 `anchor_not_found`; the moved Column
+// itself is never an anchor). Then every Position of the Board is rewritten to
+// 0..n-1 in one transaction, and a move never touches `updated_at`.
+func (s *Server) MoveColumn(ctx context.Context, request apigen.MoveColumnRequestObject) (apigen.MoveColumnResponseObject, error) {
+	if request.Body == nil {
+		return nil, Validation(map[string]apigen.FieldCode{"placement": apigen.FieldCodeRequired})
+	}
+
+	column, err := s.q.GetColumn(ctx, request.ColumnId)
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
+	rows, err := s.q.ListColumnsByProject(ctx, column.ProjectID)
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
+	// The target scope is every other Column of the Project in its current order
+	// (A-7: the anchor of a move is never the moved Column itself).
+	ids := make([]int64, 0, len(rows))
+
+	for _, row := range rows {
+		if row.ID != column.ID {
+			ids = append(ids, row.ID)
+		}
+	}
+
+	order, err := placeID(ids, column.ID, request.Body.Placement, request.Body.AfterColumnId)
+	if err != nil {
+		if errors.Is(err, errAnchorRequired) {
+			return nil, Validation(map[string]apigen.FieldCode{"afterColumnId": apigen.FieldCodeRequired})
+		}
+
+		return nil, Conflict(apigen.ErrorCodeAnchorNotFound)
+	}
+
+	err = s.inTx(ctx, func(q *store.Queries) error {
+		for index, id := range order {
+			if err := q.SetColumnPosition(ctx, store.SetColumnPositionParams{
+				Position: int64(index),
+				ID:       id,
+			}); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
+	columns, err := columnsWithCounts(ctx, s.q, column.ProjectID)
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
+	return apigen.MoveColumn200JSONResponse(columns), nil
+}

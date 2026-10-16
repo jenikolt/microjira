@@ -15,7 +15,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 |---|---|---|---|---|---|
 | 001 | [Repo bootstrap and Go server shell](001-repo-bootstrap.md) | — | 2 | review | Repo, Taskfile, tooling, config, clock; `serve` with `/healthz`, JSON 404 Problems, access log, graceful shutdown. |
 | 002 | [Database foundation](002-db-foundation.md) | 001 | 2 | review | Data-dir lock and write check, embedded migrations, `settings` row, database health in `/healthz`. |
-| 003 | [Web scaffold: Vite, React and the Mantine app shell](003-web-scaffold.md) | 001 | 3 | todo | React 19 + Mantine 9 SPA with the brief §6 app frame on every P-19 route; lint, tests, render helper. |
+| 003 | [Web scaffold: Vite, React and the Mantine app shell](003-web-scaffold.md) | 001 | 3 | review | React 19 + Mantine 9 SPA with the brief §6 app frame on every P-19 route; lint, tests, render helper. |
 | 004 | [Date and duration helpers for the web client](004-web-time-libs.md) | 003 | 1 | todo | `dates.ts` and `duration.ts`: P-7, P-9, A-9 rules as pure, time-zone-independent functions. |
 | 005 | [Embedded SPA and dev mode](005-spa-embed.md) | 002, 003 | 1 | todo | One binary serves the SPA with A-7 cache headers and `index.html` fallback; `task dev` runs air + Vite. |
 | 006 | [Contract-first API pipeline](006-api-pipeline.md) | 002, 003 | 3 | todo | Generated, validated Go and TypeScript code for every operation; one Problem ↔ `ApiError` error format. |

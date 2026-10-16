@@ -10,16 +10,19 @@ tasks:
     cmds:
       - go mod download
       - go tool -modfile=tools/golangci-lint.mod golangci-lint version
+      - task: setup:web
 
   lint:
     desc: Run the linters
     cmds:
       - go tool -modfile=tools/golangci-lint.mod golangci-lint run
+      - task: lint:web
 
   test:
     desc: Run all tests
     cmds:
       - go test ./...
+      - task: test:web
 
   test:go:one:
     desc: Run Go tests matching RUN in package PKG
@@ -36,7 +39,42 @@ tasks:
   build:
     desc: Build bin/microjira
     cmds:
+      - task: build:web
       - go build -trimpath -ldflags "-X main.version={{.VERSION}}" -o bin/microjira{{exeExt}} ./cmd/microjira
+
+  setup:web:
+    desc: Install the web dependencies
+    dir: web
+    cmds:
+      - npm ci
+
+  lint:web:
+    desc: Lint, type-check and check the web sources
+    dir: web
+    cmds:
+      - npm run lint
+      - npm run typecheck
+      - npm run check:cyrillic
+
+  test:web:
+    desc: Run the web tests
+    dir: web
+    cmds:
+      - npm run test
+
+  test:web:one:
+    desc: Run one web test file
+    dir: web
+    requires:
+      vars: [FILE]
+    cmds:
+      - npx vitest run {{.FILE}}
+
+  build:web:
+    desc: Build the SPA into web/dist
+    dir: web
+    cmds:
+      - npm run build
 
   verify:
     desc: The gate for every task (lint, test, build)

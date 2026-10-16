@@ -1,0 +1,126 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { mockMatchMedia, renderRoute } from '../../test/render';
+import { AppLayout } from './AppLayout';
+import { HeaderActions, HeaderTitle, PageTitle, type RouteHandle } from './HeaderTitle';
+
+describe('AppLayout', () => {
+  it('unknown path shows the not-found page', () => {
+    renderRoute('/nope');
+
+    expect(screen.getByText('microjira')).toBeInTheDocument();
+    expect(screen.getByText('Страница не найдена')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(0);
+  });
+
+  it('static titles and active item', () => {
+    const agenda = renderRoute('/');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Сроки');
+    expect(screen.getByRole('link', { name: 'Сроки' })).toHaveAttribute('aria-current', 'page');
+    agenda.unmount();
+
+    const timesheet = renderRoute('/time');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Журнал времени');
+    expect(screen.getByRole('link', { name: 'Журнал времени' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByRole('link', { name: 'Сроки' })).not.toHaveAttribute('aria-current');
+    timesheet.unmount();
+
+    const settings = renderRoute('/settings');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Настройки');
+    expect(screen.getByRole('link', { name: 'Настройки' })).toHaveAttribute('aria-current', 'page');
+    settings.unmount();
+
+    renderRoute('/projects/1');
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(0);
+  });
+
+  it('sidebar items', () => {
+    renderRoute('/');
+    const nav = screen.getByRole('navigation');
+
+    expect(within(nav).getByText('microjira')).toBeInTheDocument();
+    expect(within(nav).getByText('Проекты')).toBeInTheDocument();
+    expect(within(nav).getByRole('button', { name: 'Проект' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(within(nav).getByRole('button', { name: 'Выйти' })).toBeInTheDocument();
+  });
+
+  it('theme menu sets and persists the color scheme', async () => {
+    const user = userEvent.setup();
+    renderRoute('/');
+
+    expect(screen.queryByRole('button', { name: 'Меню' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Тема' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Тёмная' }));
+
+    expect(window.localStorage.getItem('mantine-color-scheme-value')).toBe('dark');
+    expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'dark');
+  });
+
+  it('burger opens the drawer on mobile and navigation closes it', async () => {
+    mockMatchMedia((query) => query.includes('max-width'));
+    const user = userEvent.setup();
+    const { router } = renderRoute('/');
+
+    expect(screen.queryByRole('button', { name: 'Тема' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Меню' }));
+    const drawer = await screen.findByRole('dialog');
+
+    expect(within(drawer).getByRole('button', { name: 'Тема' })).toBeInTheDocument();
+    expect(within(drawer).getByRole('button', { name: 'Закрыть' })).toBeInTheDocument();
+    expect(within(drawer).getByRole('link', { name: 'Сроки' })).toBeInTheDocument();
+    expect(within(drawer).getByRole('link', { name: 'Настройки' })).toBeInTheDocument();
+
+    await user.click(within(drawer).getByRole('link', { name: 'Журнал времени' }));
+
+    expect(router.state.location.pathname).toBe('/time');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('header slots', async () => {
+    function CustomPage() {
+      return (
+        <>
+          <HeaderTitle>
+            <PageTitle>Дом</PageTitle>
+          </HeaderTitle>
+          <HeaderActions>
+            <button type="button">Архив</button>
+          </HeaderActions>
+        </>
+      );
+    }
+
+    renderRoute('/custom', {
+      routes: [
+        {
+          element: <AppLayout />,
+          children: [
+            {
+              path: '/custom',
+              element: <CustomPage />,
+              handle: { titleKey: 'nav.agenda' } satisfies RouteHandle,
+            },
+          ],
+        },
+      ],
+    });
+
+    const banner = screen.getByRole('banner');
+    await waitFor(() =>
+      expect(within(banner).getByRole('heading', { level: 1 })).toHaveTextContent('Дом'),
+    );
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(within(banner).getByRole('button', { name: 'Архив' })).toBeInTheDocument();
+  });
+});

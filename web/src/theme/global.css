@@ -1,0 +1,27 @@
+@import "@fontsource-variable/inter";
+
+.mj-nav:not([data-active], [aria-current="page"]):hover {
+  background: var(--mj-hover);
+}
+
+.mj-nav-section[data-position="left"] {
+  margin-inline-end: rem(8px);
+}
+
+.mj-nav-section {
+  color: var(--mantine-color-dimmed);
+}
+
+.mj-nav:is([data-active], [aria-current="page"]) .mj-nav-section {
+  color: var(--mantine-color-text);
+}
+
+.mj-rte-control:not([data-active], :hover) {
+  color: var(--mantine-color-dimmed);
+}
+
+@mixin smaller-than $mantine-breakpoint-sm {
+  .mantine-Input-input {
+    font-size: rem(16px);
+  }
+}

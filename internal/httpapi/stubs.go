@@ -49,12 +49,6 @@ func (s *Server) SearchTasks(_ context.Context, _ apigen.SearchTasksRequestObjec
 	return nil, ErrNotImplemented
 }
 
-// UpdateTask Change Task fields
-// (PATCH /tasks/{taskId})
-func (s *Server) UpdateTask(_ context.Context, _ apigen.UpdateTaskRequestObject) (apigen.UpdateTaskResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
 // ArchiveTask Archive a Task
 // (POST /tasks/{taskId}/archive)
 func (s *Server) ArchiveTask(_ context.Context, _ apigen.ArchiveTaskRequestObject) (apigen.ArchiveTaskResponseObject, error) {

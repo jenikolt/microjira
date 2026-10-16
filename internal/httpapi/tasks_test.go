@@ -5,6 +5,7 @@
 package httpapi_test
 
 import (
+	"database/sql"
 	"net/http"
 	"strconv"
 	"strings"
@@ -68,6 +69,331 @@ func wantTaskPlaceholders(t *testing.T, task apigen.Task) {
 		t.Errorf("placeholders: got %d/%d/%d, want 0/0/0",
 			task.SpentMinutes, task.AttachmentCount, task.TimeEntryCount)
 	}
+}
+
+// patchTask sends one PATCH of a Task and answers the raw response.
+func patchTask(a *testAPI, id int64, body map[string]any) apiResponse {
+	return a.do(http.MethodPatch, taskURL(id), body)
+}
+
+// updatedTask sends one PATCH of a Task and answers the Task of the 200.
+func updatedTask(t *testing.T, a *testAPI, id int64, body map[string]any) apigen.Task {
+	t.Helper()
+
+	res := patchTask(a, id, body)
+
+	if res.Status != http.StatusOK {
+		t.Fatalf("patch task %d: status %d, want %d (body %q)", id, res.Status, http.StatusOK, res.Body)
+	}
+
+	return decodeJSON[apigen.Task](t, res)
+}
+
+// storedTask is the part of a tasks row the tests of the Deadline, the derived
+// fields and the version read back: the Task schema carries neither
+// `search_text` nor `deadline_set_at`.
+type storedTask struct {
+	Title           string
+	SearchText      string
+	ChecklistTotal  int64
+	ChecklistDone   int64
+	DeadlineDate    sql.NullString
+	DeadlineTime    sql.NullString
+	DeadlineAt      sql.NullInt64
+	DeadlineSetAt   sql.NullInt64
+	EstimateMinutes sql.NullInt64
+	Muted           int64
+	Version         int64
+	UpdatedAt       int64
+}
+
+// readStoredTask reads those columns of one Task row.
+func readStoredTask(t *testing.T, a *testAPI, id int64) storedTask {
+	t.Helper()
+
+	var row storedTask
+
+	if err := a.db.QueryRowContext(t.Context(),
+		`SELECT title, search_text, checklist_total, checklist_done, deadline_date, deadline_time,
+		        deadline_at, deadline_set_at, estimate_minutes, muted, version, updated_at
+		 FROM tasks WHERE id = ?`, id).
+		Scan(&row.Title, &row.SearchText, &row.ChecklistTotal, &row.ChecklistDone, &row.DeadlineDate,
+			&row.DeadlineTime, &row.DeadlineAt, &row.DeadlineSetAt, &row.EstimateMinutes, &row.Muted,
+			&row.Version, &row.UpdatedAt); err != nil {
+		t.Fatalf("read task %d: %v", id, err)
+	}
+
+	return row
+}
+
+// setTimeZone writes the Owner time zone through updateSettings (P-7).
+func setTimeZone(t *testing.T, a *testAPI, zone string) {
+	t.Helper()
+
+	res := a.do(http.MethodPatch, "/api/v1/settings", map[string]any{"timeZone": zone})
+
+	if res.Status != http.StatusOK {
+		t.Fatalf("set time zone %q: status %d, want %d (body %q)", zone, res.Status, http.StatusOK, res.Body)
+	}
+}
+
+// wantDeadlineAt proves the absolute moment of a Deadline in the answered Task.
+func wantDeadlineAt(t *testing.T, task apigen.Task, want time.Time) {
+	t.Helper()
+
+	if task.DeadlineAt == nil {
+		t.Fatalf("deadlineAt: got null, want %d", want.UnixMilli())
+	}
+
+	if got := *task.DeadlineAt; got != want.UnixMilli() {
+		t.Errorf("deadlineAt: got %d (%s), want %d (%s)",
+			got, time.UnixMilli(got).UTC().Format(time.RFC3339), want.UnixMilli(), want.Format(time.RFC3339))
+	}
+}
+
+// TestUpdateTask is AC-5 to AC-8.
+func TestUpdateTask(t *testing.T) {
+	t.Run("derived_fields", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		board := getBoard(t, a, newProject(t, a, map[string]any{"name": "Дом"}).Id)
+		task := newTask(t, a, board, "Починить кран")
+
+		a.clock.Advance(time.Hour)
+		now := a.clock.Now().UnixMilli()
+
+		description := "Капает кран.\n\n- [x] Купить картридж\n- [x] Перекрыть воду\n- [ ] Заменить картридж"
+
+		updated := updatedTask(t, a, task.Id, map[string]any{
+			"version":     task.Version,
+			"description": description,
+		})
+
+		if got, want := updated.ChecklistTotal, int32(3); got != want {
+			t.Errorf("checklistTotal: got %d, want %d", got, want)
+		}
+
+		if got, want := updated.ChecklistDone, int32(2); got != want {
+			t.Errorf("checklistDone: got %d, want %d", got, want)
+		}
+
+		if got, want := updated.Version, task.Version+1; got != want {
+			t.Errorf("version: got %d, want %d", got, want)
+		}
+
+		if got, want := updated.UpdatedAt, now; got != want {
+			t.Errorf("updatedAt: got %d, want %d", got, want)
+		}
+
+		if got, want := updated.Description, description; got != want {
+			t.Errorf("description: got %q, want %q", got, want)
+		}
+
+		// The stored search text is the normalized Title and Description (A-13).
+		wantSearch := "починить кран\nкапает кран.\n\n- [x] купить картридж\n- [x] перекрыть воду\n- [ ] заменить картридж"
+
+		if got := readStoredTask(t, a, task.Id).SearchText; got != wantSearch {
+			t.Errorf("search_text: got %q, want %q", got, wantSearch)
+		}
+
+		// Sending the stored values back changes nothing and returns the same
+		// `version` (A-7).
+		a.clock.Advance(time.Minute)
+		before := readStoredTask(t, a, task.Id)
+
+		same := updatedTask(t, a, task.Id, map[string]any{
+			"version":     updated.Version,
+			"title":       "Починить кран",
+			"description": description,
+		})
+
+		if got, want := same.Version, updated.Version; got != want {
+			t.Errorf("version of an unchanged Task: got %d, want %d", got, want)
+		}
+
+		after := readStoredTask(t, a, task.Id)
+
+		if after.Version != before.Version || after.UpdatedAt != before.UpdatedAt {
+			t.Errorf("stored row after an unchanged PATCH: got version %d and updated_at %d, want %d and %d",
+				after.Version, after.UpdatedAt, before.Version, before.UpdatedAt)
+		}
+	})
+
+	t.Run("version_rule", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		board := getBoard(t, a, newProject(t, a, map[string]any{"name": "Дом"}).Id)
+		task := newTask(t, a, board, "Починить кран")
+
+		// One change first: the Task now stands at version 2, so version 1 is the
+		// stale one P-15 describes.
+		current := updatedTask(t, a, task.Id, map[string]any{"version": task.Version, "muted": true})
+
+		// A changed Title with a stale `version` is the 409 of P-15 and writes
+		// nothing.
+		res := patchTask(a, task.Id, map[string]any{"version": 1, "title": "Другое"})
+
+		wantConflict(t, res, apigen.ErrorCodeVersionConflict)
+
+		problem := readProblem(t, res)
+
+		if problem.CurrentVersion == nil || *problem.CurrentVersion != current.Version {
+			t.Errorf("currentVersion: got %v, want %d", problem.CurrentVersion, current.Version)
+		}
+
+		if got := readStoredTask(t, a, task.Id).Title; got != "Починить кран" {
+			t.Errorf("stored title: got %q, want %q", got, "Починить кран")
+		}
+
+		// The stored Title with the same stale `version` is no change at all.
+		stored := updatedTask(t, a, task.Id, map[string]any{"version": 1, "title": "Починить кран"})
+
+		if got, want := stored.Version, current.Version; got != want {
+			t.Errorf("version: got %d, want the unchanged %d", got, want)
+		}
+
+		// A field other than the Title applies regardless of the `version`.
+		muted := updatedTask(t, a, task.Id, map[string]any{"version": 1, "muted": false})
+
+		if muted.Muted {
+			t.Error("muted: got true, want false")
+		}
+
+		if got, want := muted.Version, current.Version+1; got != want {
+			t.Errorf("version after a muted change: got %d, want %d", got, want)
+		}
+	})
+
+	t.Run("deadline", func(t *testing.T) {
+		a := newTestAPI(t)
+		setTimeZone(t, a, "Europe/Moscow")
+
+		board := getBoard(t, a, newProject(t, a, map[string]any{"name": "Дом"}).Id)
+		task := newTask(t, a, board, "Купить продукты")
+
+		// A date-only Deadline is the end of that local day (P-7).
+		a.clock.Advance(time.Hour)
+		now := a.clock.Now().UnixMilli()
+
+		dateOnly := updatedTask(t, a, task.Id, map[string]any{"version": task.Version, "deadlineDate": "2026-10-20"})
+
+		if dateOnly.DeadlineDate == nil || *dateOnly.DeadlineDate != "2026-10-20" {
+			t.Errorf("deadlineDate: got %v, want 2026-10-20", dateOnly.DeadlineDate)
+		}
+
+		if dateOnly.DeadlineTime != nil {
+			t.Errorf("deadlineTime: got %q, want null", *dateOnly.DeadlineTime)
+		}
+
+		wantDeadlineAt(t, dateOnly, time.Date(2026, 10, 20, 21, 0, 0, 0, time.UTC))
+
+		if got := readStoredTask(t, a, task.Id).DeadlineSetAt; !got.Valid || got.Int64 != now {
+			t.Errorf("deadline_set_at: got %v, want %d", got, now)
+		}
+
+		// A local time is that moment of the Owner time zone.
+		timed := updatedTask(t, a, task.Id, map[string]any{"version": dateOnly.Version, "deadlineTime": "14:30"})
+
+		if timed.DeadlineTime == nil || *timed.DeadlineTime != "14:30" {
+			t.Errorf("deadlineTime: got %v, want 14:30", timed.DeadlineTime)
+		}
+
+		wantDeadlineAt(t, timed, time.Date(2026, 10, 20, 11, 30, 0, 0, time.UTC))
+
+		// A Deadline in the past is accepted (P-7).
+		task2 := newTask(t, a, board, "Оплатить услуги")
+		past := updatedTask(t, a, task2.Id, map[string]any{"version": task2.Version, "deadlineDate": "2026-10-01"})
+
+		wantDeadlineAt(t, past, time.Date(2026, 10, 1, 21, 0, 0, 0, time.UTC))
+
+		// `null` clears the date, the time and the moment.
+		cleared := updatedTask(t, a, task.Id, map[string]any{"version": timed.Version, "deadlineDate": nil})
+
+		if cleared.DeadlineDate != nil || cleared.DeadlineTime != nil || cleared.DeadlineAt != nil {
+			t.Errorf("cleared deadline: got %v/%v/%v, want three nulls",
+				cleared.DeadlineDate, cleared.DeadlineTime, cleared.DeadlineAt)
+		}
+
+		if got := readStoredTask(t, a, task.Id).DeadlineDate; got.Valid {
+			t.Errorf("stored deadline_date: got %q, want NULL", got.String)
+		}
+
+		// A `muted` change leaves `deadline_set_at` and the moment alone (P-16.2).
+		setAt := readStoredTask(t, a, task2.Id).DeadlineSetAt
+		muted := updatedTask(t, a, task2.Id, map[string]any{"version": past.Version, "muted": true})
+
+		if got := readStoredTask(t, a, task2.Id).DeadlineSetAt; got != setAt {
+			t.Errorf("deadline_set_at after a muted change: got %v, want the unchanged %v", got, setAt)
+		}
+
+		wantDeadlineAt(t, muted, time.Date(2026, 10, 1, 21, 0, 0, 0, time.UTC))
+
+		// A local time needs a date: without one it is the 400 of P-7.
+		task3 := newTask(t, a, board, "Без даты")
+		res := patchTask(a, task3.Id, map[string]any{"version": task3.Version, "deadlineTime": "10:00"})
+
+		wantValidation(t, res, map[string]apigen.FieldCode{"deadlineTime": apigen.FieldCodeInvalidFormat})
+
+		// `2026-02-30` matches the pattern of the contract but is no date.
+		res = patchTask(a, task3.Id, map[string]any{"version": task3.Version, "deadlineDate": "2026-02-30"})
+
+		wantValidation(t, res, map[string]apigen.FieldCode{"deadlineDate": apigen.FieldCodeInvalidFormat})
+
+		// A date cleared in the same request is no date for the time either.
+		res = patchTask(a, task.Id, map[string]any{
+			"version": cleared.Version, "deadlineDate": nil, "deadlineTime": "10:00",
+		})
+
+		wantValidation(t, res, map[string]apigen.FieldCode{"deadlineTime": apigen.FieldCodeInvalidFormat})
+	})
+
+	t.Run("estimate", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		board := getBoard(t, a, newProject(t, a, map[string]any{"name": "Дом"}).Id)
+		task := newTask(t, a, board, "Покрасить стены")
+
+		estimate := updatedTask(t, a, task.Id, map[string]any{"version": task.Version, "estimateMinutes": 90})
+
+		if estimate.EstimateMinutes == nil || *estimate.EstimateMinutes != 90 {
+			t.Errorf("estimateMinutes: got %v, want 90", estimate.EstimateMinutes)
+		}
+
+		cleared := updatedTask(t, a, task.Id, map[string]any{"version": estimate.Version, "estimateMinutes": nil})
+
+		if cleared.EstimateMinutes != nil {
+			t.Errorf("estimateMinutes: got %d, want null", *cleared.EstimateMinutes)
+		}
+
+		// 0 and 59941 are outside the 1 … 59940 of the contract (D5).
+		for _, value := range []int{0, 59941} {
+			res := patchTask(a, task.Id, map[string]any{"version": cleared.Version, "estimateMinutes": value})
+
+			wantValidation(t, res, map[string]apigen.FieldCode{"estimateMinutes": apigen.FieldCodeOutOfRange})
+		}
+	})
+
+	t.Run("archived", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		board := getBoard(t, a, newProject(t, a, map[string]any{"name": "Дом"}).Id)
+		task := newTask(t, a, board, "Демонтаж плитки")
+
+		done := a.clock.Now().UnixMilli()
+
+		if _, err := a.db.ExecContext(t.Context(),
+			`UPDATE tasks SET completed_at = ?, archived_at = ? WHERE id = ?`, done, done, task.Id); err != nil {
+			t.Fatalf("archive task %d: %v", task.Id, err)
+		}
+
+		res := patchTask(a, task.Id, map[string]any{"version": task.Version, "title": "Другое"})
+
+		wantConflict(t, res, apigen.ErrorCodeTaskArchived)
+
+		if got := readStoredTask(t, a, task.Id).Title; got != "Демонтаж плитки" {
+			t.Errorf("stored title: got %q, want the unchanged %q", got, "Демонтаж плитки")
+		}
+	})
 }
 
 // TestCreateTask is AC-2 and AC-3.

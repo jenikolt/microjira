@@ -10,11 +10,13 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"microjira/internal/apigen"
 	"microjira/internal/db/store"
 	"microjira/internal/markdown"
+	"microjira/internal/tz"
 )
 
 // The P-4 limits of a Task; both are counted in Unicode code points after
@@ -154,6 +156,210 @@ func (s *Server) GetTask(ctx context.Context, request apigen.GetTaskRequestObjec
 	}
 
 	return apigen.GetTask200JSONResponse(task), nil
+}
+
+// UpdateTask answers PATCH /api/v1/tasks/{taskId} (P-4, P-7, P-9, P-10, P-13,
+// P-15, P-16.2, A-7): the autosave merge of the Task modal. The checks keep the
+// order of the contract — the Task (404), its Archived state (409), the fields
+// (400) and the `version` of a changed Title or Description (409) — and the
+// merge, the derived `deadline_at` and the write are one transaction (A-6).
+func (s *Server) UpdateTask(ctx context.Context, request apigen.UpdateTaskRequestObject) (apigen.UpdateTaskResponseObject, error) {
+	var patch apigen.TaskPatch
+
+	if request.Body != nil {
+		patch = *request.Body
+	}
+
+	// The Owner time zone is only needed when a Deadline may move. It is read
+	// before the transaction, so the one write transaction stays one statement
+	// per row (A-6, A-9).
+	var location *time.Location
+
+	if patch.DeadlineDate.IsSpecified() || patch.DeadlineTime.IsSpecified() {
+		loaded, err := s.ownerLocation(ctx)
+		if err != nil {
+			return nil, s.tasksError(ctx, err)
+		}
+
+		location = loaded
+	}
+
+	now := s.clock.Now().UnixMilli()
+
+	var task apigen.Task
+
+	err := s.inTx(ctx, func(q *store.Queries) error {
+		row, err := q.GetTask(ctx, request.TaskId)
+		if err != nil {
+			return err
+		}
+
+		// An Archived Task is read-only (P-13).
+		if row.ArchivedAt.Valid {
+			return Conflict(apigen.ErrorCodeTaskArchived)
+		}
+
+		fields, changed, err := mergeTaskPatch(&patch, row, location, now)
+		if err != nil {
+			return err
+		}
+
+		if changed {
+			if err := q.UpdateTaskFields(ctx, fields); err != nil {
+				return err
+			}
+		}
+
+		task, err = taskView(ctx, q, row.ID)
+
+		return err
+	})
+	if err != nil {
+		return nil, s.tasksError(ctx, err)
+	}
+
+	return apigen.UpdateTask200JSONResponse(task), nil
+}
+
+// mergeTaskPatch merges the fields a PATCH carries into the stored Task (A-7)
+// and answers the row to write plus whether it differs from the stored one. It
+// reports every bad field together as the 400 of A-7 and applies the version
+// rule: only a changed Title or Description needs the `version` the client last
+// saw. location is the Owner time zone, and it is required as soon as the
+// Deadline pair may change.
+func mergeTaskPatch(
+	patch *apigen.TaskPatch,
+	row store.Task,
+	location *time.Location,
+	now int64,
+) (store.UpdateTaskFieldsParams, bool, error) {
+	fields := make(map[string]apigen.FieldCode)
+
+	var title *string
+
+	if patch.Title != nil {
+		trimmed := strings.TrimSpace(*patch.Title)
+		title = &trimmed
+
+		checkTaskTitle(&trimmed, fields)
+	}
+
+	if patch.Description != nil && utf8.RuneCountInString(*patch.Description) > taskDescriptionMaxLength {
+		fields["description"] = apigen.FieldCodeTooLong
+	}
+
+	deadlineDate := row.DeadlineDate
+	deadlineTime := row.DeadlineTime
+
+	if patch.DeadlineDate.IsSpecified() {
+		if patch.DeadlineDate.IsNull() {
+			// `null` clears the whole Deadline, the time with it (P-7).
+			deadlineDate = sql.NullString{}
+			deadlineTime = sql.NullString{}
+		} else {
+			value := patch.DeadlineDate.MustGet()
+
+			// The pattern of the contract accepts `2026-02-30`; a real date does
+			// not (P-7).
+			if _, err := time.Parse(tz.LocalDateLayout, value); err != nil {
+				fields["deadlineDate"] = apigen.FieldCodeInvalidFormat
+			}
+
+			deadlineDate = sql.NullString{String: value, Valid: true}
+		}
+	}
+
+	if patch.DeadlineTime.IsSpecified() {
+		if patch.DeadlineTime.IsNull() {
+			// `null` makes the Deadline date-only.
+			deadlineTime = sql.NullString{}
+		} else {
+			value := patch.DeadlineTime.MustGet()
+
+			// A time needs a date, in the request or already stored (P-7).
+			if !deadlineDate.Valid {
+				fields["deadlineTime"] = apigen.FieldCodeInvalidFormat
+			}
+
+			deadlineTime = sql.NullString{String: value, Valid: true}
+		}
+	}
+
+	if len(fields) > 0 {
+		return store.UpdateTaskFieldsParams{}, false, Validation(fields)
+	}
+
+	nextTitle := row.Title
+	if title != nil {
+		nextTitle = *title
+	}
+
+	nextDescription := row.Description
+	if patch.Description != nil {
+		nextDescription = *patch.Description
+	}
+
+	// Only a changed Title or Description is guarded by the version (A-7).
+	if (nextTitle != row.Title || nextDescription != row.Description) && patch.Version != row.Version {
+		return store.UpdateTaskFieldsParams{}, false, VersionConflict(row.Version)
+	}
+
+	estimate := row.EstimateMinutes
+
+	if patch.EstimateMinutes.IsSpecified() {
+		if patch.EstimateMinutes.IsNull() {
+			estimate = sql.NullInt64{}
+		} else {
+			estimate = sql.NullInt64{Int64: int64(patch.EstimateMinutes.MustGet()), Valid: true}
+		}
+	}
+
+	muted := row.Muted
+	if patch.Muted != nil {
+		muted = boolColumn(*patch.Muted)
+	}
+
+	// A changed Deadline pair recomputes the absolute moment and marks the
+	// Deadline as set now (P-7, P-16.2); a Deadline in the past is accepted.
+	deadlineAt := row.DeadlineAt
+	deadlineSetAt := row.DeadlineSetAt
+
+	if deadlineDate != row.DeadlineDate || deadlineTime != row.DeadlineTime {
+		if deadlineDate.Valid {
+			moment, err := tz.DeadlineAt(deadlineDate.String, deadlineTime.String, location)
+			if err != nil {
+				return store.UpdateTaskFieldsParams{}, false, err
+			}
+
+			deadlineAt = sql.NullInt64{Int64: moment.UnixMilli(), Valid: true}
+		} else {
+			deadlineAt = sql.NullInt64{}
+		}
+
+		deadlineSetAt = sql.NullInt64{Int64: now, Valid: true}
+	}
+
+	changed := nextTitle != row.Title || nextDescription != row.Description ||
+		deadlineDate != row.DeadlineDate || deadlineTime != row.DeadlineTime ||
+		estimate != row.EstimateMinutes || muted != row.Muted
+
+	total, done := markdown.CountChecklist(nextDescription)
+
+	return store.UpdateTaskFieldsParams{
+		Title:           nextTitle,
+		Description:     nextDescription,
+		SearchText:      markdown.SearchText(nextTitle, nextDescription),
+		DeadlineDate:    deadlineDate,
+		DeadlineTime:    deadlineTime,
+		DeadlineAt:      deadlineAt,
+		DeadlineSetAt:   deadlineSetAt,
+		EstimateMinutes: estimate,
+		Muted:           muted,
+		ChecklistTotal:  int64(total),
+		ChecklistDone:   int64(done),
+		UpdatedAt:       now,
+		ID:              row.ID,
+	}, changed, nil
 }
 
 // DeleteTask answers DELETE /api/v1/tasks/{taskId} (P-4, P-13) with 204: the row

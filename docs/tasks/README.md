@@ -36,7 +36,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 021 | [Archive](021-archive.md) | 015, 017, 018, 020 | 3 | todo | Archive Completed Tasks one by one or per Final column; browse, search, restore, delete, read-only view. |
 | 022 | [Move a Task to another Project](022-move-to-project.md) | 015, 017, 018 | 2 | todo | Move a non-Archived Task to the end of a chosen Column of another Project. |
 | 023 | [Agenda](023-agenda.md) | 018, 019 | 2 | todo | `/`: upcoming and overdue Deadlines across Projects, open or complete a Task, Overdue total in the sidebar. |
-| 024 | [Telegram Bot and linking](024-telegram-link.md) | 009 | 5 | todo | Link a Telegram chat from Settings, all Bot states, test message, unlink. |
+| 024 | [Telegram Bot and linking](024-telegram-link.md) | 009 | 5 | review | Link a Telegram chat from Settings, all Bot states, test message, unlink. |
 | 025 | [Reminders and Digest](025-reminders.md) | 013, 024 | 5 | todo | Each Reminder and the daily Digest sent at most once, on time, per A-10; notification settings. |
 | 026 | [Bot buttons «Готово» and «На завтра»](026-bot-buttons.md) | 025 | 2 | todo | Complete or postpone a Task from the Linked chat; the result shows in the message. |
 | 027 | [Backups](027-backups.md) | 017 | 4 | todo | Daily database copy at 03:00 Owner time (7 kept); full tar archive from the CLI and from Settings. |

@@ -316,3 +316,111 @@ Global DoD in AGENTS.md, plus:
 - Never call `time.Now()` (A-9); fake clock in tests; close the DB in `t.Cleanup` (Windows).
 - Web tests render through `web/src/test/render.tsx` (Mantine, `<Notifications />`, a fresh `QueryClient`, `MemoryRouter`); do not wrap providers per test.
 - Do not build Reminders, Digest, the send queue, `callback_query` handling or the «Уведомления» section here.
+
+## Report
+
+### What changed
+
+Five Parts, one commit each, plus one fix found by the visual check.
+
+| Commit | Part | Content |
+|---|---|---|
+| `bab5620` | A | migration `00007_telegram_link` (DDL verbatim from data-model.md), `internal/db/queries/telegram.sql` and the generated sqlc store; `internal/telegram/{texts,api,service}.go`, `telegramtest/fake.go`; `service_test.go` (AC-1, AC-2, AC-7); `go.mod` pinned `github.com/go-telegram/bot v1.27.0`. |
+| `031fb98` | B | `send.go` (`withSpacing`, `Send`, `SendTest`, the URL-button fallback, 403 → `blocked`), `send_test.go` (AC-6, AC-15) and the two spacing fields of `Service`. |
+| `1d7812a` | C | `updates.go` (`/start <code>`, strangers, groups, `my_chat_member`), `poller.go` (`Run`, `OnPollError`, `backoff`), `updates_test.go`, `poller_test.go` (AC-3, AC-4, AC-5, AC-8, AC-9); the Part A no-op stubs of `HandleUpdate`/`OnPollError` in `service.go` are gone. |
+| `cf864d2` | D | the four operations in `internal/httpapi/telegram.go` (the four stubs deleted), `Deps.Telegram`, the app wiring (`Services.Telegram`, `NewBot`, `Run` in 007's `WaitGroup` before the DB closes), the harness option and `newTestAPIWithTelegram`, `telegram_test.go` (AC-10, AC-11). |
+| `15d86c7` | E | the «Telegram» block (`TelegramSection.tsx`), its placement after «Общие», the `ru.ts` strings, the default MSW `GET /api/v1/telegram`, `TelegramSection.test.tsx` (AC-12, AC-13). |
+| `2b91258` | fix | the `info` icon of `not_configured` was drawn in the text color; the frame spec has `$--mantine-color-dimmed`. Found by the computed-style check of AC-14. |
+
+27 hand-written files (22 created, 6 modified, 1 of them — `web/package.json` — needed no change) and 4 generated
+files (`internal/db/store/telegram.sql.go`, `internal/db/store/models.go`, `go.mod`, `go.sum`).
+
+### Decisions
+
+1. **Part A needs `HandleUpdate` and `OnPollError`.** `NewBot` installs both as library handlers, so the two
+   methods existed as documented no-ops in `service.go` in Part A and moved to `updates.go`/`poller.go` in Part C.
+2. **`telegram.State` and `apigen.TelegramState` carry the same six strings**, so `toAPITelegramStatus` casts
+   instead of switching; a linked chat always has a display name, so `""` maps to `null`.
+3. **`SendTest` takes the public URL** (`SendTest(ctx, publicURL string)`) and reads `settings.public_url` in the
+   handler: the service has no business reading the settings row, and 025 passes its own messages to `Send`.
+   `SendTest` checks the token before the row, so a token-less Instance answers 409 `telegram_not_configured`
+   even when a stale chat row exists.
+4. **One backoff counter per reason** (`unauthorized` and everything else), capped at 30 min and 60 s. The counter
+   of a reason restarts after a poll session of ≥ 60 s; the unauthorized one restarts after a successful `getMe`.
+   The session length is measured with the injected clock, which a fake clock does not advance, so the ≥ 60 s
+   reset is proven directly on `backoff` (`TestBackoff/a long session resets its counter`) and not through `Run`.
+5. **The `telegram.API` compile-time check sits in `send_test.go`**, which is `package telegram`: the task file
+   suggested an external file only to avoid a test import cycle, and `telegramtest` imports the Bot library alone,
+   so the in-package check proves the same thing without a second fixture.
+6. **The Telegram block renders its own H2** (`Box` + `Title order={2}` + `Stack gap={12}`, `mt={12}`), with the
+   same structure as 009's local `Section`; frame 80 shows the same bare vertical stack as its neighbours and no
+   Paper/Card, and 81 draws the H2 as part of the block. A self-contained block keeps `TelegramSection.test.tsx`
+   a component test.
+7. **Nothing was invented for the frame gaps.** The `pending` state shows no expiry countdown (product.md gives
+   no copy for it, the frame has none); the `pending` variant without a deep link (page reloaded) is the
+   `Подключить Telegram` button, as the task file says, and the QR exists only in that variant.
+8. **The QR square** is 160 px of code with 8 px of padding, `#ffffff` in both themes and a 1 px
+   `var(--mj-border)` (light `#dee2e6`, the frame value) border with radius 4 — the radius is the task file's
+   value, the frame node has none.
+9. **`TextLinked` is also the text of «Отправить тест»** (the task file's decision; product.md gives no test text).
+10. The QR breakpoint-free layout, the icon sizes and the 13/20 status line come from the prepared frame spec of
+    frame 81 (`microjira-design-reader`, cited under AC-14).
+
+### Deviations from the task file
+
+- `internal/app/handler.go` changed by one line (`Telegram: d.Services.Telegram`): `newAPIHandler` builds
+  `httpapi.Deps`, so the field is passed there and not in `app.go` (which got the poller instead).
+- `send_test.go` is `package telegram`, not `package telegram_test` (Decision 5); the fixture of `service_test.go`
+  is shared instead of duplicated.
+- `web/package.json` is untouched: `react-qr-code` was already pinned at `2.2.0`, so step 21 had nothing to add.
+- `internal/httpapi/telegram_test.go` holds one test more than AC-11 asks for
+  (`TestTelegramErrorProblemHasNoSecrets`, the A-8/DoD rule that a 502 carries no link code).
+- Parts A and C exceed the generic 500-line budget of AGENTS.md; the task file itself assigns these files and
+  their tests to those Parts, and each commit stays inside its Part's file list.
+
+### Acceptance criteria → proof
+
+AC-1 `TestStatusPrecedence` · AC-2 `TestStartLink` · AC-3 `TestStartLinking` · AC-4 `TestStrangersAndGroups` ·
+AC-5 `TestMyChatMember` · AC-6 `TestSendFallbackAndBlocked` · AC-7 `TestEscapeHTML` · AC-8 `TestBackoff` ·
+AC-9 `TestRunSupervisor` (+ `TestOnPollError`) · AC-10 `TestTelegramNotConfigured` · AC-11
+`TestTelegramLinkFlow` · AC-12 `TelegramSection.test.tsx` "renders every state" · AC-13 "link flow and actions",
+"polls while pending and stops at linked", "reports a URL button Telegram rejected", "reports a failed test
+message" · AC-15 `TestSendSpacing`. All 15 run green in `go tool task verify`.
+
+### Screenshots (AC-14, visual)
+
+| File | What it shows | Criterion |
+|---|---|---|
+| `docs/tasks/024-screens/81-telegram-not-configured.desktop.light.png` | the «Telegram» block of `/settings`, desktop 1440×900, light, state `not_configured` (no token) | AC-14 |
+| `docs/tasks/024-screens/80-settings-telegram.desktop.light.png` | the same Instance, the whole `/settings` page, desktop light | AC-14 (context, frame 80 placement) |
+
+The Instance was `go tool task build` + `bin/microjira.exe serve` on a fresh temp data dir without
+`MICROJIRA_TELEGRAM_TOKEN`; the login is the hand-entered password, and the first login sets the Owner time zone
+and the public URL from the browser (P-18) — no `microjira seed` before 028. Captured with Chromium (Playwright
+1.64) at `colorScheme: 'light'`, `viewport 1440×900`, `locale ru-RU`, no console error.
+
+**Comparison with frame 81** (spec of `microjira-design-reader` for frame 81, read as text — this model route
+rejects image content, so the PNGs above were produced but not viewed; the match below rests on the computed
+styles Playwright read from the rendered DOM, which is why the fix `2b91258` exists):
+
+| Value | Frame 81 D light | Rendered | |
+|---|---|---|---|
+| H2 | 16 px / lh 24 / w600 / `#212529` | `16px / 24px / 600 / rgb(33,37,41)` | ✓ |
+| gap between Title, Status, Hint | 12 px | `12px` | ✓ |
+| Status row | row, gap 8, icon + text | `flex`, `gap: 8px`, `align-items: center`, h 20 | ✓ |
+| Status text | 13 px / lh 20 / w400 / `#212529` | `13px / 20px / 400 / rgb(33,37,41)` | ✓ |
+| `info` icon | 16×16, `$--mantine-color-dimmed` `#868e96` | 16×16, stroke `rgb(134,142,150)` | ✓ (after `2b91258`) |
+| Hint | 12 px / lh 18 / dimmed | `12px / 18px / rgb(134,142,150)` | ✓ |
+| Actions | none in `not_configured` | no button in the block | ✓ |
+| Block container | bare vertical stack, no card/border | `Box` + H2 + `Stack gap={12}`, no Paper | ✓ |
+
+The dark variant of frame 81 does not exist (frame 80 D dark only restates the variable names), so the light
+capture is the frame's only variant; the dark hexes come from README §2 and are not restated here.
+
+### Follow-ups
+
+- 025 sends Reminders and the Digest through `Send` (the spacing is already inside it), 026 uses `LinkedChat`,
+  `EditMessageText` and `AnswerCallbackQuery`.
+- `web/e2e/__screens__` and frame 81 as a Playwright screenshot belong to 032.
+- The QR of the mockup is a placeholder pattern; ours encodes the real deep link.
+- Frame 81 renders no link-expiry countdown; if the Owner wants one, it needs copy first.

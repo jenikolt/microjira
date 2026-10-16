@@ -21,7 +21,7 @@ interface ColumnProps {
 }
 
 /**
- * Column is one stage of the Board (P-3, brief 7.2): the header with the name,
+ * Column is one Column of the Board (P-3, brief 7.2): the header with the name,
  * the Task count, the Final icon and the ⋯ menu, then its Cards with 6 px
  * between them. An empty Column is its header alone. The header is the drag
  * surface of the Column, so Space on the ⋯ button or in the rename input never

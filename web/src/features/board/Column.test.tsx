@@ -8,6 +8,7 @@ import { getGetBoardQueryKey } from '../../api/gen/endpoints/board/board';
 import type { Board, Card, Column as ColumnModel, MoveColumnRequest } from '../../api/gen/model';
 import { server } from '../../test/msw/server';
 import { renderRoute } from '../../test/render';
+import classes from './board.module.css';
 import { useColumnMutations } from './useColumnMutations';
 
 const boardPath = '/api/v1/projects/1/board';
@@ -65,19 +66,19 @@ const homeBoard: Board = {
   ],
 };
 
+const nameTaken = {
+  type: 'about:blank',
+  title: 'Conflict',
+  status: 409,
+  code: 'name_taken',
+};
+
 const anchorLost = {
   type: 'about:blank',
   title: 'Conflict',
   status: 409,
   code: 'anchor_not_found',
 };
-
-/** A Column patch answer: the same Column with the new name. */
-function renamed(columnId: number, name: string): ColumnModel {
-  const source = homeBoard.columns.find((item) => item.id === columnId) as ColumnModel;
-
-  return { ...source, name };
-}
 
 /** Open the ⋯ menu of one Column by its name. */
 async function openMenu(user: ReturnType<typeof userEvent.setup>, name: string) {
@@ -91,9 +92,21 @@ function columnIds(board: Board | undefined): number[] {
   return (board?.columns ?? []).map((item) => item.id);
 }
 
-/** The Column names of the Board as the canvas draws them. */
-function columnNames(): string[] {
-  return screen.queryAllByRole('region').map((region) => region.getAttribute('aria-label') ?? '');
+/**
+ * headerNames answers the visible header text of every Column, in canvas order:
+ * the node the Owner reads, not the `aria-label` of the region.
+ */
+function headerNames(): string[] {
+  return Array.from(document.querySelectorAll(`.${classes.columnName}`)).map(
+    (node) => node.textContent ?? '',
+  );
+}
+
+/** The visible header text of the one Column the region of `name` holds. */
+function headerName(name: string): string | null {
+  const region = screen.queryByRole('region', { name });
+
+  return region?.querySelector(`.${classes.columnName}`)?.textContent ?? null;
 }
 
 afterEach(() => {
@@ -165,29 +178,37 @@ describe('Column', () => {
   it('inline rename', async () => {
     const user = userEvent.setup();
     const patched: { columnId: string; body: unknown }[] = [];
+    // The Board the handler answers with, so a rename really reaches the screen.
+    let served: Board = homeBoard;
 
     server.use(
-      http.get(boardPath, () => HttpResponse.json(homeBoard)),
+      http.get(boardPath, () => HttpResponse.json(served)),
       http.patch('/api/v1/columns/:columnId', async ({ request, params }) => {
         const body = (await request.json()) as { name: string };
-        const columnId = String(params.columnId);
+        const columnId = Number(params.columnId);
 
-        patched.push({ columnId, body });
+        patched.push({ columnId: String(columnId), body });
 
         if (body.name === 'В работе') {
-          return HttpResponse.json(
-            { type: 'about:blank', title: 'Conflict', status: 409, code: 'name_taken' },
-            { status: 409 },
-          );
+          return HttpResponse.json(nameTaken, { status: 409 });
         }
 
-        return HttpResponse.json(renamed(Number(columnId), body.name));
+        served = {
+          ...served,
+          columns: served.columns.map((item) =>
+            item.id === columnId ? { ...item, name: body.name } : item,
+          ),
+        };
+
+        return HttpResponse.json(served.columns.find((item) => item.id === columnId));
       }),
     );
 
     renderRoute('/projects/1');
 
     await screen.findByRole('heading', { level: 1 });
+
+    expect(headerName('Сделать')).toBe('Сделать');
 
     // «Переименовать» puts the name into an input (brief 7.2).
     await openMenu(user, 'Сделать');
@@ -204,7 +225,7 @@ describe('Column', () => {
     expect(patched).toEqual([]);
     expect(screen.getByLabelText('Переименовать')).toBeInTheDocument();
 
-    // A new name is sent with its space and closes the input.
+    // A new name is sent with its space and reaches the header text.
     await user.type(screen.getByLabelText('Переименовать'), 'На проверке');
     await user.keyboard('{Enter}');
 
@@ -212,30 +233,34 @@ describe('Column', () => {
       expect(patched).toEqual([{ columnId: '11', body: { name: 'На проверке' } }]);
     });
     await waitFor(() => {
-      expect(screen.queryByLabelText('Переименовать')).toBeNull();
+      expect(headerName('На проверке')).toBe('На проверке');
     });
-    expect(columnNames()).toContain('Сделать');
+
+    expect(screen.queryByLabelText('Переименовать')).toBeNull();
+    expect(headerNames()).toEqual(['На проверке', 'В работе', 'Готово']);
 
     // An unchanged name leaves the input without a request.
-    await openMenu(user, 'Сделать');
+    await openMenu(user, 'На проверке');
     await user.click(await screen.findByRole('menuitem', { name: 'Переименовать' }));
     await user.keyboard('{Enter}');
 
     expect(screen.queryByLabelText('Переименовать')).toBeNull();
     expect(patched).toHaveLength(1);
+    expect(headerName('На проверке')).toBe('На проверке');
 
-    // Esc restores the name; a blur on an empty value does the same.
-    await openMenu(user, 'Сделать');
+    // Esc restores the stored name; it never leaves the typed one on the screen.
+    await openMenu(user, 'На проверке');
     await user.click(await screen.findByRole('menuitem', { name: 'Переименовать' }));
     await user.type(screen.getByLabelText('Переименовать'), 'X');
     await user.keyboard('{Escape}');
 
     expect(screen.queryByLabelText('Переименовать')).toBeNull();
-    expect(columnNames()).toContain('Сделать');
+    expect(headerName('На проверке')).toBe('На проверке');
+    expect(headerNames()).toEqual(['На проверке', 'В работе', 'Готово']);
     expect(patched).toHaveLength(1);
 
     // A used name stays in the input under its error (D4, brief 7.2).
-    await openMenu(user, 'Сделать');
+    await openMenu(user, 'На проверке');
     await user.click(await screen.findByRole('menuitem', { name: 'Переименовать' }));
     await user.clear(screen.getByLabelText('Переименовать'));
     await user.type(screen.getByLabelText('Переименовать'), 'В работе');
@@ -248,8 +273,11 @@ describe('Column', () => {
       { columnId: '11', body: { name: 'В работе' } },
     ]);
 
-    // The Column keeps its stored name and the input stays open.
-    expect(columnNames()).toContain('Сделать');
+    // The Column keeps its stored name, and the failed input closes on Esc.
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByLabelText('Переименовать')).toBeNull();
+    expect(headerName('На проверке')).toBe('На проверке');
   });
 
   it('move left and right', async () => {
@@ -313,6 +341,18 @@ describe('Column', () => {
 
     await screen.findByRole('heading', { level: 1 });
 
+    // The header is the sortable activator of the Board `DndContext` (D10): the
+    // drag path of `onDragEnd` sends the same request this test rolls back.
+    const header = within(screen.getByRole('region', { name: 'Сделать' }))
+      .getByRole('button', { name: 'Действия' })
+      .closest('[aria-roledescription="sortable"]');
+
+    expect(header).not.toBeNull();
+    expect(header).toHaveAttribute('aria-roledescription', 'sortable');
+    expect(
+      document.getElementById(header?.getAttribute('aria-describedby') ?? ''),
+    ).toHaveTextContent('press the space bar');
+
     const { result } = renderHook(() => useColumnMutations(1), {
       wrapper: ({ children }) => (
         <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -338,7 +378,7 @@ describe('Column', () => {
       ]);
     });
     await waitFor(() => {
-      expect(columnNames()).toEqual(['Сделать', 'В работе', 'Готово']);
+      expect(headerNames()).toEqual(['Сделать', 'В работе', 'Готово']);
     });
   });
 });

@@ -290,12 +290,13 @@ No generated file changed; nothing was hand-edited in `web/src/api/gen`.
 ### Deviations from the task file
 
 - **Screenshots.** AC-10 and AC-11 ask for Chrome DevTools «Override content». The six PNGs were
-  instead captured with two throwaway Playwright scripts (`web/screenshot-012.mjs` for Part A,
-  `web/screenshot-012c.mjs` for Part C) that drive the production build — `go tool task build` →
-  `bin/microjira.exe serve` on `127.0.0.1:8099` with a temporary `MICROJIRA_DATA_DIR`, one origin
-  for SPA and API — and override the `board` answer with `page.route()` (frames 21, 28, 30, 31) or
-  answer with a 500 (frames 25 and 26). Both scripts are removed and **not committed**; a committed
-  capture script would fail `lint:web` and is not part of the task's Files table.
+  instead captured with throwaway Playwright scripts (`web/screenshot-012.mjs` for Part A,
+  `web/screenshot-012c.mjs` for Part C, `web/shot-012-31.mjs` for the re-take below) that drive the
+  production build — `go tool task build` → `bin/microjira.exe serve` on `127.0.0.1:8099` with a
+  temporary `MICROJIRA_DATA_DIR`, one origin for SPA and API — and override the `board` answer with
+  `page.route()` (frames 21, 28, 30, 31) or answer with a 500 (frames 25 and 26). All three scripts
+  are removed and **not committed**; a committed capture script would fail `lint:web` and is not
+  part of the task's Files table.
 - The three Projects «Дом» (teal), «Работа» (blue), «Ремонт» (orange) were created by hand through
   the modal (D15: no `microjira seed` before 028). Their Overdue badges are missing in all six
   PNGs: the counts live in the override, not in the database, and the real `overdueCount` arrives
@@ -305,9 +306,15 @@ No generated file changed; nothing was hand-edited in `web/src/api/gen`.
   capture).
 - `28-board-column-menu` shows the Mantine Tooltip «Действия» above the ⋯ button: the capture
   hovers the button, the mockup does not draw a tooltip.
-- `31-board-final-confirm` was captured before the `closeMenuOnClick` decision (3) landed, so that
-  PNG still shows the Column menu open behind the confirm dialog, which frame 31 does not. The PNG
-  was not re-taken; the code closes the menu. Every other element of the frame matches.
+- `31-board-final-confirm` was first captured before the `closeMenuOnClick` decision (3) landed, so
+  that PNG showed the Column menu open behind the confirm dialog, which frame 31 does not. It was
+  re-taken from the production build that holds the fix (`web/shot-012-31.mjs`, one attempt) and now
+  matches frame 31: the dialog alone over the dimmed Board.
+- The review of this task asked for two test fixes that are in `Column.test.tsx`: the rename
+  cases assert the visible header text (`headerNames()` reads the name nodes of
+  `board.module.css`, and the `getBoard` handler answers with the renamed Column), and the rollback
+  test proves the drag wiring by requiring the ⋯ of a Column to sit inside the element with
+  `aria-roledescription="sortable"` whose `aria-describedby` holds the dnd-kit instructions.
 - The dialog of `30-board-column-delete` sits at `5dvh` (Mantine's default) while the mockup draws
   it lower; the same difference exists in the 009 and 010 frames and comes from the shared `Modal`
   styling, which this task does not own.
@@ -328,9 +335,9 @@ No generated file changed; nothing was hand-edited in `web/src/api/gen`.
 | AC-3 | `BoardPage.test.tsx` `loading skeleton` (a deferred `getBoard`), `error state and retry`, `unknown project` |
 | AC-4 | `BoardPage.test.tsx` `ghost column adds a column`, `hides the ghost column at 20 columns` |
 | AC-5 | `Column.test.tsx` `menu items and disabled states` |
-| AC-6 | `Column.test.tsx` `inline rename` |
+| AC-6 | `Column.test.tsx` `inline rename` (the assertion reads the visible header text of the renamed Column, not the fixture's `aria-label`) |
 | AC-7 | `ColumnDialogs.test.tsx` `final flag change` |
-| AC-8 | `Column.test.tsx` `move left and right`, `rolls back a failed drag move` |
+| AC-8 | `Column.test.tsx` `move left and right`, `rolls back a failed drag move` (which also requires the Column header to be the `aria-roledescription="sortable"` activator of the Board `DndContext`) |
 | AC-9 | `ColumnDialogs.test.tsx` `delete column` |
 | AC-10 | the three desktop light PNGs below |
 | AC-11 | the three desktop light PNGs below |
@@ -348,7 +355,7 @@ the modal, and the `board` answer was overridden with the «Дом» fixture of 
 | `26-board-error` D/L | `docs/tasks/012-screens/26-board-error.desktop.light.png` | no title, no Project ⋯; the centered `EmptyState` with triangle-alert 24 dimmed, «Не удалось загрузить доску» and the default «Повторить» with rotate-cw (P-19) |
 | `28-board-column-menu` D/L | `docs/tasks/012-screens/28-board-column-menu.desktop.light.png` | the ⋯ menu of «Готово», 220 px wide, `bottom-end`: «Переименовать» (pencil), «Финальная колонка» with its check, divider, «Сдвинуть влево», the disabled «Сдвинуть вправо», divider, the red «Удалить». No «Архивировать все» (021) |
 | `30-board-column-delete` D/L | `docs/tasks/012-screens/30-board-column-delete.desktop.light.png` | `Modal` sm «Удалить колонку?», «Перенести 4 задачи в:» and the Select with «В работе» preselected, footer «Отмена» then the red «Удалить» |
-| `31-board-final-confirm` D/L | `docs/tasks/012-screens/31-board-final-confirm.desktop.light.png` | `Modal` sm «Финальная колонка», «2 задачи перестанут быть выполненными, из них 1 вернётся из архива», footer «Отмена» then the filled «Подтвердить» (the menu behind it is the deviation above) |
+| `31-board-final-confirm` D/L | `docs/tasks/012-screens/31-board-final-confirm.desktop.light.png` | `Modal` sm «Финальная колонка», «2 задачи перестанут быть выполненными, из них 1 вернётся из архива», footer «Отмена» then the filled «Подтвердить» |
 
 ### Verification
 

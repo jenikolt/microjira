@@ -1,0 +1,84 @@
+// board.go implements getBoard (P-3, P-5, P-6, P-12, P-13): the Project, its
+// Columns with their Task counts and the Cards of its non-Archived Tasks.
+package httpapi
+
+import (
+	"context"
+	"database/sql"
+
+	"microjira/internal/apigen"
+	"microjira/internal/db/store"
+)
+
+// GetBoard answers GET /api/v1/projects/{projectId}/board (P-3): the Project,
+// its Columns by Position left to right and the Cards of its non-Archived Tasks,
+// by Column Position and then by Task Position; an unknown Project is the 404 of
+// A-7. Archived Tasks are never on the Board (P-13). A read needs no
+// transaction (A-6).
+func (s *Server) GetBoard(ctx context.Context, request apigen.GetBoardRequestObject) (apigen.GetBoardResponseObject, error) {
+	row, err := s.q.GetProject(ctx, request.ProjectId)
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
+	columns, err := columnsWithCounts(ctx, s.q, request.ProjectId)
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
+	rows, err := s.q.ListBoardCards(ctx, request.ProjectId)
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
+	// make, never nil: a Project without a Task answers `cards: []` (A-7).
+	cards := make([]apigen.Card, 0, len(rows))
+
+	for _, card := range rows {
+		cards = append(cards, toAPICard(card))
+	}
+
+	return apigen.GetBoard200JSONResponse{
+		Project: toAPIProject(row, 0),
+		Columns: columns,
+		Cards:   cards,
+	}, nil
+}
+
+// toAPICard maps one row of ListBoardCards to the Card schema (A-7). The row
+// carries everything but the three derived counts: 017 makes attachmentCount
+// real, 018 spentMinutes and timeEntryCount.
+func toAPICard(row store.ListBoardCardsRow) apigen.Card {
+	return apigen.Card{
+		Id:              row.ID,
+		ProjectId:       row.ProjectID,
+		ColumnId:        row.ColumnID,
+		Position:        int32(row.Position),
+		Title:           row.Title,
+		DeadlineDate:    nullableString(row.DeadlineDate),
+		DeadlineTime:    nullableString(row.DeadlineTime),
+		DeadlineAt:      nullableInt64(row.DeadlineAt),
+		EstimateMinutes: nullableInt32(row.EstimateMinutes),
+		SpentMinutes:    0,
+		ChecklistTotal:  int32(row.ChecklistTotal),
+		ChecklistDone:   int32(row.ChecklistDone),
+		AttachmentCount: 0,
+		TimeEntryCount:  0,
+		Muted:           row.Muted != 0,
+		CompletedAt:     nullableInt64(row.CompletedAt),
+		Version:         row.Version,
+	}
+}
+
+// nullableInt32 maps a nullable INTEGER column to the pointer the Card schema
+// uses; `estimate_minutes` is bounded well inside int32 by the schema
+// (data-model.md).
+func nullableInt32(value sql.NullInt64) *int32 {
+	if !value.Valid {
+		return nil
+	}
+
+	stored := int32(value.Int64)
+
+	return &stored
+}

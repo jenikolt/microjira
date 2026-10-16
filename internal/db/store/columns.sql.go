@@ -7,7 +7,90 @@ package store
 
 import (
 	"context"
+	"database/sql"
 )
+
+const completeColumnTasks = `-- name: CompleteColumnTasks :exec
+UPDATE tasks SET completed_at = ?, version = version + 1, updated_at = ? WHERE column_id = ? AND completed_at IS NULL
+`
+
+type CompleteColumnTasksParams struct {
+	CompletedAt sql.NullInt64
+	UpdatedAt   int64
+	ColumnID    int64
+}
+
+func (q *Queries) CompleteColumnTasks(ctx context.Context, arg CompleteColumnTasksParams) error {
+	_, err := q.db.ExecContext(ctx, completeColumnTasks, arg.CompletedAt, arg.UpdatedAt, arg.ColumnID)
+	return err
+}
+
+const countColumnTasks = `-- name: CountColumnTasks :one
+SELECT COUNT(*) FROM tasks WHERE column_id = ?
+`
+
+func (q *Queries) CountColumnTasks(ctx context.Context, columnID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countColumnTasks, columnID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countColumnsByProject = `-- name: CountColumnsByProject :one
+SELECT COUNT(*) FROM columns WHERE project_id = ?
+`
+
+func (q *Queries) CountColumnsByProject(ctx context.Context, projectID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countColumnsByProject, projectID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const deleteColumn = `-- name: DeleteColumn :exec
+DELETE FROM columns WHERE id = ?
+`
+
+func (q *Queries) DeleteColumn(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, deleteColumn, id)
+	return err
+}
+
+const getColumn = `-- name: GetColumn :one
+SELECT id, project_id, name, name_key, is_final, position, created_at, updated_at FROM columns WHERE id = ?
+`
+
+func (q *Queries) GetColumn(ctx context.Context, id int64) (Column, error) {
+	row := q.db.QueryRowContext(ctx, getColumn, id)
+	var i Column
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectID,
+		&i.Name,
+		&i.NameKey,
+		&i.IsFinal,
+		&i.Position,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getColumnIDByNameKey = `-- name: GetColumnIDByNameKey :one
+SELECT id FROM columns WHERE project_id = ? AND name_key = ?
+`
+
+type GetColumnIDByNameKeyParams struct {
+	ProjectID int64
+	NameKey   string
+}
+
+func (q *Queries) GetColumnIDByNameKey(ctx context.Context, arg GetColumnIDByNameKeyParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, getColumnIDByNameKey, arg.ProjectID, arg.NameKey)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
 
 const insertColumn = `-- name: InsertColumn :one
 INSERT INTO columns (project_id, name, name_key, is_final, position, created_at, updated_at)
@@ -34,6 +117,162 @@ func (q *Queries) InsertColumn(ctx context.Context, arg InsertColumnParams) (Col
 		arg.Position,
 		arg.CreatedAt,
 		arg.UpdatedAt,
+	)
+	var i Column
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectID,
+		&i.Name,
+		&i.NameKey,
+		&i.IsFinal,
+		&i.Position,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const listColumnTasksForMove = `-- name: ListColumnTasksForMove :many
+SELECT id, completed_at, archived_at FROM tasks WHERE column_id = ? ORDER BY position
+`
+
+type ListColumnTasksForMoveRow struct {
+	ID          int64
+	CompletedAt sql.NullInt64
+	ArchivedAt  sql.NullInt64
+}
+
+func (q *Queries) ListColumnTasksForMove(ctx context.Context, columnID int64) ([]ListColumnTasksForMoveRow, error) {
+	rows, err := q.db.QueryContext(ctx, listColumnTasksForMove, columnID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListColumnTasksForMoveRow
+	for rows.Next() {
+		var i ListColumnTasksForMoveRow
+		if err := rows.Scan(&i.ID, &i.CompletedAt, &i.ArchivedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listColumnsByProject = `-- name: ListColumnsByProject :many
+SELECT id, project_id, name, name_key, is_final, position, created_at, updated_at FROM columns WHERE project_id = ? ORDER BY position
+`
+
+func (q *Queries) ListColumnsByProject(ctx context.Context, projectID int64) ([]Column, error) {
+	rows, err := q.db.QueryContext(ctx, listColumnsByProject, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Column
+	for rows.Next() {
+		var i Column
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.Name,
+			&i.NameKey,
+			&i.IsFinal,
+			&i.Position,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const moveTaskRow = `-- name: MoveTaskRow :exec
+UPDATE tasks SET column_id = ?, position = ?, completed_at = ?, archived_at = ?, version = version + 1, updated_at = ? WHERE id = ?
+`
+
+type MoveTaskRowParams struct {
+	ColumnID    int64
+	Position    int64
+	CompletedAt sql.NullInt64
+	ArchivedAt  sql.NullInt64
+	UpdatedAt   int64
+	ID          int64
+}
+
+func (q *Queries) MoveTaskRow(ctx context.Context, arg MoveTaskRowParams) error {
+	_, err := q.db.ExecContext(ctx, moveTaskRow,
+		arg.ColumnID,
+		arg.Position,
+		arg.CompletedAt,
+		arg.ArchivedAt,
+		arg.UpdatedAt,
+		arg.ID,
+	)
+	return err
+}
+
+const setColumnPosition = `-- name: SetColumnPosition :exec
+UPDATE columns SET position = ? WHERE id = ?
+`
+
+type SetColumnPositionParams struct {
+	Position int64
+	ID       int64
+}
+
+func (q *Queries) SetColumnPosition(ctx context.Context, arg SetColumnPositionParams) error {
+	_, err := q.db.ExecContext(ctx, setColumnPosition, arg.Position, arg.ID)
+	return err
+}
+
+const uncompleteColumnTasks = `-- name: UncompleteColumnTasks :exec
+UPDATE tasks SET completed_at = NULL, archived_at = NULL, version = version + 1, updated_at = ? WHERE column_id = ?
+`
+
+type UncompleteColumnTasksParams struct {
+	UpdatedAt int64
+	ColumnID  int64
+}
+
+func (q *Queries) UncompleteColumnTasks(ctx context.Context, arg UncompleteColumnTasksParams) error {
+	_, err := q.db.ExecContext(ctx, uncompleteColumnTasks, arg.UpdatedAt, arg.ColumnID)
+	return err
+}
+
+const updateColumn = `-- name: UpdateColumn :one
+UPDATE columns SET name = ?, name_key = ?, is_final = ?, updated_at = ? WHERE id = ? RETURNING id, project_id, name, name_key, is_final, position, created_at, updated_at
+`
+
+type UpdateColumnParams struct {
+	Name      string
+	NameKey   string
+	IsFinal   int64
+	UpdatedAt int64
+	ID        int64
+}
+
+func (q *Queries) UpdateColumn(ctx context.Context, arg UpdateColumnParams) (Column, error) {
+	row := q.db.QueryRowContext(ctx, updateColumn,
+		arg.Name,
+		arg.NameKey,
+		arg.IsFinal,
+		arg.UpdatedAt,
+		arg.ID,
 	)
 	var i Column
 	err := row.Scan(

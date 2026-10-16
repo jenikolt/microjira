@@ -61,12 +61,6 @@ func (s *Server) ListArchive(_ context.Context, _ apigen.ListArchiveRequestObjec
 	return nil, ErrNotImplemented
 }
 
-// GetBoard Get the Board of a Project
-// (GET /projects/{projectId}/board)
-func (s *Server) GetBoard(_ context.Context, _ apigen.GetBoardRequestObject) (apigen.GetBoardResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
 // CreateColumn Add a Column to a Project
 // (POST /projects/{projectId}/columns)
 func (s *Server) CreateColumn(_ context.Context, _ apigen.CreateColumnRequestObject) (apigen.CreateColumnResponseObject, error) {

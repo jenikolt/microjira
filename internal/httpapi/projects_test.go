@@ -481,6 +481,59 @@ func TestDeleteProject(t *testing.T) {
 	}
 }
 
+// TestDeleteProjectWithTasks is AC-9: the cascade of P-2 still works when the
+// Project holds Tasks. `tasks.column_id` carries no cascade (data-model.md), but
+// SQLite checks that key at the end of the deleting statement, when the Tasks are
+// gone with their Columns; a Project without the check would fail here with a
+// foreign-key error.
+func TestDeleteProjectWithTasks(t *testing.T) {
+	a := newTestAPI(t)
+
+	project := newProject(t, a, map[string]any{"name": "Дом"})
+	other := newProject(t, a, map[string]any{"name": "Работа"})
+
+	board := getBoard(t, a, project.Id)
+
+	for index, column := range board.Columns {
+		insertTask(t, a.db, taskFixture{
+			ProjectID: project.Id, ColumnID: column.Id, Position: index, Title: "Задача " + column.Name,
+		})
+	}
+
+	keptBoard := getBoard(t, a, other.Id)
+	kept := insertTask(t, a.db, taskFixture{
+		ProjectID: other.Id, ColumnID: keptBoard.Columns[0].Id, Position: 0, Title: "Остаётся",
+	})
+
+	res := a.do(http.MethodDelete, projectURL(project.Id), nil)
+
+	if res.Status != http.StatusNoContent {
+		t.Fatalf("status: got %d, want %d (body %q)", res.Status, http.StatusNoContent, res.Body)
+	}
+
+	var tasks, columns int64
+
+	if err := a.db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM tasks WHERE project_id = ?`, project.Id).Scan(&tasks); err != nil {
+		t.Fatalf("count tasks: %v", err)
+	}
+
+	if tasks != 0 {
+		t.Errorf("tasks of the deleted project: got %d, want 0", tasks)
+	}
+
+	if err := a.db.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM columns WHERE project_id = ?`, project.Id).Scan(&columns); err != nil {
+		t.Fatalf("count columns: %v", err)
+	}
+
+	if columns != 0 {
+		t.Errorf("columns of the deleted project: got %d, want 0", columns)
+	}
+
+	if got, want := readTask(t, a.db, kept).ColumnID, keptBoard.Columns[0].Id; got != want {
+		t.Errorf("the Task of the kept project: columnId got %d, want %d", got, want)
+	}
+}
+
 // TestMoveProject is AC-7: the three placements rewrite every Position to
 // 0..n-1, the anchor checks answer 400 and 409, and an unknown Project is a 404.
 func TestMoveProject(t *testing.T) {

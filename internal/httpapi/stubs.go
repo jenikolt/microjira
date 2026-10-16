@@ -55,36 +55,6 @@ func (s *Server) MoveColumn(_ context.Context, _ apigen.MoveColumnRequestObject)
 	return nil, ErrNotImplemented
 }
 
-// ListProjects List all Projects
-// (GET /projects)
-func (s *Server) ListProjects(_ context.Context, _ apigen.ListProjectsRequestObject) (apigen.ListProjectsResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// CreateProject Create a Project
-// (POST /projects)
-func (s *Server) CreateProject(_ context.Context, _ apigen.CreateProjectRequestObject) (apigen.CreateProjectResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// DeleteProject Delete a Project
-// (DELETE /projects/{projectId})
-func (s *Server) DeleteProject(_ context.Context, _ apigen.DeleteProjectRequestObject) (apigen.DeleteProjectResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// GetProject Get a Project
-// (GET /projects/{projectId})
-func (s *Server) GetProject(_ context.Context, _ apigen.GetProjectRequestObject) (apigen.GetProjectResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// UpdateProject Change a Project
-// (PATCH /projects/{projectId})
-func (s *Server) UpdateProject(_ context.Context, _ apigen.UpdateProjectRequestObject) (apigen.UpdateProjectResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
 // ListArchive List the Archived Tasks of a Project
 // (GET /projects/{projectId}/archive)
 func (s *Server) ListArchive(_ context.Context, _ apigen.ListArchiveRequestObject) (apigen.ListArchiveResponseObject, error) {

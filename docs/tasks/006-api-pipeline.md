@@ -326,3 +326,201 @@ Global DoD in AGENTS.md, plus:
 - Never import from `web/src/api/gen` by hand-edited relative deep paths that orval may rename; import hooks from `src/api/gen/endpoints/<tag>/<tag>.ts` and types from `src/api/gen/model`.
 - The `GET /api/v1/backup/archive` test must be deleted by task 027 when `downloadBackup` stops being a stub; say so in a comment above `TestStubReturns501`.
 - Do not add the session middleware, CSRF, a 401 redirect or a body size limit here (007, 008, 017).
+
+## Report
+
+Three commits, one per Part, all on `task/006-api-pipeline`. `go tool task verify` is green at the end of
+every Part.
+
+### What changed
+
+**Part A — Go pipeline** (`feat(httpapi): generate the API and serve getMeta behind the validator`)
+
+- `api/oapi-codegen.yaml`: the A-7 config (`std-http-server`, `strict-server`, `models`, `embedded-spec`,
+  `always-prefix-enum-values`, no `output-options`), and the generated `internal/apigen/apigen.gen.go`
+  (7 886 lines, 45 operations).
+- `internal/httpapi/problem.go`: `Error`, the constructors, `ErrNotImplemented`, `ErrUnauthorized` and the one
+  `WriteProblem` (`application/problem+json`, `Cache-Control: no-store`, `Retry-After`; no log for a validation
+  failure, `slog.ErrorContext` and 500 `internal` for any other error).
+- `internal/httpapi/server.go`: `Deps`, `Server` (`store.New(d.DB)`), `New`, `GetMeta`.
+- `internal/httpapi/stubs.go`: the 44 stub methods in interface order, each `return nil, ErrNotImplemented`, with the
+  file comment the task file names.
+- `internal/httpapi/handler.go`: `NewHandler` builds `noStore` → validator (`AuthenticationFunc` no-op, `MultiError: true`,
+  `ErrorHandlerWithOpts`, `SilenceServersWarning`) → `apigen.HandlerWithOptions` (`BaseURL: "/api/v1"`) → the strict
+  handler → `*Server`; plus `validationErrorHandler`, `requestErrorHandler`, `responseErrorHandler`, `paramErrorHandler`
+  and the `sync.Once` registration of the file body decoders (PNG, JPEG, GIF, WebP, octet-stream).
+- `internal/app/handler.go`: mounts `httpapi.NewHandler` at `/api/v1/` (panics on its error, which only a broken embedded
+  spec can cause), sends the `/api/` catch-all and the `/healthz` 503 through `httpapi.WriteProblem`, and drops the local
+  `writeProblem`/`problem` pair.
+- `internal/httpapi/harness_test.go` and `pipeline_test.go`: the harness later API tasks use (`newTestAPI`, `testAPI`,
+  `do`, `doRaw`, `apiResponse`, `decodeJSON`, `readProblem`, `testPassword`) and the four pipeline tests.
+- `Taskfile.yml`: `gen:go` (oapi-codegen, then 002's sqlc command).
+
+**Part B — validation mapping** (`feat(httpapi): map validator errors to field codes`)
+
+- `internal/httpapi/validation.go`: `problemFromValidation`, the only place that maps validator errors to the D5 field
+  codes; the 400 branch of `validationErrorHandler` calls it.
+- `internal/httpapi/validation_test.go`: `TestValidationMapping` with the eleven subtests of AC-3 to AC-6.
+
+**Part C — web client and gen** (`feat(web): orval client, ApiError plumbing and gen:check`)
+
+- `web/orval.config.ts` (A-7 verbatim plus `clean: true`) and the generated `web/src/api/gen`: 14 tag files
+  (`endpoints/<tag>/<tag>.ts` plus `endpoints/index.ts`) and 60 models (`model/*.ts` plus `model/index.ts`).
+- `web/src/api/fetcher.ts` (`customFetch`, `ApiError`, `ErrorType<E>`, `BodyType<B>`), `errors.ts` (`errorMessage`,
+  `fieldErrorMessage`, `retryAfterMinutes`) and `queryClient.ts` (`createQueryClient`).
+- `web/src/test/msw/handlers.ts` (`defaultHandlers: HttpHandler[] = []`) and `msw/server.ts` (`setupServer`); MSW is
+  started, reset and closed in `web/src/test/setup.ts`.
+- `web/src/main.tsx` uses `createQueryClient()`; `web/src/i18n/ru.ts` gains every `errors.*` string of the table;
+  `web/biome.json` excludes `!src/api/gen/**`.
+- `Taskfile.yml`: `gen` runs `gen:go` then `gen:web`; `gen:check` snapshots the three generated directories into
+  `$(git rev-parse --git-path gen-check.index)`, runs `gen` and fails on any change; `verify` runs `gen:check` first
+  (A-4 order).
+- Three test files: `fetcher.test.ts` (8 tests), `errors.test.tsx` (5 tests), `queryClient.test.ts` (2 tests).
+
+Hand-written: 24 distinct files, 1 757 added lines (Part A 9 files / ~900 lines, Part B 3 / ~290, Part C 14 / ~500),
+plus `go.mod`, `go.sum` and the one test file beyond the Files table; the Parts table counts 26 entries because
+`handler.go` and `Taskfile.yml` each appear in two Parts. Committed generated code, exactly as `gen` writes it:
+84 files, ~14 500 lines. `web/package.json` and `web/package-lock.json` are untouched: orval 8.41.0, msw 3.0.3 and
+@tanstack/react-query 5.104.2 were already installed at the A-2 versions.
+
+### Decisions
+
+1. **`/healthz` shares the one Problem writer.** Every Problem now comes from `httpapi.WriteProblem`, so the 503 of the
+   healthz database check does too: `httpapi.WriteProblem(w, r, httpapi.NewError(503, apigen.ErrorCodeInternal))`. The
+   body is identical to 001's (`about:blank` / `Service Unavailable` / 503 / `internal`), so
+   `TestHealthzDatabase/database_down` stays green and `internal/app` no longer keeps a second copy of the RFC 9457 body.
+2. **`internal/app/handler_test.go` is one file beyond the Files table.** `TestAPINotFound/post_below_v1` posted to
+   `/api/v1/projects`, which is a real operation now and correctly answers 400 `validation_failed` for a missing body; it
+   can no longer prove 001's `/api/` catch-all. The case now posts to `/api/projects`, and the test proves the same thing.
+3. **`problemFromValidation` walks `openapi3.MultiError` explicitly and recurses into nested `MultiError` values.** A body
+   error (`RequestError.Parameter == nil`) holds one `MultiError` of `SchemaError`s, and `errors.As` alone would take only
+   the first one, dropping the other bad fields of the same answer (AC-4 `several_fields`, AC-5 `type_and_enum`). A
+   `RequestError` without a `Parameter` whose `Err` names no `SchemaError` with a JSON pointer (missing body, malformed
+   JSON, wrong `Content-Type`, root-level schema error) names no field at all, so its 400 carries no `errors` member
+   (`Problem.Errors` is a pointer with `omitempty`).
+4. **`paramErrorHandler` answers an unknown parameter error with `Validation(nil)`**: 400 `validation_failed` without
+   field codes, as the task file's table says.
+5. **`readBody` reads the text of a JSON answer before parsing it** (`JSON.parse(text)` instead of `res.json()`) so that an
+   empty 200 body becomes `undefined` instead of a syntax error, and it treats a zero-length Blob the same way. Same
+   observable behaviour as A-7 asks for.
+6. **`ApiError.status` is `problem.status` when a Problem is present, else the HTTP status**; `retryAfterSeconds` is the
+   Problem field, then the integer `Retry-After`, then `undefined`. Only `customFetch` builds an `ApiError`, so the
+   constructor takes `(status, code, problem, retryAfterSeconds)`.
+7. **No new dependency.** `go mod tidy` keeps exactly the four A-2 pins (`kin-openapi` v0.149.0, `nethttp-middleware`
+   v1.2.0, `nullable` v1.2.0, `runtime` v1.7.0 — `nullable` stays direct because the generated `SettingsPatch` imports it);
+   the tests compare with `==`/`reflect.DeepEqual` instead of adding `go-cmp`.
+8. **`gen:check` works in the same commit that adds the generated files**: it builds its snapshot index from the working
+   tree (`git add -A`), not from `HEAD`.
+
+### Deviations from the task file
+
+1. **MSW option name (Step 26).** MSW 3.0.3 has no `onUnhandledRequest`; `server.listen` takes `onUnhandledFrame`. The
+   literal text of Step 26 does not compile against the pinned version, so `web/src/test/setup.ts` uses
+   `server.listen({ onUnhandledFrame: 'error' })` — the same intent, an unhandled request fails the test.
+2. **`internal/app/handler_test.go`** (see Decision 2): one hand-written file beyond the Files table.
+3. **Part A size.** The Parts table estimates ≈ 600 lines for Part A; it is 900, because the 44 stubs carry the interface
+   comments of the generated code (272 lines, 44 × 5 lines). The Part A file list is exactly the prescribed one.
+
+### Follow-ups
+
+- 007 replaces the no-op `AuthenticationFunc` with the session middleware, answers the `auth` stubs and adds the CSRF and
+  media-type layer in front of the validator.
+- 008 adds the 401 redirect to `customFetch` and the session handler to `web/src/test/msw/handlers.ts`.
+- 017 puts the upload body limit in front of the validator and answers the `attachments` stubs; the file body decoders
+  registered here are what keep a multipart upload out of the validator's 400.
+- 027 deletes `TestStubReturns501` together with the `downloadBackup` stub; its comment says so.
+
+### Acceptance criteria
+
+| Criterion | Proof |
+|---|---|
+| AC-1 | `go tool task gen:check` green, and red after one hand edit of `internal/apigen/apigen.gen.go`; both runs below |
+| AC-2 | `internal/httpapi/pipeline_test.go` › `TestGetMeta` (exact `{"version":"test","serverTime":1791964800000}`) |
+| AC-3 | `internal/httpapi/validation_test.go` › `TestValidationMapping/missing_field`, `/empty_string`, `/too_long` |
+| AC-4 | `TestValidationMapping/bad_pattern`, `/several_fields` |
+| AC-5 | `TestValidationMapping/type_and_enum`, `/out_of_range`, `/null_not_allowed` |
+| AC-6 | `TestValidationMapping/missing_query`, `/bad_path_param`, `/malformed_json` |
+| AC-7 | `internal/httpapi/pipeline_test.go` › `TestStubReturns501` (`GET /api/v1/backup/archive`) |
+| AC-8 | `TestUnknownAPIPath` (`unknown_path`, `wrong_method`, `wrong_version`) |
+| AC-9 | `TestAPIResponsesAreNoStore` (`get_meta_200`, `validation_failed_400`) |
+| AC-10 | `web/src/api/fetcher.test.ts` › `returns data`, `returns nothing for 204 and for an empty body`, `parses problems`, `reads the current version of a conflict`, `reads retry after`, `non-problem error`, `sends same-origin credentials`, `network error is not an ApiError` |
+| AC-11 | `web/src/api/errors.test.tsx` › `every code has a message`, `every field code has a message`, `throttle minutes`, `throttle minutes without an answer`, `network message` |
+| AC-12 | `web/src/api/queryClient.test.ts` › `retry rules`, `refetches on window focus` |
+
+No visual criterion: the task cites no design frame and asks for no screenshot.
+
+The single tests of the Verify list:
+
+```
+$ go tool task test:go:one PKG=./internal/httpapi RUN=TestGetMeta
+ok  	microjira/internal/httpapi	0.829s
+$ go tool task test:go:one PKG=./internal/httpapi RUN=TestValidationMapping
+ok  	microjira/internal/httpapi	0.741s
+$ go tool task test:go:one PKG=./internal/httpapi RUN=TestStubReturns501
+ok  	microjira/internal/httpapi	0.839s
+$ go tool task test:go:one PKG=./internal/httpapi RUN=TestUnknownAPIPath
+ok  	microjira/internal/httpapi	0.814s
+$ go tool task test:go:one PKG=./internal/httpapi RUN=TestAPIResponsesAreNoStore
+ok  	microjira/internal/httpapi	0.845s
+$ go tool task test:web:one FILE=src/api/fetcher.test.ts
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+$ go tool task test:web:one FILE=src/api/errors.test.tsx
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+$ go tool task test:web:one FILE=src/api/queryClient.test.ts
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+```
+
+AC-1, `gen:check` green with nothing changed:
+
+```
+$ go tool task gen:check; echo "exit=$?"
+task: [gen:check] GIT_INDEX_FILE="$(git rev-parse --git-path gen-check.index)" git read-tree HEAD
+task: [gen:check] GIT_INDEX_FILE="$(git rev-parse --git-path gen-check.index)" git add -A -- internal/apigen internal/db/store web/src/api/gen
+task: [gen:go] go tool oapi-codegen -config api/oapi-codegen.yaml api/openapi.yaml
+task: [gen:go] go tool sqlc generate
+task: [gen:web] npm run gen
+microjira - 🎉 microjira API - Your OpenAPI spec has been converted into ready to use orval!
+task: [gen:check] GIT_INDEX_FILE="$(git rev-parse --git-path gen-check.index)" git diff --exit-code --stat -- internal/apigen internal/db/store web/src/api/gen
+task: [gen:check] test -z "$(GIT_INDEX_FILE="$(git rev-parse --git-path gen-check.index)" git ls-files --others --exclude-standard -- internal/apigen internal/db/store web/src/api/gen)"
+exit=0
+```
+
+AC-1, one hand edit of `internal/apigen/apigen.gen.go` (`sed -i 's/^package apigen$/package apigenX/'`, restored with
+`git checkout -- internal/apigen/apigen.gen.go` afterwards) fails `gen:check`:
+
+```
+$ go tool task gen:check; echo "exit=$?"
+task: [gen:check] GIT_INDEX_FILE="$(git rev-parse --git-path gen-check.index)" git diff --exit-code --stat -- internal/apigen internal/db/store web/src/api/gen
+ internal/apigen/apigen.gen.go | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+task: Failed to run task "gen:check": exit status 1
+exit=201
+$ git checkout -- internal/apigen/apigen.gen.go && git status --short internal/apigen
+(clean)
+```
+
+`go tool task verify` (gen:check → lint → test → build), the gate of the task:
+
+```
+$ go tool task verify; echo "exit=$?"
+task: [gen:check] … (gen:go, gen:web; no diff, no new file)
+task: [lint] go tool -modfile=tools/golangci-lint.mod golangci-lint run
+task: [test] go test ./...
+ok  	microjira/cmd/microjira	(cached)
+ok  	microjira/internal/app	(cached)
+ok  	microjira/internal/clock	(cached)
+ok  	microjira/internal/config	(cached)
+ok  	microjira/internal/db	(cached)
+ok  	microjira/internal/httpapi	(cached)
+ok  	microjira/internal/spa	(cached)
+ Test Files  9 passed (9)
+      Tests  53 passed (53)
+task: [build:web] npm run build
+task: [build] go build -tags embedspa,timetzdata -trimpath -ldflags "-X main.version=91f29f6-dirty" -o bin/microjira.exe ./cmd/microjira
+exit=0
+```
+
+`git status --short` is empty after the last commit: no staged and no untracked leftovers.

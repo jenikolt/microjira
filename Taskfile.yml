@@ -32,15 +32,33 @@ tasks:
       - go test {{.PKG}} -run '{{.RUN}}' -count=1
 
   gen:
-    desc: Generate code (sqlc; 006 adds oapi-codegen and orval)
+    desc: Generate code (oapi-codegen, sqlc and orval)
     cmds:
-      - go tool sqlc generate
+      - task: gen:go
+      - task: gen:web
 
   gen:go:
     desc: oapi-codegen and sqlc
     cmds:
       - go tool oapi-codegen -config api/oapi-codegen.yaml api/openapi.yaml
       - go tool sqlc generate
+
+  gen:web:
+    desc: orval
+    dir: web
+    cmds:
+      - npm run gen
+
+  gen:check:
+    desc: Run gen and fail if it changes any generated file
+    vars:
+      DIRS: internal/apigen internal/db/store web/src/api/gen
+    cmds:
+      - GIT_INDEX_FILE="$(git rev-parse --git-path gen-check.index)" git read-tree HEAD
+      - GIT_INDEX_FILE="$(git rev-parse --git-path gen-check.index)" git add -A -- {{.DIRS}}
+      - task: gen
+      - GIT_INDEX_FILE="$(git rev-parse --git-path gen-check.index)" git diff --exit-code --stat -- {{.DIRS}}
+      - test -z "$(GIT_INDEX_FILE="$(git rev-parse --git-path gen-check.index)" git ls-files --others --exclude-standard -- {{.DIRS}})"
 
   build:
     desc: Build bin/microjira
@@ -100,8 +118,9 @@ tasks:
       - npm run dev
 
   verify:
-    desc: The gate for every task (lint, test, build)
+    desc: The gate for every task (gen:check, lint, test, build)
     cmds:
+      - task: gen:check
       - task: lint
       - task: test
       - task: build

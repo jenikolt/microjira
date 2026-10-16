@@ -54,12 +54,18 @@ func Serve(ctx context.Context, cfg config.Config, logger *slog.Logger, version 
 		return fmt.Errorf("open data dir: %w", err)
 	}
 
-	// Runs after serveOn has drained, and also when net.Listen fails.
+	// Runs after serveOn has drained and after the background loops returned,
+	// and also when net.Listen fails.
 	defer func() {
 		if err := h.Close(); err != nil {
 			logger.Warn("close database", "err", err)
 		}
 	}()
+
+	services, err := NewServices(ctx, cfg, h.DB, clock.Real{}, logger)
+	if err != nil {
+		return fmt.Errorf("services: %w", err)
+	}
 
 	ln, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
@@ -69,11 +75,12 @@ func Serve(ctx context.Context, cfg config.Config, logger *slog.Logger, version 
 	logger.Info("listening", "addr", cfg.ListenAddr, "version", version)
 
 	deps := HandlerDeps{
-		Config:  cfg,
-		DB:      h.DB,
-		Clock:   clock.Real{},
-		Logger:  logger,
-		Version: version,
+		Config:   cfg,
+		DB:       h.DB,
+		Clock:    clock.Real{},
+		Logger:   logger,
+		Version:  version,
+		Services: services,
 	}
 
 	return serveOn(ctx, NewServer(NewHandler(deps), logger), ln, logger)

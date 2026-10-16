@@ -61,8 +61,11 @@ func newTestAPI(t *testing.T) *testAPI {
 	t.Helper()
 
 	clk := clock.NewFake(testNow)
+	logger := slog.New(slog.DiscardHandler)
+	dataDir := t.TempDir()
+	cfg := config.Config{Password: testPassword, DataDir: dataDir}
 
-	handle, err := db.OpenDataDir(context.Background(), t.TempDir(), clk, slog.New(slog.DiscardHandler))
+	handle, err := db.OpenDataDir(context.Background(), dataDir, clk, logger)
 	if err != nil {
 		t.Fatalf("OpenDataDir: %v", err)
 	}
@@ -73,12 +76,18 @@ func newTestAPI(t *testing.T) *testAPI {
 		}
 	})
 
+	services, err := app.NewServices(context.Background(), cfg, handle.DB, clk, logger)
+	if err != nil {
+		t.Fatalf("app.NewServices: %v", err)
+	}
+
 	handler := app.NewHandler(app.HandlerDeps{
-		Config:  config.Config{Password: testPassword},
-		DB:      handle.DB,
-		Clock:   clk,
-		Logger:  slog.New(slog.DiscardHandler),
-		Version: testVersion,
+		Config:   cfg,
+		DB:       handle.DB,
+		Clock:    clk,
+		Logger:   logger,
+		Version:  testVersion,
+		Services: services,
 	})
 
 	srv := httptest.NewServer(handler)

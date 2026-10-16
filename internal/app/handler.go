@@ -14,33 +14,47 @@ import (
 	"microjira/internal/clock"
 	"microjira/internal/config"
 	"microjira/internal/httpapi"
+	"microjira/internal/security"
 	"microjira/internal/spa"
 	"microjira/web"
 )
 
 // HandlerDeps are the dependencies of the root handler. 005 to 007 add routes
-// and layers inside NewHandler.
+// and layers inside NewHandler; Services carries what Serve started first.
 type HandlerDeps struct {
-	Config  config.Config
-	DB      *sql.DB
-	Clock   clock.Clock
-	Logger  *slog.Logger
-	Version string
+	Config   config.Config
+	DB       *sql.DB
+	Clock    clock.Clock
+	Logger   *slog.Logger
+	Version  string
+	Services Services
 }
 
-// NewHandler builds the one ServeMux of the process and wraps it in the request
-// log. Serve and every test build the handler only through this function.
+// NewHandler builds the one ServeMux of the process and wraps it in the
+// middleware layers of A-8, outermost first: request log, security headers,
+// client address, CSRF, mux. Serve and every test build the handler only
+// through this function.
 func NewHandler(d HandlerDeps) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", d.healthz)
 	mux.HandleFunc("/api/", apiNotFound)
-	mux.Handle("/api/v1/", newAPIHandler(d))
+	mux.Handle("/api/v1/", security.RequireBodyMediaType(unsupportedMediaType)(newAPIHandler(d)))
 	// The SPA is the least specific pattern, so /healthz, /api/ and the routes
 	// of 006 stay in front of it (A-3, A-7). It is registered without a method
 	// because `GET /` next to `/api/` would panic in Go 1.22+.
 	mux.Handle("/", spa.Handler(web.DistFS()))
 
-	return withRequestLog(mux, d.Clock, d.Logger)
+	handler := d.Services.CSRF.Handler(mux)
+	handler = security.ClientInfo(d.Services.Proxies)(handler)
+	handler = security.Headers(handler)
+
+	return withRequestLog(handler, d.Clock, d.Logger)
+}
+
+// unsupportedMediaType answers a body that a request which changes state may
+// not carry (A-8, 415 unsupported_media_type).
+func unsupportedMediaType(w http.ResponseWriter, r *http.Request) {
+	httpapi.WriteProblem(w, r, httpapi.NewError(http.StatusUnsupportedMediaType, apigen.ErrorCodeUnsupportedMediaType))
 }
 
 // newAPIHandler builds the /api/v1 pipeline of A-7 and panics on its error: the

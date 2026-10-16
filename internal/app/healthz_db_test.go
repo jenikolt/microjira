@@ -2,13 +2,11 @@ package app
 
 import (
 	"encoding/json"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"testing"
 
-	"microjira/internal/clock"
 	"microjira/internal/config"
 )
 
@@ -42,13 +40,7 @@ func TestHealthzDatabase(t *testing.T) {
 	t.Run("database_down", func(t *testing.T) {
 		handle := newTestDB(t)
 
-		h := NewHandler(HandlerDeps{
-			Config:  config.Config{},
-			DB:      handle.DB,
-			Clock:   clock.NewFake(testNow),
-			Logger:  slog.New(slog.DiscardHandler),
-			Version: "test",
-		})
+		h := NewHandler(testHandlerDeps(t, handle, config.Config{}))
 
 		if err := handle.Close(); err != nil {
 			t.Fatalf("Close: %v", err)

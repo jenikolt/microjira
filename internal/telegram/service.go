@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/go-telegram/bot"
-	"github.com/go-telegram/bot/models"
 
 	"microjira/internal/clock"
 	"microjira/internal/db/store"
@@ -129,6 +128,10 @@ type Service struct {
 	// lastSend is the moment of the last SendMessage call.
 	sendMu   sync.Mutex
 	lastSend time.Time
+
+	// stopPoll ends the running poll session from OnPollError (A-11); it is nil
+	// while no session runs.
+	stopPoll func(reason stopReason)
 
 	ensureOnce sync.Once
 	ensureErr  error
@@ -387,14 +390,4 @@ func nullInt64(value sql.NullInt64) *int64 {
 	}
 
 	return &value.Int64
-}
-
-// HandleUpdate handles one update of the Bot (A-11). The rule set of P-16.1
-// arrives with updates.go.
-func (s *Service) HandleUpdate(_ context.Context, _ *bot.Bot, _ *models.Update) {
-}
-
-// OnPollError classifies one polling error (A-11). The supervisor arrives with
-// poller.go.
-func (s *Service) OnPollError(_ error) {
 }

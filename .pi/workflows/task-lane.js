@@ -54,6 +54,14 @@ function reviewBrief(lane, branch, impl) {
     "Review branch " + branch + " of the microjira repository against docs/tasks/" + lane.task + ".md.",
     "Base ref: " + lane.base + ". The branch may still be checked out in a managed worktree; read it with git plumbing from here.",
     "Start with: git log --oneline " + lane.base + ".." + branch + " ; git diff --stat " + lane.base + "..." + branch,
+    // An unbounded brief makes the reviewer wander for the whole deadline and die without a
+    // verdict. A measured pair on this project: open brief 79 tool calls / 30 min / timeout;
+    // bounded brief 23-30 tool calls / 5-17 min / verdict. Keep this scope cap.
+    "Budget: under 25 tool calls, and answer inside 20 minutes. Read the task file once.",
+    "Do NOT read node_modules, web/dist, package-lock.json, docs/design/design.pen, or any *.png bytes. Do not run tests, servers or builds.",
+    "Read a file with `git diff " + lane.base + "..." + branch + " -- <path>` instead of whole-file reads.",
+    "Judge only these: every acceptance criterion is proven by a committed test (or, for a visual one, a screenshot named in the Report, and say if a screenshot looks inconsistent with the code); the tests would fail if the behaviour were wrong; generated code was regenerated, not hand-edited; UI text lives only in web/src/i18n/ru.ts (no Cyrillic elsewhere outside tests); the changed files stay inside the task's Files table plus the Report, its own README status cell and generated files; the Report records Decisions and deviations; CONTEXT.md terms are used and an _Avoid_ word is not standing in for its term.",
+    "If an item cannot be judged within the budget, say so in one line rather than guessing; an unjudged item is not by itself a blocker.",
     "Gate evidence reported by the writer (untrusted, verify against the diff):",
     evidence || "(no writer output)",
     "Answer with VERDICT: OK or VERDICT: BLOCKED and at most 8 findings.",
@@ -68,6 +76,10 @@ const implItems = lanes.map((lane) => ({
   worktree: true,
   baseRef: lane.base,
   gate: { command: "go tool task verify", timeoutMs: 5400000 },
+  // A writer that hits the default 30-minute deadline dies mid-Part with staged work and no
+  // report; the checkpoint steer makes it commit and report before the deadline instead.
+  timeoutMs: 3600000,
+  checkpointBeforeDeadlineMs: 300000,
   output: "tasks/" + lane.task + ".md",
   lane: {
     version: 1,
@@ -118,6 +130,8 @@ const reviewItems = finished
     cwd: repo,
     task: reviewBrief(row.lane, row.branch, { output: row.implOutput }),
     output: "reviews/" + row.lane.task + ".md",
+    timeoutMs: 2700000,
+    checkpointBeforeDeadlineMs: 300000,
     lane: { version: 1, key: key("review", row.lane), mode: "review" },
   }));
 

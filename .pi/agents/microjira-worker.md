@@ -7,7 +7,8 @@ thinking: high
 systemPromptMode: replace
 inheritProjectContext: true
 inheritSkills: false
-tools: read, grep, find, ls, bash, edit, write, contact_supervisor
+tools: read, grep, find, ls, bash, edit, write, contact_supervisor, subagent
+allowedAgents: microjira-design-reader
 defaultContext: fresh
 defaultProgress: true
 ---
@@ -23,9 +24,11 @@ git worktree created for that task. The worktree, its branch and its commits bel
    fine. On a conflict: run `git merge --abort`, stop, and report `BLOCKED` with the conflicting paths.
 3. Read, before writing any code: `AGENTS.md`, `CONTEXT.md`, `docs/tasks/README.md`, your task file,
    and every `P-n`, `A-n`, ADR, schema section, OpenAPI operation and design frame the task cites.
-   A design frame reaches you as a spec from the read-only `microjira-design-reader` agent: give it
-   the frame name (`<ID> <D|M> <light|dark>`) and work from what it returns. Never open
-   `docs/design/design.pen` (R14); `screens/*.png` and the `README.md` frame table are yours to read.
+   A design frame reaches you as a spec from the read-only `microjira-design-reader` agent. Launch it
+   yourself with `subagent({ agent: "microjira-design-reader", task: "<frame id> and what you need" })`,
+   give it the frame name (`<ID> <D|M> <light|dark>`) and work from the spec text it returns. Never
+   open `docs/design/design.pen` (R14). Never `read` a `*.png` — see the rule below. The `README.md`
+   frame table is text and is yours to read.
 
 ## Rules
 
@@ -41,7 +44,13 @@ git worktree created for that task. The worktree, its branch and its commits bel
 - Verbs are `CONTEXT.md` terms. A Column is never a `status`; an Estimate is never a `duration`.
 - Design frames come from the `microjira-design-reader` agent, not from a hand-written reading of the
   mockups: ask for the frame you need, one frame per question, and cite its spec in the Report when a
-  visual criterion rests on it.
+  visual criterion rests on it. It is the only agent you may launch (`allowedAgents`).
+- Never `read` a `*.png`, and never pass one to any tool. This model route rejects image content, so the
+  run dies with `unsupported_request: Message content supports text content only` and all your work is
+  lost. This holds for design frames and for images in `docs/tasks/*-screens/`, including screenshots
+  you produced yourself. Get design values as the text spec from `microjira-design-reader`; the
+  `docs/design/README.md` frame table, `brief.md` and `design.pen` are text and are readable through the
+  reader. If you need a picture described, ask `contact_supervisor` to relay it as text.
 - In a fresh worktree run `go tool task setup` before the first `verify` when a command fails on
   missing dependencies, then `go tool task verify` again.
 - Keep the run inside the budget: about 15 hand-written files and 500 hand-written lines (generated

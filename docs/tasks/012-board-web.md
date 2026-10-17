@@ -206,3 +206,180 @@ Global DoD in AGENTS.md, plus:
 - `getBoard` already returns Columns by position and Cards in display order; never sort on the client.
 - Do not use `c="red"`-style state colors; use `var(--mj-final)` etc. (brief 3.2).
 - Do not add quick add, Card menus, Card drag & drop, search, «Архивировать все» or mobile tabs here.
+
+## Report
+
+Three commits on `task/012-board-web`: `614cd97` (A), `093f526` (B), `2924f8e` (C), plus this
+report and the README status.
+
+### What changed
+
+Part A — the Board page, the canvas and the ghost column (11 files, AC-2, AC-3, AC-4, AC-10):
+
+- `web/src/i18n/ru.ts`: the `board.*` block and `common.confirm` / `common.retry` of the task's
+  string table, exactly the listed copy (`board.column.moveTasksTo`, `finalOn`, `finalOff`,
+  `finalOffArchived` as 003 plural tuples).
+- `web/src/features/board/board.module.css`: `page`, `canvas`, `column`, `columnHeader`,
+  `columnName`, `columnNameInput`, `columnCount`, `finalIcon`, `headerSpacer`, `cardList`, `card`,
+  `cardTitle`, `ghostColumn`, `ghostInput`, `skeletonColumn`, `skeletonHeader`; every color is a
+  `--mj-*` or `--mantine-*` variable, no hex.
+- `Card.tsx` (Title-only Card), `Column.tsx` (shell, header, Card list), `AddColumn.tsx` (ghost
+  column), `BoardCanvas.tsx` (Columns + ghost column, `groupCards`), `BoardPage.tsx`
+  (`useGetBoard`, header, skeleton, error, 404, canvas) and `useColumnMutations.ts`
+  (`createColumn`, `isNameTaken`, `COLUMN_LIMIT`, `COLUMN_NAME_MAX_LENGTH`).
+- `BoardPage.test.tsx` (page states, canvas, ghost column) and the two 010 test files, whose
+  title and 404 now come from `getBoard` (`ProjectMenu.test.tsx`, `ProjectNavList.test.tsx`,
+  a `serveBoard` helper).
+
+Part B — the Column menu, rename and moves (5 files, AC-5, AC-6, AC-8):
+
+- `ColumnMenu.tsx`: the ⋯ of brief 9.2 (`common.actions` aria-label and tooltip, D2), the moves
+  wired, the Final flag and the delete rendered for Part C.
+- `useColumnMutations.ts`: `renameColumn`, `moveColumn` (answer into the cache, failure →
+  `board.moveFailed` and a refetch), `moveColumnOptimistic` (`onMutate` snapshot and reorder,
+  `onError` rollback and the P-5 message, `onSuccess` the returned Columns, `onSettled`
+  invalidation) and `applyColumnMove`.
+- `Column.tsx`: the ⋯ menu, the inline rename (Enter, blur, Esc, `name_taken`) and `useSortable`
+  with `setActivatorNodeRef` on the header, disabled below 48em and while renaming.
+- `BoardCanvas.tsx`: the one Board `DndContext` (`useDndSensors()`, `closestCenter`) with
+  `SortableContext` ids `` `column-${id}` `` and `horizontalListSortingStrategy`, `onDragEnd` →
+  `computeMove` → `moveColumnOptimistic`.
+- `Column.test.tsx`: `menu items and disabled states`, `inline rename`, `move left and right`,
+  `rolls back a failed drag move`.
+
+Part C — the Final flag and the Column delete (6 files, AC-1, AC-7, AC-9, AC-11):
+
+- `columnText.ts` (`moveTasksText`, `finalChangeText`) and `columnText.test.tsx`
+  (`final change texts`, `move tasks texts`).
+- `useColumnMutations.ts`: `setFinal`, `deleteColumn`, `deleting`; a Final flag change and a
+  delete also invalidate `getListProjectsQueryKey()` and `getGetAgendaQueryKey()`.
+- `ColumnDialogs.tsx` (`confirmFinalChange`, `DeleteColumnModal`) and `ColumnMenu.tsx` wiring:
+  a change or a delete that touches Tasks asks first, an empty Column acts at once.
+- `ColumnDialogs.test.tsx`: `final flag change`, `delete column`.
+
+No generated file changed; nothing was hand-edited in `web/src/api/gen`.
+
+### Decisions
+
+1. `useColumnMutations` returns more than the six functions of the task file: `deleting` (the
+   pending flag of the delete) so the dialog's button can show `loading`, and `deleteColumn` takes
+   an optional callbacks object (`onSuccess` closes the dialog). `setFinal` and `deleteColumn` keep
+   the same `ColumnCallbacks` shape as create and rename.
+2. The Column ⋯ menu is `<Menu returnFocus={false}>`. Without it Mantine returns the focus to the
+   trigger when the dropdown closes, which blurs the autofocused rename input at once, so
+   «Переименовать» was unusable (measured: the input was gone within the same tick).
+3. `<Menu.CheckboxItem closeMenuOnClick>`: Mantine keeps checkbox items from closing the menu. The
+   menu of brief 9.2 and frame 31 close on «Финальная колонка» like on every other item.
+4. `DeleteColumnModal` takes `column`, `columns` and `onClose` and is mounted only while the delete
+   runs, so its default target (the first other Column) is fresh on every opening.
+5. A Final flag change and a delete invalidate the Board **and** `listProjects` + `agenda`: the
+   Completed state changes the Overdue badges and the Agenda (the task's Contracts section asks for
+   it; recorded here as the decision it asks for).
+6. Each Column is a `<section aria-label={column.name}>`, which gives it the `region` role; the
+   tests scope their queries per Column with it.
+7. The Column rename keeps the text in a `TextInput size="xs"` inside the header (brief 7.2) and
+   shows `board.column.nameTaken` through its `error` prop.
+8. The skeleton of brief 7.5 is a module constant `SKELETON_COLUMNS` (3, 2 and 1 Cards) instead of
+   `Array.from`, so no React key is an array index (biome `noArrayIndexKey`).
+9. `columnText.ts` reads the plural tuples from the typed dictionary (`import { ru }`) and uses
+   `format(plural(n, ...), { n })`, as 003 prescribes; no new i18n helper.
+10. The error state uses `board.isError`, not `board.error !== undefined`: TanStack Query 5 sets
+    `error` to `null` while the query is pending, so the first version rendered the error state
+    instead of the skeleton.
+
+### Deviations from the task file
+
+- **Screenshots.** AC-10 and AC-11 ask for Chrome DevTools «Override content». The six PNGs were
+  instead captured with throwaway Playwright scripts (`web/screenshot-012.mjs` for Part A,
+  `web/screenshot-012c.mjs` for Part C, `web/shot-012-31.mjs` for the re-take below) that drive the
+  production build — `go tool task build` → `bin/microjira.exe serve` on `127.0.0.1:8099` with a
+  temporary `MICROJIRA_DATA_DIR`, one origin for SPA and API — and override the `board` answer with
+  `page.route()` (frames 21, 28, 30, 31) or answer with a 500 (frames 25 and 26). All three scripts
+  are removed and **not committed**; a committed capture script would fail `lint:web` and is not
+  part of the task's Files table.
+- The three Projects «Дом» (teal), «Работа» (blue), «Ремонт» (orange) were created by hand through
+  the modal (D15: no `microjira seed` before 028). Their Overdue badges are missing in all six
+  PNGs: the counts live in the override, not in the database, and the real `overdueCount` arrives
+  with 013.
+- Frames 21, 25 and 26 therefore also miss the toolbar, the search field and «Новая задача»
+  (014/020). Frame 21 has no Column ⋯ — that is exactly what AC-10 asks for (it is a Part A
+  capture).
+- `28-board-column-menu` shows the Mantine Tooltip «Действия» above the ⋯ button: the capture
+  hovers the button, the mockup does not draw a tooltip.
+- `31-board-final-confirm` was first captured before the `closeMenuOnClick` decision (3) landed, so
+  that PNG showed the Column menu open behind the confirm dialog, which frame 31 does not. It was
+  re-taken from the production build that holds the fix (`web/shot-012-31.mjs`, one attempt) and now
+  matches frame 31: the dialog alone over the dimmed Board.
+- The review of this task asked for three test fixes, all in `Column.test.tsx` plus
+  `BoardCanvas.tsx`: the rename cases assert the visible header text (`headerNames()` reads the name
+  nodes of `board.module.css`, and the `getBoard` handler answers with the renamed Column); the drop
+  of a Column drag is driven as one synthetic `DragEndEvent` through `useColumnDrag` — the handler
+  `BoardCanvas` hands to `onDragEnd` — so `computeMove` and `moveColumnOptimistic` are proven to be
+  composed there; and the `aria-describedby` node of the sortable activator is only required to be
+  non-empty, because its wording is dnd-kit's English default and not copy of `ru.ts`.
+- The dialog of `30-board-column-delete` sits at `5dvh` (Mantine's default) while the mockup draws
+  it lower; the same difference exists in the 009 and 010 frames and comes from the shared `Modal`
+  styling, which this task does not own.
+- Frames 28, 30 and 31 show Title-only Cards: the meta row, the Completed style and the ⋯ of a
+  Card are 014.
+- Hand-written lines: about 2 030 including the tests, of which `BoardPage.test.tsx` (321) and
+  `Column.test.tsx` (344) are the bulk. The implementation files stay inside the Part budget.
+- A worker cannot start the `microjira-design-reader` agent (008, 009 and 010 hit the same limit);
+  the comparison below is against `docs/design/screens/*.png` and the `docs/design/README.md` frame
+  table, the readable side of R14.
+
+### Acceptance criteria
+
+| Criterion | Proof |
+|---|---|
+| AC-1 | `columnText.test.tsx` `final change texts` and `move tasks texts` |
+| AC-2 | `BoardPage.test.tsx` `renders columns and cards` |
+| AC-3 | `BoardPage.test.tsx` `loading skeleton` (a deferred `getBoard`), `error state and retry`, `unknown project` |
+| AC-4 | `BoardPage.test.tsx` `ghost column adds a column`, `hides the ghost column at 20 columns` |
+| AC-5 | `Column.test.tsx` `menu items and disabled states` |
+| AC-6 | `Column.test.tsx` `inline rename` (the assertion reads the visible header text of the renamed Column, not the fixture's `aria-label`) |
+| AC-7 | `ColumnDialogs.test.tsx` `final flag change` |
+| AC-8 | `Column.test.tsx` `move left and right`, `sends the drop of a column drag` (one synthetic `DragEndEvent` through the handler of `onDragEnd`: the placement reaches the move request), `rolls back a failed drag move` (which also requires the Column header to be the `aria-roledescription="sortable"` activator of the Board `DndContext`) |
+| AC-9 | `ColumnDialogs.test.tsx` `delete column` |
+| AC-10 | the three desktop light PNGs below |
+| AC-11 | the three desktop light PNGs below |
+
+### Screenshots
+
+Capture log: a fresh `MICROJIRA_DATA_DIR` served `/login`; the three Projects were created through
+the modal, and the `board` answer was overridden with the «Дом» fixture of `BoardPage.test.tsx`
+(brief 7.7) on the real Project and Column ids.
+
+| Frame | File | Compared with the frame |
+|---|---|---|
+| `21-board-home` D/L | `docs/tasks/012-screens/21-board-home.desktop.light.png` | header «Дом» + ⋯, the three Columns 300 px with 12 px between them, counts 4, 1, 1, the green Final icon on «Готово», the four + one + one Title-only Cards in API order and the dashed ghost column at the right edge. The toolbar, the search field, «Новая задача» and the sidebar badges are absent on purpose (014, 020, 013) |
+| `25-board-loading` D/L | `docs/tasks/012-screens/25-board-loading.desktop.light.png` | the 120×20 title Skeleton, three Column shells with a 96×12 name Skeleton and 288×56 Card Skeletons in 3/2/1, no count, no ⋯, no ghost column (brief 7.5) |
+| `26-board-error` D/L | `docs/tasks/012-screens/26-board-error.desktop.light.png` | no title, no Project ⋯; the centered `EmptyState` with triangle-alert 24 dimmed, «Не удалось загрузить доску» and the default «Повторить» with rotate-cw (P-19) |
+| `28-board-column-menu` D/L | `docs/tasks/012-screens/28-board-column-menu.desktop.light.png` | the ⋯ menu of «Готово», 220 px wide, `bottom-end`: «Переименовать» (pencil), «Финальная колонка» with its check, divider, «Сдвинуть влево», the disabled «Сдвинуть вправо», divider, the red «Удалить». No «Архивировать все» (021) |
+| `30-board-column-delete` D/L | `docs/tasks/012-screens/30-board-column-delete.desktop.light.png` | `Modal` sm «Удалить колонку?», «Перенести 4 задачи в:» and the Select with «В работе» preselected, footer «Отмена» then the red «Удалить» |
+| `31-board-final-confirm` D/L | `docs/tasks/012-screens/31-board-final-confirm.desktop.light.png` | `Modal` sm «Финальная колонка», «2 задачи перестанут быть выполненными, из них 1 вернётся из архива», footer «Отмена» then the filled «Подтвердить» |
+
+### Verification
+
+`go tool task verify` (gen:check, lint, test, build) passes on `b1cc139` — exit 0,
+`Test Files 23 passed (23), Tests 109 passed (109)`, the build stamped `main.version=b1cc139` — and on
+`4c089b8` — exit 0, `Test Files 23 passed (23), Tests 110 passed (110)`, the build stamped
+`main.version=4c089b8` (the new drop test is the 110th) — plus the single-file lines
+`go tool task test:web:one FILE=src/features/board/Column.test.tsx` (5 tests),
+`... FILE=src/features/board/columnText.test.tsx` and `... FILE=src/features/board/ColumnDialogs.test.tsx`.
+As a check that the new drop test is not vacuous, removing the `moveColumnOptimistic` call from
+`useColumnDrag` makes `sends the drop of a column drag` fail. No Go file changed, so
+`go test ./...` is unaffected.
+
+### Follow-ups
+
+- The instructions of the Board `DndContext` are dnd-kit's English default; a Russian
+  `accessibility.screenReaderInstructions` is copy and would belong to `ru.ts`, so it is left out.
+- The `name_taken` string of a Column is `board.column.nameTaken`; `errors.name_taken` stays the
+  fallback for anything else (006).
+- A failed `createColumn` other than `name_taken` (`too_many_columns`) and a failed delete
+  (`column_not_empty`, `last_column`) show the generic `errors.*` notification. The menu already
+  prevents both cases, so no dialog-specific copy was added.
+- 014 adds the Cards to the same `DndContext` (`card-${id}`) and replaces `Card.tsx`; 021 adds
+  «Архивировать все» to `ColumnMenu`; 030 builds the mobile tabs around `Column` and reads
+  `isDesktop` the same way.

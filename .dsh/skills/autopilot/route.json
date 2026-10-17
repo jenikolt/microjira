@@ -1,0 +1,9 @@
+{
+  "$comment": "Model routes for the autopilot workflow children. null inherits the main DSH session route. provider/model are exact DSH LLM routes (see ~/.dsh/profiles/*/cordis.patch.yml, llm-pi-ai.providers).",
+  "worker": null,
+  "designReader": null,
+  "reviewer": {
+    "provider": "opencode-go",
+    "model": "qwen3.8-flash"
+  }
+}

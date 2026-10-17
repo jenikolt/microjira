@@ -1,6 +1,8 @@
 bin/
 data/
 tmp/
+.worktrees/
+.dsh/.state/
 web/node_modules/
 web/dist/
 web/e2e/__screens__/

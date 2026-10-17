@@ -20,7 +20,7 @@ A self-hosted personal task tracker between a todo list and Jira, for one **Owne
 - `docs/design/` — `brief.md` (UI rules and tokens), `README.md` + `screens/*.png` (mockups from the Pencil session) for UI tasks. The Pencil source `design.pen` is read only by the `microjira-design-reader` agent (R14).
 - `docs/adr/` — decisions with trade-offs; read before changing anything they cover.
 - `docs/tasks/README.md` — the task index: order, dependencies, status.
-- `.pi/skills/autopilot/SKILL.md` — the task-list autopilot: the unattended form of "Working a task".
+- `.dsh/skills/autopilot/SKILL.md` — the task-list autopilot for DeepSeek Harness: the unattended form of "Working a task". `.dsh/README.md` maps the directory. The old pi runner keeps its own copy at `.pi/skills/autopilot/SKILL.md`.
 
 ## Project status
 
@@ -42,7 +42,7 @@ A task is done when the global Definition of Done and the task's own criteria bo
 
 ## Autopilot
 
-`/autopilot [lanes]` runs "Working a task" unattended: it picks the next eligible task, implements it with the `microjira-worker` agent in a managed git worktree, has the read-only `microjira-reviewer` agent review the branch, and continues to the next task. The rules above do not change: the loop stops at status `review`, and merging, rebasing and pushing stay with the Owner. A dependency counts as satisfied when its status is `done` or its `task/NNN-slug` branch exists, so finished branches stack while they wait for the merge. Read `.pi/skills/autopilot/SKILL.md` before running or changing the loop.
+DeepSeek Harness runs the loop as `/autopilot [count] [lanes=K]` (or the `autopilot` skill): a bare number is the number of tasks to complete before it stops, `lanes=K` (1–3) sets parallel lanes, and no number means "run until a stop condition". It picks eligible tasks, prepares one managed git worktree per lane, implements each task with a worker, runs `go tool task verify` itself as the gate, has a read-only reviewer on `opencode-go/qwen3.8-flash` review the branch, allows one repair round, and continues. The rules above do not change: the loop stops at status `review`, and merging, rebasing and pushing stay with the Owner. A dependency counts as satisfied when its status is `done` or its `task/NNN-slug` branch exists, so finished branches stack while they wait for the merge. Read `.dsh/skills/autopilot/SKILL.md` before running or changing the loop; `.dsh/README.md` maps the configuration. The pi runner keeps its own copy with lane-only semantics at `.pi/skills/autopilot/SKILL.md`.
 
 ## Definition of Done
 
@@ -63,6 +63,7 @@ Budget: one commit holds at most about 15 hand-written files and 500 hand-writte
 
 ## Environment notes
 
+- Agent runners: DeepSeek Harness is the primary one; it discovers the project skill from `.dsh/skills/`. The old pi setup under `.pi/` is kept for reference. Autopilot worktrees live in `.worktrees/<task>` and its run state in `.dsh/.state/`; both are gitignored.
 - Dev machine: Windows 11, PowerShell and Git Bash. Run every command through `go tool task`; it behaves the same in both shells. `make` is not installed.
 - Local Go is 1.24; `GOTOOLCHAIN=auto` downloads go1.27.2 on first use (network needed once).
 - No C compiler: CGO stays off, so `go test -race` runs only in Docker or CI.

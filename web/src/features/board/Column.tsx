@@ -1,18 +1,20 @@
-import { useSortable } from '@dnd-kit/sortable';
+import { useDroppable } from '@dnd-kit/core';
+import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Text, TextInput, Tooltip } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
 import { CircleCheck } from 'lucide-react';
 import { useState } from 'react';
 import type { Card as CardModel, Column as ColumnModel } from '../../api/gen/model';
 import { t } from '../../i18n/t';
+import { useIsDesktop } from '../../lib/useIsDesktop';
 import classes from './board.module.css';
-import { Card } from './Card';
+import { CARD_ID_PREFIX, Card } from './Card';
 import { ColumnMenu } from './ColumnMenu';
+import { QuickAdd } from './QuickAdd';
 import { COLUMN_NAME_MAX_LENGTH, useColumnMutations } from './useColumnMutations';
 
-/** Desktop only: below 48em a Column is a tab, not a drag surface (A-14.8, D10). */
-const DESKTOP_QUERY = '(min-width: 48em)';
+/** The id of the droppable Card list of a Column; an empty Column takes a drop too. */
+export const CARDS_ID_PREFIX = 'cards-';
 
 interface ColumnProps {
   column: ColumnModel;
@@ -23,13 +25,15 @@ interface ColumnProps {
 /**
  * Column is one Column of the Board (P-3, brief 7.2): the header with the name,
  * the Task count, the Final icon and the ⋯ menu, then its Cards with 6 px
- * between them. An empty Column is its header alone. The header is the drag
- * surface of the Column, so Space on the ⋯ button or in the rename input never
- * starts a drag; the Column does not drag while the rename input is open. 030
- * wraps this in the mobile Column tabs.
+ * between them and the quick add under the last one. An empty Column is its
+ * header and the quick add. The Card list is the droppable of A-14.8, so a Card
+ * drops into an empty Column as well; the header is the drag surface of the
+ * Column, so Space on the ⋯ button or in the rename input never starts a drag,
+ * and the Column does not drag while the rename input is open. 030 wraps this in
+ * the mobile Column tabs.
  */
 export function Column({ column, columns, cards }: ColumnProps) {
-  const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  const isDesktop = useIsDesktop();
   const { renameColumn } = useColumnMutations(column.projectId);
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(column.name);
@@ -47,7 +51,13 @@ export function Column({ column, columns, cards }: ColumnProps) {
     id: `column-${column.id}`,
     disabled: !isDesktop || renaming,
   });
+  const { setNodeRef: setListRef } = useDroppable({
+    id: `${CARDS_ID_PREFIX}${column.id}`,
+    data: { type: 'cards', columnId: column.id },
+  });
   const cardIds = cards.map((card) => card.id);
+  // Below 48em a Card moves through its ⋯ menu only (P-19, A-14.8).
+  const dragDisabled = !isDesktop;
 
   function startRename() {
     setName(column.name);
@@ -152,10 +162,22 @@ export function Column({ column, columns, cards }: ColumnProps) {
         <span className={classes.headerSpacer} />
         <ColumnMenu column={column} columns={columns} onRename={startRename} />
       </div>
-      <div className={classes.cardList}>
-        {cards.map((card) => (
-          <Card key={card.id} card={card} columns={columns} columnCardIds={cardIds} />
-        ))}
+      <div ref={setListRef} className={classes.cardList}>
+        <SortableContext
+          items={cardIds.map((id) => `${CARD_ID_PREFIX}${id}`)}
+          strategy={verticalListSortingStrategy}
+        >
+          {cards.map((card) => (
+            <Card
+              key={card.id}
+              card={card}
+              columns={columns}
+              columnCardIds={cardIds}
+              dragDisabled={dragDisabled}
+            />
+          ))}
+        </SortableContext>
+        <QuickAdd projectId={column.projectId} columnId={column.id} />
       </div>
     </section>
   );

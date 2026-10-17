@@ -1,12 +1,12 @@
 import { notifications } from '@mantine/notifications';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Board, Card, Settings } from '../../api/gen/model';
 import homeBoard from '../../test/fixtures/board-home.json';
 import { server } from '../../test/msw/server';
-import { renderRoute } from '../../test/render';
+import { mockMatchMedia, renderRoute } from '../../test/render';
 import cardClasses from './Card.module.css';
 
 const boardPath = '/api/v1/projects/1/board';
@@ -150,7 +150,7 @@ describe('Card', () => {
   });
 
   it('opens the task', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
 
     serveBoard();
 
@@ -183,5 +183,68 @@ describe('Card', () => {
 
     expect(router.state.location.search).toContain('task=103');
     expect(router.state.location.search).not.toContain('task=102');
+  });
+
+  it('drag disabled on mobile', async () => {
+    // The default `matchMedia` of the test setup matches nothing: the Board is
+    // below 48em, and there a Card moves through its ⋯ menu only (P-19).
+    mockMatchMedia();
+    serveBoard();
+
+    renderRoute('/projects/1');
+
+    await screen.findByRole('heading', { level: 1 });
+
+    const cards = document.querySelectorAll(`.${cardClasses.card}`);
+
+    expect(cards.length).toBeGreaterThan(0);
+
+    for (const card of cards) {
+      expect(card).toHaveAttribute('aria-disabled', 'true');
+      expect(card).toHaveAttribute('aria-roledescription', 'sortable');
+    }
+  });
+
+  it('space picks the card up and escape drops it', async () => {
+    const user = userEvent.setup({ delay: null });
+
+    mockMatchMedia((query) => query === '(min-width: 48em)');
+    serveBoard();
+
+    renderRoute('/projects/1');
+
+    await screen.findByRole('heading', { level: 1 });
+
+    cardNode('Разобрать балкон').focus();
+    await user.keyboard(' ');
+
+    // The Card is the activator of the one Board `DndContext` (D10): Space
+    // reaches dnd-kit's `KeyboardSensor` and not only the `Enter` of `open`, so
+    // the place turns into the dashed placeholder and the copy flies.
+    await waitFor(() => {
+      expect(document.querySelector(`.${cardClasses.card}[data-dragging]`)).not.toBeNull();
+    });
+    expect(document.querySelector(`.${cardClasses.card}[data-overlay]`)).not.toBeNull();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(document.querySelector(`.${cardClasses.card}[data-dragging]`)).toBeNull();
+    });
+    expect(document.querySelector(`.${cardClasses.card}[data-overlay]`)).toBeNull();
+  });
+
+  it('drag enabled on desktop', async () => {
+    mockMatchMedia((query) => query === '(min-width: 48em)');
+    serveBoard();
+
+    renderRoute('/projects/1');
+
+    await screen.findByRole('heading', { level: 1 });
+
+    const card = cardNode('Разобрать балкон');
+
+    expect(card).toHaveAttribute('aria-disabled', 'false');
+    expect(card).toHaveAttribute('aria-roledescription', 'sortable');
   });
 });

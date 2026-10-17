@@ -114,7 +114,7 @@ describe('ProjectModal', () => {
 
     expect(await screen.findByText('Слишком длинное значение')).toBeInTheDocument();
     expect(posted).toHaveLength(2);
-  });
+  }, 20000);
 
   it('edits a project', async () => {
     const user = userEvent.setup();

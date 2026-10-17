@@ -242,3 +242,202 @@ Global DoD in AGENTS.md, plus:
 - `Date.now()` drives chip states; tests pin it with `vi.setSystemTime` (fake timers with `shouldAdvanceTime: true` keep MSW and user-event working).
 - Never use `c="red"` for state text (brief 3.2); use the `--mj-*` variables.
 - Do not build the Task modal, Spent time display, filters, archive or move-to-project here.
+
+## Report
+
+Two commits on `task/014-cards-web`: Part A `10f0ed3`, Part B (the commit that carries this
+report), after the merges `f826676` (main) and `00bc0b3` (012).
+
+### What changed
+
+**Part A — the full Card, the Card ⋯ menu and the moves.**
+
+- `web/src/i18n/ru.ts`: `board.addTask`, the `card.*` block (`open`, `move`, `up`, `down`,
+  `checklist`), the `task.*` block (`newTask`, `titleLabel`, `project`, `column`, `mute`,
+  `deleteTitle`, `deleteText`) and `common.create`; `board.moveFailed` and `common.actions` were
+  already there from 012/010 and are reused.
+- `web/src/lib/dnd.ts` untouched: the Card enters 012's one `DndContext` through
+  `useDndSensors()`.
+- `web/src/features/task/useOpenTask.ts`: `setSearchParams(prev => … task=<id>)` as a push with
+  `state: { taskModal: true }` (P-15).
+- `web/src/features/task/openDeleteTaskConfirm.tsx`: the P-4 confirm of brief 9.12 through
+  `modals.openConfirmModal` (015 and 021 reuse it).
+- `web/src/features/board/moveCard.ts` + `moveCard.test.ts`: `applyMove`, `neighborMove`,
+  `dropTarget` — pure, with the P-6 `completedAt` rule, the `taskCount` update, the renumbering
+  and the Board order.
+- `web/src/features/board/useMoveCard.ts`: the optimistic `moveTask` of A-14.3 (snapshot, apply,
+  rollback with `board.moveFailed`, the A-14.3 invalidation on settle).
+- `web/src/features/board/DeadlineChip.tsx` (+ `.chip` rules in `Card.module.css`):
+  `DEADLINE_TEXT_COLOR`, `data-state`, `Calendar` 12 and `formatDeadline` (P-7).
+- `web/src/features/board/CardMenu.tsx`: `card.open`, `card.move` as `Menu.Sub` with the Columns
+  in Board order (own Column disabled, `{columnId, placement: 'end'}`), `card.up` / `card.down`
+  from `neighborMove`, the divider and the red `common.delete`.
+- `web/src/features/board/Card.tsx` + `Card.module.css`: the Card of brief 7.3 — clamped Title,
+  check icon, meta row (chip, checklist, Attachments, the empty slot 4 for 018, the Muted icon
+  with its Tooltip), the ⋯ in the corner, hover/focus states, the click and `Enter` that open
+  `?task=<id>`.
+- `web/src/features/board/Column.tsx`: passes `columns` and `columnCardIds` to each Card.
+- `web/src/features/board/board.module.css`: the `.card` and `.cardTitle` rules 012 put there are
+  gone.
+- `web/src/test/fixtures/board-home.json`: the seed «Дом» Board at the reference now, with the
+  `deadlineAt` values of step 10.
+- `Card.test.tsx`, `CardMenu.test.tsx`.
+
+**Part B — drag & drop, quick add, «Новая задача» and `N`.**
+
+- `web/src/lib/useIsDesktop.ts` (003 left it to this task) and its `DESKTOP_QUERY`, now also used
+  by `Column.tsx` instead of 012's private constant.
+- `web/src/lib/hotkeys.ts` + `hotkeys.test.ts`: `useHotkey` (physical `event.code`, no modifiers,
+  no repeat, no composition, not in an editable target, not in a dialog unless allowed) and
+  `isEditableTarget`.
+- `Card.tsx`: `useSortable` with both refs on the root, `dragDisabled`, `overlay`,
+  `data-dragging` / `data-overlay` and their rules.
+- `Column.tsx`: the Card `SortableContext` (`verticalListSortingStrategy`), the
+  `cards-<columnId>` droppable on the Card list and `QuickAdd` under it.
+- `BoardCanvas.tsx`: `previewCards`, the four handlers, the Card collision rule
+  (`closestCorners` over the Card and list droppables) and the `DragOverlay`; 012's `DndContext`,
+  `useDndSensors()` and `useColumnDrag` are kept as they were.
+- `QuickAdd.tsx` + `QuickAdd.test.tsx`, `NewTaskModal.tsx` + `NewTaskModal.test.tsx`,
+  `AppHeader.tsx` (the button, the dialog state and `useHotkey('KeyN', …)`).
+- `docs/tasks/014-screens/`: the four PNGs of AC-15.
+
+No generated file changed; nothing under `web/src/api/gen` was touched.
+
+### Decisions
+
+1. **The ⋯ wrapper is a Mantine `Box` around the whole `Menu`.** Mantine's `Tooltip` clones its
+   child and spreads the child's own props last, so an `onClick` on the `ActionIcon` inside the
+   `Tooltip` replaces the menu's toggle handler and the menu never opens. The stop-propagation
+   handlers therefore sit one level up: the portaled dropdown bubbles through the same React tree,
+   so one wrapper stops `click`, `keydown` and `pointerdown` for the trigger *and* every item.
+2. **The Card root is a `div` with `role="button"`.** A real `<button>` cannot hold the ⋯ button,
+   so the file carries one `biome-ignore-all lint/a11y/useSemanticElements` with that reason;
+   Part B spreads dnd-kit's sortable attributes, which carry the same role and `tabIndex`.
+3. **The drag source keeps its slot.** The Card's own sortable `transform` is nulled while
+   `isDragging`, so the dashed placeholder stays where the Card was and only the `DragOverlay`
+   copy follows the pointer (brief 7.3).
+4. **The overlay copy has its own id and data type** (`card-overlay-<id>`, `type: 'card-overlay'`),
+   so it registers no second draggable under the live id and never becomes a drop target; it also
+   renders no ⋯ menu.
+5. **`Space` and `Enter` share `onKeyDown`.** dnd-kit's sensor listener and the `Enter` of `open`
+   live on the same node, so the sensor listener is forwarded by hand — a plain prop would replace
+   it and `Space` would never start a drag. `Card.test.tsx` "space picks the card up and escape
+   drops it" proves the pickup and the cancel; a browser check found the bug before the test did.
+6. `applyMove` runs in `onMutate` with `Date.now()`; `onSettled` invalidates the task, the Board,
+   the Agenda and the Projects (A-14.3), which is also the refetch after a failed move.
+7. `isEditableTarget` reads `isContentEditable`, the `contentEditable` property and the attribute,
+   because jsdom implements only the latter two.
+8. `NewTaskModal` is mounted only while it is open: a closed one would read the Projects and a
+   Board on every route, which also slowed the suite.
+9. `useIsDesktop` is the single desktop breakpoint; `Column.tsx` uses it for both the Column drag
+   and the Cards' `dragDisabled`.
+10. The quick-add input keeps its text on a blur that is not empty (the task file's decision) and
+    ignores a second `Enter` while the first request is in flight.
+11. The chip's text color comes from `DEADLINE_TEXT_COLOR` (inline) and its background from
+    `data-state` in `Card.module.css`; the drag placeholder is dashed in `--mj-border-hover`, as
+    frame `39-card-states` draws it.
+12. **Touched `web/src/features/projects/ProjectModal.test.tsx`, outside this task's Files
+    table.** 010's test `validates and shows server errors` types 61 characters into a Mantine
+    form inside the whole app and needs ~4.1 s on its own against vitest's 5 s default, so the
+    tests of this task tip it past the limit: in five full-suite runs on this machine it failed
+    four times at 5 010–5 091 ms and passed once, and the same file alone passed 4/4. The fix is
+    one argument, `}, 20000);`, on that `it` — no behaviour change, no config, no new dependency;
+    `userEvent.setup({ delay: null })` was **not** added, because it would change how the 61
+    keystrokes are batched and could hide a real regression. The file then passed five times in a
+    row alone, and `go tool task verify` was run three times from the worktree root: all three
+    green (29 files, 151 tests each).
+13. Three test files beyond the Files table, all needed by 012's own tests and each a line or two:
+    `BoardPage.test.tsx` reads the Card Title through `Card.module.css` (012's `.cardTitle` rule
+    moved there), and `Column.test.tsx` / `ColumnDialogs.test.tsx` select the Column ⋯ with
+    `getAllByRole('button', { name: 'Действия' })[0]`, because every Card now has a ⋯ of its own
+    (`Column.test.tsx` also counts 8 of them instead of 4).
+
+### Design frames
+
+The three frames of this task were read through the read-only `microjira-design-reader` agent:
+
+- `29-board-card-menu D light`: menu 220, items 32 high with 16 px dimmed icons, the sub-dropdown
+  180 wide listing the Column names only with the own Column disabled, the divider, the red item.
+  The implementation matches, except «Переместить в проект…» (022) and «В архив» (021), which the
+  task keeps out of scope.
+- `59-task-new D light`: modal 440 wide, title 16/24 600, the fields in the order
+  «Название → Проект → Колонка» 12 px apart, footer right with 8 px between «Отмена» (default)
+  and «Создать» (filled, disabled while empty), no placeholder on «Название».
+- `39-card-states D light`: chip 18 high, radius 4, padding 0 6, `Calendar` 12, label 11/16/500;
+  Card padding 8 10, radius 6, Title 13/20/500 clamped to 3 lines; ⋯ 22 with a 14 icon; completed
+  opacity 0.6; the placeholder dashed and the copy with the 1 px primary border. Its two
+  deviations (`D-1` the ⋯ drawn 32 px from the corner, `D-2` a 6 px meta gap) follow the brief
+  (4 px and 8 px) as the reader recommends.
+
+### Deviations from the task file
+
+- **Files beyond the Files table**: the three test files of Decision 13 and the single timeout
+  argument of Decision 12 in `ProjectModal.test.tsx`; nothing else outside the table changed.
+- **Screenshots by a throwaway Playwright script** (`web/shot-014.mjs`,
+  `web/check-014-drag.mjs`), as 012 did: both are removed and not committed, because a committed
+  capture script is not in the Files table and would fail `lint:web`.
+- `web/src/test/fixtures/board-home.json` sets `overdueCount: 1` for «Дом», the seed's one
+  Overdue Task; step 10 does not name the field.
+- `moveCard.test.ts` uses ASCII Card, Column and Project names: `*.test.ts` is inside the Cyrillic
+  check (A-14.9, which exempts only `*.test.tsx`). `hotkeys.test.ts` writes the Russian layout key
+  as the `\u0442` escape for the same reason; the SPA source itself has no Cyrillic.
+- Hand-written lines: about 2 900 in 25 files, which follows the task's own Part table (15 + 13
+  files); the Parts hold one commit each as the task asks.
+- The slow 010 test and the one `SettingsPage.test.tsx` flake under load are recorded in Decision
+  12 and in the follow-ups; `web/vitest.config.ts` (003's file, A-15) was deliberately left alone,
+  so no repo-wide timeout changed.
+
+### Acceptance criteria
+
+| Criterion | Proof |
+|---|---|
+| AC-1 | `Card.test.tsx` `deadline chip states` |
+| AC-2 | `Card.test.tsx` `meta row items` |
+| AC-3 | `Card.test.tsx` `completed card` |
+| AC-4 | `Card.test.tsx` `muted icon` |
+| AC-5 | `Card.test.tsx` `opens the task` |
+| AC-6 | `moveCard.test.ts` `applyMove` (9 cases), `neighborMove` (5), `dropTarget` (4) |
+| AC-7 | `CardMenu.test.tsx` `move to another column` |
+| AC-8 | `CardMenu.test.tsx` `up and down` |
+| AC-9 | `CardMenu.test.tsx` `rollback on failed move` |
+| AC-10 | `CardMenu.test.tsx` `delete with confirm` |
+| AC-11 | `QuickAdd.test.tsx` `creates tasks and stays open`, `ignores empty title`, `escape closes` |
+| AC-12 | `NewTaskModal.test.tsx` `defaults and create` |
+| AC-13 | `NewTaskModal.test.tsx` `N shortcut`, `needs at least one project`; `hotkeys.test.ts` `ignores editable targets and modifiers`, `ignores dialogs unless they are allowed`, `does nothing while it is off` |
+| AC-14 | `Card.test.tsx` `drag disabled on mobile` (and `drag enabled on desktop`) |
+| AC-15 | the four PNGs below |
+
+`go tool task verify` (gen:check, lint, test:go, test:web, build) passes; 151 web tests in 29
+files. 012's `Column.test.tsx`, `ColumnDialogs.test.tsx` and `BoardPage.test.tsx` still pass.
+
+### Screenshots
+
+`docs/tasks/014-screens/`, 1440x900, desktop light, the reference now
+(`page.clock.setFixedTime(1791964800000)`), a real login on `127.0.0.1:8099` with a temporary data
+dir, and `page.route()` overrides for `listProjects` and the Дом Board of
+`web/src/test/fixtures/board-home.json` (no `microjira seed` before 028):
+
+- `21-board-home.desktop.light.png` — the Board with the full Cards of brief 7.7. The chips read
+  «Вчера» / «Завтра» / «19 окт.» / «Сегодня, 18:00» / «12 окт.» in the live DOM at capture time.
+- `29-board-card-menu.desktop.light.png` — the ⋯ menu of «Купить продукты на неделю» with the
+  «Переместить» sub-menu open.
+- `59-task-new.desktop.light.png` — the «Новая задача» dialog over the Board.
+- `39-card-states-drag.desktop.light.png` — a drag in progress (keyboard drag of «Купить продукты
+  на неделю» over «В работе»): the dashed placeholder in place and the primary-bordered copy. At
+  the moment of capture the DOM held one `[data-dragging]` and one `[data-overlay]`, the
+  placeholder computed `border-style: dashed` and the copy `border-color: rgb(34, 139, 230)`.
+
+### Follow-ups
+
+- 015 renders the Task modal from `?task=` and reads `state.taskModal`.
+- 018 fills meta slot 4 (Spent time / Estimate); 020 ORs its filter flag into `dragDisabled` and
+  reuses `useHotkey` for `/`; 021 adds «В архив» and 022 «Переместить в проект…» to the Card menu;
+  030 builds the touch menu and the mobile header.
+- 032 owns `go tool task screenshots`; the four PNGs here are hand-made for AC-15 and will be
+  replaced by the e2e capture task.
+- 010's `ProjectModal.test.tsx` test `validates and shows server errors` is slow and should be
+  split: it types 61 characters through the whole app. This task only gave it a 20 s timeout;
+  splitting it (or typing the long Title with a single `fireEvent.change`) belongs to a task that
+  owns that file.
+- `SettingsPage.test.tsx` `saves the address on blur` flaked once under load for the same reason;
+  it was left untouched.

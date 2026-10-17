@@ -24,6 +24,22 @@
   opacity: var(--mj-completed-opacity);
 }
 
+/* Drag & drop of brief 7.3: the place keeps a 1 px dashed border with no
+   content, the copy in the DragOverlay carries the primary border. */
+.card[data-dragging] {
+  border-style: dashed;
+  /* The frame 39 draws the placeholder in the hover border colour. */
+  border-color: var(--mj-border-hover);
+}
+
+.card[data-dragging] > * {
+  visibility: hidden;
+}
+
+.card[data-overlay] {
+  border-color: var(--mantine-primary-color-filled);
+}
+
 .cardHead {
   display: flex;
   align-items: flex-start;

@@ -86,7 +86,7 @@ afterEach(() => {
 
 describe('CardMenu', () => {
   it('move to another column', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const moves: SentMove[] = [];
     // The Board the handler answers with, so the move really reaches the screen.
     let served = home;
@@ -144,7 +144,7 @@ describe('CardMenu', () => {
   });
 
   it('up and down', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const moves: SentMove[] = [];
 
     serve(() => home, moves);
@@ -185,7 +185,7 @@ describe('CardMenu', () => {
   });
 
   it('rollback on failed move', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
 
     server.use(
       http.get('/api/v1/settings', () => HttpResponse.json(settings)),
@@ -218,7 +218,7 @@ describe('CardMenu', () => {
   });
 
   it('delete with confirm', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const deleted: string[] = [];
 
     server.use(

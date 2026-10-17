@@ -24,7 +24,7 @@ A self-hosted personal task tracker between a todo list and Jira, for one **Owne
 
 ## Project status
 
-Planning is complete; nothing is implemented yet. Work proceeds one task file at a time from `docs/tasks/`. Commands come from `Taskfile.yml` once task 001 lands: `go tool task --list` shows them, and `go tool task verify` is the gate for every task.
+Planning is complete. Work proceeds one task file at a time from `docs/tasks/`; `docs/tasks/README.md` is the status. Commands come from `Taskfile.yml`: `go tool task --list` shows them, and `go tool task verify` is the gate for every task.
 
 ## Working a task
 

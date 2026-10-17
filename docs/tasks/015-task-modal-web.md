@@ -222,3 +222,82 @@ Global DoD in AGENTS.md, plus:
 - Mantine 9.7.2 handles `Esc` in a window `keydown` listener in the capture phase, before any React handler: `stopPropagation()` in `TitleField` cannot keep the modal open, and `data-mantine-stop-propagation` is not a guarantee. The rule is `closeOnEscape={!fieldEditing}` (Contracts → TaskModal); keep the attribute as a second guard. 031 turns `closeOnEscape` off entirely and owns the app-wide `Esc` rule.
 - The version check happens on the server; never compare versions on the client.
 - Do not build the editor, the «Время» block, the «Вложения» panel, the Archived mode, «В архив» or «Переместить в проект…» here.
+
+## Report
+
+Status: Part A and Part B are implemented, committed and verified. Part A is the shell, the
+autosave engine, the Title, the Description and the `/tasks/:taskId` resolver; Part B is the
+property block. `go tool task verify` is green (gen:check, lint, test, build).
+
+### What changed
+
+- Part A `bb0ecc6`: `useTaskAutosave` (queue, merge, optimistic four fields, status, 409 conflict
+  with `overwrite` / `reloadLatest`, `retry`, `runExclusive`, `isFieldPending`), `TitleField`,
+  `DescriptionField`, `TaskModal`, `TaskModalHost`, `TaskRedirectPage`, `router.tsx`,
+  `AppLayout.tsx`, `formatMomentDate`, the new `ru.ts` strings, `dates.test.tsx`,
+  `useTaskAutosave.test.tsx` (AC-7) and `TaskModal.test.tsx` (AC-1 to AC-6, AC-8 to AC-10).
+- Part B `3349020`: `deadlinePresets.ts` + test (AC-12), `capitalizeFirst` and
+  `calendarLabelFormats` in `dates.ts` + tests (AC-12), `TaskProperties.tsx` and the AC-11, AC-13
+  and AC-14 tests.
+- Also touched, beyond the Files table: `web/src/features/board/Card.test.tsx` (1 file). 014's
+  `serveBoard` must answer `getTask` now, because a Card click opens this modal (P-15) and the
+  `onUnhandledFrame: 'error'` fixture dropped `?task=` out of the URL.
+
+### Decisions
+
+1. **A Title that is unchanged since the edit began sends nothing.** AC-5 wants a blur "without
+   changes" to show the new server Title, while the Contracts rule says "equal to `task.title` ->
+   no save". After a refetch the two differ, so `TitleField` also compares the trimmed value with
+   the Title the edit started from. Without it the modal would silently overwrite the change of the
+   other window.
+2. **The drafts read the server value from the Task cache, not from the prop.** The engine writes
+   the answer with `setQueryData` and reports `status = 'saved'` in the same tick; the observer of
+   `useGetTask` re-renders one tick later. Reading `task.title` from the prop in that window reset
+   the draft of the Owner. Both fields now read `getQueryData(getGetTaskQueryKey(id))`.
+3. **`refetchOnMount: false` for the Column Select.** The modal reuses the Board the page already
+   loaded instead of starting a second `getBoard`; every Task write invalidates that key anyway
+   (A-14.3). It also removes the abort MSW reported when a test ended with that request in flight.
+4. **`cancelRefetch: false` on the invalidations** of the engine and of the delete path: two saves
+   in a row must not cancel the request the first one started.
+5. **`closeOnEscape={!fieldEditing}`** per the Contracts. Consequence, recorded here: pressing `Esc`
+   in the open Deadline popover closes the popover and the modal in the same key event. The rule of
+   031 owns the app-wide `Esc` behaviour.
+6. `TaskProperties` keeps `timeOn` as local state and clears it when the Deadline date is cleared
+   (the server clears the time with the date).
+
+### Deviations
+
+- `web/src/features/board/Card.test.tsx` (see above): one hand-written file beyond the Files table.
+- `deadlinePresets.test.ts` compares the preset labels with `t(...)` instead of literals: the
+  Cyrillic check (A-14.9) skips `*.test.tsx` only, and the table asks for a `.test.ts`. The visible
+  text of every preset is asserted through the UI in AC-13.
+
+### Screenshots (AC-15)
+
+Captured against the real binary (`MICROJIRA_DATA_DIR` in a temp dir, `serve` on 127.0.0.1:8099) by
+a throwaway Playwright script that was deleted afterwards: login, a Project «Дом» with its three
+Columns, a Task «Починить кран на кухне» (API), then the Description typed in the modal, the
+Deadline set through the popover (today, 18:00) and the conflict reproduced with a real `PATCH`
+from the "other tab". The files are in `web/e2e/__screens__/` (git-ignored, A-15):
+
+| File | Frame | Evidence (pixel check, no image was read) |
+|---|---|---|
+| `50-task-modal.desktop.light.png` | 50 D light | 1440x900; modal white `x 240..1199, y 48..308`, header band 48 px with text, right pane `--mj-sidebar-bg` from `x 881` |
+| `50-task-modal.mobile.light.png` | 50 M light | 390x844, white over the whole viewport (full screen, no overlay, no sidebar pane) |
+| `52-task-deadline-picker.desktop.light.png` | 52 D light | popover white box `880..1182 x 193..522`, selected day 36x36 in `#228be6`, 35 px of the weekend `#fa5252`, the «Срок» row above it |
+| `54-task-conflict.desktop.light.png` | 54 D light | orange alert tint 592x90 at `264,112` = the top of the left pane, primary buttons inside it |
+
+### Verification
+
+- `go tool task test:web:one FILE=...` for `dates.test.tsx`, `useTaskAutosave.test.tsx`,
+  `deadlinePresets.test.ts` and `TaskModal.test.tsx`: 26 + 3 + 3 + 13 tests pass.
+- `go tool task verify`: green (the run before the Part B commit). The web suite has a pre-existing
+  load flake on this machine: 1 of 5 full runs failed a 1 s `findBy` timeout in another file
+  (`ProjectNavList`, `SettingsPage`, `ProjectsHome`). The same flake appeared on the base commit
+  `750a25e` in a temporary worktree (1 of 3 runs), so it is not caused by this task.
+
+### Follow-ups
+
+- 016 replaces `DescriptionField` (same props), 017 and 018 fill the two comment slots in both
+  panes, 021 adds the Archived mode and «В архив» to the ⋯ menu, 022 the move to another Project.
+- The comment slots of 015 are the only place a later task has to touch `TaskModal.tsx`.

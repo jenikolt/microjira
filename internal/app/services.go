@@ -8,7 +8,9 @@ import (
 	"database/sql"
 	"fmt"
 	"log/slog"
+	"os"
 
+	"microjira/internal/attachments"
 	"microjira/internal/auth"
 	"microjira/internal/clock"
 	"microjira/internal/config"
@@ -29,6 +31,19 @@ type Services struct {
 	// Telegram is the Bot of the Instance (P-16.1): its client exists only when
 	// the configuration carries a token, and Serve runs its poller.
 	Telegram *telegram.Service
+	// Attachments stores the image Attachments under the data directory (A-12).
+	// Close releases the one os.Root it holds.
+	Attachments *attachments.Store
+}
+
+// Close releases what the services hold: the attachment data-directory root.
+// It is safe on a zero Services and may be called more than once.
+func (s Services) Close() error {
+	if s.Attachments == nil {
+		return nil
+	}
+
+	return s.Attachments.Close()
 }
 
 // NewServices builds every service from the configuration and the Instance
@@ -63,12 +78,49 @@ func NewServices(ctx context.Context, cfg config.Config, db *sql.DB, clk clock.C
 		return Services{}, err
 	}
 
+	// The files of A-12 follow the rows: the root is opened once here and swept
+	// before the HTTP server listens (A-6).
+	attachmentStore, err := newAttachmentStore(ctx, cfg, queries, clk, logger)
+	if err != nil {
+		return Services{}, err
+	}
+
 	return Services{
-		Auth:     authService,
-		CSRF:     csrf,
-		Proxies:  security.NewTrustedProxies(cfg.TrustedProxies),
-		Telegram: botService,
+		Auth:        authService,
+		CSRF:        csrf,
+		Proxies:     security.NewTrustedProxies(cfg.TrustedProxies),
+		Telegram:    botService,
+		Attachments: attachmentStore,
 	}, nil
+}
+
+// newAttachmentStore opens the one data-directory root of A-5, builds the
+// Attachment storage of A-12 and runs its startup sweep: files without a row
+// older than an hour go, and a row without its file gets one warning.
+func newAttachmentStore(ctx context.Context, cfg config.Config, queries *store.Queries, clk clock.Clock, logger *slog.Logger) (*attachments.Store, error) {
+	root, err := os.OpenRoot(cfg.DataDir)
+	if err != nil {
+		return nil, fmt.Errorf("attachment storage: %w", err)
+	}
+
+	service := attachments.New(root, clk, logger)
+
+	refs, err := queries.ListAllAttachmentRefs(ctx)
+	if err != nil {
+		_ = root.Close()
+
+		return nil, fmt.Errorf("attachment files: %w", err)
+	}
+
+	known := make(map[string]bool, len(refs))
+
+	for _, ref := range refs {
+		known[fmt.Sprintf("%d/%d.%s", ref.TaskID, ref.ID, ref.Ext)] = true
+	}
+
+	service.Sweep(known)
+
+	return service, nil
 }
 
 // newTelegramService builds the Bot of the Instance (A-11). Without a token the

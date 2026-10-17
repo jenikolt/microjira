@@ -57,7 +57,16 @@ func NewHandler(s *Server) (http.Handler, error) {
 		ErrorHandlerFunc: paramErrorHandler,
 	})
 
-	return noStore(validator(router)), nil
+	// The upload route reads its own multipart body: the validator decodes a
+	// part by the client Content-Type and answers 400 for an unregistered one
+	// (AC-6 `unregistered_part_type`), while the contract says the client type
+	// is ignored (api/openapi.yaml uploadAttachment). LimitUploadBody still
+	// bounds the body in front of both branches.
+	pipeline := http.NewServeMux()
+	pipeline.Handle(baseURL+"/", validator(router))
+	pipeline.Handle("POST "+baseURL+"/tasks/{taskId}/attachments", router)
+
+	return noStore(pipeline), nil
 }
 
 // noStore sets Cache-Control: no-store before the next handler runs; a handler
@@ -71,8 +80,17 @@ func noStore(next http.Handler) http.Handler {
 
 // validationErrorHandler turns the validator's verdict into one Problem (A-7):
 // 404 for an unknown path or a method the path does not have, 400 for a request
-// the contract rejects, 500 for anything else.
+// the contract rejects, 500 for anything else. A body the upload limit cut short
+// is the 413 of A-12 even when the validator noticed it first.
 func validationErrorHandler(_ context.Context, err error, w http.ResponseWriter, r *http.Request, opts nethttpmiddleware.ErrorHandlerOpts) {
+	var tooLarge *http.MaxBytesError
+
+	if errors.As(err, &tooLarge) {
+		WriteProblem(w, r, NewError(http.StatusRequestEntityTooLarge, apigen.ErrorCodePayloadTooLarge))
+
+		return
+	}
+
 	switch opts.StatusCode {
 	case http.StatusNotFound:
 		WriteProblem(w, r, NotFound())

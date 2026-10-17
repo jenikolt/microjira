@@ -28,15 +28,20 @@ const (
 
 // taskView reads one Task the way every operation that answers a Task answers
 // it (A-7): the fields of the Task, the Project and Column names with the two
-// derived flags, and the three derived counts. spentMinutes, attachmentCount and
-// timeEntryCount are 0 here; 017 and 018 make them real. An unknown id is the
-// 404 of A-7.
+// derived flags, and the three derived counts. spentMinutes and timeEntryCount
+// are 0 here; 018 makes them real, while attachmentCount is the number of rows
+// of 017. An unknown id is the 404 of A-7.
 func taskView(ctx context.Context, q *store.Queries, id int64) (apigen.Task, error) {
 	row, err := q.GetTaskView(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return apigen.Task{}, NotFound()
 	}
 
+	if err != nil {
+		return apigen.Task{}, err
+	}
+
+	attachments, err := q.CountAttachmentsByTask(ctx, id)
 	if err != nil {
 		return apigen.Task{}, err
 	}
@@ -60,7 +65,7 @@ func taskView(ctx context.Context, q *store.Queries, id int64) (apigen.Task, err
 		SpentMinutes:    0,
 		ChecklistTotal:  int32(row.ChecklistTotal),
 		ChecklistDone:   int32(row.ChecklistDone),
-		AttachmentCount: 0,
+		AttachmentCount: int32(attachments),
 		TimeEntryCount:  0,
 		Muted:           row.Muted != 0,
 		CompletedAt:     nullableInt64(row.CompletedAt),
@@ -388,6 +393,10 @@ func (s *Server) DeleteTask(ctx context.Context, request apigen.DeleteTaskReques
 	if err != nil {
 		return nil, s.tasksError(ctx, err)
 	}
+
+	// The rows are gone with the Task; the files go now (P-11, A-12). A failure
+	// is logged by the store and does not change the 204.
+	s.attachments.RemoveTaskDir(request.TaskId)
 
 	return apigen.DeleteTask204Response{}, nil
 }

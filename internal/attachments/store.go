@@ -18,6 +18,7 @@ import (
 	"os"
 	"path"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -81,6 +82,9 @@ type Store struct {
 	root *os.Root
 	clk  clock.Clock
 	log  *slog.Logger
+
+	closeOnce sync.Once
+	closeErr  error
 }
 
 // Staged is one upload written into tmp/ and checked, before its row exists.
@@ -96,6 +100,16 @@ type Staged struct {
 // New builds the Store over the one data-directory root (A-5, A-12).
 func New(root *os.Root, clk clock.Clock, log *slog.Logger) *Store {
 	return &Store{root: root, clk: clk, log: log}
+}
+
+// Close releases the data-directory root. The first call closes it; every later
+// call returns the same result, so shutdown and a test cleanup may both ask.
+func (s *Store) Close() error {
+	s.closeOnce.Do(func() {
+		s.closeErr = s.root.Close()
+	})
+
+	return s.closeErr
 }
 
 // Stage writes r into tmp/upload-<16 hex>.part, sniffs its type, checks its size

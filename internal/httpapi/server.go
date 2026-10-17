@@ -5,6 +5,7 @@ import (
 	"database/sql"
 
 	"microjira/internal/apigen"
+	"microjira/internal/attachments"
 	"microjira/internal/auth"
 	"microjira/internal/clock"
 	"microjira/internal/db/store"
@@ -26,6 +27,8 @@ type Deps struct {
 	// Telegram is the Bot of the Instance (P-16.1); nil only in a Server built
 	// without one.
 	Telegram TelegramService
+	// Attachments stores the image files under the data directory (A-12).
+	Attachments *attachments.Store
 }
 
 // Server implements the generated strict server. It holds the sqlc queries, the
@@ -39,6 +42,8 @@ type Server struct {
 	auth     *auth.Service
 	csrf     *security.CSRF
 	telegram TelegramService
+	// attachments is the data-directory storage of P-11 (A-12).
+	attachments *attachments.Store
 }
 
 var _ apigen.StrictServerInterface = (*Server)(nil)
@@ -46,13 +51,14 @@ var _ apigen.StrictServerInterface = (*Server)(nil)
 // New builds the Server over the Instance database.
 func New(d Deps) *Server {
 	return &Server{
-		q:        store.New(d.DB),
-		db:       d.DB,
-		clock:    d.Clock,
-		version:  d.Version,
-		auth:     d.Auth,
-		csrf:     d.CSRF,
-		telegram: d.Telegram,
+		q:           store.New(d.DB),
+		db:          d.DB,
+		clock:       d.Clock,
+		version:     d.Version,
+		auth:        d.Auth,
+		csrf:        d.CSRF,
+		telegram:    d.Telegram,
+		attachments: d.Attachments,
 	}
 }
 

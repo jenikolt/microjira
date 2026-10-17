@@ -2,11 +2,11 @@
 
 ## Context
 
-A-15 and A-4 define the last test layer: Playwright 1.64 (Chromium only) against the built binary on a fresh temp data dir after `microjira seed`, with the real server clock; smoke flows through the real UI; and a screenshot spec that captures the frames listed in `docs/design/README.md` (equal to brief §13) at 1440×900 and 390×844, light and dark, into `web/e2e/__screens__/` (git-ignored, no pixel diff in v1). Earlier tasks provide everything under test: 001 the `.gitignore` entries `web/e2e/__screens__/` and `web/test-results/` and the `setup` task; 003 the devDependency `@playwright/test` 1.64.0, `"type": "module"` in `web/package.json` and a Vitest `include` limited to `src/**` and `scripts/**`; 005 `go tool task build` (SPA embedded, `bin/microjira{{exeExt}}`); 028 `microjira seed` (docs/spec/seed.md); 008–027 every screen, operation and string the flows touch; 030 the mobile Board and touch menus; 031 the banners of frames 91–92 and `VITE_APP_VERSION` in `build`. This task adds Chromium to `setup`, the Playwright config, a global setup that runs three server instances, ten smoke flows, the frame manifest with a guard against the `docs/design/README.md` frame table (A-15), and the Taskfile tasks `e2e` and `screenshots`. It is the last task of the plan.
+A-15 and A-4 define the last test layer: Playwright 1.64 (Chromium only) against the built binary on a fresh temp data dir after `microjira seed`, with the real server clock; smoke flows through the real UI; and a screenshot spec that captures the frames listed in `docs/design/README.md` (equal to brief §13) at 1440×900 and 390×844, light and dark, into `web/e2e/__screens__/` (git-ignored, no pixel diff in v1). Earlier tasks provide everything under test: 001 the `.gitignore` entries `web/e2e/__screens__/` and `web/test-results/` and the `setup` task; 003 the devDependency `@playwright/test` 1.64.0, `"type": "module"` in `web/package.json` and a Vitest `include` limited to `src/**` and `scripts/**`; 005 `go tool task build` (SPA embedded, `bin/microjira{{exeExt}}`); 028 `microjira seed` (docs/spec/seed.md); 008–027 every screen, operation and string the flows touch; 030 the mobile Board and touch menus; 031 the banners of frames 91–92 and `VITE_APP_VERSION` in `build`. This task adds Chromium to `setup`, the Playwright config, a global setup that runs three server instances, four seam smoke flows, the frame manifest with a guard against the `docs/design/README.md` frame table (A-15), and the Taskfile tasks `e2e` and `screenshots`. It is the last task of the plan.
 
 ## Goal
 
-`go tool task e2e` proves the main flows on the real binary, and `go tool task screenshots` writes one PNG per brief §13 frame variant.
+`go tool task e2e` proves the four cross-layer seams on the real binary, and `go tool task screenshots` writes one PNG per brief §13 frame variant.
 
 ## Dependencies
 
@@ -23,7 +23,7 @@ A-15 and A-4 define the last test layer: Playwright 1.64 (Chromium only) against
 
 - Chromium for `@playwright/test` 1.64.0 (installed by 003); `web/playwright.config.ts`.
 - Global setup: three instances (`smoke` seeded, `screens` seeded, `fresh` empty), each logged in through the API; teardown.
-- Smoke spec with the ten flows of the plan; screenshot spec driven by a typed frame manifest plus two guard tests.
+- Smoke spec with the four seam flows of the plan (a flow that a lower layer can prove is not an e2e test); screenshot spec driven by a typed frame manifest plus two guard tests.
 - Taskfile: `e2e`, `screenshots`, Chromium in `setup`; README commands.
 
 ## Out of scope
@@ -42,7 +42,7 @@ A-15 and A-4 define the last test layer: Playwright 1.64 (Chromium only) against
 | `web/e2e/instances.ts` | create | instances, ports, paths, password |
 | `web/e2e/global-setup.ts` | create | start, seed, log in; teardown |
 | `web/e2e/helpers.ts` | create | API helpers, locators, dates, paste |
-| `web/e2e/smoke.spec.ts` | create | ten smoke flows |
+| `web/e2e/smoke.spec.ts` | create | four seam flows |
 | `web/e2e/frames.ts` | create | frame manifest (brief §13) |
 | `web/e2e/screenshots.spec.ts` | create | guards + one test per frame variant |
 | `Taskfile.yml` | modify | Part A: Chromium in `setup`, `e2e`; Part B: `screenshots` |
@@ -87,20 +87,16 @@ Any other status fails the helper with the status and body in the message.
 
 **Helpers** (`web/e2e/helpers.ts`): `apiFor(name)` returning `{ projectId(name), columnId(project, column), taskId(project, title), archivedTaskId(project, title), task(id), patchTask(id, body), patchSettings(body), agendaTaskIds(), completeTask(id), attachments(taskId), dispose() }` with type-only imports from `../src/api/gen/model`; `item(page, text)` = `page.getByText(text, { exact: true }).locator('xpath=ancestor::*[.//button[@aria-label="Действия"]][1]')` (the nearest Card, Column header or row that holds a ⋯, D2); `menuOf(scope)` = `scope.getByRole('button', { name: 'Действия' })`; `headerMenu(page)` = `page.getByRole('banner').getByRole('button', { name: 'Действия' })` (the Project ⋯); `burger(page)` = `page.getByRole('banner').getByRole('button', { name: 'Меню' })` (the mobile Burger, 003); `todayIn(tz)` = `new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date())`; `addDays(date, n)` on `YYYY-MM-DD` via `Date.UTC`; `isoWeek(date)` → `YYYY-Www` (Notes); `PNG_1X1` = `'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='` (a 1×1 PNG; Go sniffs `image/png`, `DecodeConfig` 1×1); `pasteImage(page)` dispatches on `.ProseMirror` a `ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true })` whose `DataTransfer` holds `new File([bytes], 'e2e.png', { type: 'image/png' })` built in the page from `PNG_1X1` with `atob`.
 
-**Smoke flows** (`web/e2e/smoke.spec.ts`; `test.use({ baseURL: baseURL('smoke'), storageState: <smoke auth file> })`; each flow uses its own seed Task of «Дом», so the order does not matter):
+**Smoke flows** (`web/e2e/smoke.spec.ts`; `test.use({ baseURL: baseURL('smoke'), storageState: <smoke auth file> })`; the flows that need a Task use their own seed Task of «Дом», so the order does not matter):
 
 | Test | Steps | Expect |
 |---|---|---|
 | "login redirects to /login and back" | own `describe` with `storageState: { cookies: [], origins: [] }`; goto `/`; fill label «Пароль» with `PASSWORD`; click «Войти» | first URL matches `/\/login\?next=/`; then URL is `<base>/` and heading «Сроки» is visible |
-| "create a Project" | goto `/`; in `navigation` click text «Проект» (exact); fill «Название» with «E2E проект»; click «Создать» | URL matches `/\/projects\/\d+$/`; texts «Сделать», «В работе», «Готово»; «E2E проект» in `navigation` |
-| "quick add keeps the input open" | goto Board «Дом»; click the first button «Добавить задачу»; fill placeholder «Название» with «E2E задача»; Enter | text «E2E задача» visible; the placeholder «Название» input still visible and empty (P-4) |
 | "drag a Card into the Final column" | Board «Дом»; mouse down on the center of `item(page, 'Записаться к стоматологу')`, move 10 px (5 steps), move to the «Готово» header text center + 80 px down (20 steps), up | `expect.poll` on `getTask`: `columnId` = «Готово» id and `completedAt` not null |
-| "set a Deadline preset in the Task modal" | Board «Дом»; click text «Купить продукты на неделю»; in the dialog click the button whose name contains «Завтра» («Срок»); click button «Сегодня» (exact) | URL has `?task=`; `expect.poll` `deadlineDate` = `todayIn('Europe/Moscow')` |
 | "paste an image into the Description" | open «Разобрать балкон»; click `.ProseMirror`; `pasteImage(page)` | `.ProseMirror img[src^="/api/v1/attachments/"]` visible; `expect.poll` `attachments(id).length` = 1 |
-| "add a Time entry" | open «Разобрать балкон»; fill label «Длительность» with «30м»; Enter | `expect.poll` `spentMinutes` = 30 |
-| "archive and restore a Task" | Board «Дом»; hover `item(…, 'Заменить лампочку в коридоре')`, its ⋯, menuitem «В архив»; goto `/projects/<Дом>/archive`; click «Восстановить» in `page.getByRole('row', { name: /Заменить лампочку в коридоре/ })` (the seeded Archived Task is another row); goto Board «Дом» | Card gone after archiving; row gone after restoring; Card visible again |
-| "complete a Task from the Agenda" | goto `/`; ⋯ of `item(…, 'Оплатить коммунальные услуги')`; menuitem «Готово» | row gone; `expect.poll` `completedAt` not null |
 | "deep link /tasks/:id opens the modal" | goto `/tasks/<id of «Починить кран на кухне»>` | URL ends with `` `/projects/${homeId}?task=${id}` `` (`homeId` = id of «Дом»); the dialog shows «Починить кран на кухне» |
+
+Six flows of the first draft moved to a lower layer (A-15): «create a Project» — `web/src/features/projects/ProjectModal.test.tsx`; «quick add keeps the input open» — `web/src/features/board/QuickAdd.test.tsx`; «set a Deadline preset» and «add a Time entry» — `web/src/features/task/TaskModal.test.tsx`; «archive and restore a Task» — the archive Go tests (021) and the Archive components; «complete a Task from the Agenda» — the `completeTask` Go tests and the Agenda components (023). Do not add them back: e2e covers seams, not logic.
 
 **Frame manifest** (`web/e2e/frames.ts`): `type Variant = 'D/L' | 'D/D' | 'M/L' | 'M/D'`; `interface Frame { id: string; variants: Variant[]; instance: 'screens' | 'fresh'; auth: boolean; destructive?: true; fullPage?: true; timezoneId?: string; run(f: FrameRun): Promise<void> }` with `FrameRun = { page: Page; context: BrowserContext; api: Api; mobile: boolean }`. `run` navigates, acts and waits for the "Ready" locator to be visible. Default instance `screens` with `auth: true`; `<Дом>` = `api.projectId('Дом')`, `<T>` = `api.taskId(project, T)`. One entry per row, in brief §13 order:
 
@@ -163,7 +159,7 @@ Any other status fails the helper with the status and body in the message.
 | A — runner and smoke | 1–9 | AC-2 | 7 |
 | B — screenshots | 10–15 | AC-1, AC-3–AC-6 | 4 |
 
-- After A: `go tool task e2e` builds the binary, starts the three instances and passes the ten smoke flows; `go tool task verify` is green.
+- After A: `go tool task e2e` builds the binary, starts the three instances and passes the four smoke flows; `go tool task verify` is green.
 - After B: `go tool task screenshots` writes the 57 PNG files and `go tool task e2e` runs smoke flows and screenshots; `go tool task verify` is green; the Report is written.
 
 ## Steps
@@ -186,8 +182,8 @@ Any other status fails the helper with the status and body in the message.
 
 ## Acceptance criteria
 
-- AC-1: global setup starts `smoke`, `screens` and `fresh` from `binaryPath()` (`bin/microjira{{exeExt}}`) on fresh temp data dirs (`smoke` and `screens` seeded) and stores a logged-in session for each. Proof: `web/e2e/smoke.spec.ts` "create a Project" (`smoke` session), `web/e2e/screenshots.spec.ts` "10-agenda-default D/L" (`screens` session, seed data) and "13-agenda-no-projects D/L" (`fresh` session, no seed).
-- AC-2: the ten smoke flows pass. Proof: `web/e2e/smoke.spec.ts` "login redirects to /login and back", "create a Project", "quick add keeps the input open", "drag a Card into the Final column", "set a Deadline preset in the Task modal", "paste an image into the Description", "add a Time entry", "archive and restore a Task", "complete a Task from the Agenda", "deep link /tasks/:id opens the modal".
+- AC-1: global setup starts `smoke`, `screens` and `fresh` from `binaryPath()` (`bin/microjira{{exeExt}}`) on fresh temp data dirs (`smoke` and `screens` seeded) and stores a logged-in session for each. Proof: `web/e2e/smoke.spec.ts` "drag a Card into the Final column" (`smoke` session), `web/e2e/screenshots.spec.ts` "10-agenda-default D/L" (`screens` session, seed data) and "13-agenda-no-projects D/L" (`fresh` session, no seed).
+- AC-2: the four smoke flows pass. Proof: `web/e2e/smoke.spec.ts` "login redirects to /login and back", "drag a Card into the Final column", "paste an image into the Description", "deep link /tasks/:id opens the modal".
 - AC-3: the manifest has exactly the non-design-only frames and variants of the `docs/design/README.md` frame table (equal to brief §13: 43 frames, 57 variants). Proof: `web/e2e/screenshots.spec.ts` "manifest matches docs/design/README.md".
 - AC-4: each of the 57 frame variants is captured after its Ready locator is visible. Proof: the tests `"<ID> <variant>"` in `screenshots.spec.ts`.
 - AC-5: `web/e2e/__screens__/` holds exactly the 57 files `<ID>.<desktop|mobile>.<light|dark>.png`. Proof: `screenshots.spec.ts` "every frame file exists".
@@ -218,11 +214,13 @@ Global DoD in AGENTS.md, plus:
 - `@playwright/test` is still exactly `1.64.0` in `web/package.json` (devDependencies) and `web/package-lock.json` (003); no package is added.
 - After `go tool task e2e` no `microjira` process is left and `<os.tmpdir()>/microjira-e2e` is gone (the Report says how it was checked, for example `Get-Process microjira`).
 - `go tool task e2e` and `go tool task screenshots` pass in PowerShell on the Windows dev machine.
+- `go tool task e2e` runs the four smoke flows, and the whole e2e run stays under 5 minutes.
 - No screenshot, storage state or `test-results` file is committed.
 
 ## Notes for the worker
 
 - The task is above one commit budget (9 hand-written files but about 900 lines), so it runs in the two Parts above, one commit each, without asking (D1).
+- The smoke suite has four flows on purpose (A-15): one per seam that no lower layer reaches. Do not add a flow for behavior that a Go test or a component test proves. A flow that fails twice in a row is deleted or made deterministic; the suite stays under 5 minutes.
 - Spec decisions taken here (record them): A-4 makes `e2e` run `build` before Playwright, so global setup does not build (the plan said it would); the screenshot spec captures the variants listed in the Files column of `docs/design/README.md` (A-15; brief §14 makes that table equal to §13: 57 files without the design-only rows); three instances instead of one, because the login throttle (A-8: 5 failures per IP in 15 minutes, in memory) and frames 12 and 54 change server state.
 - Windows: `binaryPath()` adds `.exe` on `win32` (`build` writes `bin/microjira{{exeExt}}`, A-4). `child.kill()` is `TerminateProcess` there (no graceful shutdown; the data is temporary). Deleting the temp root can fail for a moment after the kill: keep `maxRetries`.
 - Clean environment: a developer shell may hold a real `MICROJIRA_TELEGRAM_TOKEN`; a second poller on the same token makes Telegram answer 409 to the real Instance (A-11). Removing every `MICROJIRA_*` variable before adding the e2e ones prevents it.

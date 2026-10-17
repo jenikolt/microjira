@@ -2,7 +2,7 @@
 
 ## Context
 
-P-14 lets the Owner move a Task to another Project from the Card ⋯ menu and the Task modal ⋯ menu, through a dialog with «Проект» and «Колонка»; the Task goes to the end of the target Column, Completed state follows P-6, and its Time entries and Attachments go with it. Earlier tasks provide: 010 — the Project lookup query, `useListProjects` / `getListProjectsQueryKey`, `(*Server).inTx`; 011 — `completionOnMove(fromFinal, toFinal bool, completedAt, archivedAt sql.NullInt64, now int64)` in `internal/httpapi/completion.go`, queries `GetColumn` and `CountColumnTasks` (Archived included), test fixtures `insertTask` / `readTask`; 013 — the one Go function that builds `apigen.Task` (`internal/httpapi/tasks.go`) and live `listProjects.overdueCount`; 014 — the Card ⋯ menu `web/src/features/board/CardMenu.tsx`; 015 — the Task modal, its ⋯ menu and breadcrumb; 017 / 018 — the `attachments` and `time_entries` tables (rows reference `task_id`, so they move with the Task without any write); 021 — `ShiftTasksAfterPosition` and «В архив» in the same menu group (when done). This task adds `moveTaskToProject`, the dialog and the two menu entries. Later tasks: 030 checks the Card menu on touch layouts, 031 adds `Ctrl+Enter`, 032 covers flows end to end.
+P-14 lets the Owner move a Task to another Project from the Card ⋯ menu and the Task modal ⋯ menu, through a dialog with «Проект» and «Колонка»; the Task goes to the end of the target Column, Completed state follows P-6, and its Time entries and Attachments go with it. Earlier tasks provide: 010 — the Project lookup query, `useListProjects` / `getListProjectsQueryKey`, `(*Server).inTx`; 011 — `completionOnMove(fromFinal, toFinal bool, completedAt, archivedAt sql.NullInt64, now int64)` in `internal/httpapi/completion.go`, queries `GetColumn` and `CountColumnTasks` (Archived included), test fixtures `insertTask` / `readTask`; 013 — the one Go function that builds `apigen.Task` (`internal/httpapi/tasks.go`) and live `listProjects.overdueCount`; 014 — the Card ⋯ menu `web/src/features/board/CardMenu.tsx`; 015 — the Task modal, its ⋯ menu and breadcrumb; 017 / 018 — the `attachments` and `time_entries` tables (rows reference `task_id`, so they move with the Task without any write); 021 — `ShiftTasksAfterPosition` and «В архив» in the same menu group (when done). This task adds `moveTaskToProject`, the dialog and the two menu entries. Later tasks: 030 checks the Card menu on touch layouts, 031 adds `Ctrl+Enter`, 032 covers the screenshots.
 
 ## Goal
 
@@ -27,7 +27,7 @@ The Owner can move a non-Archived Task to the end of a chosen Column of another 
 - «В архив» and the Archived Task modal — 021.
 - Agenda and its badge — 023.
 - Mobile Board specifics (inline Column list in the Card menu) — 030.
-- `Ctrl+Enter` submit helper — 031; e2e flows — 032.
+- `Ctrl+Enter` submit helper — 031; screenshots — 032.
 
 ## Files
 

@@ -33,7 +33,7 @@ Planning is complete; nothing is implemented yet. Work proceeds one task file at
 3. Read the task file, then every `P-n`, `A-n`, ADR, schema section, operation and design frame it cites. A design frame is read through the read-only `microjira-design-reader` agent: ask it for the frame spec and work from that spec. Never open `docs/design/design.pen` (R14); the `screens/*.png` and the `README.md` frame table are yours to read.
 4. Implement exactly the task's In scope; leave Out of scope untouched.
 5. Run the task's Verify commands until all pass.
-6. Append a `## Report` to the task file: what changed, Decisions (see Ambiguity), deviations, follow-ups, screenshots for visual criteria.
+6. Append a `## Report` to the task file: what changed, Decisions (see Ambiguity), deviations, follow-ups, the oracle behind every acceptance criterion, screenshots for visual criteria.
 7. Commit with Conventional Commits plus the task id: `feat(board): reorder columns [task-012]`. Set the status to `review`. The Owner merges; leave merging, rebasing and pushing to the Owner.
 
 A task file with a `## Parts` section is worked Part by Part, in order, on the same branch: steps 4–5 and one commit per Part (`[task-012 part A]`); the Report and the status `review` come after the last Part.
@@ -47,7 +47,9 @@ Runner rule: **DeepSeek Harness is the primary autopilot; the pi loop under `.pi
 ## Definition of Done
 
 - `go tool task verify` passes (from task 001 on).
-- Every acceptance criterion is proven by an automated test, or by a screenshot named in the Report when the criterion is visual.
+- Every acceptance criterion is proven by an oracle independent of the implementation session: the generated validator and `api/openapi.yaml`, the schema of `docs/spec/data-model.md`, the derived values of `docs/spec/seed.md`, a design frame, the reviewer on a different model, or the Owner. The Report names the oracle of every criterion.
+- A test written together with the code is regression proof, not acceptance proof. Write it where it pins behavior, an edge case or a data mapping; it never stands in for the oracle.
+- A visual criterion is proven by a screenshot named in the Report.
 - Generated code is regenerated, not hand-edited (`internal/apigen`, `internal/db/store/*.sql.go`, `web/src/api/gen`).
 - UI text lives only in `web/src/i18n/ru.ts`.
 - Dependencies match architecture A-2 or the task file, at the exact pinned version.

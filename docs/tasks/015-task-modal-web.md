@@ -312,6 +312,7 @@ own frames in `docs/tasks/014-screens/`; the same files also sit in the git-igno
 | `go tool task verify` | 4 | exit 0 — web `Tests 173 passed (173)` |
 | `go tool task verify` | 5 | exit 201 — `ProjectNavList > lists projects with badges and active state`, `Unable to find role="link" and name /^Работа/` after the 1 s `findBy` default (010, pre-existing, untouched) |
 | `go tool task verify` | 6 | exit 201 — the same 010 test and the same 1 s `findBy` timeout, `1 failed | 172 passed` |
+| `go tool task verify` | 7 (at the report commit, worktree clean) | exit 0 — `golangci-lint` 0 issues, web `Test Files 32 passed (32)`, `Tests 173 passed (173)` |
 | `go tool task test:web:one FILE=src/features/settings/SettingsPage.test.tsx` | 1 | exit 0 — `Test Files 1 passed (1)`, `Tests 6 passed (6)`, 4.57 s |
 | `go tool task test:web:one FILE=.../SettingsPage.test.tsx` | 2 | exit 0 — 6 passed, 4.24 s |
 | `go tool task test:web:one FILE=.../SettingsPage.test.tsx` | 3 | exit 0 — 6 passed, 4.33 s |

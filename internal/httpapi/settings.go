@@ -107,6 +107,7 @@ func (s *Server) mergeSettings(
 	}
 
 	stored := row.PublicUrl.String
+	storedZone := row.TimeZone
 
 	if patch.TimeZone != nil {
 		row.TimeZone = sql.NullString{String: timeZone, Valid: true}
@@ -142,7 +143,13 @@ func (s *Server) mergeSettings(
 
 	row.UpdatedAt = s.clock.Now().UnixMilli()
 
-	// 013: recompute tasks.deadline_at here when time_zone changes.
+	// A changed Owner time zone keeps every Deadline on its wall clock and moves
+	// its moment with the new zone (P-7, A-9).
+	if patch.TimeZone != nil && (!storedZone.Valid || storedZone.String != timeZone) {
+		if err := recomputeDeadlines(ctx, queries, timeZone); err != nil {
+			return nil, s.settingsError(ctx, err)
+		}
+	}
 
 	err = queries.UpdateSettings(ctx, store.UpdateSettingsParams{
 		TimeZone:             row.TimeZone,
@@ -172,6 +179,40 @@ func (s *Server) mergeSettings(
 	}
 
 	return apigen.UpdateSettings200JSONResponse(toAPISettings(row)), nil
+}
+
+// recomputeDeadlines writes the absolute moment of every Task again after a
+// change of the Owner time zone (P-7, A-9): a Deadline keeps its local date and
+// time, and its moment follows the new zone. Completed and Archived Tasks are
+// recomputed as well; `deadline_set_at`, `version` and `updated_at` stay, since
+// no Deadline value changed, only the derived moment. It runs inside the one
+// transaction of updateSettings (A-6).
+func recomputeDeadlines(ctx context.Context, q *store.Queries, timeZone string) error {
+	location, err := tz.LoadOwnerLocation(timeZone)
+	if err != nil {
+		return err
+	}
+
+	deadlines, err := q.ListTaskDeadlines(ctx)
+	if err != nil {
+		return err
+	}
+
+	for _, deadline := range deadlines {
+		moment, err := tz.DeadlineAt(deadline.DeadlineDate.String, deadline.DeadlineTime.String, location)
+		if err != nil {
+			return err
+		}
+
+		if err := q.SetTaskDeadlineAt(ctx, store.SetTaskDeadlineAtParams{
+			DeadlineAt: sql.NullInt64{Int64: moment.UnixMilli(), Valid: true},
+			ID:         deadline.ID,
+		}); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // anySettingsField reports whether the patch carries at least one field: a body

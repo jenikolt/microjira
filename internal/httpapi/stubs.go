@@ -49,30 +49,6 @@ func (s *Server) SearchTasks(_ context.Context, _ apigen.SearchTasksRequestObjec
 	return nil, ErrNotImplemented
 }
 
-// CreateTask Create a Task
-// (POST /tasks)
-func (s *Server) CreateTask(_ context.Context, _ apigen.CreateTaskRequestObject) (apigen.CreateTaskResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// DeleteTask Delete a Task
-// (DELETE /tasks/{taskId})
-func (s *Server) DeleteTask(_ context.Context, _ apigen.DeleteTaskRequestObject) (apigen.DeleteTaskResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// GetTask Get a Task
-// (GET /tasks/{taskId})
-func (s *Server) GetTask(_ context.Context, _ apigen.GetTaskRequestObject) (apigen.GetTaskResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// UpdateTask Change Task fields
-// (PATCH /tasks/{taskId})
-func (s *Server) UpdateTask(_ context.Context, _ apigen.UpdateTaskRequestObject) (apigen.UpdateTaskResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
 // ArchiveTask Archive a Task
 // (POST /tasks/{taskId}/archive)
 func (s *Server) ArchiveTask(_ context.Context, _ apigen.ArchiveTaskRequestObject) (apigen.ArchiveTaskResponseObject, error) {
@@ -88,18 +64,6 @@ func (s *Server) ListAttachments(_ context.Context, _ apigen.ListAttachmentsRequ
 // UploadAttachment Upload an image Attachment
 // (POST /tasks/{taskId}/attachments)
 func (s *Server) UploadAttachment(_ context.Context, _ apigen.UploadAttachmentRequestObject) (apigen.UploadAttachmentResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// CompleteTask Complete a Task
-// (POST /tasks/{taskId}/complete)
-func (s *Server) CompleteTask(_ context.Context, _ apigen.CompleteTaskRequestObject) (apigen.CompleteTaskResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// MoveTask Move a Task within its Board
-// (POST /tasks/{taskId}/move)
-func (s *Server) MoveTask(_ context.Context, _ apigen.MoveTaskRequestObject) (apigen.MoveTaskResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

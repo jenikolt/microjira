@@ -1,0 +1,129 @@
+/* The Card layout and states of brief 7.3 (A-14.10): the only custom box of the
+   Card; every control inside it is a Mantine component. */
+
+.card {
+  position: relative;
+  width: 100%;
+  padding: 8px 10px;
+  background: var(--mj-card-bg);
+  border: 1px solid var(--mj-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.card:hover {
+  border-color: var(--mj-border-hover);
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}
+
+.card[data-completed] {
+  opacity: var(--mj-completed-opacity);
+}
+
+.cardHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.cardCheck {
+  flex: none;
+  /* The check sits on the first line of the 20 px Title line box. */
+  margin-top: 3px;
+  color: var(--mj-final);
+}
+
+.cardTitle {
+  min-width: 0;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+.meta {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 4px;
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--mantine-color-dimmed);
+}
+
+.metaItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* The Deadline chip of brief 7.3 and P-7; its text color comes from
+   DEADLINE_TEXT_COLOR, its background from the state. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+}
+
+.chip[data-state="overdue"] {
+  background: var(--mj-overdue-bg);
+}
+
+.chip[data-state="today"] {
+  background: var(--mj-due-today-bg);
+}
+
+.chip[data-state="none"],
+.chip[data-state="completed"] {
+  background: var(--mj-chip-bg);
+}
+
+/* The ⋯ of a Card: 4 px from the top right corner, invisible until the Card is
+   hovered or holds the focus, or its own menu is open (brief 7.3). */
+.cardMenu {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+
+.cardMenuButton {
+  opacity: 0;
+  --ai-bg: var(--mj-card-bg);
+  --ai-hover: var(--mj-card-hover);
+}
+
+.card:hover .cardMenuButton,
+.card:focus-within .cardMenuButton,
+.cardMenu[data-menu-open] .cardMenuButton {
+  opacity: 1;
+}
+
+/* Touch layouts have no hover: the ⋯ is always visible and the Title keeps room
+   for it (brief 7.3). */
+@media (hover: none) {
+  .cardMenuButton {
+    opacity: 1;
+  }
+
+  .cardTitle {
+    padding-right: 20px;
+  }
+}

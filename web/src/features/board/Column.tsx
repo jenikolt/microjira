@@ -47,6 +47,7 @@ export function Column({ column, columns, cards }: ColumnProps) {
     id: `column-${column.id}`,
     disabled: !isDesktop || renaming,
   });
+  const cardIds = cards.map((card) => card.id);
 
   function startRename() {
     setName(column.name);
@@ -153,7 +154,7 @@ export function Column({ column, columns, cards }: ColumnProps) {
       </div>
       <div className={classes.cardList}>
         {cards.map((card) => (
-          <Card key={card.id} card={card} />
+          <Card key={card.id} card={card} columns={columns} columnCardIds={cardIds} />
         ))}
       </div>
     </section>

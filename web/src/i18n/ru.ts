@@ -21,6 +21,7 @@ export const ru = {
     close: 'Закрыть',
     actions: 'Действия',
     save: 'Сохранить',
+    create: 'Создать',
     cancel: 'Отмена',
     confirm: 'Подтвердить',
     retry: 'Повторить',
@@ -55,6 +56,7 @@ export const ru = {
   board: {
     loadError: 'Не удалось загрузить доску',
     moveFailed: 'Не удалось переместить задачу',
+    addTask: 'Добавить задачу',
     column: {
       finalTooltip: 'Задачи в этой колонке считаются выполненными',
       rename: 'Переименовать',
@@ -82,6 +84,22 @@ export const ru = {
         ', из них {n} вернутся из архива',
       ],
     },
+  },
+  card: {
+    open: 'Открыть',
+    move: 'Переместить',
+    up: 'Выше',
+    down: 'Ниже',
+    checklist: '{done}/{total}',
+  },
+  task: {
+    newTask: 'Новая задача',
+    titleLabel: 'Название',
+    project: 'Проект',
+    column: 'Колонка',
+    mute: 'Не напоминать',
+    deleteTitle: 'Удалить задачу?',
+    deleteText: 'Записи времени ({timeEntries}) и вложения ({attachments}) тоже будут удалены.',
   },
   login: {
     password: 'Пароль',

@@ -7,6 +7,7 @@ import type { Board, Card, Column, Project } from '../../api/gen/model';
 import { server } from '../../test/msw/server';
 import { renderRoute } from '../../test/render';
 import classes from './board.module.css';
+import cardClasses from './Card.module.css';
 
 const boardPath = '/api/v1/projects/1/board';
 
@@ -87,7 +88,7 @@ const internalProblem = {
 
 /** Tile Card Titles of one Column in the order the canvas draws them. */
 function cardTitles(region: HTMLElement): string[] {
-  return Array.from(region.querySelectorAll(`.${classes.cardTitle}`)).map(
+  return Array.from(region.querySelectorAll(`.${cardClasses.cardTitle}`)).map(
     (node) => node.textContent ?? '',
   );
 }

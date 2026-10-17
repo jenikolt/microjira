@@ -1,0 +1,187 @@
+import { notifications } from '@mantine/notifications';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Board, Card, Settings } from '../../api/gen/model';
+import homeBoard from '../../test/fixtures/board-home.json';
+import { server } from '../../test/msw/server';
+import { renderRoute } from '../../test/render';
+import cardClasses from './Card.module.css';
+
+const boardPath = '/api/v1/projects/1/board';
+
+/** The reference `now` of brief 7.7: Wed 2026-10-14 11:00 Europe/Moscow. */
+const NOW = 1791964800000;
+
+const settings: Settings = {
+  timeZone: 'Europe/Moscow',
+  publicUrl: 'http://localhost:3000',
+  notificationsEnabled: true,
+  digestTime: '09:00',
+  reminderLeadMinutes: 60,
+  quietEnabled: true,
+  quietFrom: '23:00',
+  quietTo: '08:00',
+  lastBackupAt: null,
+};
+
+/** The «Дом» Board of step 10: the seed rows 1-6 at the reference now. */
+const home = homeBoard as unknown as Board;
+
+/** serveBoard answers the Owner time zone of the fixture and the Board itself. */
+function serveBoard(board: Board = home) {
+  server.use(
+    http.get('/api/v1/settings', () => HttpResponse.json(settings)),
+    http.get(boardPath, () => HttpResponse.json(board)),
+  );
+}
+
+/** cardNode is the Card element the Owner sees under a Title (brief 7.3). */
+function cardNode(title: string): HTMLElement {
+  const titleNode = screen.getByText(title, { selector: `.${cardClasses.cardTitle}` });
+
+  return titleNode.closest(`.${cardClasses.card}`) as HTMLElement;
+}
+
+/** chip is the Deadline chip of one Card. */
+function chip(title: string): HTMLElement {
+  return cardNode(title).querySelector(`.${cardClasses.chip}`) as HTMLElement;
+}
+
+/** metaItems is the meta row of one Card in the order of brief 7.3. */
+function metaItems(title: string): (string | null)[] {
+  return Array.from(cardNode(title).querySelectorAll(`.${cardClasses.meta} > *`)).map(
+    (node) => node.textContent,
+  );
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.setSystemTime(NOW);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  notifications.clean();
+});
+
+describe('Card', () => {
+  it('deadline chip states', async () => {
+    serveBoard();
+
+    renderRoute('/projects/1');
+
+    await screen.findByRole('heading', { level: 1 });
+
+    // P-7 and brief 7.3: the text and the state of every seed Deadline.
+    expect(chip('Оплатить коммунальные услуги').textContent).toBe('Вчера');
+    expect(chip('Оплатить коммунальные услуги')).toHaveAttribute('data-state', 'overdue');
+    expect(chip('Оплатить коммунальные услуги').style.color).toBe('var(--mj-overdue)');
+
+    expect(chip('Купить продукты на неделю').textContent).toBe('Завтра');
+    expect(chip('Купить продукты на неделю')).toHaveAttribute('data-state', 'none');
+    expect(chip('Купить продукты на неделю').style.color).toBe('var(--mantine-color-text)');
+
+    expect(chip('Разобрать балкон').textContent).toBe('19 окт.');
+    expect(chip('Разобрать балкон')).toHaveAttribute('data-state', 'none');
+
+    expect(chip('Починить кран на кухне').textContent).toBe('Сегодня, 18:00');
+    expect(chip('Починить кран на кухне')).toHaveAttribute('data-state', 'today');
+    expect(chip('Починить кран на кухне').style.color).toBe('var(--mj-due-today)');
+
+    expect(chip('Заменить лампочку в коридоре').textContent).toBe('12 окт.');
+    expect(chip('Заменить лампочку в коридоре')).toHaveAttribute('data-state', 'completed');
+    expect(chip('Заменить лампочку в коридоре').style.color).toBe('var(--mantine-color-dimmed)');
+  });
+
+  it('meta row items', async () => {
+    serveBoard();
+
+    renderRoute('/projects/1');
+
+    await screen.findByRole('heading', { level: 1 });
+
+    // Deadline and Checklist: «2/5» is checked / total (P-4, brief 7.3 item 2).
+    expect(metaItems('Купить продукты на неделю')).toEqual(['Завтра', '2/5']);
+
+    // Deadline, Checklist and Attachments in the fixed order of brief 7.3.
+    expect(metaItems('Починить кран на кухне')).toEqual(['Сегодня, 18:00', '1/3', '1']);
+
+    // A Card with no meta item renders no meta row at all.
+    expect(cardNode('Записаться к стоматологу').querySelector(`.${cardClasses.meta}`)).toBeNull();
+  });
+
+  it('completed card', async () => {
+    serveBoard();
+
+    renderRoute('/projects/1');
+
+    await screen.findByRole('heading', { level: 1 });
+
+    const completed = cardNode('Заменить лампочку в коридоре');
+
+    // P-6: the Card is dimmed (`data-completed`) and carries the check icon.
+    expect(completed).toHaveAttribute('data-completed', 'true');
+    expect(completed.querySelector(`.${cardClasses.cardCheck}`)).not.toBeNull();
+
+    expect(cardNode('Разобрать балкон')).not.toHaveAttribute('data-completed');
+    expect(cardNode('Разобрать балкон').querySelector(`.${cardClasses.cardCheck}`)).toBeNull();
+  });
+
+  it('muted icon', async () => {
+    // The seed «Дом» Board holds no Muted Task; «Купить краску» («Ремонт») has
+    // the flag (seed.md), so this test mutes one Card of the Board.
+    serveBoard({
+      ...home,
+      cards: home.cards.map((card: Card) => (card.id === 101 ? { ...card, muted: true } : card)),
+    });
+
+    renderRoute('/projects/1');
+
+    await screen.findByRole('heading', { level: 1 });
+
+    const icon = within(cardNode('Оплатить коммунальные услуги')).getByRole('img', {
+      name: 'Не напоминать',
+    });
+
+    expect(icon).toBeInTheDocument();
+    expect(cardNode('Записаться к стоматологу').querySelector('[role="img"]')).toBeNull();
+  });
+
+  it('opens the task', async () => {
+    const user = userEvent.setup();
+
+    serveBoard();
+
+    const { router } = renderRoute('/projects/1?due=today');
+
+    await screen.findByRole('heading', { level: 1 });
+
+    // The ⋯ of a Card is the one ⋯ of the app (D2, brief 12.2).
+    expect(
+      within(cardNode('Разобрать балкон')).getByRole('button', { name: 'Действия' }),
+    ).toBeInTheDocument();
+
+    // A click opens the Task and keeps the other parameters of the page (P-15).
+    await user.click(cardNode('Разобрать балкон'));
+
+    expect(router.state.location.search).toContain('task=104');
+    expect(router.state.location.search).toContain('due=today');
+
+    // Enter on the focused Card does the same.
+    cardNode('Записаться к стоматологу').focus();
+    await user.keyboard('{Enter}');
+
+    expect(router.state.location.search).toContain('task=103');
+    expect(router.state.location.search).toContain('due=today');
+
+    // The ⋯ only opens its menu: it never opens the Task as well.
+    await user.click(
+      within(cardNode('Купить продукты на неделю')).getByRole('button', { name: 'Действия' }),
+    );
+
+    expect(router.state.location.search).toContain('task=103');
+    expect(router.state.location.search).not.toContain('task=102');
+  });
+});

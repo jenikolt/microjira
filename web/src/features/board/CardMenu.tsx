@@ -1,0 +1,140 @@
+import { ActionIcon, Box, Menu, Tooltip } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
+import { useQueryClient } from '@tanstack/react-query';
+import { ArrowDown, ArrowRightLeft, ArrowUp, Ellipsis, Maximize2, Trash } from 'lucide-react';
+import { useState } from 'react';
+import { errorMessage } from '../../api/errors';
+import { getGetAgendaQueryKey } from '../../api/gen/endpoints/agenda/agenda';
+import { getGetBoardQueryKey } from '../../api/gen/endpoints/board/board';
+import { getListProjectsQueryKey } from '../../api/gen/endpoints/projects/projects';
+import { getGetTaskQueryKey, useDeleteTask } from '../../api/gen/endpoints/tasks/tasks';
+import type { Card as CardModel, Column as ColumnModel } from '../../api/gen/model';
+import { t } from '../../i18n/t';
+import { openDeleteTaskConfirm } from '../task/openDeleteTaskConfirm';
+import classes from './Card.module.css';
+import { neighborMove } from './moveCard';
+import { useMoveCard } from './useMoveCard';
+
+interface CardMenuProps {
+  card: CardModel;
+  columns: ColumnModel[];
+  columnCardIds: number[];
+  onOpenTask: () => void;
+}
+
+/**
+ * CardMenu is the one ⋯ of a Card (P-5, brief 9.3): `card.open`, `card.move`
+ * with the Project's Columns, `card.up`, `card.down` and the red
+ * `common.delete` behind the P-4 confirm. It is the keyboard and mobile
+ * alternative to drag & drop, so every move goes through 014's `useMoveCard` —
+ * the same optimistic path a drop takes. 021 adds the Archive item, 022 the move
+ * to another Project and 030 the inline Column list of the touch layout.
+ */
+export function CardMenu({ card, columns, columnCardIds, onOpenTask }: CardMenuProps) {
+  const queryClient = useQueryClient();
+  const { move } = useMoveCard(card.projectId);
+  const [opened, setOpened] = useState(false);
+
+  /** The cache rule of every Task change (A-14.3); a delete refetches too. */
+  const invalidateTask = () => {
+    void queryClient.invalidateQueries({ queryKey: getGetTaskQueryKey(card.id) });
+    void queryClient.invalidateQueries({ queryKey: getGetBoardQueryKey(card.projectId) });
+    void queryClient.invalidateQueries({ queryKey: getGetAgendaQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+  };
+
+  const remove = useDeleteTask({
+    mutation: {
+      onError: (error) => {
+        notifications.show({ color: 'red', message: errorMessage(error) });
+      },
+      onSettled: invalidateTask,
+    },
+  });
+
+  const up = neighborMove(columnCardIds, card.id, card.columnId, 'up');
+  const down = neighborMove(columnCardIds, card.id, card.columnId, 'down');
+
+  const stop = (event: { stopPropagation: () => void }) => {
+    event.stopPropagation();
+  };
+
+  function confirmDelete() {
+    openDeleteTaskConfirm(
+      { timeEntryCount: card.timeEntryCount, attachmentCount: card.attachmentCount },
+      () => remove.mutate({ taskId: card.id }),
+    );
+  }
+
+  // The wrapper stops `click`, `keydown` and `pointerdown` on the way to the
+  // Card (brief 7.3): the portaled dropdown bubbles through the same React tree,
+  // so one wrapper covers the ⋯ and every item of the menu. It is a Mantine Box
+  // and not a bare div, because the Card around it is one large button and the
+  // wrapper itself is not a control.
+  return (
+    <Box
+      className={classes.cardMenu}
+      data-menu-open={opened ? 'true' : undefined}
+      onClick={stop}
+      onPointerDown={stop}
+      onKeyDown={stop}
+    >
+      <Menu width={220} position="bottom-end" opened={opened} onChange={setOpened}>
+        <Menu.Target>
+          <Tooltip label={t('common.actions')}>
+            <ActionIcon
+              className={classes.cardMenuButton}
+              size="sm"
+              aria-label={t('common.actions')}
+            >
+              <Ellipsis size={14} />
+            </ActionIcon>
+          </Tooltip>
+        </Menu.Target>
+        <Menu.Dropdown>
+          <Menu.Item leftSection={<Maximize2 size={16} />} onClick={onOpenTask}>
+            {t('card.open')}
+          </Menu.Item>
+          <Menu.Sub>
+            <Menu.Sub.Target>
+              <Menu.Sub.Item leftSection={<ArrowRightLeft size={16} />}>
+                {t('card.move')}
+              </Menu.Sub.Item>
+            </Menu.Sub.Target>
+            {/* The sub-dropdown of brief 9.3: 180 px, Column names only. */}
+            <Menu.Sub.Dropdown w={180}>
+              {columns.map((column) => (
+                <Menu.Item
+                  key={column.id}
+                  closeMenuOnClick
+                  disabled={column.id === card.columnId}
+                  onClick={() => move(card, { columnId: column.id, placement: 'end' })}
+                >
+                  {column.name}
+                </Menu.Item>
+              ))}
+            </Menu.Sub.Dropdown>
+          </Menu.Sub>
+          <Menu.Item
+            leftSection={<ArrowUp size={16} />}
+            disabled={up === null}
+            onClick={() => up !== null && move(card, up)}
+          >
+            {t('card.up')}
+          </Menu.Item>
+          <Menu.Item
+            leftSection={<ArrowDown size={16} />}
+            disabled={down === null}
+            onClick={() => down !== null && move(card, down)}
+          >
+            {t('card.down')}
+          </Menu.Item>
+          <Menu.Divider />
+          <Menu.Item color="red" leftSection={<Trash size={16} />} onClick={confirmDelete}>
+            {t('common.delete')}
+          </Menu.Item>
+        </Menu.Dropdown>
+      </Menu>
+    </Box>
+  );
+}

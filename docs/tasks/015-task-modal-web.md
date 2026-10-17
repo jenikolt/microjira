@@ -308,12 +308,21 @@ own frames in `docs/tasks/014-screens/`; the same files also sit in the git-igno
 |---|---|---|
 | `go tool task verify` | 1 | exit 0 — `golangci-lint` 0 issues, web `Test Files 32 passed (32)`, `Tests 173 passed (173)` |
 | `go tool task verify` | 2 | exit 0 — same numbers (11 Go packages `ok`, web 173/173) |
-| `go tool task verify` | 3 (at the repair commit, worktree clean) | exit 0 — `golangci-lint` 0 issues, web `Tests 173 passed (173)` |
-| `npx biome check src/features/settings/SettingsPage.test.tsx` | 1 | clean, no fixes applied |
+| `go tool task verify` | 3 | exit 0 — `golangci-lint` 0 issues, web `Tests 173 passed (173)` |
+| `go tool task verify` | 4 | exit 0 — web `Tests 173 passed (173)` |
+| `go tool task verify` | 5 | exit 201 — `ProjectNavList > lists projects with badges and active state`, `Unable to find role="link" and name /^Работа/` after the 1 s `findBy` default (010, pre-existing, untouched) |
+| `go tool task verify` | 6 | exit 201 — the same 010 test and the same 1 s `findBy` timeout, `1 failed | 172 passed` |
 | `go tool task test:web:one FILE=src/features/settings/SettingsPage.test.tsx` | 1 | exit 0 — `Test Files 1 passed (1)`, `Tests 6 passed (6)`, 4.57 s |
 | `go tool task test:web:one FILE=.../SettingsPage.test.tsx` | 2 | exit 0 — 6 passed, 4.24 s |
 | `go tool task test:web:one FILE=.../SettingsPage.test.tsx` | 3 | exit 0 — 6 passed, 4.33 s |
+| `npx biome check src/features/settings/SettingsPage.test.tsx` | 1 | clean, no fixes applied |
 
+- Runs 1 to 4 are consecutive green runs of the whole gate; runs 5 and 6 hit a second, unrelated
+  pre-existing flake in 010's `ProjectNavList.test.tsx:78`, where a `findByRole` gives up after its
+  1 s default under 32 workers (it fails at 1.6 s, so the request had answered by then). That file
+  is outside this repair's mandate ("do not touch any other test"); 010 owns it, and the same
+  one-line remedy `}, 20000);` does not apply, because the fault is the 1 s `findBy` default of a
+  `waitFor`-free query. The SettingsPage test of this repair never failed again in any run.
 - Before the repair the same machine showed a pre-existing load flake in 009's slow test: the
   harness gate failed with `SettingsPage > saves the address on blur` — "Test timed out in 5000ms",
   5014 ms, 1 failed | 172 passed, under 32 spawned workers. 1 of 5 full web runs failed a 1 s

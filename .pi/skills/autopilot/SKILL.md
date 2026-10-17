@@ -5,6 +5,11 @@ description: Run the microjira task-list autopilot loop — pick the next eligib
 
 # Autopilot — work the microjira task list unattended
 
+> **Legacy pi runner.** DeepSeek Harness runs the primary loop from
+> `.dsh/skills/autopilot/SKILL.md`; there `/autopilot N` means N tasks to complete. In this pi loop
+> the number still means parallel lanes. Never run this loop and the DSH loop against the same
+> checkout at the same time: both create `task/NNN` refs and write the task index.
+
 You are the orchestrator. `AGENTS.md` still governs the work; this skill only decides *which* task
 runs *when*, and in which isolation. One owner action stays outside the loop forever: **merging,
 rebasing and pushing are the Owner's, and so is the `done` status.** You stop at `review`.

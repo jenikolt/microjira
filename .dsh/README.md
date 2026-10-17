@@ -24,6 +24,11 @@ the number selected parallel lanes. `lanes=K` is now the only lane switch. A mod
 skill with `skill("autopilot")` when the Owner describes the outcome instead of typing the slash
 token.
 
+**Never run the pi autopilot against the same checkout at the same time.** Both loops create
+`task/NNN` refs and edit the task index. The pi loop is legacy: its `/autopilot 3` still means three
+parallel lanes, not three tasks. Use a DSH session for autopilot work; read this directory, not
+`.pi/`, when changing the loop.
+
 ## Layout
 
 | Path | Purpose |

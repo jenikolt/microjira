@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   addDays,
+  calendarLabelFormats,
+  capitalizeFirst,
   deadlineMoment,
   deadlineState,
   formatDeadline,
@@ -185,6 +187,21 @@ describe('formatMomentDate', () => {
     expect(formatMomentDate(Date.parse('2026-10-13T21:30:00Z'), UTC, REF)).toBe('Вчера');
     // The year of another year is shown (P-7).
     expect(formatMomentDate(Date.parse('2025-10-04T09:00:00Z'), MSK, REF)).toBe('4 окт. 2025');
+  });
+});
+
+describe('capitalizeFirst and calendarLabelFormats', () => {
+  it('AC-12 capitalizeFirst upper-cases the first character only', () => {
+    expect(capitalizeFirst('октябрь 2026')).toBe('Октябрь 2026');
+    expect(capitalizeFirst('пн')).toBe('Пн');
+    expect(capitalizeFirst('Пн')).toBe('Пн');
+    expect(capitalizeFirst('')).toBe('');
+  });
+
+  it('AC-12 calendarLabelFormats names the month and the weekdays', () => {
+    expect(calendarLabelFormats.monthLabelFormat('2026-10-01')).toBe('Октябрь 2026');
+    expect(calendarLabelFormats.weekdayFormat('2026-10-19')).toBe('Пн');
+    expect(calendarLabelFormats.weekdayFormat('2026-10-25')).toBe('Вс');
   });
 });
 

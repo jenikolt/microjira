@@ -5,7 +5,15 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getGetTaskQueryKey } from '../../api/gen/endpoints/tasks/tasks';
-import type { Board, ErrorCode, Problem, Settings, Task, TaskPatch } from '../../api/gen/model';
+import type {
+  Board,
+  ErrorCode,
+  MoveTaskRequest,
+  Problem,
+  Settings,
+  Task,
+  TaskPatch,
+} from '../../api/gen/model';
 import homeBoard from '../../test/fixtures/board-home.json';
 import { server } from '../../test/msw/server';
 import { mockMatchMedia, renderRoute } from '../../test/render';
@@ -112,9 +120,27 @@ function deferred() {
   return { promise, resolve };
 }
 
-/** The dialog of the Task modal (Mantine `role="dialog"`). */
+/**
+ * The dialog of the Task modal. The Deadline popover is a modal dialog too, so
+ * the Task modal is the one that carries `aria-modal` (brief 8.2).
+ */
 function dialog(): HTMLElement {
-  return screen.getByRole('dialog');
+  const modal = screen
+    .getAllByRole('dialog')
+    .find((node) => node.getAttribute('aria-modal') === 'true');
+
+  if (modal === undefined) {
+    throw new Error('the Task modal is not open');
+  }
+
+  return modal;
+}
+
+const movePath = '/api/v1/tasks/105/move';
+
+/** The breadcrumb of the modal header, «Project / Column» (P-15, brief 8.1). */
+function breadcrumb(): string {
+  return dialog().querySelector('.mantine-Breadcrumbs-root')?.textContent ?? '';
 }
 
 /** The Title element of the modal in its plain-text state (brief 8.1). */
@@ -172,8 +198,8 @@ describe('TaskModal', () => {
     const modal = await screen.findByRole('dialog');
 
     // AC-1: the breadcrumb «Дом / В работе», the Title, «Сохранено», «Создана» «4 окт.».
-    expect(within(modal).getByText('Дом')).toBeInTheDocument();
-    expect(within(modal).getByText('В работе')).toBeInTheDocument();
+    expect(breadcrumb()).toContain('Дом');
+    expect(breadcrumb()).toContain('В работе');
     expect(within(modal).getByRole('button', { name: 'Починить кран на кухне' })).toBeVisible();
     expect(within(modal).getByText('Сохранено')).toBeInTheDocument();
     expect(within(modal).getByText('Создана')).toBeInTheDocument();
@@ -519,5 +545,115 @@ describe('TaskModal', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
     expect(router.state.location.search).toBe('');
+  });
+
+  it('column select moves to the end', async () => {
+    serveModal();
+    const moves: MoveTaskRequest[] = [];
+    // A refused move first: the Select must show the server value again.
+    server.use(
+      http.post(movePath, () =>
+        HttpResponse.json(problem('anchor_not_found', 409), { status: 409 }),
+      ),
+    );
+
+    const user = userEvent.setup({ delay: null });
+    renderApp('/projects/1?task=105');
+    await screen.findByRole('dialog');
+
+    const select = within(dialog()).getByRole('combobox', { name: 'Колонка' });
+    await user.click(select);
+    await user.click(await screen.findByRole('option', { name: 'Сделать' }));
+
+    expect(await screen.findByText('Не удалось переместить задачу')).toBeInTheDocument();
+    expect(within(dialog()).getByRole('combobox', { name: 'Колонка' })).toHaveValue('В работе');
+
+    // AC-11: «Готово» moves the Task to the end of that Column.
+    server.use(
+      http.post(movePath, async ({ request }) => {
+        moves.push((await request.json()) as MoveTaskRequest);
+
+        return HttpResponse.json({
+          ...task105,
+          columnId: 13,
+          columnName: 'Готово',
+          position: 1,
+          version: 2,
+        });
+      }),
+    );
+
+    await user.click(within(dialog()).getByRole('combobox', { name: 'Колонка' }));
+    await user.click(await screen.findByRole('option', { name: 'Готово' }));
+
+    await waitFor(() => {
+      expect(moves).toEqual([{ columnId: 13, placement: 'end' }]);
+    });
+    await waitFor(() => {
+      expect(breadcrumb()).toContain('Готово');
+    });
+    expect(within(dialog()).getByRole('combobox', { name: 'Колонка' })).toHaveValue('Готово');
+  });
+
+  it('deadline popover', async () => {
+    const served = serveModal();
+    const user = userEvent.setup({ delay: null });
+    renderApp('/projects/1?task=105');
+    await screen.findByRole('dialog');
+
+    // AC-13: the «Срок» button reads «Сегодня, 18:00» in the Due today color.
+    const deadlineButton = within(dialog()).getByRole('button', { name: 'Сегодня, 18:00' });
+    expect(deadlineButton.style.color).toBe('var(--mj-due-today)');
+
+    await user.click(deadlineButton);
+
+    // AC-13: the month title and the weekday row are sentence case (brief 8.2).
+    expect(await screen.findByText('Октябрь 2026')).toBeInTheDocument();
+    expect(screen.getByText('Пн')).toBeInTheDocument();
+
+    // Each change saves at once: «Завтра» is a whole PATCH, there is no OK button.
+    await user.click(screen.getByRole('button', { name: 'Завтра' }));
+    await waitFor(() => {
+      expect(served.bodies[0]).toEqual({ deadlineDate: '2026-10-15', version: 1 });
+    });
+
+    // The switch off clears the time (P-7); on, it only enables the input.
+    await user.click(screen.getByRole('switch', { name: 'Указать время' }));
+    await waitFor(() => {
+      expect(served.bodies[1]).toEqual({ deadlineTime: null, version: 2 });
+    });
+
+    await user.click(screen.getByRole('switch', { name: 'Указать время' }));
+
+    const time = document.querySelector('input[type="time"]') as HTMLInputElement;
+    fireEvent.change(time, { target: { value: '18:30' } });
+    await waitFor(() => {
+      expect(served.bodies[2]).toEqual({ deadlineTime: '18:30', version: 3 });
+    });
+
+    // «Убрать» clears the whole Deadline.
+    await user.click(screen.getByRole('button', { name: 'Убрать' }));
+    await waitFor(() => {
+      expect(served.bodies[3]).toEqual({ deadlineDate: null, version: 4 });
+    });
+    expect(within(dialog()).getByRole('button', { name: 'Без срока' })).toBeInTheDocument();
+  });
+
+  it('mute switch', async () => {
+    const served = serveModal();
+    const user = userEvent.setup({ delay: null });
+    renderApp('/projects/1?task=105');
+    await screen.findByRole('dialog');
+
+    const mute = within(dialog()).getByRole('switch', { name: 'Не напоминать' });
+    expect(mute).not.toBeChecked();
+
+    // AC-14: one PATCH with `muted`, and the switch stays on.
+    await user.click(mute);
+
+    await waitFor(() => {
+      expect(served.bodies).toEqual([{ muted: true, version: 1 }]);
+    });
+    expect(within(dialog()).getByRole('switch', { name: 'Не напоминать' })).toBeChecked();
   });
 });

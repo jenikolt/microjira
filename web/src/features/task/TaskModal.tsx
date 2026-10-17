@@ -30,6 +30,7 @@ import type { AppFrameSizes } from '../../theme/theme';
 import { useOwnerTimeZone } from '../settings/ownerTimeZone';
 import { DescriptionField } from './DescriptionField';
 import { openDeleteTaskConfirm } from './openDeleteTaskConfirm';
+import { TaskProperties } from './TaskProperties';
 import { TitleField } from './TitleField';
 import { useTaskAutosave } from './useTaskAutosave';
 
@@ -203,8 +204,7 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
     </Stack>
   );
 
-  // Part B renders the Column, the Deadline and the mute switch in this slot.
-  const properties = null;
+  const properties = <TaskProperties task={task} autosave={autosave} />;
 
   const title = <TitleField task={task} autosave={autosave} onEditingChange={setTitleEditing} />;
   const description = (

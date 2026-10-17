@@ -1,5 +1,7 @@
 import { useDebouncedCallback } from '@mantine/hooks';
-import { RichTextEditor, type RichTextEditorLabels } from '@mantine/tiptap';
+import { notifications } from '@mantine/notifications';
+import { type ImageUploadResult, RichTextEditor, type RichTextEditorLabels } from '@mantine/tiptap';
+import { useQueryClient } from '@tanstack/react-query';
 import { type Editor, useEditor } from '@tiptap/react';
 import {
   Bold,
@@ -7,6 +9,7 @@ import {
   Heading1,
   Heading2,
   Heading3,
+  ImageIcon,
   Italic,
   LinkIcon,
   ListChecks,
@@ -18,12 +21,17 @@ import {
   Strikethrough,
   TableIcon,
   TextQuote,
+  TriangleAlert,
   Undo2,
 } from 'lucide-react';
 import { type CSSProperties, type MutableRefObject, useEffect, useMemo, useRef } from 'react';
-import type { Task } from '../../api/gen/model';
+import { getListAttachmentsQueryKey } from '../../api/gen/endpoints/attachments/attachments';
+import { getGetTaskQueryKey } from '../../api/gen/endpoints/tasks/tasks';
+import type { Attachment, Task } from '../../api/gen/model';
 import { t } from '../../i18n/t';
 import { normalizeMarkdown } from '../../lib/markdown';
+import { IMAGE_TYPES, toImageAlt, uploadErrorMessage } from '../attachments/uploadRules';
+import { useAttachmentUpload } from '../attachments/useAttachmentUpload';
 import type { TaskAutosave } from '../task/useTaskAutosave';
 import { clearDraft, readDraft, writeDraft } from './descriptionDraft';
 import { createEditorExtensions, serializeDescription } from './extensions';
@@ -89,8 +97,39 @@ const QuoteIcon = lucide(TextQuote);
 const CodeBlockIcon = lucide(SquareCode);
 const SafeLinkIcon = lucide(LinkIcon);
 const TableInsertIcon = lucide(TableIcon);
+const ImageUploadIcon = lucide(ImageIcon);
 const UndoIcon = lucide(Undo2);
 const RedoIcon = lucide(Redo2);
+
+/** The two upload handlers of A-14.7: the editor calls one of them per file. */
+interface UploadHandlers {
+  upload: (file: File) => Promise<ImageUploadResult>;
+  error: (file: File, error: unknown) => void;
+}
+
+/**
+ * uploadHandlers builds the P-11 callbacks of the editor: `onImageUpload` posts
+ * the file through `useAttachmentUpload` and answers the `src`/`alt` pair of the
+ * new Attachment, and `onImageUploadError` shows one red notification per file
+ * (brief 8.1). The extension list is built once, so it reads the latest pair
+ * through a ref.
+ */
+function uploadHandlers(uploadFile: (file: File) => Promise<Attachment>): UploadHandlers {
+  return {
+    upload: async (file) => {
+      const attachment = await uploadFile(file);
+
+      return { src: attachment.url, alt: toImageAlt(attachment.fileName) };
+    },
+    error: (_file, error) => {
+      notifications.show({
+        color: 'red',
+        icon: <TriangleAlert size={16} />,
+        message: uploadErrorMessage(error),
+      });
+    },
+  };
+}
 
 /**
  * DescriptionEditor is the WYSIWYG Description of P-10 and ADR 0003: a Mantine
@@ -108,8 +147,23 @@ export function DescriptionEditor({
   onEditingChange,
   flushRef,
 }: DescriptionEditorProps) {
+  const queryClient = useQueryClient();
+  const { uploadFile } = useAttachmentUpload(task);
+
+  // The extension list is built once; the handlers read the latest Task through
+  // this ref, so an upload always posts to the Task on screen.
+  const uploadRef = useRef<UploadHandlers>(uploadHandlers(uploadFile));
+  uploadRef.current = uploadHandlers(uploadFile);
+
   const extensions = useMemo(
-    () => createEditorExtensions({ placeholder: t('task.descriptionPlaceholder') }),
+    () =>
+      createEditorExtensions({
+        placeholder: t('task.descriptionPlaceholder'),
+        upload: {
+          onImageUpload: (file) => uploadRef.current.upload(file),
+          onImageUploadError: (file, error) => uploadRef.current.error(file, error),
+        },
+      }),
     [],
   );
 
@@ -135,7 +189,17 @@ export function DescriptionEditor({
 
     writeDraft(task.id, { markdown, baseVersion: task.version });
     lastSavedRef.current = markdown;
-    void autosave.save({ description: markdown });
+    void autosave.save({ description: markdown }).then(() => {
+      // A saved Description changes `usedInDescription` of every Attachment
+      // (P-11), so the panel refetches once the server has the new text.
+      const saved = queryClient.getQueryData<Task>(getGetTaskQueryKey(task.id));
+      if (saved?.description === markdown) {
+        void queryClient.invalidateQueries(
+          { queryKey: getListAttachmentsQueryKey(task.id) },
+          { cancelRefetch: false },
+        );
+      }
+    });
   }
 
   // P-15: 1 s after the last keystroke, and at once when the modal closes.
@@ -234,7 +298,13 @@ export function DescriptionEditor({
   });
 
   return (
-    <RichTextEditor editor={editor} variant="subtle" labels={editorLabels()}>
+    <RichTextEditor
+      editor={editor}
+      variant="subtle"
+      labels={editorLabels()}
+      onImageUpload={(file) => uploadRef.current.upload(file)}
+      onImageUploadError={(file, error) => uploadRef.current.error(file, error)}
+    >
       <RichTextEditor.Toolbar sticky stickyOffset={0}>
         <RichTextEditor.ControlsGroup>
           <RichTextEditor.Bold icon={BoldIcon} />
@@ -263,6 +333,12 @@ export function DescriptionEditor({
             styles={{ linkEditorExternalControl: { display: 'none' } }}
           />
           <RichTextEditor.TableInsert icon={TableInsertIcon} />
+          {/* P-11: the control is disabled at 100 Attachments (brief 8.1). */}
+          <RichTextEditor.ImageUpload
+            icon={ImageUploadIcon}
+            accept={IMAGE_TYPES.join(',')}
+            disabled={task.attachmentCount >= 100}
+          />
         </RichTextEditor.ControlsGroup>
         <RichTextEditor.ControlsGroup>
           <RichTextEditor.Undo icon={UndoIcon} />

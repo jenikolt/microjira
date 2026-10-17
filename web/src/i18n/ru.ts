@@ -113,6 +113,20 @@ export const ru = {
     linkAddress: 'Адрес ссылки',
     tableSize: 'Вставить таблицу {c} × {r}',
   },
+  attachments: {
+    title: 'Вложения',
+    add: 'Добавить',
+    deleteConfirm: 'Удалить вложение?',
+    usedInDescription: 'Изображение используется в описании и будет удалено оттуда',
+    errors: {
+      tooBig: 'Файл больше 10 МБ',
+      unsupported: 'Формат не поддерживается. Можно PNG, JPEG, GIF, WebP',
+      imageTooLarge: 'Изображение слишком большое',
+      failed: 'Не удалось загрузить изображение',
+    },
+    sizeKb: '{value} КБ',
+    sizeMb: '{value} МБ',
+  },
   task: {
     newTask: 'Новая задача',
     titleLabel: 'Название',

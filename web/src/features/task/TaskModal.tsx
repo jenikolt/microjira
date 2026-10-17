@@ -27,6 +27,7 @@ import { t } from '../../i18n/t';
 import { formatMomentDate } from '../../lib/dates';
 import { useIsDesktop } from '../../lib/useIsDesktop';
 import type { AppFrameSizes } from '../../theme/theme';
+import { AttachmentsPanel } from '../attachments/AttachmentsPanel';
 import { DescriptionEditor } from '../editor/DescriptionEditor';
 import { useOwnerTimeZone } from '../settings/ownerTimeZone';
 import { openDeleteTaskConfirm } from './openDeleteTaskConfirm';
@@ -206,6 +207,11 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
   );
 
   const properties = <TaskProperties task={task} autosave={autosave} />;
+  // 017: a delete of an Attachment saves the pending Description first (P-11).
+  const flushDescription = () => descriptionFlushRef.current?.();
+  const attachmentsPanel = (
+    <AttachmentsPanel task={task} autosave={autosave} flushDescription={flushDescription} />
+  );
 
   const title = <TitleField task={task} autosave={autosave} onEditingChange={setTitleEditing} />;
   // 017 uses `descriptionFlushRef` to save the pending Description before it uploads an image.
@@ -270,7 +276,7 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
               <Stack gap="lg">
                 {properties}
                 {/* Slot: the Time block of 018. */}
-                {/* Slot: the Attachments panel of 017. */}
+                {attachmentsPanel}
                 {dates}
               </Stack>
             </Box>
@@ -283,7 +289,7 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
               {properties}
               {description}
               {/* Slot: the Time block of 018. */}
-              {/* Slot: the Attachments panel of 017. */}
+              {attachmentsPanel}
               {dates}
             </Stack>
           </Box>

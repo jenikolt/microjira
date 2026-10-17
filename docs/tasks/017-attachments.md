@@ -274,3 +274,142 @@ Global DoD in AGENTS.md, plus:
 - jsdom lacks `URL.createObjectURL` / `revokeObjectURL`: stub them in the editor tests (`vi.fn(() => 'blob:test')`).
 - Lucide `Image` collides with Tiptap `Image`: import `ImageIcon` from `lucide-react`.
 - Do not build the Archived banner, project moves, backups or seed here.
+
+## Report
+
+Status: Parts A–D are implemented, committed and verified. `go tool task verify` is green
+(`Test Files 39 passed (39)`, `Tests 232 passed (232)`; `golangci-lint` 0 issues; `vite build` and
+`go build -tags embedspa,timetzdata` ok).
+
+### What changed
+
+- Part A `a7c6390` — migration `00005_attachments` (DDL verbatim from data-model.md), the ten
+  queries of `internal/db/queries/attachments.sql` and their generated code, `internal/attachments`
+  (`Store`, `Stage`, `Commit`, `Discard`, `Open`, `RemoveFile`, `RemoveTaskDir`, `Sweep`,
+  `SanitizeFileName` + storage tests), `internal/markdown/attachments.go`
+  (`RemoveAttachmentImages`, `ContainsAttachmentImage` + table tests), `golang.org/x/image v0.47.0`
+  in `go.mod`/`go.sum` and the status cell `in-progress`.
+- Part B `fefa7f0` — `internal/httpapi/attachments.go` (the four operations, `contentDisposition`,
+  `LimitUploadBody`), the upload route past the validator in `handler.go`, the `*http.MaxBytesError`
+  mapping, `Deps.Attachments`, real `attachmentCount` in `taskView` and `toAPICard`, `RemoveTaskDir`
+  after `deleteTask`/`deleteProject`, the four stubs deleted, the wiring in `internal/app`
+  (`Services.Attachments`, the one `*os.Root`, the startup `Sweep`, `Services.Close`), the harness
+  `dataDir` and `internal/httpapi/attachments_test.go` (AC-1, AC-5–AC-10, AC-15 API half).
+- Part C `1faf979` — the `attachments.*` strings in `ru.ts`, `uploadRules.ts` + tests (AC-11),
+  `useAttachmentUpload.ts` (the shared `createLimiter(3)`), the upload variant of `Image` and
+  `stripTransientImages` in `extensions.ts`, the editor toolbar control, paste/drop handlers and the
+  red notifications in `DescriptionEditor.tsx` + tests (AC-12, AC-13, AC-17).
+- Part D this commit — `AttachmentLightbox.tsx`, `AttachmentsPanel.tsx` + tests (AC-14, AC-18), the
+  panel in both Task modal layouts, the default MSW `listAttachments` handler, the AC-16
+  screenshots, this Report and the status `review`.
+
+### Decisions
+
+1. **Migration number `00005`.** In this worktree `00001`–`00004` are 002/007/010/013's and
+   `00007` is 024's, so `00005` was free; the DDL below `-- +goose Up` is verbatim data-model.md.
+2. **The upload route bypasses the request validator.** kin-openapi decodes a multipart part by the
+   part's client `Content-Type` and answers 400 for `image/bmp`/`image/svg+xml`
+   (AC-6 `unregistered_part_type`), so `httpapi.NewHandler` mounts
+   `POST /api/v1/tasks/{taskId}/attachments` directly on the generated mux and sends every other
+   path through the validator; `LimitUploadBody` still wraps both branches, and the handler keeps
+   the contract's full order (404, 409, 400, 413, 415, 422). Recorded as the task's Notes asked.
+3. **`Stage` sniffs before it bounds.** The first 512 bytes decide the type; a text body larger than
+   10 MiB is `ErrUnsupported` and a PNG-prefixed body of the same size is `ErrTooLarge` (the tests
+   use the PNG case, as AC-3 intends). `*http.MaxBytesError` from the body limit is `ErrTooLarge`.
+4. **One root, one close.** `attachments.Store.Close` is idempotent (`sync.Once`),
+   `Services.Close` closes it, `app.Serve` defers it before the database, and the httpapi harness
+   closes it before its temp dir. `app/app.go` is the first file beyond the task's Files table, for
+   that shutdown hook (Part B).
+5. **`app/handler_test.go` needed a data dir.** `NewServices` now opens the root, so
+   `testHandlerDeps` gives its `config.Config` a temp dir when `DataDir` is empty and closes the
+   services; this is the second (and last) file beyond the Files table. The production path always
+   carries `MICROJIRA_DATA_DIR` (`config.Load` default `./data`).
+6. **The editor upload tests replace the generated `uploadAttachment` with `vi.mock`.** jsdom aborts
+   a `FormData` request whose MSW handler answers late (`AbortError`/`PR_STREAM_PREMATURE_CLOSE`),
+   which made the three-at-a-time limiter unobservable; the mock keeps `useAttachmentUpload`, the
+   limiter and the cache writes real, and the HTTP layer itself is proven by
+   `internal/httpapi/attachments_test.go`. Every other test (including the panel's Add and delete)
+   uses MSW.
+7. **Saves carry no transient image.** `serializeDescription` is
+   `normalizeMarkdown(editor.markdown.serialize(stripTransientImages(editor.getJSON())))`: image
+   nodes with `uploading`, `uploadError` or a `blob:` `src` are removed (the fallback to
+   `getMarkdown()` covers an absent manager). Removing a transient block image can leave an empty
+   paragraph, so a save during an upload may carry blank lines — but never a `blob:` URL; AC-12
+   requires exactly the latter.
+8. **The attachment list refreshes after a Description save.** `DescriptionEditor` invalidates
+   `getListAttachmentsQueryKey` after `autosave.save` resolves only when the Task cache holds the
+   saved Markdown, so `usedInDescription` stays current without extra refetches on a failed save.
+9. **The panel's delete order is literal:** `flushDescription()` →
+   `autosave.runExclusive(() => deleteAttachment(id))` → `setQueryData(getGetTaskQueryKey, task)` →
+   invalidate attachments and Board; a failure shows the 006 message. The test records
+   `['flush', 'delete']`.
+10. **The trash is a sibling of the tile button.** The tile is an `UnstyledButton` (opens the
+    lightbox) and the `ActionIcon` (size sm, radius 4, `Trash` 14) sits absolutely over the
+    thumbnail; a button inside a button would be invalid DOM (design spec §9.7).
+11. **The lightbox title is 12/18.** The global `Modal` override in `theme.ts` makes it 16/24 600,
+    so `AttachmentLightbox` overrides `styles.title` locally; its image has the 1 px `--mj-border`
+    of the frame and no radius.
+12. **`formatFileSize` clamps to 1…1023 KB.** `24 576` → «24 КБ», `1 258 291` → «1,2 МБ»; a
+    0-byte or sub-KB size shows «1 КБ» (P-11 gives no format, brief 12.2 defines it).
+
+### Deviations from the task file
+
+- Scope: none — the Archived banner, project moves, backups and seed are untouched.
+- Files: two beyond the Files table (`internal/app/app.go`, `internal/app/handler_test.go`); both
+  are required by the "close the root on shutdown" rule and were counted against the budget.
+- `go mod tidy` moved `golang.org/x/image` from the indirect block to the direct one (it is
+  imported by `internal/attachments`); the version stays exactly `v0.47.0` (A-2).
+- `internal/httpapi/attachments_test.go` copies the image builders of
+  `internal/attachments/store_test.go`, as Step 4 instructed; the data-model.md DDL and every
+  contract/copy string are unchanged.
+- No `data:` URL edge case was seen in the browser run: the screenshot script used only the file
+  pickers, never pasted HTML.
+
+### Verification
+
+| Command | Outcome |
+|---|---|
+| `go tool task gen:check` | exit 0 after every Part (generated code is current) |
+| `go tool task test:go:one PKG=./internal/markdown RUN=TestRemoveAttachmentImages` | ok (AC-2) |
+| `go tool task test:go:one PKG=./internal/markdown RUN=TestContainsAttachmentImage` | ok (AC-2) |
+| `go tool task test:go:one PKG=./internal/attachments RUN=Test` | ok — `TestStage`, `TestSanitizeFileName`, `TestSweep` (AC-3, AC-4) |
+| `go tool task test:go:one PKG=./internal/httpapi RUN=Attachment` | ok — `TestAttachmentsSchema`, `TestUploadAttachment` (10 subtests), `TestListAttachments`, `TestGetAttachmentFile`, `TestDeleteAttachment`, `TestAttachmentCountsAndCleanup` (AC-1, AC-5–AC-10, AC-15) |
+| `go tool task test:web:one FILE=src/features/attachments/uploadRules.test.tsx` | 1 file, 5 tests pass (AC-11) |
+| `go tool task test:web:one FILE=src/features/editor/DescriptionEditor.test.tsx` | 1 file, 16 tests pass (AC-12, AC-13, AC-17 plus 016's suite) |
+| `go tool task test:web:one FILE=src/features/attachments/AttachmentsPanel.test.tsx` | 1 file, 6 tests pass (AC-14, AC-18) |
+| `go tool task test:web:one FILE=src/features/task/TaskModal.test.tsx` | 1 file, 13 tests pass (015/016 suite with the panel) |
+| `go tool task verify` (Part A, B, C, D) | exit 0 — 0 lint issues, `Test Files 39 passed (39)`, `Tests 232 passed (232)`, `vite build` and the embedded `go build` ok |
+
+Two `TempDir RemoveAll cleanup` flakes (`internal/db`, `internal/telegram`, once
+`internal/httpapi/TestCreateColumn`) appeared on Windows and passed on the immediate rerun; they are
+the known open-file race of those suites and are unrelated to 017 (the failing packages were
+`cached`/green in the final run).
+
+### Screenshots (AC-16)
+
+Captured against the real binary (`MICROJIRA_DATA_DIR` in a temp dir, `serve` on
+`127.0.0.1:8099`, light theme, 1440×900) by a throwaway Playwright script that was deleted
+afterwards. The data was created through the API (Project «Работа», Task «Написать ТЗ на лендинг»,
+Project «Дом», Task «Починить кран на кухне» in «В работе»), and every image was uploaded **by
+hand** through the real controls: the panel's «Добавить» for the two tiles of frame 50 and the
+editor's «Вставить изображение» for the inline image of frame 51. The gradients of brief 8.5 were
+drawn on an in-page canvas, so the PNG sizes are real (109/110 КБ), not the mockup's 24–32 КБ.
+
+| File (committed) | Frame | Evidence (measured) |
+|---|---|---|
+| `docs/tasks/017-screens/50-task-modal.desktop.light.png` | 50 D light | 1440×900 PNG; modal box `x 240, y 48, 960 × 415`; the Attachments header row 287 × 26 at `897, 240`; two tiles «макет-лендинга.png» and «схема.png», sizes 109 КБ each; the right pane is not clipped because this content is 415 px tall |
+| `docs/tasks/017-screens/51-task-modal-checklist.desktop.light.png` | 51 D light | 1440×900; paragraph «Капает кран на кухне, нужен новый картридж 35 мм.», 3 checklist checkboxes, one inline image at pane width, and one panel tile «кран.png» 110 КБ — the same Attachment the inline image uses (`usedInDescription`) |
+| `docs/tasks/017-screens/56-task-lightbox.desktop.light.png` | 56 D light | 1440×900; lightbox title «макет-лендинга.png»; image 1077 × 718 with `object-fit: contain` and the 1 px border (the frame draws 1080 × 720), over the dimmed Task modal |
+
+### Follow-ups
+
+- 021: the panel already hides «Добавить» and the trash at `archivedAt !== null`, but the Archived
+  banner, the read-only editor and the modal actions are 021's.
+- 022: files are keyed by Task id, so a move needs nothing; the app wiring already shares the one
+  root.
+- The upload-route bypass can be dropped if kin-openapi ever validates a binary part without
+  choosing a decoder by the client `Content-Type`; until then the comment in `handler.go` is the
+  reason.
+- The `blob:`/blank-line note of Decision 7 is visible if an Owner saves while an image upload is in
+  flight; the Description gets extra empty lines, never a broken image or a `data:` URL.
+

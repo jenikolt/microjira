@@ -52,4 +52,7 @@ export const defaultHandlers: HttpHandler[] = [
   // The sidebar lists the Projects on every route, so a fresh Instance answers
   // the empty list until a test adds its own handler (010).
   http.get('/api/v1/projects', () => HttpResponse.json([])),
+  // The Task modal renders the Attachments panel of 017, so its Task answers an
+  // empty list until a test adds its own handler.
+  http.get('/api/v1/tasks/:taskId/attachments', () => HttpResponse.json([])),
 ];

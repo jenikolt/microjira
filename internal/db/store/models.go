@@ -8,6 +8,18 @@ import (
 	"database/sql"
 )
 
+type Attachment struct {
+	ID          int64
+	TaskID      int64
+	FileName    string
+	ContentType string
+	Ext         string
+	SizeBytes   int64
+	Width       int64
+	Height      int64
+	CreatedAt   int64
+}
+
 type Column struct {
 	ID        int64
 	ProjectID int64

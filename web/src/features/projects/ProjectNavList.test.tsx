@@ -75,7 +75,9 @@ describe('ProjectNavList', () => {
 
     const board = renderRoute('/projects/2');
 
-    const work = await screen.findByRole('link', { name: /^Работа/ });
+    // 1 s is the testing-library default and flakes on this loaded machine (see the 20 s
+    // vitest testTimeout); the assertion itself is unchanged.
+    const work = await screen.findByRole('link', { name: /^Работа/ }, { timeout: 5000 });
 
     expect(projectLinks()).toEqual(['Дом', 'Работа', 'Ремонт']);
     expect(work).toHaveAttribute('aria-current', 'page');

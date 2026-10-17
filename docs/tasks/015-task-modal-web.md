@@ -271,6 +271,15 @@ property block. `go tool task verify` is green (gen:check, lint, test, build).
 - `deadlinePresets.test.ts` compares the preset labels with `t(...)` instead of literals: the
   Cyrillic check (A-14.9) skips `*.test.tsx` only, and the table asks for a `.test.ts`. The visible
   text of every preset is asserted through the UI in AC-13.
+- Repair pass: `web/src/features/settings/SettingsPage.test.tsx` (009) got the same narrow third
+  argument `}, 20000);` on its one slow test that `task/014-cards-web` gave to 010's slow test in
+  `web/src/features/projects/ProjectModal.test.tsx`. That test types 25 characters into a textbox
+  and sat exactly on vitest's 5 s boundary under 32 workers; the test itself, the shared
+  `web/vitest.config.ts` (003, A-15) and every other test are untouched.
+- Repair pass: the four AC-15 frames moved from the git-ignored `web/e2e/__screens__/` to
+  `docs/tasks/015-screens/`, the same place 014 keeps its frames in `docs/tasks/014-screens/`, so
+  the reviewer and the Owner can see them after the worktree is gone. The file names are unchanged,
+  the frames were not re-captured, and 032 still owns the generated `e2e/screenshots.spec.ts`.
 
 ### Screenshots (AC-15)
 
@@ -278,23 +287,39 @@ Captured against the real binary (`MICROJIRA_DATA_DIR` in a temp dir, `serve` on
 a throwaway Playwright script that was deleted afterwards: login, a Project «Дом» with its three
 Columns, a Task «Починить кран на кухне» (API), then the Description typed in the modal, the
 Deadline set through the popover (today, 18:00) and the conflict reproduced with a real `PATCH`
-from the "other tab". The files are in `web/e2e/__screens__/` (git-ignored, A-15):
+from the "other tab". The frames are committed in `docs/tasks/015-screens/`, the way 014 keeps its
+own frames in `docs/tasks/014-screens/`; the same files also sit in the git-ignored
+`web/e2e/__screens__/` (A-15):
 
-| File | Frame | Evidence (pixel check, no image was read) |
+| File (committed, AC-15) | Frame | Evidence (pixel check, no image was read) |
 |---|---|---|
-| `50-task-modal.desktop.light.png` | 50 D light | 1440x900; modal white `x 240..1199, y 48..308`, header band 48 px with text, right pane `--mj-sidebar-bg` from `x 881` |
-| `50-task-modal.mobile.light.png` | 50 M light | 390x844, white over the whole viewport (full screen, no overlay, no sidebar pane) |
-| `52-task-deadline-picker.desktop.light.png` | 52 D light | popover white box `880..1182 x 193..522`, selected day 36x36 in `#228be6`, 35 px of the weekend `#fa5252`, the «Срок» row above it |
-| `54-task-conflict.desktop.light.png` | 54 D light | orange alert tint 592x90 at `264,112` = the top of the left pane, primary buttons inside it |
+| `docs/tasks/015-screens/50-task-modal.desktop.light.png` | 50 D light | 1440x900; modal white `x 240..1199, y 48..308`, header band 48 px with text, right pane `--mj-sidebar-bg` from `x 881` |
+| `docs/tasks/015-screens/50-task-modal.mobile.light.png` | 50 M light | 390x844, white over the whole viewport (full screen, no overlay, no sidebar pane) |
+| `docs/tasks/015-screens/52-task-deadline-picker.desktop.light.png` | 52 D light | popover white box `880..1182 x 193..522`, selected day 36x36 in `#228be6`, 35 px of the weekend `#fa5252`, the «Срок» row above it |
+| `docs/tasks/015-screens/54-task-conflict.desktop.light.png` | 54 D light | orange alert tint 592x90 at `264,112` = the top of the left pane, primary buttons inside it |
 
 ### Verification
 
 - `go tool task test:web:one FILE=...` for `dates.test.tsx`, `useTaskAutosave.test.tsx`,
   `deadlinePresets.test.ts` and `TaskModal.test.tsx`: 26 + 3 + 3 + 13 tests pass.
-- `go tool task verify`: green (the run before the Part B commit). The web suite has a pre-existing
-  load flake on this machine: 1 of 5 full runs failed a 1 s `findBy` timeout in another file
-  (`ProjectNavList`, `SettingsPage`, `ProjectsHome`). The same flake appeared on the base commit
-  `750a25e` in a temporary worktree (1 of 3 runs), so it is not caused by this task.
+- Repair pass, every run recorded:
+
+| Command | Run | Outcome |
+|---|---|---|
+| `go tool task verify` | 1 | exit 0 — `golangci-lint` 0 issues, web `Test Files 32 passed (32)`, `Tests 173 passed (173)` |
+| `go tool task verify` | 2 | exit 0 — same numbers (11 Go packages `ok`, web 173/173) |
+| `go tool task verify` | 3 (at the repair commit, worktree clean) | exit 0 — `golangci-lint` 0 issues, web `Tests 173 passed (173)` |
+| `npx biome check src/features/settings/SettingsPage.test.tsx` | 1 | clean, no fixes applied |
+| `go tool task test:web:one FILE=src/features/settings/SettingsPage.test.tsx` | 1 | exit 0 — `Test Files 1 passed (1)`, `Tests 6 passed (6)`, 4.57 s |
+| `go tool task test:web:one FILE=.../SettingsPage.test.tsx` | 2 | exit 0 — 6 passed, 4.24 s |
+| `go tool task test:web:one FILE=.../SettingsPage.test.tsx` | 3 | exit 0 — 6 passed, 4.33 s |
+
+- Before the repair the same machine showed a pre-existing load flake in 009's slow test: the
+  harness gate failed with `SettingsPage > saves the address on blur` — "Test timed out in 5000ms",
+  5014 ms, 1 failed | 172 passed, under 32 spawned workers. 1 of 5 full web runs failed a 1 s
+  `findBy` timeout in another file (`ProjectNavList`, `ProjectsHome`), and the same class of flake
+  appeared on the base commit `750a25e` in a temporary worktree (1 of 3 runs), so it is not caused
+  by this task.
 
 ### Follow-ups
 

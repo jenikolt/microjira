@@ -15,6 +15,7 @@ tool (
 
 require (
 	github.com/getkin/kin-openapi v0.149.0
+	github.com/go-telegram/bot v1.27.0
 	github.com/oapi-codegen/nethttp-middleware v1.2.0
 	github.com/oapi-codegen/nullable v1.2.0
 	github.com/oapi-codegen/runtime v1.7.0

@@ -1,6 +1,6 @@
 import type { HttpHandler } from 'msw';
 import { HttpResponse, http } from 'msw';
-import type { Meta, SessionStatus, Settings } from '../../api/gen/model';
+import type { Meta, SessionStatus, Settings, TelegramStatus } from '../../api/gen/model';
 
 const session: SessionStatus = { authenticated: true };
 
@@ -26,15 +26,29 @@ const freshSettings: Settings = {
 };
 
 /**
+ * The Bot status of a fresh Instance without a token (P-16.1): the answer every
+ * `/settings` render needs, because the page renders the Telegram section.
+ */
+const telegram: TelegramStatus = {
+  state: 'not_configured',
+  botUsername: null,
+  displayName: null,
+  linkedAt: null,
+  pendingExpiresAt: null,
+};
+
+/**
  * The handlers every web test starts with (A-15). The session of the layout
  * guard (008) answers 200, so every route test renders a logged-in app; 009
- * adds the settings and meta handlers. A single test adds its own with
- * `server.use`; `server.resetHandlers()` drops them again.
+ * adds the settings and meta handlers, 024 the Bot status of the Settings page.
+ * A single test adds its own with `server.use`; `server.resetHandlers()` drops
+ * them again.
  */
 export const defaultHandlers: HttpHandler[] = [
   http.get('/api/v1/auth/session', () => HttpResponse.json(session)),
   http.get('/api/v1/settings', () => HttpResponse.json(freshSettings)),
   http.get('/api/v1/meta', () => HttpResponse.json(meta)),
+  http.get('/api/v1/telegram', () => HttpResponse.json(telegram)),
   // The sidebar lists the Projects on every route, so a fresh Instance answers
   // the empty list until a test adds its own handler (010).
   http.get('/api/v1/projects', () => HttpResponse.json([])),

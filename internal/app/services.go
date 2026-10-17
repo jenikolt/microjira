@@ -14,6 +14,7 @@ import (
 	"microjira/internal/config"
 	"microjira/internal/db/store"
 	"microjira/internal/security"
+	"microjira/internal/telegram"
 )
 
 // Services holds the services one Instance runs: the request hardening of A-8
@@ -25,6 +26,9 @@ type Services struct {
 	CSRF *security.CSRF
 	// Proxies is the set of trusted proxy networks of the configuration.
 	Proxies security.TrustedProxies
+	// Telegram is the Bot of the Instance (P-16.1): its client exists only when
+	// the configuration carries a token, and Serve runs its poller.
+	Telegram *telegram.Service
 }
 
 // NewServices builds every service from the configuration and the Instance
@@ -54,9 +58,41 @@ func NewServices(ctx context.Context, cfg config.Config, db *sql.DB, clk clock.C
 		return Services{}, fmt.Errorf("auth: %w", err)
 	}
 
+	botService, err := newTelegramService(cfg, db, clk, logger)
+	if err != nil {
+		return Services{}, err
+	}
+
 	return Services{
-		Auth:    authService,
-		CSRF:    csrf,
-		Proxies: security.NewTrustedProxies(cfg.TrustedProxies),
+		Auth:     authService,
+		CSRF:     csrf,
+		Proxies:  security.NewTrustedProxies(cfg.TrustedProxies),
+		Telegram: botService,
 	}, nil
+}
+
+// newTelegramService builds the Bot of the Instance (A-11). Without a token the
+// service exists but stays disabled, so Settings can say «Бот не настроен»;
+// with one it gets the long-polling client of NewBot. An error never carries the
+// token (A-8).
+func newTelegramService(cfg config.Config, db *sql.DB, clk clock.Clock, logger *slog.Logger) (*telegram.Service, error) {
+	service := telegram.NewService(telegram.Options{
+		DB:         db,
+		Clock:      clk,
+		Logger:     logger,
+		Configured: cfg.TelegramToken != "",
+	})
+
+	if cfg.TelegramToken == "" {
+		return service, nil
+	}
+
+	client, err := telegram.NewBot(cfg.TelegramToken, cfg.TelegramAPIURL, service)
+	if err != nil {
+		return nil, fmt.Errorf("telegram bot: %w", err)
+	}
+
+	service.SetAPI(client)
+
+	return service, nil
 }

@@ -14,6 +14,7 @@ import { t } from '../../i18n/t';
 import type { AppFrameSizes } from '../../theme/theme';
 import { afterLogout } from '../auth/session';
 import { GeneralSection } from './GeneralSection';
+import { TelegramSection } from './TelegramSection';
 
 /** The `theme.other` numbers of brief §3.3 this page reads. The app frame keys belong to
  * the theme's own type, so the intersection keeps the assertion below honest. */
@@ -47,6 +48,7 @@ export function SettingsPage() {
         <Section title={t('settings.general')}>
           <GeneralSection settings={data} />
         </Section>
+        <TelegramSection />
         <SecuritySection />
         <AboutSection />
       </Stack>

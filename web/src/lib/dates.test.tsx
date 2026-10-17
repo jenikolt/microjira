@@ -1,9 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   addDays,
+  calendarLabelFormats,
+  capitalizeFirst,
   deadlineMoment,
   deadlineState,
   formatDeadline,
+  formatMomentDate,
   isoWeek,
   type LocalDate,
   type LocalTime,
@@ -169,6 +172,36 @@ describe('formatDeadline', () => {
       '15 нояб.',
       '15 дек.',
     ]);
+  });
+});
+
+describe('formatMomentDate', () => {
+  it('AC-1 shows the local date of the moment in the Owner time zone', () => {
+    // The seed `createdAt` of brief 12.1 #12: 2026-10-04 in Moscow.
+    expect(formatMomentDate(1791100800000, MSK, REF)).toBe('4 окт.');
+    // The same moment is still 4 Oct in Berlin and 4 Oct in UTC.
+    expect(formatMomentDate(1791100800000, BER, REF)).toBe('4 окт.');
+    expect(formatMomentDate(1791100800000, UTC, REF)).toBe('4 окт.');
+    // A moment late in the UTC day belongs to the next Moscow date.
+    expect(formatMomentDate(Date.parse('2026-10-13T21:30:00Z'), MSK, REF)).toBe('Сегодня');
+    expect(formatMomentDate(Date.parse('2026-10-13T21:30:00Z'), UTC, REF)).toBe('Вчера');
+    // The year of another year is shown (P-7).
+    expect(formatMomentDate(Date.parse('2025-10-04T09:00:00Z'), MSK, REF)).toBe('4 окт. 2025');
+  });
+});
+
+describe('capitalizeFirst and calendarLabelFormats', () => {
+  it('AC-12 capitalizeFirst upper-cases the first character only', () => {
+    expect(capitalizeFirst('октябрь 2026')).toBe('Октябрь 2026');
+    expect(capitalizeFirst('пн')).toBe('Пн');
+    expect(capitalizeFirst('Пн')).toBe('Пн');
+    expect(capitalizeFirst('')).toBe('');
+  });
+
+  it('AC-12 calendarLabelFormats names the month and the weekdays', () => {
+    expect(calendarLabelFormats.monthLabelFormat('2026-10-01')).toBe('Октябрь 2026');
+    expect(calendarLabelFormats.weekdayFormat('2026-10-19')).toBe('Пн');
+    expect(calendarLabelFormats.weekdayFormat('2026-10-25')).toBe('Вс');
   });
 });
 

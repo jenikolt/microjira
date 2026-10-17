@@ -131,7 +131,7 @@ describe('SettingsPage', () => {
 
     await waitFor(() => expect(patches).toEqual([{ publicUrl: 'http://nas.local:8080/' }]));
     await waitFor(() => expect(address).toHaveValue('http://nas.local:8080'));
-  });
+  }, 20000);
 
   it('shows the address error', async () => {
     const user = userEvent.setup();

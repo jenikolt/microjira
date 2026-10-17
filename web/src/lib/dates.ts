@@ -138,6 +138,36 @@ export function formatDeadline(
   return time === null ? label : `${label}, ${time}`;
 }
 
+/**
+ * The P-7 display of an absolute moment: its local date in the Owner time zone
+ * through `formatDeadline`. The Task modal shows its `task.createdAt` and
+ * `task.completedAt` rows this way, so every date of the app goes through one
+ * place (A-14.5).
+ */
+export function formatMomentDate(ms: number, tz: string, now: number): string {
+  return formatDeadline(todayLocal(tz, ms), null, tz, now);
+}
+
+/**
+ * capitalizeFirst makes the first character upper-case: dayjs locale `ru` gives
+ * the lower-case month names and weekdays of P-7, and P-20 wants sentence case.
+ */
+export function capitalizeFirst(value: string): string {
+  return value === '' ? '' : value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+/**
+ * calendarLabelFormats is the date-picker copy of brief 8.2 (P-20): dayjs locale
+ * `ru` gives lower-case month titles and weekdays, so both formats capitalize
+ * the first letter (the month title of the Task modal calendar, and the weekday
+ * row). The Deadline popover spreads it; 018 spreads it into its
+ * `DatePickerInput`s too.
+ */
+export const calendarLabelFormats = {
+  monthLabelFormat: (date: string) => capitalizeFirst(dayjs(date).locale('ru').format('MMMM YYYY')),
+  weekdayFormat: (date: string) => capitalizeFirst(dayjs(date).locale('ru').format('dd')),
+};
+
 export function isoWeek(date: LocalDate): IsoWeek {
   const day = dayjs.utc(date);
   return `${day.isoWeekYear()}-W${String(day.isoWeek()).padStart(2, '0')}`;

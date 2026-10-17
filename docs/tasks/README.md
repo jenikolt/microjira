@@ -27,7 +27,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 012 | [Board page and Column management (web)](012-board-web.md) | 011 | 3 | review | Board page with Columns and Column management; owns the one `DndContext`. |
 | 013 | [Tasks API](013-tasks-backend.md) | 011 | 4 | review | Create, read, edit, move, complete and delete Tasks with Positions, Deadline moments and version checks. |
 | 014 | [Cards on the Board](014-cards-web.md) | 004, 012, 013 | 2 | review | Full Cards, quick add, create dialog, `N`; move and delete through the ⋯ menu and drag & drop. |
-| 015 | [Task modal](015-task-modal-web.md) | 014 | 2 | todo | Task modal with autosaving fields that survive refetches and report version conflicts. |
+| 015 | [Task modal](015-task-modal-web.md) | 014 | 2 | review | Task modal with autosaving fields that survive refetches and report version conflicts. |
 | 016 | [Description editor](016-description-editor.md) | 015 | 2 | todo | WYSIWYG Description editor; Markdown survives load → save without loss. |
 | 017 | [Attachments](017-attachments.md) | 016 | 4 | todo | Add, view and delete image Attachments; uploaded images inline in the Description. |
 | 018 | [Time entries and Spent time](018-time-entries.md) | 004, 015 | 4 | todo | Estimate and Time entries in the Task modal; Spent time / Estimate on every Card per P-9. |

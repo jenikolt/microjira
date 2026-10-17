@@ -3,11 +3,11 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Project } from '../../api/gen/model';
+import type { Board, Project } from '../../api/gen/model';
 import { server } from '../../test/msw/server';
 import { renderRoute } from '../../test/render';
 
-/** The Board of the tests: one Project with the three default Columns. */
+/** The Project of the tests (P-2). */
 const project: Project = {
   id: 1,
   name: 'Дом',
@@ -19,6 +19,16 @@ const project: Project = {
   updatedAt: 1,
 };
 
+/** The Board the page header reads: `getBoard` carries the Project (011). */
+const board: Board = { project, columns: [], cards: [] };
+
+const notFound = {
+  type: 'about:blank',
+  title: 'Not Found',
+  status: 404,
+  code: 'not_found',
+};
+
 afterEach(() => {
   notifications.clean();
 });
@@ -27,22 +37,17 @@ describe('ProjectMenu', () => {
   it('board header and not found', async () => {
     server.use(
       http.get('/api/v1/projects', () => HttpResponse.json([project])),
-      http.get('/api/v1/projects/1', () => HttpResponse.json(project)),
-      http.get('/api/v1/projects/99', () =>
-        HttpResponse.json(
-          { type: 'about:blank', title: 'Not Found', status: 404, code: 'not_found' },
-          { status: 404 },
-        ),
-      ),
+      http.get('/api/v1/projects/1/board', () => HttpResponse.json(board)),
+      http.get('/api/v1/projects/99/board', () => HttpResponse.json(notFound, { status: 404 })),
     );
 
-    const board = renderRoute('/projects/1');
+    const page = renderRoute('/projects/1');
 
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Дом');
     expect(screen.getByRole('button', { name: 'Действия' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Дом/ })).toHaveAttribute('aria-current', 'page');
 
-    board.unmount();
+    page.unmount();
 
     renderRoute('/projects/99');
 
@@ -56,7 +61,7 @@ describe('ProjectMenu', () => {
 
     server.use(
       http.get('/api/v1/projects', () => HttpResponse.json(deleted ? [] : [project])),
-      http.get('/api/v1/projects/1', () => HttpResponse.json(project)),
+      http.get('/api/v1/projects/1/board', () => HttpResponse.json(board)),
       http.delete('/api/v1/projects/1', () => {
         deleted = true;
 

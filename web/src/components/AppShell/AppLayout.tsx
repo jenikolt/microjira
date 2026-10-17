@@ -1,6 +1,7 @@
 import { AppShell, Drawer, useMantineTheme } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { Outlet } from 'react-router';
+import { TaskModalHost } from '../../features/task/TaskModalHost';
 import type { AppFrameSizes } from '../../theme/theme';
 import { AppHeader } from './AppHeader';
 import { HeaderSlotsProvider } from './HeaderTitle';
@@ -26,6 +27,7 @@ export function AppLayout() {
         </AppShell.Navbar>
         <AppShell.Main>
           <Outlet />
+          <TaskModalHost />
         </AppShell.Main>
       </AppShell>
 

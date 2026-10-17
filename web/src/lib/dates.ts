@@ -138,6 +138,16 @@ export function formatDeadline(
   return time === null ? label : `${label}, ${time}`;
 }
 
+/**
+ * The P-7 display of an absolute moment: its local date in the Owner time zone
+ * through `formatDeadline`. The Task modal shows its `task.createdAt` and
+ * `task.completedAt` rows this way, so every date of the app goes through one
+ * place (A-14.5).
+ */
+export function formatMomentDate(ms: number, tz: string, now: number): string {
+  return formatDeadline(todayLocal(tz, ms), null, tz, now);
+}
+
 export function isoWeek(date: LocalDate): IsoWeek {
   const day = dayjs.utc(date);
   return `${day.isoWeekYear()}-W${String(day.isoWeek()).padStart(2, '0')}`;

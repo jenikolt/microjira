@@ -8,6 +8,7 @@ import { RequireSession } from './features/auth/RequireSession';
 import { BoardPage } from './features/board/BoardPage';
 import { ProjectsHome } from './features/projects/ProjectsHome';
 import { SettingsPage } from './features/settings/SettingsPage';
+import { TaskRedirectPage } from './features/task/TaskRedirectPage';
 
 /** The P-19 routes; later tasks replace the placeholder elements and keep the `handle`. */
 export const routes: RouteObject[] = [
@@ -35,7 +36,7 @@ export const routes: RouteObject[] = [
             element: <SettingsPage />,
             handle: { titleKey: 'nav.settings' } satisfies RouteHandle,
           },
-          { path: 'tasks/:taskId', element: <PlaceholderPage /> },
+          { path: 'tasks/:taskId', element: <TaskRedirectPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Board, Card, Settings } from '../../api/gen/model';
+import type { Board, Card, Settings, Task } from '../../api/gen/model';
 import homeBoard from '../../test/fixtures/board-home.json';
 import { server } from '../../test/msw/server';
 import { mockMatchMedia, renderRoute } from '../../test/render';
@@ -29,11 +29,37 @@ const settings: Settings = {
 /** The «Дом» Board of step 10: the seed rows 1-6 at the reference now. */
 const home = homeBoard as unknown as Board;
 
-/** serveBoard answers the Owner time zone of the fixture and the Board itself. */
+/** The Task of a Card of the fixture, as `getTask` answers it (P-15). */
+function taskOf(board: Board, cardId: string): Task {
+  const card = board.cards.find((item) => item.id === Number(cardId));
+  if (card === undefined) {
+    throw new Error(`no Card ${cardId}`);
+  }
+  const column = board.columns.find((item) => item.id === card.columnId);
+
+  return {
+    ...card,
+    projectName: board.project.name,
+    projectColor: board.project.color,
+    columnName: column?.name ?? '',
+    columnIsFinal: column?.isFinal ?? false,
+    hasFinalColumn: board.columns.some((item) => item.isFinal),
+    description: '',
+    archivedAt: null,
+    createdAt: card.version,
+    updatedAt: card.version,
+  };
+}
+
+/** serveBoard answers the Owner time zone of the fixture, the Board and one Task. */
 function serveBoard(board: Board = home) {
   server.use(
     http.get('/api/v1/settings', () => HttpResponse.json(settings)),
     http.get(boardPath, () => HttpResponse.json(board)),
+    // 015 opens the Task modal of `?task=` from any page, so the Card click needs it.
+    http.get('/api/v1/tasks/:taskId', ({ params }) =>
+      HttpResponse.json(taskOf(board, String(params.taskId))),
+    ),
   );
 }
 

@@ -76,25 +76,6 @@
   gap: 6px;
 }
 
-.card {
-  width: 288px;
-  padding: 8px 10px;
-  background: var(--mj-card-bg);
-  border: 1px solid var(--mj-border);
-  border-radius: 6px;
-}
-
-.cardTitle {
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 500;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  overflow: hidden;
-}
-
 .ghostColumn {
   width: 300px;
   height: 40px;

@@ -82,11 +82,11 @@ const anchorLost = {
   code: 'anchor_not_found',
 };
 
-/** Open the ⋯ menu of one Column by its name. */
+/** Open the ⋯ menu of one Column by its name; the Card ⋯ buttons come after it. */
 async function openMenu(user: ReturnType<typeof userEvent.setup>, name: string) {
   const region = screen.getByRole('region', { name });
 
-  await user.click(within(region).getByRole('button', { name: 'Действия' }));
+  await user.click(within(region).getAllByRole('button', { name: 'Действия' })[0]);
 }
 
 /** The Column ids of the cached Board, in the order the canvas draws them. */
@@ -126,11 +126,11 @@ describe('Column', () => {
     await screen.findByRole('heading', { level: 1 });
 
     // Every Column header has the ⋯ of brief 9.2 (D2): three Columns plus the
-    // Project ⋯ of the page header.
+    // four Card ⋯ of 014 plus the Project ⋯ of the page header.
     for (const region of screen.getAllByRole('region')) {
-      expect(within(region).getByRole('button', { name: 'Действия' })).toBeInTheDocument();
+      expect(within(region).getAllByRole('button', { name: 'Действия' })[0]).toBeInTheDocument();
     }
-    expect(screen.getAllByRole('button', { name: 'Действия' })).toHaveLength(4);
+    expect(screen.getAllByRole('button', { name: 'Действия' })).toHaveLength(8);
 
     await openMenu(user, 'Сделать');
 
@@ -395,7 +395,7 @@ describe('Column', () => {
     // The header is the sortable activator of the Board `DndContext` (D10): the
     // drag path of `onDragEnd` sends the same request this test rolls back.
     const header = within(screen.getByRole('region', { name: 'Сделать' }))
-      .getByRole('button', { name: 'Действия' })
+      .getAllByRole('button', { name: 'Действия' })[0]
       .closest('[aria-roledescription="sortable"]');
 
     expect(header).not.toBeNull();

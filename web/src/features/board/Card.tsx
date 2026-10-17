@@ -1,16 +1,139 @@
-import { Text } from '@mantine/core';
-import type { Card as CardModel } from '../../api/gen/model';
-import classes from './board.module.css';
+// biome-ignore-all lint/a11y/useSemanticElements: the Card root is the button of the Board (Enter opens the Task, Space starts a drag) but it holds the ⋯ button of its menu, so it cannot be a `<button>`; the sortable attributes of dnd-kit carry the same role.
+import { useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { Text, Tooltip } from '@mantine/core';
+import { BellOff, CircleCheck, ListChecks, Paperclip } from 'lucide-react';
+import { useCallback } from 'react';
+import type { Card as CardModel, Column as ColumnModel } from '../../api/gen/model';
+import { t } from '../../i18n/t';
+import { useOpenTask } from '../task/useOpenTask';
+import classes from './Card.module.css';
+import { CardMenu } from './CardMenu';
+import { DeadlineChip } from './DeadlineChip';
+
+/** The id prefix of every sortable Card of the one Board `DndContext` (A-14.8). */
+export const CARD_ID_PREFIX = 'card-';
+
+/** The id prefix of the Card copy inside the `DragOverlay`; it is not a drop target. */
+export const CARD_OVERLAY_PREFIX = 'card-overlay-';
+
+export interface CardProps {
+  card: CardModel;
+  columns: ColumnModel[];
+  columnCardIds: number[];
+  /** Drag & drop of this Card is off (below 48em, or while a filter is active). */
+  dragDisabled: boolean;
+  /** True for the copy inside the `DragOverlay` of the Board (brief 7.3). */
+  overlay?: boolean;
+}
 
 /**
- * Card is the compact view of a Task on the Board (P-4, brief 7.3). 012 shows
- * the Title only; 014 adds the meta row, the Completed style, the click and the
- * ⋯ menu.
+ * Card is the compact view of a Task on the Board (P-4, brief 7.3): the clamped
+ * Title, the meta row, the ⋯ menu, the click that opens the Task (P-15) and the
+ * drag surface. The root is both the sortable node and its own activator node
+ * (D10, brief §2), so Space on the ⋯ never starts a drag; the ⋯ stops its own
+ * click, key and pointer events. With a `DragOverlay` the source Card stays as
+ * the dashed placeholder of its place.
  */
-export function Card({ card }: { card: CardModel }) {
+export function Card({ card, columns, columnCardIds, dragDisabled, overlay = false }: CardProps) {
+  const openTask = useOpenTask();
+  const completed = card.completedAt !== null;
+  const hasMeta =
+    card.deadlineDate !== null || card.checklistTotal > 0 || card.attachmentCount > 0 || card.muted;
+  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, isDragging } =
+    useSortable({
+      id: overlay ? `${CARD_OVERLAY_PREFIX}${card.id}` : `${CARD_ID_PREFIX}${card.id}`,
+      // The overlay copy carries its own type, so the collision rule of the
+      // Board ignores it while the Card is in the air.
+      data: { type: overlay ? 'card-overlay' : 'card', columnId: card.columnId },
+      disabled: overlay || dragDisabled,
+    });
+
+  const setRef = useCallback(
+    (node: HTMLElement | null) => {
+      setNodeRef(node);
+      setActivatorNodeRef(node);
+    },
+    [setNodeRef, setActivatorNodeRef],
+  );
+
+  // The sensor listener of the Card (`Space` picks it up) and the `Enter` of
+  // `open` live on the same node, so the sensor one is forwarded by hand: a
+  // plain `onKeyDown` prop would replace it and no drag would ever start.
+  const dragKeyDown = listeners?.onKeyDown as
+    | ((event: React.KeyboardEvent<HTMLElement>) => void)
+    | undefined;
+
   return (
-    <div className={classes.card}>
-      <Text className={classes.cardTitle}>{card.title}</Text>
+    <div
+      ref={overlay ? undefined : setRef}
+      className={classes.card}
+      role="button"
+      tabIndex={0}
+      data-completed={completed ? 'true' : undefined}
+      data-dragging={isDragging && !overlay ? 'true' : undefined}
+      data-overlay={overlay ? 'true' : undefined}
+      style={{
+        // The source Card keeps its place; the Card in the air moves instead.
+        transform: CSS.Transform.toString(isDragging ? null : transform),
+      }}
+      {...(overlay ? {} : attributes)}
+      {...(overlay ? {} : listeners)}
+      onClick={overlay ? undefined : () => openTask(card.id)}
+      onKeyDown={(event) => {
+        dragKeyDown?.(event);
+
+        if (!overlay && event.key === 'Enter') {
+          event.preventDefault();
+          openTask(card.id);
+        }
+      }}
+    >
+      <div className={classes.cardHead}>
+        {completed ? <CircleCheck className={classes.cardCheck} size={14} /> : null}
+        <Text component="span" className={classes.cardTitle}>
+          {card.title}
+        </Text>
+      </div>
+      {hasMeta ? (
+        <div className={classes.meta}>
+          {card.deadlineDate === null ? null : (
+            <DeadlineChip
+              deadlineDate={card.deadlineDate}
+              deadlineTime={card.deadlineTime}
+              completedAt={card.completedAt}
+            />
+          )}
+          {card.checklistTotal > 0 ? (
+            <span className={classes.metaItem}>
+              <ListChecks size={12} />
+              {t('card.checklist', { done: card.checklistDone, total: card.checklistTotal })}
+            </span>
+          ) : null}
+          {card.attachmentCount > 0 ? (
+            <span className={classes.metaItem}>
+              <Paperclip size={12} />
+              {card.attachmentCount}
+            </span>
+          ) : null}
+          {/* Slot 4 is the Spent time / Estimate item of brief 7.4; 018 fills it. */}
+          {card.muted ? (
+            <Tooltip label={t('task.mute')}>
+              <span className={classes.metaItem} role="img" aria-label={t('task.mute')}>
+                <BellOff size={12} />
+              </span>
+            </Tooltip>
+          ) : null}
+        </div>
+      ) : null}
+      {overlay ? null : (
+        <CardMenu
+          card={card}
+          columns={columns}
+          columnCardIds={columnCardIds}
+          onOpenTask={() => openTask(card.id)}
+        />
+      )}
     </div>
   );
 }

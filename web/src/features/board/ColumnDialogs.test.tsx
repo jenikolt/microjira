@@ -77,11 +77,11 @@ const emptyBoard: Board = {
   cards: [],
 };
 
-/** Open the ⋯ menu of one Column by its name. */
+/** Open the ⋯ menu of one Column by its name; the Card ⋯ buttons come after it. */
 async function openMenu(user: ReturnType<typeof userEvent.setup>, name: string) {
   const region = screen.getByRole('region', { name });
 
-  await user.click(within(region).getByRole('button', { name: 'Действия' }));
+  await user.click(within(region).getAllByRole('button', { name: 'Действия' })[0]);
 }
 
 afterEach(() => {

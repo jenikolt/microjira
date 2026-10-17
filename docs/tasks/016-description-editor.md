@@ -235,3 +235,142 @@ Global DoD in AGENTS.md, plus:
 - The editor saves `snake\_case` and `&amp;`; 013's `SearchText` drops Markdown escapes and decodes `&amp; &lt; &gt; &quot; &#39;` (A-13, D7), so search still matches `snake_case` and `&`. No follow-up.
 - Test files with Russian text end in `.test.tsx` (A-14.9); `roundTrip.test.ts` holds no Cyrillic (fixtures are `.md`). Fixture files must keep LF endings (`.gitattributes`).
 - Do not build image upload, the Attachments panel or the read-only mode here.
+
+## Report
+
+Status: Part A and Part B are implemented, committed and verified. Part A is the pinned Tiptap
+stack, `lib/markdown.ts`, `createEditorExtensions`, `SafeLink`, `installLiteralHtml`,
+`serializeDescription` and the 21 golden fixtures; Part B is the `DescriptionEditor`, the
+sessionStorage draft, the swap in `TaskModal` and the tests. `go tool task verify` is green
+(`Test Files 37 passed (37)`, `Tests 215 passed (215)`).
+
+### What changed
+
+- Part A `56c1eba` — `web/src/lib/markdown.ts` + test (`isAllowedLinkHref`, `normalizeMarkdown`),
+  `web/src/features/editor/extensions.ts` (`installLiteralHtml`, `SafeLink`,
+  `createEditorExtensions`, `serializeDescription`), `web/src/features/editor/roundTrip.test.ts`,
+  the 21 fixtures and 6 `*.expected.md` files, `import '@mantine/tiptap/styles.css'` in
+  `main.tsx`, the editor image rule in `theme/global.css`, the `editor.*` strings in `i18n/ru.ts`.
+- Part B `c55e57e` — `web/src/features/editor/descriptionDraft.ts` + test,
+  `web/src/features/editor/DescriptionEditor.tsx` + test, `TaskModal.tsx` renders the editor
+  (with `descriptionFlushRef` for 017), `DescriptionField.tsx` deleted, 015's
+  "description debounce and flush on close" test types into the editor, plus two jsdom layout
+  stubs in `src/test/setup.ts`.
+- This commit — the `## Report`, `docs/tasks/016-screens/*.png` (AC-12) and the status `review`.
+
+### Decisions
+
+1. **No package change was needed.** `web/package.json` on `main` already lists the 11 packages of
+   A-14.7 at their exact versions, and `web/package-lock.json` already resolves them (task 003
+   pinned the whole toolchain; 016 only uses them). `npm ls @tiptap/core @tiptap/pm` shows one
+   version of each, 3.31.4, every other occurrence `deduped`. `go tool task setup` (`npm ci`) is
+   what installs them in a fresh worktree.
+2. **`SafeLink` click rule = `handleDOMEvents.click`, not ProseMirror's `handleClick`.** The task
+   asked for `handleClick(view, pos, event)`; ProseMirror only calls it from its `mousedown`/
+   `mouseup` pipeline, which starts in `posAtCoords` — and jsdom has neither `elementFromPoint`
+   nor `Range#getClientRects`, so no click can reach it in a test (AC-5). A plugin
+   `handleDOMEvents.click` runs on the same DOM click in the browser and needs no layout;
+   `!view.editable`, the left button, `closest('a')` inside `view.dom` and `isAllowedLinkHref`
+   are checked exactly as specified, and `false` leaves the default action to the browser.
+3. **The server-sync guard keeps the server text, not only the serialized one.** The task's rule
+   compares `normalizeMarkdown(task.description)` with `serializeDescription(editor)`. For raw
+   HTML, escapes and tables those two never become equal (`<b>` is saved as `&lt;b&gt;`), so the
+   effect called `setContent` on every render: React reported "Maximum update depth exceeded".
+   `serverTextRef` now holds the last server Description the editor adopted (and is refreshed by
+   `replaceContent`), so the rule is "replace when the server text is new and differs from what
+   the editor shows". A genuine server change still wins; a save of the same text replaces
+   nothing. Recorded here because the task file names the comparison literally.
+4. **`web/src/test/setup.ts` gained two jsdom layout stubs** (`Range.prototype.getClientRects`
+   and `getBoundingClientRect`): ProseMirror measures the caret whenever it scrolls the selection
+   into view, and every editor test otherwise reported unhandled `TypeError`s. That file is 003's
+   ("jsdom gaps": `scrollIntoView`, `matchMedia`, `ResizeObserver` already live there) and it is
+   the only file added beyond the task's Files table.
+5. **Tests never click into the editor.** `element.focus()`, `{Control>}a{/Control}` and
+   `user.keyboard(...)` replace 015's `user.clear`/`user.type` on the `Textarea`; a mouse would go
+   through `posAtCoords`. `userEvent.type` was avoided for the same reason.
+6. **`descriptionDraft.test.ts` uses ASCII draft text** (`'draft text'`): it is a `.ts` file and
+   A-14.9 allows Cyrillic only in `*.test.tsx` and `src/i18n/**`. `DescriptionEditor.test.tsx` and
+   `TaskModal.test.tsx` keep the Russian descriptions.
+7. **A draft is saved once, on mount, and the cleanup re-reads `sessionStorage`.**
+   `readDraft` at mount is the value that is sent with `{ baseVersion }` (AC-9); the cleanup
+   compares the *current* stored draft with `normalizeMarkdown(task.description)` on every
+   Description change, so a draft written by a save of this session is cleared too (AC-10).
+8. **`flushRef` is wired but not read yet**: `TaskModal` creates `descriptionFlushRef` and hands it
+   to the editor; 017 uses it before an image upload. `descriptionFlushRef.current` is
+   `() => debouncedSave.flush()`.
+
+### Deviations from the task file
+
+- No deviation in scope: image upload, the toolbar image button, the Attachments panel, the
+  read-only mode and the server-side Markdown helpers are untouched.
+- The internals that differ from the task file's prose are decisions 2 and 3 above (both are
+  implementation details inside `extensions.ts` and `DescriptionEditor.tsx`, not contract, schema
+  or copy).
+- `installLiteralHtml` is exported and called at module load, and fails with an `Error` naming the
+  missing member when `MarkdownManager`'s `parseHTMLToken` or `htmlAsLiteralText` is gone.
+
+### Golden fixtures and their normalizations
+
+21 fixtures in `web/src/features/editor/__fixtures__/`; 15 round-trip byte-identically
+(`paragraphs`, `headings` incl. `####`, `inline-marks`, `links` (`https`, `mailto:`, `tel:`),
+`link-url-ampersand` (bug #8468), `link-disallowed`, `lists` (bullets, an ordered list starting at
+3, a nested list), `checklist` (seed Description A), `blockquote`, `code-block` (bug #8341),
+`soft-break` (bug #8136), `images`, `horizontal-rule`, `seed-b`, `empty`). Six need an
+`*.expected.md`:
+
+| File | Normalization (all fixpoints, second pass identical) |
+|---|---|
+| `checklist-continuation.expected.md` | a blank line before the continuation line of a task item (bug #7909); every word and both checkbox states stay |
+| `escaping.expected.md` | `snake_case` → `snake\_case`, `2*3` → `2\*3`, `&` → `&amp;`, `<3` → `&lt;3`; 013's `SearchText` drops the escapes and decodes the entities, so search still matches |
+| `inline-code-backtick.expected.md` | ``` `` a`b `` ``` → ``` ``a`b`` ``` (the spaces inside the delimiters go); the code text `a``b` is unchanged |
+| `raw-html.expected.md` | `a <b>bold</b> c` → `a &lt;b&gt;bold&lt;/b&gt; c` and `<div>hello</div>` → `&lt;div&gt;hello&lt;/div&gt;` (P-10: raw HTML is shown as text and saved escaped) |
+| `table.expected.md` | pipes padded to equal width and the separator row aligned; a table that starts the Description gets one leading blank line from the renderer |
+| `seed-c.expected.md` | the same table padding, plus the blank line the table renderer puts before and after itself (seed Description C) |
+
+### Verification
+
+| Command | Outcome |
+|---|---|
+| `go tool task test:web:one FILE=src/lib/markdown.test.ts` | 1 file, 2 tests pass (AC-2) |
+| `go tool task test:web:one FILE=src/features/editor/roundTrip.test.ts` | 1 file, 22 tests pass — one per fixture plus the fixture count (AC-1) |
+| `go tool task test:web:one FILE=src/features/editor/descriptionDraft.test.ts` | 1 file, 3 tests pass (AC-10 storage half) |
+| `go tool task test:web:one FILE=src/features/editor/DescriptionEditor.test.tsx` | 1 file, 10 tests pass (AC-3–AC-11) |
+| `go tool task test:web:one FILE=src/features/task/TaskModal.test.tsx` | 1 file, 13 tests pass (015 suite with the editor) |
+| `npm ls @tiptap/core @tiptap/pm` (in `web/`) | one version of each, 3.31.4, every other entry `deduped` |
+| `go tool task verify` after Part A | exit 0 — `golangci-lint` 0 issues, web `Test Files 35 passed (35)`, `Tests 202 passed (202)`, `vite build` ok, `go build` ok |
+| `go tool task verify` after Part B | exit 0 — `golangci-lint` 0 issues, web `Test Files 37 passed (37)`, `Tests 215 passed (215)`, `vite build` ok, `go build` ok |
+
+`npm run build` warns that the SPA chunk is 1.5 MB (Tiptap + ProseMirror). That is a size
+warning, not a failure; 005/029 own code splitting if it ever matters.
+
+### Screenshots (AC-12)
+
+Captured against the real binary (`MICROJIRA_DATA_DIR` in a temp dir, `serve` on
+127.0.0.1:8099) by a throwaway Playwright script that was deleted afterwards: login, a Project
+«Дом» with its three default Columns, the two Tasks of P-15 created through the API, then each
+Description **typed by hand in the modal** — «Заголовок 2» for the headings, «Вставить таблицу»
+for a 3 × 4 table whose cells were clicked and typed one by one, «Ссылка» for the link, «Чек-лист»
+for the list, and the first checkbox clicked. The server log records the two Description `PATCH`es
+(`/api/v1/tasks/1` and `/api/v1/tasks/2`, both `status=200`, no 4xx/5xx in the whole run). The
+frames are committed in `docs/tasks/016-screens/`, the place 014 and 015 keep theirs:
+
+| File (committed, AC-12) | Frame | Evidence (measured, no image was read) |
+|---|---|---|
+| `docs/tasks/016-screens/50-task-modal.desktop.light.png` | 50 D light | 1440×900 PNG (IHDR 1440×900, RGB); modal box `x 240, y 48, 960 wide`, left pane `#ffffff` (146 179 px), right pane `--mj-sidebar-bg` `#f8f9fa` (76 573 px); toolbar 590×35 at `265,153` with the 16 Russian controls of AC-3; content 13 px / 20 px; `h2` «Цель» 16 px, weight 600; table cell border 1 px, 4 rows; link «пример» `target=_blank`, `rel=noopener noreferrer`, colour `#228be6` (5 exact primary px on the glyphs) |
+| `docs/tasks/016-screens/51-task-modal-checklist.desktop.light.png` | 51 D light | 1440×900; the same modal geometry; content 13 px / 20 px, the seed Description B paragraph plus three checklist items; the first item carries `data-checked="true"` and 250 pixels of primary `#228be6` = the checked Mantine checkbox |
+
+The image right after «Референс: пример» in frame 50 is missing on purpose: image upload and the
+inline image are 017's (the fixtures and the `global.css` image rule already cover the storage
+side).
+
+### Follow-ups
+
+- 017: swap `Image` for `getUploadImageExtension(Image, …)`, add `RichTextEditor.ImageUpload` with
+  `editor.image` as its label, call `descriptionFlushRef.current?.()` before an upload, and filter
+  uploading images out of `serializeDescription`.
+- 021: the Archived Task needs the editor read-only and the toolbar hidden;
+  `editor.setEditable(false)` does that without touching this component's props.
+- The `// Slot:` comments of `TaskModal.tsx` are still the only place 017/018/021/022 touch.
+- Decision 3 (`serverTextRef`) should be revisited when 017 filters the saved Markdown: the guard
+  must compare against the same filtered form.
+

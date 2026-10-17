@@ -16,7 +16,7 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useQueryClient } from '@tanstack/react-query';
 import { Ellipsis, Trash, TriangleAlert, X } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { errorMessage } from '../../api/errors';
 import { getGetAgendaQueryKey } from '../../api/gen/endpoints/agenda/agenda';
 import { getGetBoardQueryKey } from '../../api/gen/endpoints/board/board';
@@ -27,8 +27,8 @@ import { t } from '../../i18n/t';
 import { formatMomentDate } from '../../lib/dates';
 import { useIsDesktop } from '../../lib/useIsDesktop';
 import type { AppFrameSizes } from '../../theme/theme';
+import { DescriptionEditor } from '../editor/DescriptionEditor';
 import { useOwnerTimeZone } from '../settings/ownerTimeZone';
-import { DescriptionField } from './DescriptionField';
 import { openDeleteTaskConfirm } from './openDeleteTaskConfirm';
 import { TaskProperties } from './TaskProperties';
 import { TitleField } from './TitleField';
@@ -76,6 +76,7 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
   const autosave = useTaskAutosave(task);
   const [titleEditing, setTitleEditing] = useState(false);
   const [descriptionEditing, setDescriptionEditing] = useState(false);
+  const descriptionFlushRef = useRef<(() => void) | null>(null);
   const now = Date.now();
   // P-19: `Esc` in the Title input or in the Description must not close the dialog.
   const fieldEditing = titleEditing || descriptionEditing;
@@ -207,8 +208,14 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
   const properties = <TaskProperties task={task} autosave={autosave} />;
 
   const title = <TitleField task={task} autosave={autosave} onEditingChange={setTitleEditing} />;
+  // 017 uses `descriptionFlushRef` to save the pending Description before it uploads an image.
   const description = (
-    <DescriptionField task={task} autosave={autosave} onEditingChange={setDescriptionEditing} />
+    <DescriptionEditor
+      task={task}
+      autosave={autosave}
+      onEditingChange={setDescriptionEditing}
+      flushRef={descriptionFlushRef}
+    />
   );
 
   return (

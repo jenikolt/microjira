@@ -458,9 +458,12 @@ describe('TaskModal', () => {
     const { router } = renderApp('/projects/1?task=105');
     await screen.findByRole('dialog');
 
-    const description = screen.getByPlaceholderText('Описание');
-    await user.clear(description);
-    await user.type(description, 'Новое');
+    // 016: the Description is the WYSIWYG editor; it types without a mouse, because
+    // jsdom has no layout for ProseMirror's coordinate lookups.
+    const description = within(dialog()).getByRole('textbox');
+    description.focus();
+    await user.keyboard('{Control>}a{/Control}');
+    await user.keyboard('Новое');
 
     // AC-8: nothing is sent before the debounce has passed.
     expect(served.bodies).toHaveLength(0);
@@ -477,7 +480,7 @@ describe('TaskModal', () => {
     expect(dialog()).toBeInTheDocument();
 
     // AC-8: closing the dialog before the debounce sends the text at once.
-    await user.type(description, ' описание');
+    await user.keyboard(' описание');
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Закрыть' }));
 
     await waitFor(() => {

@@ -14,6 +14,11 @@ window.getComputedStyle = (element) => getComputedStyle(element);
 
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 
+// jsdom has no layout: ProseMirror measures the caret of the Description editor when it
+// scrolls a selection into view, and a missing method there is an unhandled error (016).
+Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect = () => new DOMRect();
+
 Object.defineProperty(document, 'fonts', {
   writable: true,
   configurable: true,

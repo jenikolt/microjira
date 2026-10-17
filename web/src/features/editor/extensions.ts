@@ -62,6 +62,10 @@ installLiteralHtml();
  * `mailto` and `tel` links, an empty `href` for anything else, and every link
  * opening in a new tab with `rel="noopener noreferrer"` — on a plain click in the
  * editable too, because the popover has no new-tab toggle (brief 8.1).
+ *
+ * The click rule is a `click` DOM handler instead of ProseMirror's `handleClick`:
+ * the result is the same in a browser, and a DOM click reaches it in a test with
+ * no layout (jsdom has no coordinates).
  */
 export const SafeLink = Link.extend({
   renderHTML({ HTMLAttributes }) {
@@ -82,24 +86,29 @@ export const SafeLink = Link.extend({
     return [
       new Plugin({
         props: {
-          handleClick(view, _pos, event) {
-            if (!view.editable || event.button !== 0) {
-              return false;
-            }
+          // A DOM `click` runs before ProseMirror's own mouse handling, so the rule
+          // holds for a plain click and for the tests of a layout-less DOM (jsdom
+          // has no coordinates for `handleClick`).
+          handleDOMEvents: {
+            click(view, event) {
+              if (!view.editable || event.button !== 0) {
+                return false;
+              }
 
-            const anchor = (event.target as Element | null)?.closest('a');
-            if (!(anchor instanceof HTMLElement) || !view.dom.contains(anchor)) {
-              return false;
-            }
+              const anchor = (event.target as Element | null)?.closest('a');
+              if (!(anchor instanceof HTMLElement) || !view.dom.contains(anchor)) {
+                return false;
+              }
 
-            const href = anchor.getAttribute('href') ?? '';
-            if (!isAllowedLinkHref(href)) {
-              return false;
-            }
+              const href = anchor.getAttribute('href') ?? '';
+              if (!isAllowedLinkHref(href)) {
+                return false;
+              }
 
-            window.open(href, '_blank', 'noopener,noreferrer');
+              window.open(href, '_blank', 'noopener,noreferrer');
 
-            return true;
+              return true;
+            },
           },
         },
       }),

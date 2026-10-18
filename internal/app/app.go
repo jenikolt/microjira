@@ -68,6 +68,14 @@ func Serve(ctx context.Context, cfg config.Config, logger *slog.Logger, version 
 		return fmt.Errorf("services: %w", err)
 	}
 
+	// The attachment root of A-12 closes before the database and after every
+	// background loop, the same moment the data directory is released.
+	defer func() {
+		if err := services.Close(); err != nil {
+			logger.Warn("close services", "err", err)
+		}
+	}()
+
 	// The background loops of A-6 run on their own context: serve shuts them
 	// down and waits for them before the deferred close of the database.
 	loopCtx, stopLoops := context.WithCancel(ctx)

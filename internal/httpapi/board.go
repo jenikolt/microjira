@@ -36,11 +36,16 @@ func (s *Server) GetBoard(ctx context.Context, request apigen.GetBoardRequestObj
 		return nil, s.projectsError(ctx, err)
 	}
 
+	attachmentCounts, err := projectAttachmentCounts(ctx, s.q, request.ProjectId)
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
 	// make, never nil: a Project without a Task answers `cards: []` (A-7).
 	cards := make([]apigen.Card, 0, len(rows))
 
 	for _, card := range rows {
-		cards = append(cards, toAPICard(card))
+		cards = append(cards, toAPICard(card, attachmentCounts[card.ID]))
 	}
 
 	return apigen.GetBoard200JSONResponse{
@@ -53,7 +58,7 @@ func (s *Server) GetBoard(ctx context.Context, request apigen.GetBoardRequestObj
 // toAPICard maps one row of ListBoardCards to the Card schema (A-7). The row
 // carries everything but the three derived counts: 017 makes attachmentCount
 // real, 018 spentMinutes and timeEntryCount.
-func toAPICard(row store.ListBoardCardsRow) apigen.Card {
+func toAPICard(row store.ListBoardCardsRow, attachmentCount int32) apigen.Card {
 	return apigen.Card{
 		Id:              row.ID,
 		ProjectId:       row.ProjectID,
@@ -67,12 +72,30 @@ func toAPICard(row store.ListBoardCardsRow) apigen.Card {
 		SpentMinutes:    0,
 		ChecklistTotal:  int32(row.ChecklistTotal),
 		ChecklistDone:   int32(row.ChecklistDone),
-		AttachmentCount: 0,
+		AttachmentCount: attachmentCount,
 		TimeEntryCount:  0,
 		Muted:           row.Muted != 0,
 		CompletedAt:     nullableInt64(row.CompletedAt),
 		Version:         row.Version,
 	}
+}
+
+// projectAttachmentCounts answers the Attachment count of every Task of one
+// Project that has at least one (P-11); a Task without one is missing from the
+// map and a caller reads 0 for it.
+func projectAttachmentCounts(ctx context.Context, q *store.Queries, projectID int64) (map[int64]int32, error) {
+	rows, err := q.ListProjectAttachmentCounts(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+
+	counts := make(map[int64]int32, len(rows))
+
+	for _, row := range rows {
+		counts[row.TaskID] = int32(row.AttachmentCount)
+	}
+
+	return counts, nil
 }
 
 // nullableInt32 maps a nullable INTEGER column to the pointer the Card schema

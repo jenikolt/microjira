@@ -298,14 +298,24 @@ func (s *Server) updateProject(ctx context.Context, id int64, in projectUpdate) 
 
 // DeleteProject answers DELETE /api/v1/projects/{projectId} (P-2) with 204: the
 // row and its Columns (Tasks cascade from 011 on) go, and the remaining Projects
-// keep their order with dense positions (P-5). 017 deletes the Attachment files.
+// keep their order with dense positions (P-5). 017 reads the Task ids inside the
+// transaction and removes their Attachment files after the commit (A-12).
 func (s *Server) DeleteProject(ctx context.Context, request apigen.DeleteProjectRequestObject) (apigen.DeleteProjectResponseObject, error) {
 	id := request.ProjectId
+
+	var taskIDs []int64
 
 	err := s.inTx(ctx, func(q *store.Queries) error {
 		if _, err := q.GetProject(ctx, id); err != nil {
 			return err
 		}
+
+		ids, err := q.ListTaskIDsByProject(ctx, id)
+		if err != nil {
+			return err
+		}
+
+		taskIDs = ids
 
 		if err := q.DeleteProject(ctx, id); err != nil {
 			return err
@@ -315,6 +325,10 @@ func (s *Server) DeleteProject(ctx context.Context, request apigen.DeleteProject
 	})
 	if err != nil {
 		return nil, s.projectsError(ctx, err)
+	}
+
+	for _, taskID := range taskIDs {
+		s.attachments.RemoveTaskDir(taskID)
 	}
 
 	return apigen.DeleteProject204Response{}, nil

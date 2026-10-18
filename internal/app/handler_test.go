@@ -46,10 +46,22 @@ func testHandlerDeps(t *testing.T, handle *db.Handle, cfg config.Config) Handler
 	clk := clock.NewFake(testNow)
 	logger := slog.New(slog.DiscardHandler)
 
+	// NewServices opens the attachment root of A-12 on the data directory; the
+	// tests that do not care about files give it a temp dir of their own.
+	if cfg.DataDir == "" {
+		cfg.DataDir = t.TempDir()
+	}
+
 	services, err := NewServices(context.Background(), cfg, handle.DB, clk, logger)
 	if err != nil {
 		t.Fatalf("NewServices: %v", err)
 	}
+
+	t.Cleanup(func() {
+		if err := services.Close(); err != nil {
+			t.Errorf("close services: %v", err)
+		}
+	})
 
 	return HandlerDeps{
 		Config:   cfg,

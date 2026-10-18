@@ -1,5 +1,10 @@
-import { getTaskListExtension, Link } from '@mantine/tiptap';
-import { type Editor, mergeAttributes } from '@tiptap/core';
+import {
+  getTaskListExtension,
+  getUploadImageExtension,
+  Link,
+  type UploadImageOptions,
+} from '@mantine/tiptap';
+import { type Editor, type JSONContent, mergeAttributes } from '@tiptap/core';
 import { Image } from '@tiptap/extension-image';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
@@ -124,6 +129,11 @@ export const SafeLink = Link.extend({
 /** The options `createEditorExtensions` needs from the caller (the dictionary). */
 export interface EditorExtensionOptions {
   placeholder: string;
+  /**
+   * The P-11 upload handlers of A-14.7. Without them the image extension has no
+   * upload path and the editor inserts no image at all.
+   */
+  upload?: UploadImageOptions;
 }
 
 /**
@@ -133,24 +143,71 @@ export interface EditorExtensionOptions {
  * list has no underline (`++u++` would appear in the Markdown), keeps heading
  * levels 1–6 so `####` survives, and registers the Mantine task list so checklist
  * items get Mantine checkboxes.
+ *
+ * With `upload`, the image extension is the upload variant of Mantine: it keeps
+ * the blob preview, the dimmed spinner and the 3 s removal of a failed image.
  */
-export function createEditorExtensions({ placeholder }: EditorExtensionOptions) {
+export function createEditorExtensions({ placeholder, upload }: EditorExtensionOptions) {
+  const image = Image.configure({ inline: false, allowBase64: false });
+
   return [
     StarterKit.configure({ link: false, underline: false }),
     SafeLink,
     getTaskListExtension(TaskList),
     TaskItem.configure({ nested: true }),
     TableKit.configure({ table: { resizable: false } }),
-    Image.configure({ inline: false, allowBase64: false }),
+    upload === undefined ? image : getUploadImageExtension(image, upload),
     Placeholder.configure({ placeholder }),
     Markdown.configure({ markedOptions: { gfm: true } }),
   ];
 }
 
 /**
+ * stripTransientImages removes every image node whose upload has not finished
+ * (P-10, A-14.7): an `uploading` or `uploadError` node, and any `blob:` preview.
+ * A save must never store a `blob:` URL, and the failed preview disappears after
+ * Mantine's 3 s.
+ */
+export function stripTransientImages(doc: JSONContent): JSONContent {
+  if (doc.content === undefined) {
+    return doc;
+  }
+
+  const content: JSONContent[] = [];
+
+  for (const node of doc.content) {
+    if (node.type === 'image' && isTransientImage(node)) {
+      continue;
+    }
+
+    content.push(stripTransientImages(node));
+  }
+
+  return { ...doc, content };
+}
+
+/** isTransientImage reports the three marks of an image that is not saved yet. */
+function isTransientImage(node: JSONContent): boolean {
+  const attrs = node.attrs ?? {};
+
+  if (attrs.uploading === true || attrs.uploadError === true) {
+    return true;
+  }
+
+  return typeof attrs.src === 'string' && attrs.src.startsWith('blob:');
+}
+
+/**
  * serializeDescription is the Markdown a save writes (P-10, ADR 0003): what the
- * editor holds, in the one normalized form of `lib/markdown.ts`.
+ * editor holds without the unfinished uploads, in the one normalized form of
+ * `lib/markdown.ts`.
  */
 export function serializeDescription(editor: Editor): string {
-  return normalizeMarkdown(editor.getMarkdown());
+  const markdown = editor.markdown;
+
+  if (markdown === undefined) {
+    return normalizeMarkdown(editor.getMarkdown());
+  }
+
+  return normalizeMarkdown(markdown.serialize(stripTransientImages(editor.getJSON())));
 }

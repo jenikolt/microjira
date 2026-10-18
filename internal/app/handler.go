@@ -39,8 +39,10 @@ func NewHandler(d HandlerDeps) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", d.healthz)
 	mux.HandleFunc("/api/", apiNotFound)
+	// LimitUploadBody sits outside the request validator of 006, so a huge
+	// upload is a 413 before any part is parsed (A-12).
 	mux.Handle("/api/v1/", security.RequireBodyMediaType(unsupportedMediaType)(
-		auth.Middleware(d.Services.Auth, unauthorized)(newAPIHandler(d))))
+		auth.Middleware(d.Services.Auth, unauthorized)(httpapi.LimitUploadBody(newAPIHandler(d)))))
 	// The SPA is the least specific pattern, so /healthz, /api/ and the routes
 	// of 006 stay in front of it (A-3, A-7). It is registered without a method
 	// because `GET /` next to `/api/` would panic in Go 1.22+.
@@ -69,12 +71,13 @@ func unauthorized(w http.ResponseWriter, r *http.Request) {
 // only cause is an unreadable embedded spec, which is a broken build.
 func newAPIHandler(d HandlerDeps) http.Handler {
 	server := httpapi.New(httpapi.Deps{
-		DB:       d.DB,
-		Clock:    d.Clock,
-		Version:  d.Version,
-		Auth:     d.Services.Auth,
-		CSRF:     d.Services.CSRF,
-		Telegram: d.Services.Telegram,
+		DB:          d.DB,
+		Clock:       d.Clock,
+		Version:     d.Version,
+		Auth:        d.Services.Auth,
+		CSRF:        d.Services.CSRF,
+		Telegram:    d.Services.Telegram,
+		Attachments: d.Services.Attachments,
 	})
 
 	handler, err := httpapi.NewHandler(server)

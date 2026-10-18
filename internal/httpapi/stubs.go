@@ -13,18 +13,6 @@ func (s *Server) GetAgenda(_ context.Context, _ apigen.GetAgendaRequestObject) (
 	return nil, ErrNotImplemented
 }
 
-// DeleteAttachment Delete an Attachment
-// (DELETE /attachments/{attachmentId})
-func (s *Server) DeleteAttachment(_ context.Context, _ apigen.DeleteAttachmentRequestObject) (apigen.DeleteAttachmentResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// GetAttachmentFile Download the image of an Attachment
-// (GET /attachments/{attachmentId})
-func (s *Server) GetAttachmentFile(_ context.Context, _ apigen.GetAttachmentFileRequestObject) (apigen.GetAttachmentFileResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
 // DownloadBackup Download a backup archive
 // (GET /backup/archive)
 func (s *Server) DownloadBackup(_ context.Context, _ apigen.DownloadBackupRequestObject) (apigen.DownloadBackupResponseObject, error) {
@@ -52,18 +40,6 @@ func (s *Server) SearchTasks(_ context.Context, _ apigen.SearchTasksRequestObjec
 // ArchiveTask Archive a Task
 // (POST /tasks/{taskId}/archive)
 func (s *Server) ArchiveTask(_ context.Context, _ apigen.ArchiveTaskRequestObject) (apigen.ArchiveTaskResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// ListAttachments List the Attachments of a Task
-// (GET /tasks/{taskId}/attachments)
-func (s *Server) ListAttachments(_ context.Context, _ apigen.ListAttachmentsRequestObject) (apigen.ListAttachmentsResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// UploadAttachment Upload an image Attachment
-// (POST /tasks/{taskId}/attachments)
-func (s *Server) UploadAttachment(_ context.Context, _ apigen.UploadAttachmentRequestObject) (apigen.UploadAttachmentResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

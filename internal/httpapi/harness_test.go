@@ -55,6 +55,9 @@ type testAPI struct {
 	srv        *httptest.Server
 	client     *http.Client
 	instanceID string
+	// dataDir is the temp data directory the services and the root handler
+	// share, so a test can check the files of A-12 (017).
+	dataDir string
 }
 
 // apiResponse is one answer of the Instance, fully read.
@@ -108,6 +111,15 @@ func newTestAPIWith(t *testing.T, login bool, options ...testOption) *testAPI {
 		t.Fatalf("app.NewServices: %v", err)
 	}
 
+	// The attachment root of A-12 closes before the temp dir of the test, the
+	// way Serve closes it before the data directory (Windows cannot delete an
+	// open handle).
+	t.Cleanup(func() {
+		if err := services.Close(); err != nil {
+			t.Errorf("close services: %v", err)
+		}
+	})
+
 	harness := &harnessDeps{DB: handle.DB, Clock: clk, Services: &services}
 
 	for _, option := range options {
@@ -137,6 +149,7 @@ func newTestAPIWith(t *testing.T, login bool, options ...testOption) *testAPI {
 		srv:        srv,
 		client:     newTestClient(t),
 		instanceID: settings.InstanceID,
+		dataDir:    dataDir,
 	}
 
 	if login {

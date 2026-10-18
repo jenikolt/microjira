@@ -64,9 +64,15 @@ export function useColumnMutations(projectId: number): ColumnMutations {
   const queryClient = useQueryClient();
   const boardKey = getGetBoardQueryKey(projectId);
 
-  const writeBoard = (columns: Board['columns']) => {
+  /**
+   * writeBoard puts the answer of `moveColumn` into the cached Board. The
+   * operation returns all Columns of the Project by Position (API contract), so
+   * only the `columns` of the Board are replaced — writing the array itself
+   * over the Board would drop its Project and its Cards.
+   */
+  const writeBoard = (answer: Board['columns']) => {
     queryClient.setQueryData<Board>(boardKey, (board) =>
-      board === undefined ? board : { ...board, columns },
+      board === undefined ? board : { ...board, columns: answer },
     );
   };
 

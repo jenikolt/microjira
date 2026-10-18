@@ -9,12 +9,14 @@ import { useGetBoard } from '../../api/gen/endpoints/board/board';
 import { HeaderActions, HeaderTitle, PageTitle } from '../../components/AppShell/HeaderTitle';
 import { NotFoundPage } from '../../components/NotFoundPage';
 import { t } from '../../i18n/t';
+import { useIsMobile } from '../../lib/useIsMobile';
 import { ProjectMenu } from '../projects/ProjectMenu';
 import { useOwnerTimeZone } from '../settings/ownerTimeZone';
 import { BoardCanvas } from './BoardCanvas';
 import { BoardSearchInput, BoardToolbar } from './BoardFilterControls';
 import classes from './board.module.css';
 import { filterBoard } from './boardFilter';
+import { MobileBoardSearch } from './MobileBoardSearch';
 import { useBoardFilter } from './useBoardFilter';
 
 /** The Column shells of the loading state with their Card skeletons (brief 7.5). */
@@ -49,6 +51,7 @@ export function BoardPage() {
     refetchSearch,
   } = useBoardFilter(id);
   const timeZone = useOwnerTimeZone();
+  const isMobile = useIsMobile();
   const boardUpdatedAt = board.dataUpdatedAt;
   const lastBoardUpdate = useRef(boardUpdatedAt);
 
@@ -78,9 +81,21 @@ export function BoardPage() {
     refetchSearch();
   }, [boardUpdatedAt, refetchSearch]);
 
+  // brief 6.2: below 48em the search is an icon with a full-width field over
+  // the header. Only one of the two is mounted, so the Board has one `/`
+  // handler: 020's field is hidden by CSS alone and would keep its own.
   const search = (
     <HeaderActions>
-      <BoardSearchInput value={inputValue} onChange={setInputValue} onClear={clearSearch} />
+      {isMobile ? (
+        <MobileBoardSearch
+          key={id}
+          value={inputValue}
+          onChange={setInputValue}
+          onClear={clearSearch}
+        />
+      ) : (
+        <BoardSearchInput value={inputValue} onChange={setInputValue} onClear={clearSearch} />
+      )}
     </HeaderActions>
   );
 

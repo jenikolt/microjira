@@ -27,6 +27,13 @@ interface ColumnProps {
   dragDisabled: boolean;
   /** While a search or a filter hides Cards: the count reads shown of total. */
   filterCount?: { shown: number; total: number };
+  /**
+   * The layout of the Column (brief 7.2, 7.6): `desktop` is the 300 px box of
+   * the Board row; `mobile` is the full-width Column of the one shown tab, 16 px
+   * side padding, a 36 px header without the count. Everything else — the Card
+   * list, the droppable, the ⋯ menu, the quick add — is the same on both.
+   */
+  layout?: 'desktop' | 'mobile';
 }
 
 /**
@@ -39,7 +46,14 @@ interface ColumnProps {
  * and the Column does not drag while the rename input is open. 030 wraps this in
  * the mobile Column tabs.
  */
-export function Column({ column, columns, cards, dragDisabled, filterCount }: ColumnProps) {
+export function Column({
+  column,
+  columns,
+  cards,
+  dragDisabled,
+  filterCount,
+  layout = 'desktop',
+}: ColumnProps) {
   const { renameColumn } = useColumnMutations(column.projectId);
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(column.name);
@@ -57,6 +71,9 @@ export function Column({ column, columns, cards, dragDisabled, filterCount }: Co
     id: `column-${column.id}`,
     disabled: dragDisabled || renaming,
   });
+
+  // The mobile Column of brief 7.6 is remounted per shown tab (`key`), so the
+  // rename state never carries a name from another Column.
   const { setNodeRef: setListRef } = useDroppable({
     id: `${CARDS_ID_PREFIX}${column.id}`,
     data: { type: 'cards', columnId: column.id },
@@ -113,7 +130,7 @@ export function Column({ column, columns, cards, dragDisabled, filterCount }: Co
   return (
     <section
       ref={setNodeRef}
-      className={classes.column}
+      className={layout === 'mobile' ? `${classes.column} ${classes.columnMobile}` : classes.column}
       aria-label={column.name}
       style={{
         transform: CSS.Transform.toString(transform),
@@ -123,7 +140,11 @@ export function Column({ column, columns, cards, dragDisabled, filterCount }: Co
     >
       <div
         ref={setActivatorNodeRef}
-        className={classes.columnHeader}
+        className={
+          layout === 'mobile'
+            ? `${classes.columnHeader} ${classes.columnHeaderMobile}`
+            : classes.columnHeader
+        }
         {...attributes}
         {...listeners}
       >
@@ -155,11 +176,14 @@ export function Column({ column, columns, cards, dragDisabled, filterCount }: Co
         ) : (
           <Text className={classes.columnName}>{column.name}</Text>
         )}
-        <Text className={classes.columnCount}>
-          {filterCount === undefined
-            ? column.taskCount
-            : t('board.filter.countOf', { shown: filterCount.shown, total: filterCount.total })}
-        </Text>
+        {/* brief 7.6: on mobile the count lives on the Column's tab. */}
+        {layout === 'mobile' ? null : (
+          <Text className={classes.columnCount}>
+            {filterCount === undefined
+              ? column.taskCount
+              : t('board.filter.countOf', { shown: filterCount.shown, total: filterCount.total })}
+          </Text>
+        )}
         {column.isFinal ? (
           <Tooltip label={t('board.column.finalTooltip')}>
             <span className={classes.finalIcon}>
@@ -170,7 +194,12 @@ export function Column({ column, columns, cards, dragDisabled, filterCount }: Co
         <span className={classes.headerSpacer} />
         <ColumnMenu column={column} columns={columns} onRename={startRename} />
       </div>
-      <div ref={setListRef} className={classes.cardList}>
+      <div
+        ref={setListRef}
+        className={
+          layout === 'mobile' ? `${classes.cardList} ${classes.cardListMobile}` : classes.cardList
+        }
+      >
         <SortableContext
           items={cardIds.map((id) => `${CARD_ID_PREFIX}${id}`)}
           strategy={verticalListSortingStrategy}

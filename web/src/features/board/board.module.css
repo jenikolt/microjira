@@ -132,6 +132,118 @@
   flex: none;
 }
 
+/* brief 7.6: the mobile Board shows one Column at a time. It replaces the
+   Column row of `.canvas` and scrolls its own Cards, so it takes the height the
+   canvas had. `min-width: 0` is what lets it shrink to the canvas width: a flex
+   item never shrinks below its content, and the tab row of the `Scroller` is
+   wider than the screen by design. */
+.mobileBoard {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The tab row of brief 7.6: 40 px high, 16 px side padding, one row that
+   scrolls sideways (Tabs.List wraps by default, hence the nowrap of the Tabs
+   styles). */
+.mobileTabs {
+  padding: 0 16px;
+}
+
+.mobileTabsContent {
+  height: 40px;
+}
+
+/* The add-Column tab sits next to the tab list, in the `Scroller` content box,
+   so it stays outside `role="tablist"` (brief 7.6). */
+.mobileTabAdd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  flex: none;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--mantine-color-dimmed);
+  white-space: nowrap;
+}
+
+.mobileTabAdd:hover {
+  color: var(--mantine-color-text);
+}
+
+.mobileTabInput {
+  width: 160px;
+  flex: none;
+}
+
+/* The tab label of brief 7.6: name · 6 px · count (12/18 dimmed, tabular
+   figures) · 6 px · the Final icon. */
+.mobileTab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.mobileTabCount {
+  font-variant-numeric: tabular-nums;
+  color: var(--mantine-color-dimmed);
+}
+
+/* The shown Column's box of brief 7.6: the Cards scroll with the panel, and the
+   16 px page padding sits under them, so a Card keeps its full width. */
+.mobilePanel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 16px;
+}
+
+/* The mobile Column of brief 7.6: full width, no Column background and no
+   radius, no own scroll (the panel scrolls). The 16 px page padding sits on the
+   header row only, so the Card list keeps the full width of the frame. */
+.columnMobile {
+  width: 100%;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+}
+
+/* The mobile Column header of brief 7.6: 36 px, no count, 0 10 0 16 padding. */
+.columnHeaderMobile {
+  height: 36px;
+  padding-left: 16px;
+  padding-right: 10px;
+}
+
+/* brief 7.6: full-width Cards, 6 px apart, no own scroll. */
+.cardListMobile {
+  overflow-y: visible;
+}
+
+/* brief 6.2: the search field that opens over the header. The height and the
+   z-index follow the app header, so the field covers it exactly. */
+.mobileSearch {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 48px;
+  z-index: calc(var(--app-shell-header-z-index, 100) + 1);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  background: var(--mantine-color-body);
+  border-bottom: 1px solid var(--mj-border);
+}
+
 .skeletonColumn {
   width: 300px;
   flex: none;

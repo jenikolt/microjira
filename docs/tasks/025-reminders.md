@@ -298,10 +298,10 @@ Global DoD in AGENTS.md, plus:
 ## Report
 
 Five Parts, one commit each, plus the Report and the AC-15 screenshot in the Part E commit. The task
-file was written through a lossy encoding in `b12ea68`: 185 U+FFFD characters in the spec above and
-127 more in the Report. The repair commit that carries this text restores
-`docs/tasks/025-reminders.md` byte-for-byte from `883ac5f` and writes the Report again. No code, test
-or screenshot of Parts A–E changes, and no commit is reset or amended.
+file was written through a lossy encoding in `b12ea68`: the file carries 185 U+FFFD replacement
+characters, 58 of them in the spec above and 127 in the appended Report. The repair commit that
+carries this text restores `docs/tasks/025-reminders.md` byte-for-byte from `883ac5f` and writes the
+Report again. No code, test or screenshot of Parts A–E changes, and no commit is reset or amended.
 
 ### What changed, Part by Part
 

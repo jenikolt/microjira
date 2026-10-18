@@ -99,6 +99,41 @@ type SendResult struct {
 	URLButtonAccepted bool
 }
 
+// OutcomeKind is what one Bot button press did (P-16.4). The five values are the
+// outcomes the Bot names in the line it appends to the message.
+type OutcomeKind int
+
+const (
+	// OutcomeDone means the Task moved to the end of the leftmost Final column.
+	OutcomeDone OutcomeKind = iota + 1
+	// OutcomePostponed means the Deadline moved to tomorrow (Postpone).
+	OutcomePostponed
+	// OutcomeDeleted means the Task no longer exists.
+	OutcomeDeleted
+	// OutcomeAlreadyCompleted means the Task is Completed or Archived (P-6).
+	OutcomeAlreadyCompleted
+	// OutcomeNoFinalColumn means the Project has no Final column (P-16.4).
+	OutcomeNoFinalColumn
+)
+
+// ButtonOutcome is the result of one TaskActions call (P-16.4). DeadlineTime is
+// the local `HH:mm` a Postpone kept; it is empty for a date-only Deadline and
+// for every other outcome.
+type ButtonOutcome struct {
+	Kind         OutcomeKind
+	DeadlineTime string
+}
+
+// TaskActions is the Task logic behind the two buttons of a Reminder (P-16.4).
+// 026 implements it on the HTTP server, so a press applies the same rules as the
+// API and internal/telegram never imports internal/httpapi.
+type TaskActions interface {
+	// CompleteFromBot completes one Task from a button press.
+	CompleteFromBot(ctx context.Context, taskID int64) (ButtonOutcome, error)
+	// PostponeFromBot postpones one Task's Deadline to tomorrow.
+	PostponeFromBot(ctx context.Context, taskID int64) (ButtonOutcome, error)
+}
+
 // Options are the dependencies of a Service. Configured is false when the
 // process started without a bot token; then the Bot is disabled (A-5).
 type Options struct {

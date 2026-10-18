@@ -14,7 +14,11 @@ export function NoProjectsState() {
 
   return (
     <>
-      <EmptyState pt="30vh" icon={<FolderPlus size={24} />} title={t('projects.empty')}>
+      <EmptyState
+        pt={{ base: 96, sm: 236 }}
+        icon={<FolderPlus size={24} />}
+        title={t('projects.empty')}
+      >
         <Button leftSection={<Plus size={16} />} onClick={open}>
           {t('projects.createProject')}
         </Button>

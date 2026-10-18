@@ -102,6 +102,15 @@ export const ru = {
     down: 'Ниже',
     checklist: '{done}/{total}',
   },
+  agenda: {
+    group: {
+      overdue: 'Просрочено',
+      today: 'Сегодня',
+      upcoming: 'Скоро',
+    },
+    empty: 'Ближайших сроков нет',
+    done: 'Готово',
+  },
   editor: {
     bold: 'Жирный',
     italic: 'Курсив',

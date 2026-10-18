@@ -1,6 +1,13 @@
 import type { HttpHandler } from 'msw';
 import { HttpResponse, http } from 'msw';
-import type { Meta, SessionStatus, Settings, TelegramStatus, Timesheet } from '../../api/gen/model';
+import type {
+  Agenda,
+  Meta,
+  SessionStatus,
+  Settings,
+  TelegramStatus,
+  Timesheet,
+} from '../../api/gen/model';
 import { addDays, isValidIsoWeek, weekRange } from '../../lib/dates';
 
 const session: SessionStatus = { authenticated: true };
@@ -37,6 +44,12 @@ const telegram: TelegramStatus = {
   linkedAt: null,
   pendingExpiresAt: null,
 };
+
+/**
+ * The Agenda of an Instance without a Deadline: three empty groups and a total
+ * of 0 (P-8), which is what the sidebar badge and `/` read on every route.
+ */
+const emptyAgenda: Agenda = { overdue: [], today: [], upcoming: [], overdueTotal: 0 };
 
 /** The week a Timesheet request falls back to when it sends none (P-9). */
 const defaultWeek = '2026-W42';
@@ -75,6 +88,9 @@ export const defaultHandlers: HttpHandler[] = [
   http.get('/api/v1/settings', () => HttpResponse.json(freshSettings)),
   http.get('/api/v1/meta', () => HttpResponse.json(meta)),
   http.get('/api/v1/telegram', () => HttpResponse.json(telegram)),
+  // The sidebar and `/` read the Agenda of P-8 on every route, so a fresh
+  // Instance answers the three empty groups until a test adds its own handler.
+  http.get('/api/v1/agenda', () => HttpResponse.json(emptyAgenda)),
   // The sidebar lists the Projects on every route, so a fresh Instance answers
   // the empty list until a test adds its own handler (010).
   http.get('/api/v1/projects', () => HttpResponse.json([])),

@@ -206,3 +206,141 @@ Global DoD in AGENTS.md, plus:
 - Mantine 9.7.2 has `EmptyState` (brief §15). Never `c="red"` for state text; use `var(--mj-overdue)` (brief 3.2).
 - Test files with Russian text end in `.test.tsx` (A-14.9); close every DB handle in `t.Cleanup` (Windows).
 - Do not change the Digest (025), per-Project badges (010/013) or Board code here.
+
+## Report
+
+### What changed
+
+**Part A — `getAgenda` (server).** `internal/db/queries/agenda.sql` adds `ListAgendaCandidates`
+(Deadline set, not Completed, not Archived, `deadline_at <= now` or `deadline_date <= today + 7`);
+sqlc generated `internal/db/store/agenda.sql.go`. `internal/httpapi/agenda.go` implements
+`GetAgenda` and the pure `buildAgenda(rows, nowMs, today, tomorrow, last)`: the Owner time zone gives
+today/tomorrow/last, the three groups follow P-8 (a candidate enters the first group it matches and
+is dropped otherwise), the sort is `sort.SliceStable` with the P-8 tie keys (Go-lower-cased
+`project_name_key`, `strings.ToLower(title)`, `id`), and `overdueTotal = len(overdue)`. The 006
+`GetAgenda` stub is gone from `internal/httpapi/stubs.go`. `internal/httpapi/agenda_test.go` proves
+AC-1…AC-6.
+
+**Part B — web.** `web/src/features/agenda/` holds `agendaView.ts` (`groupUpcomingByDate`,
+`agendaDayLabel`), `AgendaRow.tsx` (desktop 40 px and mobile 56 px rows, the ⋯ menu with «Готово»,
+the 28 px spacer without a Final column), `AgendaPage.tsx` (groups, counts, upcoming day
+sub-headers, loading skeleton, empty and no-Projects states, the `useCompleteTask` cache rule of
+A-14.3), `AgendaBadge.tsx` and their tests. `web/src/router.tsx` routes `/` to `AgendaPage` and keeps
+the `nav.agenda` handle; `web/src/features/projects/ProjectsHome.tsx` is deleted.
+`web/src/components/AppShell/Sidebar.tsx` sets `rightSection={<AgendaBadge />}` on «Сроки» (sidebar
+and Drawer), `web/src/i18n/ru.ts` gains the five `agenda.*` strings, and
+`web/src/test/msw/handlers.ts` gains the default `getAgenda` handler. `NoProjectsState` keeps its
+shape; only its top padding follows frame 13 (see Deviations).
+
+### Decisions
+
+1. **The content box is 1008 px, the list column 960 px.** The task file says "max width 960,
+   padding 24"; design frame 10 and the design spec (§"Task-file values the frames contradict" #10)
+   draw the inner column at 960 px plus 24 px on each side (x264…x1224). Matching the frame is the
+   acceptance oracle, so `AgendaPage` uses a `CONTENT_WIDTH = 1008` wrapper with 24 px padding; the
+   measured row is 960 px wide at x264, exactly the frame.
+2. **Agenda empty state geometry.** Frame 12 puts the `EmptyState` block at y=298 (header 48 +
+   padding-top 250); the page uses `pt={{ base: 96, sm: 250 }}` on a full-main-width flex box, so the
+   block is centred at x=840 like the frame. Measured: title at x753, y332.
+3. **Loading state:** three `Skeleton` blocks 40 px high, 8 px apart inside the content wrapper
+   (task decision; the frames do not draw it).
+4. **Rows use `useIsDesktop()`** (the same `(min-width: 48em)` query, existing since 004/019) instead
+   of a local `useMediaQuery` call; the hover/focus/touch visibility of the ⋯ reuses 018's
+   `useRowActionsVisible` hook plus the menu-open state.
+5. **The Time cell is local to the row.** It renders `spentEstimateView(...)` with a Lucide `Clock`
+   12 and 12/18 (mobile 11/16) text, red on overrun, because the Card `SpentEstimate` component is
+   tuned to the 11/16 Card meta row; the row keeps the 12/18 size of brief 10.2 and the red both on
+   the icon and the text (design spec, chip colours).
+6. **The row button** is one `UnstyledButton` around the left cells as the task file says (not the
+   brief §11 stretched link); it carries `aria-label={item.title}`. The ⋯ and its `Menu` stay outside
+   it, so no `<button>` nests in a `<button>`.
+7. **Database/API names.** No API or schema change: the contract's `Agenda`/`AgendaItem` and an
+   embedded-spec-valid 200 are used as generated. Test fixtures use the existing helpers
+   `postTimeEntry` (the task file says `createTimeEntry`) and `archiveTaskRow`; `AgendaPage` maps the
+   answer with the generated hooks only.
+8. **`PlaceholderPage` is kept:** the task says to delete it "once nothing imports it"; the archive
+   route (`projects/:projectId/archive`) still imports it until 021, so the file stays.
+9. **The ⋯ `--ai-hover` variable** is set inline (`style` with a CSS cast) because Mantine 9.7.2's
+   `ActionIcon` typings do not accept `vars`; the value is the brief §10 `var(--mj-card-hover)`.
+
+### Deviations from the task file
+
+- **`NoProjectsState` changed** although it is not in the Files table: its `pt="30vh"` (270 px, top
+  y=318) did not match frame 13's `padding-top 236` (block top y=284, design spec #3). It now uses
+  `pt={{ base: 96, sm: 236 }}`; the measured «Проектов пока нет» title is at y=318 = 284 + 24 + 10,
+  exactly the frame. This is the only hand-written file beyond the Files table.
+- **Screenshot data is hand-entered and relative to the real clock** (`seed` is 028): the three
+  Projects of brief 10.2 plus the twelve Agenda rows and their Time entries were written through the
+  API on 2026-10-18, so the committed PNGs show the real Moscow dates («Вчера», «Вт, 20 окт.» …)
+  instead of the mockup's 14 Oct. The structure, colours and geometry match the frames.
+- **Frame 12** was captured on a separate Instance with the three Projects and no Tasks instead of
+  pressing «Готово» on every seeded row (there is no seed to press it on before 028). The visible
+  state is the same: `EmptyState`, Projects in the sidebar without badges.
+- **Frame 10 mobile:** «Новая задача» is still the desktop Button, not the 28 px filled ActionIcon;
+  the mobile header is task 030 (Out of scope). Everything else of the mobile frame matches
+  (title 16/24 600, 56 px rows, 11/16 meta line, always-visible ⋯).
+
+### Follow-ups
+
+- 028 replaces the hand-entered capture data with `microjira seed`; 032 captures frames 10–13 in the
+  Playwright screenshot spec, which retires the hand-made PNGs.
+- 030 turns «Новая задача» into the mobile ActionIcon (the one visible difference from frame 10 M).
+- The committed PNG dates are tied to the run of 2026-10-18; a future re-capture shows other dates
+  until 028 exists.
+
+### Oracles (one per acceptance criterion)
+
+| AC | Oracle |
+|---|---|
+| AC-1 | `docs/spec/seed.md` «Expected derived values» + P-8; `TestGetAgenda/seed_groups_and_order` (the seed fixture in `agenda_test.go`) |
+| AC-2 | P-8 tie rule + the `project_name_key` convention of `docs/spec/data-model.md`; `TestGetAgenda/ties_by_project_then_title` |
+| AC-3 | P-6/P-7 boundary rules + A-9 (date-only = 00:00 of the next local day); `TestGetAgenda/boundaries` |
+| AC-4 | P-7 + A-9 (UTC until the Owner time zone is set) + 013's recompute; `TestGetAgenda/utc_until_time_zone_set` |
+| AC-5 | `api/openapi.yaml#/components/schemas/AgendaItem` (required fields) + P-8 `hasFinalColumn`; `TestGetAgenda/fields_and_flags` |
+| AC-6 | A-7 ("lists always return `[]`, never `null`") + P-8 badge total; `TestGetAgenda/empty_lists_are_arrays`, `TestGetAgenda/overdue_total_matches_project_badges` |
+| AC-7 | Brief 10.2 sub-header copy + 019's `formatWeekdayDate`; `agendaView.test.tsx` "day labels", "groups upcoming items by date" |
+| AC-8 | Brief 10.2 table + P-8 order; `AgendaPage.test.tsx` "renders groups with counts and day sub-headers" |
+| AC-9 | P-7 Deadline display + P-15 `?task=`; `AgendaPage.test.tsx` "row content and click" |
+| AC-10 | P-6/P-8 done rule + brief 9.4 (no ⋯ without a Final column) + A-14.3 + the 006 error dictionary; `AgendaPage.test.tsx` "done completes the task", "no menu without a final column", "no_final_column error" |
+| AC-11 | P-8 empty state + P-2 no-Projects copy; `AgendaPage.test.tsx` "empty and no-projects states" |
+| AC-12 | P-8 badge + brief 6.1; `AgendaPage.test.tsx` "sidebar badge" |
+| AC-13 | Design frames `10-agenda-default` (D/L, M/L), `11-agenda-row-menu`, `12-agenda-empty`, `13-agenda-no-projects` + the measured DOM of the captures below |
+
+### Screenshots (AC-13)
+
+Committed under `docs/tasks/023-screens/` (the convention of 003). Captured against this branch's
+production build (`go tool task build` → `bin/microjira.exe`, version `caecd50-dirty`) on three
+Instances on `127.0.0.1:8098/8099/8100` with temp `MICROJIRA_DATA_DIR`s, `colorScheme: 'light'`,
+`locale: 'ru-RU'`, `timezoneId: 'Europe/Moscow'`, by a throwaway Playwright script in
+`.dsh/.state/scratch/023-screens.mjs` (outside the worktree, not committed).
+
+| Frame | File | Measured against the frame |
+|---|---|---|
+| `10-agenda-default` D/L | `docs/tasks/023-screens/10-agenda-default.desktop.light.png` | 1440×900 RGB; header «Сроки» 20/28 600; sidebar 240 px with «Сроки» 3, «Дом» 1, «Работа» 1, «Ремонт» 1; group bars 32 px `--mj-column-bg` `#f8f9fa` with «Просрочено» 3, «Сегодня» 2, «Скоро» 7; 12 rows 40 px, 960 px wide at x264 (the list column of frame 10); sub-headers 28 px «Завтра», «Вт, 20 окт.» …; Overdue chips `#fa5252` on `#fff5f5` («15 окт.», «Вчера, 15:00», «Вчера»), Due today `#fd7e14` on `#fff4e6` («Сегодня, 18:00»), overrun «3 ч / 2 ч» in `#fa5252`; «Новая задача» enabled |
+| `10-agenda-default` M/L | `docs/tasks/023-screens/10-agenda-default.mobile.light.png` | 390×844 RGB; title 16/24 600; no sidebar (Drawer); padding 16; 12 rows 56 px, 358 px wide, two lines: Title + ⋯ always visible, then dot · Project · Column · chip · Spent/Estimate at 11/16; the same three groups and six sub-headers. «Новая задача» is the desktop Button (030 owns the mobile header, Out of scope) |
+| `11-agenda-row-menu` D/L | `docs/tasks/023-screens/11-agenda-row-menu.desktop.light.png` | the «Купить краску» row hovered and its ⋯ open; `Menu` 220 px at x1000…1220, y146 (2 px under the 40 px row), the single item «Готово» with a dimmed `circle-check` 16; the row keeps the hover fill `--mj-row-hover` |
+| `12-agenda-empty` D/L | `docs/tasks/023-screens/12-agenda-empty.desktop.light.png` | no group bars; `EmptyState` `calendar-check` 24 + «Ближайших сроков нет» at x753, block top y298 (48 + 250), centred in the main area; sidebar Projects without badges |
+| `13-agenda-no-projects` D/L | `docs/tasks/023-screens/13-agenda-no-projects.desktop.light.png` | `EmptyState` `folder-plus` 24 + «Проектов пока нет» + filled «Создать проект» at y284 (48 + 236), centred; sidebar only «Сроки», «Журнал времени», «Проекты», «+ Проект», bottom block; «Новая задача» disabled |
+
+### Verification
+
+| # | Command | Result |
+|---|---|---|
+| 1 | `go tool task test:go:one PKG=./internal/httpapi RUN=TestGetAgenda` | pass — `ok microjira/internal/httpapi` |
+| 2 | `go tool task gen:check` | pass |
+| 3 | `go tool task test:web:one FILE=src/features/agenda/agendaView.test.tsx` | pass — 2 tests |
+| 4 | `go tool task test:web:one FILE=src/features/agenda/AgendaPage.test.tsx` | pass — 7 tests |
+| 5 | `go tool task test:web:one FILE=src/components/AppShell/AppLayout.test.tsx` | pass — 6 tests |
+| 6 | `go tool task verify` | pass — `golangci-lint` 0 issues, `biome ci` 155 files, Go tests ok, web 47 files / 283 tests, `vite build` and `go build` ok |
+
+One `go tool task verify` run stopped on the known Windows flake `internal/db`
+`TestOpenDataDir/...: TempDir RemoveAll cleanup: The directory is not empty` (the same class the 019
+Report records); the rerun was green and the code of this task does not touch that test.
+
+### Definition of Done
+
+- `getAgenda` no longer returns 501; `/` renders `AgendaPage` and `ProjectsHome` is deleted.
+- The Agenda and `listProjects` share the 013 Overdue rule; `TestGetAgenda/overdue_total_matches_project_badges` proves the totals agree.
+- Every string comes from `web/src/i18n/ru.ts`; `check:cyrillic` is part of `verify`.
+- Generated code was regenerated (`gen:check` green), not hand-edited.
+- `go tool task verify` is green.

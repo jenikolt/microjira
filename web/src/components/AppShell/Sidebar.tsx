@@ -1,6 +1,7 @@
 import { Box, CloseButton, Flex, Group, NavLink, Stack, Text } from '@mantine/core';
 import { CalendarClock, LogOut, Settings, Timer } from 'lucide-react';
 import { NavLink as RouterNavLink } from 'react-router';
+import { AgendaBadge } from '../../features/agenda/AgendaBadge';
 import { useLogoutAction } from '../../features/auth/session';
 import { ProjectNavList } from '../../features/projects/ProjectNavList';
 import { TimeZoneHint } from '../../features/settings/TimeZoneHint';
@@ -39,6 +40,7 @@ export function Sidebar({ inDrawer = false, onNavigate }: SidebarProps) {
             onClick={onNavigate}
             label={t('nav.agenda')}
             leftSection={<CalendarClock size={16} />}
+            rightSection={<AgendaBadge />}
           />
           <NavLink
             component={RouterNavLink}

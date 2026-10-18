@@ -37,12 +37,6 @@ func (s *Server) ArchiveTask(_ context.Context, _ apigen.ArchiveTaskRequestObjec
 	return nil, ErrNotImplemented
 }
 
-// MoveTaskToProject Move a Task to another Project
-// (POST /tasks/{taskId}/move-to-project)
-func (s *Server) MoveTaskToProject(_ context.Context, _ apigen.MoveTaskToProjectRequestObject) (apigen.MoveTaskToProjectResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
 // RestoreTask Restore an Archived Task
 // (POST /tasks/{taskId}/restore)
 func (s *Server) RestoreTask(_ context.Context, _ apigen.RestoreTaskRequestObject) (apigen.RestoreTaskResponseObject, error) {

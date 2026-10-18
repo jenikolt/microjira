@@ -185,71 +185,95 @@ func moveTaskRow(
 // checks keep the order of the contract: the Task (404), its Archived state
 // (409, checked first), an already Completed Task (200 unchanged) and a Project
 // without a Final column (409 `no_final_column`). The move, the Completed state
-// and the Positions of the source are one transaction (A-6).
+// and the Positions of the source are one transaction (A-6); completeTaskTx is
+// that body, shared with the Bot button of 026.
 func (s *Server) CompleteTask(ctx context.Context, request apigen.CompleteTaskRequestObject) (apigen.CompleteTaskResponseObject, error) {
-	row, err := s.q.GetTask(ctx, request.TaskId)
-	if err != nil {
-		return nil, s.tasksError(ctx, err)
-	}
-
-	if row.ArchivedAt.Valid {
-		return nil, Conflict(apigen.ErrorCodeTaskArchived)
-	}
-
-	source, err := s.q.GetColumn(ctx, row.ColumnID)
-	if err != nil {
-		return nil, s.tasksError(ctx, err)
-	}
-
-	if source.IsFinal != 0 {
-		// Already Completed: the Task comes back unchanged (P-6).
-		return s.completedTask(ctx, row.ID)
-	}
-
-	target, err := s.q.GetLeftmostFinalColumn(ctx, row.ProjectID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, Conflict(apigen.ErrorCodeNoFinalColumn)
-	}
-
-	if err != nil {
-		return nil, s.tasksError(ctx, err)
-	}
-
 	now := s.clock.Now().UnixMilli()
 
-	err = s.inTx(ctx, func(q *store.Queries) error {
-		// The end of the Final column counts its Archived Tasks too (P-13).
-		position, err := q.CountColumnTasks(ctx, target.ID)
-		if err != nil {
-			return err
-		}
+	err := s.inTx(ctx, func(q *store.Queries) error {
+		_, err := completeTaskTx(ctx, q, request.TaskId, now)
 
-		sourceIDs, err := q.ListColumnTaskIDs(ctx, source.ID)
-		if err != nil {
-			return err
-		}
-
-		if err := renumber(ctx, q, withoutTask(sourceIDs, row.ID)); err != nil {
-			return err
-		}
-
-		completedAt, archivedAt := completionOnMove(
-			source.IsFinal != 0, target.IsFinal != 0, row.CompletedAt, row.ArchivedAt, now)
-
-		return q.MoveTaskRow(ctx, store.MoveTaskRowParams{
-			ColumnID:    target.ID,
-			Position:    position,
-			CompletedAt: completedAt,
-			ArchivedAt:  archivedAt,
-			UpdatedAt:   now,
-			ID:          row.ID,
-		})
+		return err
 	})
 	if err != nil {
 		return nil, s.tasksError(ctx, err)
 	}
 
-	return s.completedTask(ctx, row.ID)
+	return s.completedTask(ctx, request.TaskId)
+}
+
+// completeTaskTx is the one completion of a Task (P-6, P-16.4): it reads the
+// Task, applies the checks of the contract and, unless the Task is already
+// Completed, moves it to the end of the leftmost Final column of its Project and
+// sets the Completed state, all through q inside one transaction. It returns
+// the *Error of the contract for a missing Task (`not_found`), an Archived one
+// (`task_archived`) and a Project without a Final column (`no_final_column`);
+// changed is false with a nil error when the Task is already Completed and
+// nothing was written.
+func completeTaskTx(ctx context.Context, q *store.Queries, taskID, now int64) (bool, error) {
+	row, err := q.GetTask(ctx, taskID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, NotFound()
+		}
+
+		return false, err
+	}
+
+	if row.ArchivedAt.Valid {
+		return false, Conflict(apigen.ErrorCodeTaskArchived)
+	}
+
+	source, err := q.GetColumn(ctx, row.ColumnID)
+	if err != nil {
+		return false, err
+	}
+
+	if source.IsFinal != 0 {
+		// Already Completed: the Task stays unchanged (P-6).
+		return false, nil
+	}
+
+	target, err := q.GetLeftmostFinalColumn(ctx, row.ProjectID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, Conflict(apigen.ErrorCodeNoFinalColumn)
+	}
+
+	if err != nil {
+		return false, err
+	}
+
+	// The end of the Final column counts its Archived Tasks too (P-13).
+	position, err := q.CountColumnTasks(ctx, target.ID)
+	if err != nil {
+		return false, err
+	}
+
+	sourceIDs, err := q.ListColumnTaskIDs(ctx, source.ID)
+	if err != nil {
+		return false, err
+	}
+
+	if err := renumber(ctx, q, withoutTask(sourceIDs, row.ID)); err != nil {
+		return false, err
+	}
+
+	completedAt, archivedAt := completionOnMove(
+		source.IsFinal != 0, target.IsFinal != 0, row.CompletedAt, row.ArchivedAt, now)
+
+	err = q.MoveTaskRow(ctx, store.MoveTaskRowParams{
+		ColumnID:    target.ID,
+		Position:    position,
+		CompletedAt: completedAt,
+		ArchivedAt:  archivedAt,
+		UpdatedAt:   now,
+		ID:          row.ID,
+	})
+	if err != nil {
+		return false, err
+	}
+
+	return true, nil
 }
 
 // completedTask is the one 200 of completeTask: the Task as it stands now.

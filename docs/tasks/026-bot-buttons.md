@@ -189,3 +189,102 @@ Global DoD in AGENTS.md, plus:
 - Do not add a Deadline query: `UpdateTaskFields` already bumps `version` once; a second write in the same transaction would bump it twice.
 - `«➡️ Перенесено на завтра»` without a time is approved copy (brief §12.2); no Decision is needed for it.
 - Do not add Bot commands, new buttons or web UI here.
+
+## Report
+
+Two Parts, one commit each: Part A `44067af` (the Task logic behind the buttons) and Part B, the
+commit that carries this Report (the press handling, the strings, the fake client and the wiring),
+with the status `review`.
+
+The brief names the design spec `.dsh/.state/design/026-bot-buttons.md`; the file does not exist. 026
+changes no screen — only Bot messages — so there is no design frame to follow. The copy comes from
+P-16.4 and, for the date-only Postpone line, from brief §12.2. The gap does not block the task; it is
+recorded here as the brief asks.
+
+### What changed, Part by Part
+
+| Part | Commit | Content |
+|---|---|---|
+| A — Task logic in `internal/httpapi` | `44067af` | `internal/telegram/service.go`: `OutcomeKind`, `ButtonOutcome`, `TaskActions`. `internal/httpapi/task_moves.go`: `completeTaskTx`, the one transactional body of `CompleteTask`; `CompleteTask` calls it and ignores `changed`. `internal/httpapi/bot_actions.go`: `CompleteFromBot`, `PostponeFromBot`, `tomorrowOf`, `isProblem`. `internal/httpapi/bot_actions_test.go`: `TestCompleteFromBot` (AC-7), `TestPostponeFromBot` (AC-8) and `TestBotActionsWiring`. |
+| B — `callback_query` handling | this commit | `internal/telegram/callbacks.go` (`parseCallbackData`, `callbackTarget`, `handleCallback`, `outcomeLine`, `editCallbackMessage`, `answerCallback`); `internal/telegram/callbacks_test.go` (AC-1–AC-6); `internal/telegram/texts.go` (the seven strings); `internal/telegram/service.go` (`SetTaskActions`, the handled set); `internal/telegram/updates.go` (the route); `internal/telegram/telegramtest/fake.go` (`Calls`, `Record`, `AnswerErr`, `EditErr`); `internal/app/handler.go` (the wiring). |
+
+10 hand-written Go files (4 created, 6 modified) and no generated file, no migration and no new sqlc
+query: `PostponeFromBot` writes through 013's `UpdateTaskFields`. The one file beyond the task file's
+Files table is none; the task file and `docs/tasks/README.md` carry the Report and the status.
+
+### Decisions
+
+1. **The design spec gap** (above): the file named by the brief does not exist; 026 has no design
+   frame and its copy is fully specified by P-16.4 and brief §12.2.
+2. **`CompleteTask` now reads inside its transaction.** To lift the body into `completeTaskTx` with
+   one `*store.Queries`, the three reads the old body did before `inTx` (`GetTask`, `GetColumn`,
+   `GetLeftmostFinalColumn`) moved into the same transaction. The checks and their order do not
+   change, and `TestCompleteTask` / `TestUpdateTask` pass unchanged (AC-9); a missing Task now opens
+   and rolls back one transaction before the 404, which A-6 accepts.
+3. **A `LinkedChat` read error fails closed.** P-16.4 accepts presses only from the Linked chat;
+   if the link row cannot be read, the press gets one `AnswerCallbackQuery` «Нет доступа» (the
+   spinner must stop, A-11), it is logged at warn, and nothing is applied or edited.
+4. **The duplicate guard is checked before the action and recorded after the edit attempt.** It
+   records a failed edit and an inaccessible message too (task file step 9), so a replay cannot apply
+   the Task change twice; an action error is not recorded, so a button that keeps its keyboard can be
+   pressed again (P-16.4).
+5. **`isProblem` turns the shared handler's `*Error` codes into outcome lines.** `CompleteFromBot`
+   reads the codes `not_found`, `task_archived` and `no_final_column` from the body it shares with
+   `CompleteTask` instead of duplicating the checks.
+6. **`tomorrowOf` follows the task file literally:** `tz.LocalToday` → `time.Parse` →
+   `AddDate(0, 0, 1)`. The parse error is propagated although a `LocalToday` answer cannot fail the
+   layout; keeping the error is the honest signature of the step.
+7. **Postpone copies every other field from the `GetTask` row** (Title, Description, `search_text`,
+   time, Estimate, Muted, checklist counts) into one `UpdateTaskFields`, so no field is lost and
+   `version` grows by exactly one (task file «Do not add a Deadline query»).
+8. **The Bot actions have no HTTP route**, so `bot_actions_test.go` builds a second `*httpapi.Server`
+   over the one database and fake clock of `newTestAPI` and calls the methods as the Bot service does.
+   `TestBotActionsWiring` then drives one press through `HandleUpdate` on the service that
+   `app.NewHandler` built, which proves the Step 11 wiring itself.
+9. **Answer and edit follow A-11's order:** the answer never waits for the 1.1 s spacing, the edit
+   always goes through `withSpacing`, and an old-query answer error is logged at debug only.
+10. **`TextNoAccess` stays the `/start` answer** (024); the button answer is the new
+    `TextNoAccessButton` «Нет доступа», as the task file asks.
+
+### Deviations from the task file
+
+- The wiring sits in `newAPIHandler` of `internal/app/handler.go` rather than directly in
+  `NewHandler`: `httpapi.New(...)` is called there, and the task file's rule is «right after
+  `httpapi.New(...)`».
+- Part B carries about 335 lines of tests that the 500-line budget of AGENTS.md does not count for;
+  the task file itself assigns AC-1–AC-6 to this Part, and the commit stays inside its Files list.
+  Part A has the same size (its two test types plus the extracted body).
+- The first Part A `go tool task verify` hit a Windows `t.TempDir` cleanup flake
+  («The directory is not empty») in two `TestUploadAttachment` subtests; a rerun was green. The same
+  flake appeared once in `internal/telegram` and was green on the rerun. No test, cleanup or code
+  changed for it, and the gate is green.
+
+### Acceptance criteria — proof
+
+| Criterion | Test | Independent oracle |
+|---|---|---|
+| AC-1 | `TestCallbackDone` | P-16.4 (the line, the buttons removed), A-11 (answer → apply → edit), P-16.3 due text and entities, the JSON shape of an empty keyboard |
+| AC-2 | `TestCallbackPostpone` | P-16.4 «…, 18:00»; brief §12.2 «➡️ Перенесено на завтра» for a date-only Deadline |
+| AC-3 | `TestCallbackOutcomes` | P-16.4 «Задача удалена», «Уже выполнена», «В проекте нет финальной колонки» |
+| AC-4 | `TestCallbackAccess` | P-16.4 «Presses are accepted only from the Linked chat»; A-11 `from.id` and `message.chat.id` |
+| AC-5 | `TestCallbackDoublePress` | The task file duplicate guard; A-11 (the edit removes the keyboard) |
+| AC-6 | `TestCallbackEdgeCases` | A-11 callback data, answer-before-apply and the ignored old-query error; P-16.4 «Нет доступа» for a query without a message |
+| AC-7 | `TestCompleteFromBot` | P-6 (leftmost Final column, end, `completed_at`), the tasks schema of `data-model.md`; the 013 body `completeTaskTx` is the same code |
+| AC-8 | `TestPostponeFromBot` | P-7 / A-9 (Owner local tomorrow, `deadline_at`), `data-model.md` (`deadline_date`, `deadline_time`, `deadline_at`, `deadline_set_at`, `version`) |
+| AC-9 | `TestCompleteTask`, `TestUpdateTask` unchanged | `api/openapi.yaml` `completeTask` and `updateTask`, unchanged by this task |
+
+A test written together with the code is regression proof, not the acceptance proof: the table names
+the independent document behind every criterion, and the reviewer on a different model is the second
+oracle. `TestBotActionsWiring` covers the app wiring of Step 11.
+
+`go tool task verify` passed on the Part B tree before this commit (gen:check, lint, Go and web tests,
+build). The Part A and Part B Verify lines were run and passed.
+
+### Screenshots
+
+None: 026 has no visual criterion. The Bot messages are text and callback data; the web app shows the
+changes on its next refetch (A-14.1).
+
+### Follow-ups
+
+- None in scope. 032 covers the Bot only indirectly (no e2e against Telegram), as the task file says.

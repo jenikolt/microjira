@@ -1,15 +1,28 @@
 import { ActionIcon, Box, Menu, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowRightLeft, ArrowUp, Ellipsis, Maximize2, Trash } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowRightLeft,
+  ArrowUp,
+  Ellipsis,
+  FolderInput,
+  Maximize2,
+  Trash,
+} from 'lucide-react';
 import { useState } from 'react';
 import { errorMessage } from '../../api/errors';
 import { getGetAgendaQueryKey } from '../../api/gen/endpoints/agenda/agenda';
 import { getGetBoardQueryKey } from '../../api/gen/endpoints/board/board';
-import { getListProjectsQueryKey } from '../../api/gen/endpoints/projects/projects';
+import {
+  getListProjectsQueryKey,
+  useListProjects,
+} from '../../api/gen/endpoints/projects/projects';
 import { getGetTaskQueryKey, useDeleteTask } from '../../api/gen/endpoints/tasks/tasks';
 import type { Card as CardModel, Column as ColumnModel } from '../../api/gen/model';
 import { t } from '../../i18n/t';
+import { MoveToProjectDialog } from '../task/MoveToProjectDialog';
+import { otherProjects } from '../task/moveToProjectDefaults';
 import { openDeleteTaskConfirm } from '../task/openDeleteTaskConfirm';
 import classes from './Card.module.css';
 import { neighborMove } from './moveCard';
@@ -24,16 +37,23 @@ interface CardMenuProps {
 
 /**
  * CardMenu is the one ⋯ of a Card (P-5, brief 9.3): `card.open`, `card.move`
- * with the Project's Columns, `card.up`, `card.down` and the red
- * `common.delete` behind the P-4 confirm. It is the keyboard and mobile
+ * with the Project's Columns, `card.up`, `card.down`, `task.moveToProject` and
+ * the red `common.delete` behind the P-4 confirm. It is the keyboard and mobile
  * alternative to drag & drop, so every move goes through 014's `useMoveCard` —
- * the same optimistic path a drop takes. 021 adds the Archive item, 022 the move
- * to another Project and 030 the inline Column list of the touch layout.
+ * the same optimistic path a drop takes. 021 adds the Archive item to the same
+ * group, between the move and the delete; 030 adds the inline Column list of the
+ * touch layout.
  */
 export function CardMenu({ card, columns, columnCardIds, onOpenTask }: CardMenuProps) {
   const queryClient = useQueryClient();
   const { move } = useMoveCard(card.projectId);
+  const projects = useListProjects();
   const [opened, setOpened] = useState(false);
+  const [moving, setMoving] = useState(false);
+
+  // A Card is never Archived, so the item is always available on the Board; it
+  // is off while the Task has nowhere to go (brief 9.1).
+  const canMove = otherProjects(projects.data ?? [], card.projectId).length > 0;
 
   /** The cache rule of every Task change (A-14.3); a delete refetches too. */
   const invalidateTask = () => {
@@ -130,11 +150,29 @@ export function CardMenu({ card, columns, columnCardIds, onOpenTask }: CardMenuP
             {t('card.down')}
           </Menu.Item>
           <Menu.Divider />
+          {/* 021 adds the Archive item after this one of the group (brief 9.3). */}
+          <Menu.Item
+            leftSection={<FolderInput size={16} />}
+            disabled={!canMove}
+            onClick={() => setMoving(true)}
+          >
+            {t('task.moveToProject')}
+          </Menu.Item>
+          <Menu.Divider />
           <Menu.Item color="red" leftSection={<Trash size={16} />} onClick={confirmDelete}>
             {t('common.delete')}
           </Menu.Item>
         </Menu.Dropdown>
       </Menu>
+      {/* 9.9: the dialog lives next to the menu that opens it, never in `modals.open`. */}
+      {moving ? (
+        <MoveToProjectDialog
+          taskId={card.id}
+          projectId={card.projectId}
+          completed={card.completedAt !== null}
+          onClose={() => setMoving(false)}
+        />
+      ) : null}
     </Box>
   );
 }

@@ -157,6 +157,8 @@ export const ru = {
     createdAt: 'Создана',
     completedAt: 'Выполнена',
     descriptionPlaceholder: 'Описание',
+    moveToProject: 'Переместить в проект…',
+    moveToProjectTitle: 'Переместить в проект',
   },
   deadline: {
     nextMonday: 'Понедельник',

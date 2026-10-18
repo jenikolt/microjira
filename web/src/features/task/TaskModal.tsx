@@ -15,12 +15,15 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useQueryClient } from '@tanstack/react-query';
-import { Ellipsis, Trash, TriangleAlert, X } from 'lucide-react';
+import { Ellipsis, FolderInput, Trash, TriangleAlert, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { errorMessage } from '../../api/errors';
 import { getGetAgendaQueryKey } from '../../api/gen/endpoints/agenda/agenda';
 import { getGetBoardQueryKey } from '../../api/gen/endpoints/board/board';
-import { getListProjectsQueryKey } from '../../api/gen/endpoints/projects/projects';
+import {
+  getListProjectsQueryKey,
+  useListProjects,
+} from '../../api/gen/endpoints/projects/projects';
 import { deleteTask, getGetTaskQueryKey } from '../../api/gen/endpoints/tasks/tasks';
 import type { Task } from '../../api/gen/model';
 import { t } from '../../i18n/t';
@@ -31,6 +34,8 @@ import { AttachmentsPanel } from '../attachments/AttachmentsPanel';
 import { DescriptionEditor } from '../editor/DescriptionEditor';
 import { useOwnerTimeZone } from '../settings/ownerTimeZone';
 import { TimeBlock } from '../time/TimeBlock';
+import { MoveToProjectDialog } from './MoveToProjectDialog';
+import { otherProjects } from './moveToProjectDefaults';
 import { openDeleteTaskConfirm } from './openDeleteTaskConfirm';
 import { TaskProperties } from './TaskProperties';
 import { TitleField } from './TitleField';
@@ -75,13 +80,19 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
   const desktop = useIsDesktop();
   const timeZone = useOwnerTimeZone();
   const queryClient = useQueryClient();
+  const projects = useListProjects();
   const autosave = useTaskAutosave(task);
   const [titleEditing, setTitleEditing] = useState(false);
   const [descriptionEditing, setDescriptionEditing] = useState(false);
+  const [moving, setMoving] = useState(false);
   const descriptionFlushRef = useRef<(() => void) | null>(null);
   const now = Date.now();
   // P-19: `Esc` in the Title input or in the Description must not close the dialog.
   const fieldEditing = titleEditing || descriptionEditing;
+  // A Task with nowhere to go leaves the item off (brief 9.1). An Archived Task
+  // cannot be moved at all (P-14), so the item is hidden for it.
+  const canMove =
+    task.archivedAt === null && otherProjects(projects.data ?? [], task.projectId).length > 0;
 
   async function remove(): Promise<void> {
     try {
@@ -151,7 +162,16 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
           </Tooltip>
         </Menu.Target>
         <Menu.Dropdown>
-          {/* Slot: the 022 move-to-project item and the 021 archive item come here. */}
+          {/* 021 adds the Archive item after this one of the group (brief 8.1). */}
+          {task.archivedAt === null ? (
+            <Menu.Item
+              leftSection={<FolderInput size={16} />}
+              disabled={!canMove}
+              onClick={() => setMoving(true)}
+            >
+              {t('task.moveToProject')}
+            </Menu.Item>
+          ) : null}
           <Menu.Item color="red" leftSection={<Trash size={16} />} onClick={confirmDelete}>
             {t('common.delete')}
           </Menu.Item>
@@ -233,6 +253,18 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
       flushRef={descriptionFlushRef}
     />
   );
+  // 9.9: the dialog is rendered by the component that owns the menu, never
+  // through `modals.open`, whose content sits outside the QueryClientProvider.
+  // The answer is already in the Task cache, so the breadcrumb of the modal
+  // shows the new Project and Column of the breadcrumb without a reload.
+  const moveDialog = moving ? (
+    <MoveToProjectDialog
+      taskId={task.id}
+      projectId={task.projectId}
+      completed={task.completedAt !== null}
+      onClose={() => setMoving(false)}
+    />
+  ) : null;
 
   return (
     <Modal
@@ -305,6 +337,7 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
           </Box>
         )}
       </Box>
+      {moveDialog}
     </Modal>
   );
 }

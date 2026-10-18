@@ -50,6 +50,11 @@ type Service struct {
 	dataDir  string
 	clock    clock.Clock
 	log      *slog.Logger
+
+	// retryAt is the moment a failed daily copy may run again; mu guards it
+	// (P-21, daily.go).
+	mu      sync.Mutex
+	retryAt time.Time
 }
 
 // New builds the backup service of one Instance. Every path of the service is

@@ -137,6 +137,22 @@ function deletePopover(): HTMLElement {
   return dropdown;
 }
 
+/**
+ * The block this file tests: the one Stack of the modal that carries the
+ * «Время» title. 021 puts a «Задача в архиве» banner with its own «Удалить» and
+ * «Восстановить» buttons into the same dialog (P-13), so an assertion about the
+ * actions of a Time entry row must be scoped to the block and not to the modal.
+ */
+function timeBlock(): HTMLElement {
+  const block = within(dialog()).getByText('Время').closest('.mantine-Stack-root');
+
+  if (block === null) {
+    throw new Error('the Time block is not open');
+  }
+
+  return block as HTMLElement;
+}
+
 /** The inline edit row of a Time entry (brief 8.1). */
 function editRow(): HTMLElement {
   return within(dialog()).getByTestId('time-entry-edit');
@@ -475,8 +491,8 @@ describe('TimeBlock', () => {
       expect(within(dialog()).queryByRole('button', { name: label })).toBeNull();
     }
 
-    expect(within(dialog()).queryByRole('button', { name: 'Изменить' })).toBeNull();
-    expect(within(dialog()).queryByRole('button', { name: 'Удалить' })).toBeNull();
+    expect(within(timeBlock()).queryByRole('button', { name: 'Изменить' })).toBeNull();
+    expect(within(timeBlock()).queryByRole('button', { name: 'Удалить' })).toBeNull();
 
     // The rest of the block is still there and still readable.
     expect(within(dialog()).getByText('Затрачено')).toBeInTheDocument();

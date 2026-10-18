@@ -46,6 +46,12 @@ export interface DescriptionEditorProps {
   onEditingChange: (editing: boolean) => void;
   /** `TaskModal` hands the close handler a way to save the pending text at once (017). */
   flushRef?: MutableRefObject<(() => void) | null>;
+  /**
+   * The Archived mode of 021: the editor shows the server text without a
+   * toolbar, without a placeholder and without a way to edit; no autosave
+   * request is ever sent for it.
+   */
+  readOnly?: boolean;
 }
 
 /** The Russian labels of the toolbar (brief 12.2); other Mantine labels are never rendered. */
@@ -146,6 +152,7 @@ export function DescriptionEditor({
   autosave,
   onEditingChange,
   flushRef,
+  readOnly = false,
 }: DescriptionEditorProps) {
   const queryClient = useQueryClient();
   const { uploadFile } = useAttachmentUpload(task);
@@ -158,13 +165,14 @@ export function DescriptionEditor({
   const extensions = useMemo(
     () =>
       createEditorExtensions({
-        placeholder: t('task.descriptionPlaceholder'),
+        // An Archived Task shows no placeholder: an empty Description is empty.
+        placeholder: readOnly ? '' : t('task.descriptionPlaceholder'),
         upload: {
           onImageUpload: (file) => uploadRef.current.upload(file),
           onImageUploadError: (file, error) => uploadRef.current.error(file, error),
         },
       }),
-    [],
+    [readOnly],
   );
 
   // The draft is read once per Task: it is the only text that may be older than the Task.
@@ -218,6 +226,13 @@ export function DescriptionEditor({
 
   editorRef.current = editor;
 
+  // The Archived mode of 021: Tiptap keeps the text and refuses every edit, so
+  // no `onUpdate` and no autosave can happen. `setEditable` must not emit an
+  // update itself, or mounting the modal would queue a save of the same text.
+  useEffect(() => {
+    editor?.setEditable(!readOnly, false);
+  }, [editor, readOnly]);
+
   /** Replaces the content without a history entry and without an autosave (P-15). */
   function replaceContent(markdown: string): void {
     if (editor === null) {
@@ -247,9 +262,10 @@ export function DescriptionEditor({
 
   // The draft of P-17 is saved at once with its own base version, so a Task changed in
   // the meantime gets the conflict banner of P-15 instead of losing the text (AC-9).
+  // An Archived Task is read-only, so its draft is never sent (P-13, 021).
   const restored = useRef(false);
   useEffect(() => {
-    if (restored.current || draft === null) {
+    if (readOnly || restored.current || draft === null) {
       return;
     }
 
@@ -257,7 +273,7 @@ export function DescriptionEditor({
     if (draft.markdown !== normalizeMarkdown(task.description)) {
       void autosave.save({ description: draft.markdown }, { baseVersion: draft.baseVersion });
     }
-  }, [draft, task.description, autosave]);
+  }, [readOnly, draft, task.description, autosave]);
 
   // The draft is done once the server holds its text (AC-10).
   useEffect(() => {
@@ -305,46 +321,49 @@ export function DescriptionEditor({
       onImageUpload={(file) => uploadRef.current.upload(file)}
       onImageUploadError={(file, error) => uploadRef.current.error(file, error)}
     >
-      <RichTextEditor.Toolbar sticky stickyOffset={0}>
-        <RichTextEditor.ControlsGroup>
-          <RichTextEditor.Bold icon={BoldIcon} />
-          <RichTextEditor.Italic icon={ItalicIcon} />
-          <RichTextEditor.Strikethrough icon={StrikeIcon} />
-          <RichTextEditor.Code icon={InlineCodeIcon} />
-        </RichTextEditor.ControlsGroup>
-        <RichTextEditor.ControlsGroup>
-          <RichTextEditor.H1 icon={Heading1Icon} />
-          <RichTextEditor.H2 icon={Heading2Icon} />
-          <RichTextEditor.H3 icon={Heading3Icon} />
-        </RichTextEditor.ControlsGroup>
-        <RichTextEditor.ControlsGroup>
-          <RichTextEditor.BulletList icon={BulletListIcon} />
-          <RichTextEditor.OrderedList icon={OrderedListIcon} />
-          <RichTextEditor.TaskList icon={ChecklistIcon} />
-        </RichTextEditor.ControlsGroup>
-        <RichTextEditor.ControlsGroup>
-          <RichTextEditor.Blockquote icon={QuoteIcon} />
-          <RichTextEditor.CodeBlock icon={CodeBlockIcon} />
-        </RichTextEditor.ControlsGroup>
-        <RichTextEditor.ControlsGroup>
-          <RichTextEditor.Link
-            icon={SafeLinkIcon}
-            initialExternal
-            styles={{ linkEditorExternalControl: { display: 'none' } }}
-          />
-          <RichTextEditor.TableInsert icon={TableInsertIcon} />
-          {/* P-11: the control is disabled at 100 Attachments (brief 8.1). */}
-          <RichTextEditor.ImageUpload
-            icon={ImageUploadIcon}
-            accept={IMAGE_TYPES.join(',')}
-            disabled={task.attachmentCount >= 100}
-          />
-        </RichTextEditor.ControlsGroup>
-        <RichTextEditor.ControlsGroup>
-          <RichTextEditor.Undo icon={UndoIcon} />
-          <RichTextEditor.Redo icon={RedoIcon} />
-        </RichTextEditor.ControlsGroup>
-      </RichTextEditor.Toolbar>
+      {/* An Archived Task shows no toolbar at all (P-13, brief 8.1). */}
+      {readOnly ? null : (
+        <RichTextEditor.Toolbar sticky stickyOffset={0}>
+          <RichTextEditor.ControlsGroup>
+            <RichTextEditor.Bold icon={BoldIcon} />
+            <RichTextEditor.Italic icon={ItalicIcon} />
+            <RichTextEditor.Strikethrough icon={StrikeIcon} />
+            <RichTextEditor.Code icon={InlineCodeIcon} />
+          </RichTextEditor.ControlsGroup>
+          <RichTextEditor.ControlsGroup>
+            <RichTextEditor.H1 icon={Heading1Icon} />
+            <RichTextEditor.H2 icon={Heading2Icon} />
+            <RichTextEditor.H3 icon={Heading3Icon} />
+          </RichTextEditor.ControlsGroup>
+          <RichTextEditor.ControlsGroup>
+            <RichTextEditor.BulletList icon={BulletListIcon} />
+            <RichTextEditor.OrderedList icon={OrderedListIcon} />
+            <RichTextEditor.TaskList icon={ChecklistIcon} />
+          </RichTextEditor.ControlsGroup>
+          <RichTextEditor.ControlsGroup>
+            <RichTextEditor.Blockquote icon={QuoteIcon} />
+            <RichTextEditor.CodeBlock icon={CodeBlockIcon} />
+          </RichTextEditor.ControlsGroup>
+          <RichTextEditor.ControlsGroup>
+            <RichTextEditor.Link
+              icon={SafeLinkIcon}
+              initialExternal
+              styles={{ linkEditorExternalControl: { display: 'none' } }}
+            />
+            <RichTextEditor.TableInsert icon={TableInsertIcon} />
+            {/* P-11: the control is disabled at 100 Attachments (brief 8.1). */}
+            <RichTextEditor.ImageUpload
+              icon={ImageUploadIcon}
+              accept={IMAGE_TYPES.join(',')}
+              disabled={task.attachmentCount >= 100}
+            />
+          </RichTextEditor.ControlsGroup>
+          <RichTextEditor.ControlsGroup>
+            <RichTextEditor.Undo icon={UndoIcon} />
+            <RichTextEditor.Redo icon={RedoIcon} />
+          </RichTextEditor.ControlsGroup>
+        </RichTextEditor.Toolbar>
+      )}
       <RichTextEditor.Content />
     </RichTextEditor>
   );

@@ -1,7 +1,15 @@
 import { ActionIcon, Box, Menu, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowRightLeft, ArrowUp, Ellipsis, Maximize2, Trash } from 'lucide-react';
+import {
+  Archive,
+  ArrowDown,
+  ArrowRightLeft,
+  ArrowUp,
+  Ellipsis,
+  Maximize2,
+  Trash,
+} from 'lucide-react';
 import { useState } from 'react';
 import { errorMessage } from '../../api/errors';
 import { getGetAgendaQueryKey } from '../../api/gen/endpoints/agenda/agenda';
@@ -10,6 +18,7 @@ import { getListProjectsQueryKey } from '../../api/gen/endpoints/projects/projec
 import { getGetTaskQueryKey, useDeleteTask } from '../../api/gen/endpoints/tasks/tasks';
 import type { Card as CardModel, Column as ColumnModel } from '../../api/gen/model';
 import { t } from '../../i18n/t';
+import { useArchiveTaskAction } from '../archive/useArchiveActions';
 import { openDeleteTaskConfirm } from '../task/openDeleteTaskConfirm';
 import classes from './Card.module.css';
 import { neighborMove } from './moveCard';
@@ -24,15 +33,17 @@ interface CardMenuProps {
 
 /**
  * CardMenu is the one ⋯ of a Card (P-5, brief 9.3): `card.open`, `card.move`
- * with the Project's Columns, `card.up`, `card.down` and the red
- * `common.delete` behind the P-4 confirm. It is the keyboard and mobile
- * alternative to drag & drop, so every move goes through 014's `useMoveCard` —
- * the same optimistic path a drop takes. 021 adds the Archive item, 022 the move
- * to another Project and 030 the inline Column list of the touch layout.
+ * with the Project's Columns, `card.up`, `card.down`, `archive.toArchive` for a
+ * Completed Card and the red `common.delete` behind the P-4 confirm. It is the
+ * keyboard and mobile alternative to drag & drop, so every move goes through
+ * 014's `useMoveCard` — the same optimistic path a drop takes. 022 adds the move
+ * to another Project to the same group and 030 the inline Column list of the
+ * touch layout.
  */
 export function CardMenu({ card, columns, columnCardIds, onOpenTask }: CardMenuProps) {
   const queryClient = useQueryClient();
   const { move } = useMoveCard(card.projectId);
+  const archive = useArchiveTaskAction();
   const [opened, setOpened] = useState(false);
 
   /** The cache rule of every Task change (A-14.3); a delete refetches too. */
@@ -129,6 +140,17 @@ export function CardMenu({ card, columns, columnCardIds, onOpenTask }: CardMenuP
           >
             {t('card.down')}
           </Menu.Item>
+          {/* The group after `card.up` / `card.down`: its divider belongs to the
+              items that are really there, so it never opens the dropdown and
+              never doubles (brief 9.3; 022 adds `card.moveToProject` here). */}
+          {card.completedAt === null ? null : (
+            <>
+              <Menu.Divider />
+              <Menu.Item leftSection={<Archive size={16} />} onClick={() => archive(card.id)}>
+                {t('archive.toArchive')}
+              </Menu.Item>
+            </>
+          )}
           <Menu.Divider />
           <Menu.Item color="red" leftSection={<Trash size={16} />} onClick={confirmDelete}>
             {t('common.delete')}

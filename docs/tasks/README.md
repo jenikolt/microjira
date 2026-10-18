@@ -33,7 +33,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 018 | [Time entries and Spent time](018-time-entries.md) | 004, 015 | 4 | done | Estimate and Time entries in the Task modal; Spent time / Estimate on every Card per P-9. |
 | 019 | [Timesheet](019-timesheet.md) | 018 | 4 | done | `/time`: Time entries week by week, Project filter, inline edit and delete, open the Task. |
 | 020 | [Board search and due filters](020-board-search.md) | 014 | 3 | done | Server text search and one client due filter chip on the Board, both kept in the URL. |
-| 021 | [Archive](021-archive.md) | 015, 017, 018, 020 | 3 | in-progress | Archive Completed Tasks one by one or per Final column; browse, search, restore, delete, read-only view. |
+| 021 | [Archive](021-archive.md) | 015, 017, 018, 020 | 3 | review | Archive Completed Tasks one by one or per Final column; browse, search, restore, delete, read-only view. |
 | 022 | [Move a Task to another Project](022-move-to-project.md) | 015, 017, 018 | 2 | todo | Move a non-Archived Task to the end of a chosen Column of another Project. |
 | 023 | [Agenda](023-agenda.md) | 018, 019 | 2 | todo | `/`: upcoming and overdue Deadlines across Projects, open or complete a Task, Overdue total in the sidebar. |
 | 024 | [Telegram Bot and linking](024-telegram-link.md) | 009 | 5 | done | Link a Telegram chat from Settings, all Bot states, test message, unlink. |

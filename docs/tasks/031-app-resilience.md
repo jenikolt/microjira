@@ -221,3 +221,197 @@ Global DoD in AGENTS.md, plus:
 - The `routes` export must not change the route paths; 008's `next` handling and 003's not-found route stay as they are.
 - P-19 lists `Esc` and `Ctrl+Enter` among shortcuts "ignored in inputs and in the editor". This task reads it as: `Esc` never closes the Task modal from a text field or the editor, `Ctrl+Enter` never acts in the editor, and dialog forms (brief 9.1) react to both keys from their inputs. Record this under Decisions.
 - Do not touch the Dockerfile, the mobile search, the screenshot spec or 015's autosave retry.
+
+## Report
+
+### What changed
+
+**Part A — network, version, error boundary** (`4f77bff`)
+
+- `web/src/lib/network.ts` (new): the store of P-19 — `getNetworkState()`,
+  `subscribeNetwork()` (the two window `offline`/`online` listeners arrive on the first call),
+  `reportNetworkFailure()` / `reportNetworkSuccess()` (a no-op call notifies nobody),
+  `useNetworkState()` (`useSyncExternalStore`), `isGatewayFailure()` (502/503/504 without
+  `application/problem+json`) and `resetNetworkState()`.
+- `web/src/api/fetcher.ts`: a rejected `fetch` that was not aborted reports a network failure and is
+  rethrown; any arriving response reports success, except a gateway failure, which reports a loss.
+  The 006 Problem parsing and the 008 401 redirect are untouched.
+- `web/src/lib/reload.ts` (new): `reloadPage()`, the one indirection a test can mock (jsdom cannot spy
+  on `window.location.reload`).
+- `web/src/vite-env.d.ts` (new): `VITE_APP_VERSION?: string` on `ImportMetaEnv`.
+- `web/src/components/AppBanners.tsx` (new): the two alerts of brief §6.1, the version rule
+  (`buildVersion`, `firstSeenVersion`, `isNewVersion`, `resetVersionState`), the 10 s recovery probe
+  with `getMeta()`, the one `invalidateQueries({ refetchType: 'active' })` on recovery, and the
+  `--mj-banner-height` effect.
+- `web/src/components/AppShell/AppLayout.tsx`: `<AppBanners />` is the first child of
+  `AppShell.Main`, above the page and under the header.
+- `web/src/features/board/board.module.css`: `height: calc(100dvh - 48px - var(--mj-banner-height, 0px))`.
+- `Taskfile.yml`: `build:web` gets the version of the binary:
+
+  ```yaml
+    build:web:
+      desc: Build the SPA into web/dist
+      dir: web
+      env:
+        # 031: the SPA carries the same version string as `-X main.version` (005, D11).
+        VITE_APP_VERSION: '{{.VERSION}}'
+      cmds:
+        - npm run build
+  ```
+
+  `go tool task build` prints `-X main.version=7aee6e0-dirty`, `bin/microjira.exe version` answers
+  `7aee6e0-dirty`, and the string is in `web/dist/assets/index-*.js`.
+- `web/src/components/ErrorFallback.tsx` (new): `ErrorFallback` (the `EmptyState` of brief §10.6 with
+  `app.crashed` and `common.reload`), `RouteErrorBoundary` (`useRouteError` + one log line) and
+  `AppErrorBoundary` (`getDerivedStateFromError` + `componentDidCatch` log).
+- `web/src/router.tsx`: every top-level route and the AppShell route carry `ErrorBoundary`, and the
+  pages of the shell moved into one pathless child that carries it too; the `routes` export and every
+  path are unchanged.
+- `web/src/main.tsx`: `<RouterProvider>` is wrapped in `<AppErrorBoundary>` inside the providers.
+- `web/src/i18n/ru.ts`: `app.offline`, `app.newVersion`, `app.crashed`, `common.reload`.
+
+**Part B — keyboard** (this Part's commit: `feat(web): one Esc rule and Ctrl+Enter everywhere [task-031 part B]`)
+
+- `web/src/lib/submitShortcut.ts` (new): `handleSubmitShortcut()` in the contract's five steps and
+  `installSubmitShortcut(win)` (one bubble-phase listener, returns the remover).
+- `web/src/main.tsx`: `installSubmitShortcut(window)` once before `createRoot(…).render(…)`.
+- `web/src/features/task/useTaskModalEscape.ts` (new): the exported pure `isTextEntry(el)` and
+  `useTaskModalEscape(opened, onClose)` — a capture-phase window listener that decides from the
+  target only, in the contract's order (no focus → close; outside the modal root → nothing; another
+  dialog/menu/listbox → nothing; an open dropdown trigger → nothing; a text entry → keep the modal
+  and give the focus up; otherwise → close).
+- `web/src/features/task/TaskModal.tsx`: `closeOnEscape={false}`, `data-mj-task-modal="true"` and
+  `useTaskModalEscape(true, onClose)`. The `fieldEditing` value is gone; the two `useState` setters
+  stay so `TitleField` (015) and `DescriptionEditor` (016) keep passing `onEditingChange` unchanged.
+  `TitleField` itself needed no change: `Esc` already restores the Title, and a blur after that
+  sends nothing because the trimmed value equals `task.title`.
+- Tests: `web/src/components/AppBanners.test.tsx` (6), `web/src/components/ErrorFallback.test.tsx`
+  (3), `web/src/lib/submitShortcut.test.tsx` (4), `web/src/features/task/TaskModalEscape.test.tsx` (5).
+
+### Decisions
+
+1. **`Esc` never closes the Task modal from a text entry; it gives the focus up.** This is the task
+   file's reading of P-19 (Notes for the worker): the modal stays, the field's own React `Esc`
+   handler runs first (018 Estimate and Time entry edit, 015 Title), and the next `Esc` closes.
+   `Ctrl+Enter` likewise never acts in the editor and does act in dialog forms.
+2. **The version banner uses `py={4}`, not the offline banner's `py={8}`.** Frames 91/92 fix one row
+   at 36 px, and the stock `Alert` root carries a 1 px transparent border: 4 + 26 (the `compact-sm`
+   Button) + 4 + 2 = 36. With `py={8}` the row is 42 px, which would also contradict
+   `--mj-banner-height` (`36 * shownCount`) and make the Board 6 px taller than its box. Measured in
+   the live DOM: banner `y=48 h=36`, button `y=53 h=26`.
+3. **Icon colours follow the design spec**: `var(--mj-overdue)` for the offline triangle and
+   `--mantine-color-blue-6` for the version `Info`; the box stays the stock `variant="light"` fill
+   (red-1 `#ffe3e3`, blue-1 `#d0ebff`), which README §3 deviation 4 makes the code value.
+4. **`useTaskModalEscape(true, onClose)`** is called with the literal `opened` of the `Modal` in
+   `TaskModal`, because that component is mounted only while a Task is resolved and its Modal is
+   always `opened`.
+5. **The AppShell layout route also carries `ErrorBoundary`.** The contract asks for the top-level
+   routes and the pathless child; one more keeps an error thrown by the layout itself inside the
+   shell instead of replacing the whole page.
+6. **An aborted request is `options.signal?.aborted === true` or an error named `AbortError`** — the
+   two forms `fetch` produces in a browser and in jsdom.
+7. **The `Esc` rule is applied in the contract's order, not in the cheapest order**: a text entry is
+   recognised before `data-mantine-stop-propagation` is consulted, so 015's Title input, 016's editor
+   and 018's fields behave the same whether or not they carry the attribute.
+8. Internal names: `AppBanners`, `ErrorFallback`, `RouteErrorBoundary`, `AppErrorBoundary`,
+   `handleSubmitShortcut`, `installSubmitShortcut`, `useTaskModalEscape`, `isTextEntry`,
+   `buildVersion`, `isNewVersion`, `resetVersionState`, `getNetworkState`, `subscribeNetwork`,
+   `reportNetworkFailure`, `reportNetworkSuccess`, `useNetworkState`, `isGatewayFailure`,
+   `resetNetworkState` are the names the code uses, as the Contracts wrote them.
+
+### Deviations from the task file
+
+1. **`web/src/features/archive/ArchiveActions.test.tsx` (021) gained a `GET /api/v1/projects/1`
+   handler.** `ArchivePage` has always read its Project for the title, and this test answered that
+   request with an unhandled one, which MSW passes to the real network and which fails. The fetcher
+   now reports such a failure as "server unreachable"; the recovery probe then succeeded and
+   validated every active query, which made the failing query fail again — a refetch loop the test's
+   `settle()` saw as never-ending. The handler is the missing piece of the test's own fixture, not a
+   change of the tested behavior; it is one file beyond the task's Files table.
+2. **`web/src/features/task/TaskModal.test.tsx` (015) "description debounce and flush on close" was
+   updated to the new `Esc` rule.** It typed into the editor after `Esc`; rule 6 now blurs the
+   editor, so the test returns to the editor and retypes the Description before closing the modal.
+   The asserted bodies are unchanged: `{description: 'Новое', version: 1}` after the debounce and
+   `{description: 'Новое описание', version: 2}` on close. No other 006/008/012/015/016/018 test
+   changed.
+3. **The version banner's block padding** (Decision 2) reads "the same box" of brief §6.1 as the
+   same 36 px row, not the same 8 px block padding, because a 26 px button cannot fit in it.
+
+### Follow-ups
+
+- 032 captures frames 91 and 92 in `e2e/screenshots.spec.ts`; the two PNGs below then become history,
+  as the 003/019 screenshots did. 032 should also decide on the "both banners at once" state: brief
+  §6.1 line 265 gives the rule («offline on top»), and no frame draws it.
+- The recovery probe refetches the active queries once per `serverUnreachable` transition, as the
+  contract asks. In a browser a network-level failure affects the whole origin, so a state that
+  answers `/api/v1/meta` but fails another request at the network level cannot occur; the MSW-only
+  loop of Deviation 1 is the only way to see it. A future task that wants a guard could ignore a
+  failure of a query that is already in error.
+- No offline queue and no automatic retry of failed saves, as the task file's Out of scope says;
+  015's «Повторить» stays the retry path.
+
+### Acceptance criteria and their oracles
+
+| AC | Oracle (independent of this session) | Evidence |
+|---|---|---|
+| AC-1 | P-19, brief §6.1 line 263, frame `91-banner-offline` | `AppBanners.test.tsx` "offline and online events toggle the banner" (red light `Alert`) |
+| AC-2 | P-19 (network loss + banner), the task Contracts (probe, 10 s, one refetch) | `AppBanners.test.tsx` "a failed request shows the banner until the probe succeeds" (2 attempts at once, a third after 10 s, one `invalidateQueries({refetchType:'active'})`) |
+| AC-3 | the task Contracts (`isGatewayFailure`), A-7 (Problem body) | `AppBanners.test.tsx` "only network and gateway failures count" (500 no, 502 + Problem no, 503 + `text/html` yes, abort no) |
+| AC-4 | P-19 ("New server version"), the task Contracts (version rule), frame `92-banner-new-version` | `AppBanners.test.tsx` "new version banner" (`isNewVersion` matrix, blue banner, «Обновить» → `reloadPage`, same version → nothing) |
+| AC-5 | the task Contracts (`firstSeenVersion`) | `AppBanners.test.tsx` "first seen version without a build version" |
+| AC-6 | brief §6.1 line 265 (offline on top), the task Contracts (`36 * shownCount`) | `AppBanners.test.tsx` "both banners, offline first" (`0px`, `36px`, `72px`, `0px` on unmount) |
+| AC-7 | brief §10.6 (placement) and §12.2 (copy), the design spec's EmptyState mapping | `ErrorFallback.test.tsx` "route error keeps the layout and resets on navigation" |
+| AC-8 | the task Contracts (router shape) | `ErrorFallback.test.tsx` "routes carry the error boundary" |
+| AC-9 | brief §12.2, D4 | `ErrorFallback.test.tsx` "app boundary catches errors outside the router" |
+| AC-10 | P-19, brief §9.1 (footer action) | `submitShortcut.test.tsx` "submits the form that holds the focus", "ignores the editor, IME and a disabled submit" |
+| AC-11 | P-19, brief §9.1, the task Contracts (rule 4) | `submitShortcut.test.tsx` "confirms a dialog without a form", "never clicks in the Task modal, a Drawer or a Popover" |
+| AC-12 | P-15, P-19, the Mantine 9.7.2 facts of the task file, the design spec (no frame: behaviour) | `TaskModalEscape.test.tsx` "esc closes the modal", "esc closes only the popover", "esc cancels the title edit first", "esc in the editor keeps the modal", "esc closes only the stacked confirm" |
+| AC-13 | the design frames `91-banner-offline` / `92-banner-new-version` (design spec, `docs/design/README.md` §1) | the two committed PNGs below and the measured DOM facts |
+
+### Screenshots (AC-13)
+
+`docs/tasks/031-screens/`, captured from this branch's production build (`go tool task build` →
+`bin/microjira.exe`, version `7aee6e0-dirty`) on a seeded Instance (`microjira seed`, 028; temp
+`MICROJIRA_DATA_DIR`, `127.0.0.1:8123`), Chromium of the pinned `@playwright/test` 1.64.0 at
+1440×900, `colorScheme: 'light'`, `locale: 'ru-RU'`, `timezoneId: 'Europe/Moscow'`, by a throwaway
+script in `.dsh/.state/scratch/031/` (outside the worktree, not committed).
+
+| Frame | File | Measured against the frame |
+|---|---|---|
+| `91-banner-offline` D/L | `docs/tasks/031-screens/91-banner-offline.desktop.light.png` | 1440×900 RGB; header 1200×48 at x240, title «Дом»; banner x240 y48 **w1200 h36** (DevTools network off), fill `#ffe3e3` (stock `variant="light"` red-1, README §3 dev. 4), `triangle-alert` 16×16, text 12/18 500 at y57 (centre 66 = the row centre); Board «Дом» below: toolbar with «Просрочено / Сегодня / Неделя / Без срока», Columns «Сделать», «В работе», «Готово», ghost column |
+| `92-banner-new-version` D/L | `docs/tasks/031-screens/92-banner-new-version.desktop.light.png` | same page with `/api/v1/meta` overridden to `version: "v1.1.0"` (the SPA's build version is `7aee6e0-dirty`); banner x240 y48 **w1200 h36**, fill `#d0ebff` (blue-1), `info` 16 blue-6; filled `compact-sm` «Обновить» with `refresh-cw` 99×26 at x1324 y53 (right edge 1423 = 1440 − 16 − 1 px border, centre 66), `--mj-banner-height` `36px` |
+
+Both screenshots show the banner pushing the page down, not covering it; `--mj-banner-height` is
+`36px` in both states (checked in the live DOM at capture time). A dark or mobile variant does not
+exist for either frame (README §1 lines 54–55; the design spec says so explicitly).
+
+### Verification
+
+| # | Command | Result |
+|---|---|---|
+| 1 | `go tool task test:web:one FILE=src/components/AppBanners.test.tsx` | pass — 6 tests |
+| 2 | `go tool task test:web:one FILE=src/components/ErrorFallback.test.tsx` | pass — 3 tests |
+| 3 | `go tool task build` | pass — `-X main.version=7aee6e0-dirty`; the same string in `web/dist/assets/index-*.js` |
+| 4 | `go tool task test:web:one FILE=src/lib/submitShortcut.test.tsx` | pass — 4 tests |
+| 5 | `go tool task test:web:one FILE=src/features/task/TaskModalEscape.test.tsx` | pass — 5 tests |
+| 6 | `go tool task verify` (after Part A, then after Part B) | pass both times — `gen:check` clean, `golangci-lint` 0 issues, `biome ci` 179 files, `tsc -b`, `check:cyrillic`, all Go packages `ok`, web 57 files / **328 tests**, `vite build` and `go build` ok |
+
+### Definition of Done
+
+- `go tool task verify` is green (run twice, once per Part; exit 0 each time).
+- The same version string reaches `-X main.version=` and `VITE_APP_VERSION`: the screenshot build
+  answered `7aee6e0-dirty` from `bin/microjira.exe version` and carried the same string in
+  `web/dist/assets/index-*.js`, and any build of this branch answers its own
+  `git describe --tags --always --dirty` value in both places; the `Taskfile.yml` lines are quoted
+  above.
+- The 006, 008, 012, 015, 016 and 018 tests pass; the 015 test that relied on the editor keeping the
+  focus after `Esc` is updated to the new rule (Deviation 2), and the 021 `ArchiveActions` fixture
+  gained the Project handler (Deviation 1) — both listed above.
+- The only new UI strings are in `web/src/i18n/ru.ts`; `check:cyrillic` passes, so no Cyrillic is in
+  `web/src/**/*.{ts,tsx}` outside `i18n/` and `*.test.tsx`.
+- Generated code untouched: `gen:check` is green, no file under `internal/apigen`,
+  `internal/db/store` or `web/src/api/gen` changed.
+- No dependency was added or upgraded; `web/package.json` and `web/package-lock.json` are unchanged.
+- Every acceptance criterion is listed with its oracle and the test that proves it; AC-13 is proven
+  by the two committed PNGs above.
+

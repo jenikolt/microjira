@@ -10,6 +10,7 @@ import { setUnauthorizedHandler } from './api/fetcher';
 import { createQueryClient } from './api/queryClient';
 import { AppErrorBoundary } from './components/ErrorFallback';
 import { redirectToLogin } from './features/auth/session';
+import { installSubmitShortcut } from './lib/submitShortcut';
 import { router } from './router';
 import { cssVariablesResolver, theme } from './theme/theme';
 import 'dayjs/locale/ru';
@@ -29,6 +30,9 @@ const queryClient = createQueryClient();
 
 // An expired session anywhere in the app returns the Owner to the login page (P-17).
 setUnauthorizedHandler(() => redirectToLogin(router));
+
+// P-19: one `Ctrl+Enter` rule for every form and dialog of the app (brief §9.1).
+installSubmitShortcut(window);
 
 createRoot(container).render(
   <StrictMode>

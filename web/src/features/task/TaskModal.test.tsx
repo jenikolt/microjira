@@ -485,12 +485,15 @@ describe('TaskModal', () => {
     });
     expect(served.bodies[0]).toEqual({ description: 'Новое', version: 1 });
 
-    // AC-8: `Esc` while the Description has focus keeps the dialog open.
+    // AC-8: `Esc` while the Description has focus keeps the dialog open. 031's
+    // rule also gives the focus up, so the next text goes back into the editor.
     await user.keyboard('{Escape}');
     expect(dialog()).toBeInTheDocument();
 
     // AC-8: closing the dialog before the debounce sends the text at once.
-    await user.keyboard(' описание');
+    description.focus();
+    await user.keyboard('{Control>}a{/Control}');
+    await user.keyboard('Новое описание');
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Закрыть' }));
 
     await waitFor(() => {

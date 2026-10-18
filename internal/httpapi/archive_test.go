@@ -168,19 +168,6 @@ func wantArchiveIDs(t *testing.T, page apigen.ArchivePage, want ...int64) {
 	}
 }
 
-// insertAttachmentRow writes one attachments row of a Task without a file: the
-// Archive list only counts the rows (P-13, 017's schema).
-func insertAttachmentRow(t *testing.T, a *testAPI, taskID int64) {
-	t.Helper()
-
-	const insert = `INSERT INTO attachments (task_id, file_name, content_type, ext, size_bytes, width, height, created_at)
-		VALUES (?, 'a.png', 'image/png', 'png', 1, 1, 1, 1)`
-
-	if _, err := a.db.ExecContext(t.Context(), insert, taskID); err != nil {
-		t.Fatalf("insert attachment of task %d: %v", taskID, err)
-	}
-}
-
 // wantTaskArchivedAt proves the stored `archived_at` of one Task.
 func wantTaskArchivedAt(t *testing.T, a *testAPI, taskID int64, want int64) {
 	t.Helper()
@@ -486,7 +473,7 @@ func TestListArchive(t *testing.T) {
 		// Board — an Archived Task is read-only.
 		postTimeEntry(t, a, first.Id, map[string]any{"workDate": "2026-10-14", "minutes": 30})
 		postTimeEntry(t, a, first.Id, map[string]any{"workDate": "2026-10-13", "minutes": 60})
-		insertAttachmentRow(t, a, first.Id)
+		insertAttachmentRow(t, a, first.Id, "a.png")
 
 		// One Task archived on its own, then two in one archive-all: the two
 		// share an `archivedAt`, so the id decides their order (P-13).

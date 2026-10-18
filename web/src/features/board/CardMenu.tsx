@@ -7,6 +7,7 @@ import {
   ArrowRightLeft,
   ArrowUp,
   Ellipsis,
+  FolderInput,
   Maximize2,
   Trash,
 } from 'lucide-react';
@@ -14,11 +15,16 @@ import { useState } from 'react';
 import { errorMessage } from '../../api/errors';
 import { getGetAgendaQueryKey } from '../../api/gen/endpoints/agenda/agenda';
 import { getGetBoardQueryKey } from '../../api/gen/endpoints/board/board';
-import { getListProjectsQueryKey } from '../../api/gen/endpoints/projects/projects';
+import {
+  getListProjectsQueryKey,
+  useListProjects,
+} from '../../api/gen/endpoints/projects/projects';
 import { getGetTaskQueryKey, useDeleteTask } from '../../api/gen/endpoints/tasks/tasks';
 import type { Card as CardModel, Column as ColumnModel } from '../../api/gen/model';
 import { t } from '../../i18n/t';
 import { useArchiveTaskAction } from '../archive/useArchiveActions';
+import { MoveToProjectDialog } from '../task/MoveToProjectDialog';
+import { otherProjects } from '../task/moveToProjectDefaults';
 import { openDeleteTaskConfirm } from '../task/openDeleteTaskConfirm';
 import classes from './Card.module.css';
 import { neighborMove } from './moveCard';
@@ -33,18 +39,23 @@ interface CardMenuProps {
 
 /**
  * CardMenu is the one ⋯ of a Card (P-5, brief 9.3): `card.open`, `card.move`
- * with the Project's Columns, `card.up`, `card.down`, `archive.toArchive` for a
- * Completed Card and the red `common.delete` behind the P-4 confirm. It is the
- * keyboard and mobile alternative to drag & drop, so every move goes through
- * 014's `useMoveCard` — the same optimistic path a drop takes. 022 adds the move
- * to another Project to the same group and 030 the inline Column list of the
- * touch layout.
+ * with the Project's Columns, `card.up`, `card.down`, `task.moveToProject`,
+ * `archive.toArchive` for a Completed Card and the red `common.delete` behind
+ * the P-4 confirm. It is the keyboard and mobile alternative to drag & drop, so
+ * every move goes through 014's `useMoveCard` — the same optimistic path a drop
+ * takes; 030 adds the inline Column list of the touch layout.
  */
 export function CardMenu({ card, columns, columnCardIds, onOpenTask }: CardMenuProps) {
   const queryClient = useQueryClient();
   const { move } = useMoveCard(card.projectId);
   const archive = useArchiveTaskAction();
+  const projects = useListProjects();
   const [opened, setOpened] = useState(false);
+  const [moving, setMoving] = useState(false);
+
+  // A Card is never Archived, so the item is always available on the Board; it
+  // is off while the Task has nowhere to go (brief 9.1).
+  const canMove = otherProjects(projects.data ?? [], card.projectId).length > 0;
 
   /** The cache rule of every Task change (A-14.3); a delete refetches too. */
   const invalidateTask = () => {
@@ -140,16 +151,22 @@ export function CardMenu({ card, columns, columnCardIds, onOpenTask }: CardMenuP
           >
             {t('card.down')}
           </Menu.Item>
-          {/* The group after `card.up` / `card.down`: its divider belongs to the
-              items that are really there, so it never opens the dropdown and
-              never doubles (brief 9.3; 022 adds `card.moveToProject` here). */}
+          {/* The group after `card.up` / `card.down`: the move to another
+              Project (022) and the Archive item of a Completed Card (021). The
+              divider belongs to the items that are really there, so it never
+              opens the dropdown and never doubles (brief 9.3). */}
+          <Menu.Divider />
+          <Menu.Item
+            leftSection={<FolderInput size={16} />}
+            disabled={!canMove}
+            onClick={() => setMoving(true)}
+          >
+            {t('task.moveToProject')}
+          </Menu.Item>
           {card.completedAt === null ? null : (
-            <>
-              <Menu.Divider />
-              <Menu.Item leftSection={<Archive size={16} />} onClick={() => archive(card.id)}>
-                {t('archive.toArchive')}
-              </Menu.Item>
-            </>
+            <Menu.Item leftSection={<Archive size={16} />} onClick={() => archive(card.id)}>
+              {t('archive.toArchive')}
+            </Menu.Item>
           )}
           <Menu.Divider />
           <Menu.Item color="red" leftSection={<Trash size={16} />} onClick={confirmDelete}>
@@ -157,6 +174,15 @@ export function CardMenu({ card, columns, columnCardIds, onOpenTask }: CardMenuP
           </Menu.Item>
         </Menu.Dropdown>
       </Menu>
+      {/* 9.9: the dialog lives next to the menu that opens it, never in `modals.open`. */}
+      {moving ? (
+        <MoveToProjectDialog
+          taskId={card.id}
+          projectId={card.projectId}
+          completed={card.completedAt !== null}
+          onClose={() => setMoving(false)}
+        />
+      ) : null}
     </Box>
   );
 }

@@ -18,9 +18,3 @@ func (s *Server) GetAgenda(_ context.Context, _ apigen.GetAgendaRequestObject) (
 func (s *Server) DownloadBackup(_ context.Context, _ apigen.DownloadBackupRequestObject) (apigen.DownloadBackupResponseObject, error) {
 	return nil, ErrNotImplemented
 }
-
-// MoveTaskToProject Move a Task to another Project
-// (POST /tasks/{taskId}/move-to-project)
-func (s *Server) MoveTaskToProject(_ context.Context, _ apigen.MoveTaskToProjectRequestObject) (apigen.MoveTaskToProjectResponseObject, error) {
-	return nil, ErrNotImplemented
-}

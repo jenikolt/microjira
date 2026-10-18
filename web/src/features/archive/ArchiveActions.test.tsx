@@ -354,8 +354,8 @@ describe('ArchiveActions', () => {
   it('modal menu never opens with a divider', async () => {
     // The task file's Menus rule: a group's divider belongs to the items that
     // are really there, so it is never the first item, never the last and never
-    // doubled. Nothing sits before «В архив» on a Completed Task yet (022 adds
-    // the move item, and this group then gains its leading divider).
+    // doubled. After the Owner's merge 022's move item is first, then «В архив»
+    // on a Completed Task, and one divider closes that group before «Удалить».
     serve(home, lamp);
 
     const user = userEvent.setup({ delay: null });
@@ -368,6 +368,7 @@ describe('ArchiveActions', () => {
     await user.click(within(modal).getByRole('button', { name: 'Действия' }));
 
     const archive = await screen.findByRole('menuitem', { name: 'В архив' });
+    const move = screen.getByRole('menuitem', { name: 'Переместить в проект…' });
     const dropdown = archive.closest('[data-menu-dropdown]') as HTMLElement;
     // The dropdown also holds the initial-focus placeholder; the rows are the
     // menu items and the dividers only.
@@ -376,7 +377,8 @@ describe('ArchiveActions', () => {
     );
     const isItem = (row: Element) => row.hasAttribute('data-menu-item');
 
-    expect(rows[0]).toBe(archive);
+    expect(rows[0]).toBe(move);
+    expect(rows[1]).toBe(archive);
     expect(rows[rows.length - 1]).toBe(screen.getByRole('menuitem', { name: 'Удалить' }));
     expect(rows.some((row) => !isItem(row))).toBe(true);
     expect(

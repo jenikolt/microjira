@@ -40,10 +40,10 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 025 | [Reminders and Digest](025-reminders.md) | 013, 024 | 5 | done | Each Reminder and the daily Digest sent at most once, on time, per A-10; notification settings. |
 | 026 | [Bot buttons «Готово» and «На завтра»](026-bot-buttons.md) | 025 | 2 | done | Complete or postpone a Task from the Linked chat; the result shows in the message. |
 | 027 | [Backups](027-backups.md) | 017 | 4 | done | Daily database copy at 03:00 Owner time (7 kept); full tar archive from the CLI and from Settings. |
-| 028 | [Demo data (`microjira seed`)](028-seed.md) | 017, 018, 019, 021, 023 | 2 | review | `microjira seed` fills an empty database with the seed.md dataset; a test proves its derived values. |
-| 029 | [Docker image, compose example and deploy guide](029-docker.md) | 005, 027, 028 | 1 | review | linux/amd64 + linux/arm64 image per A-16 that becomes healthy; compose example and deploy guide. |
-| 030 | [Mobile Board and header](030-mobile-board.md) | 014, 015, 017, 018, 020, 028 | 2 | review | Below 48em: one Column at a time, Card moves through the ⋯ menu, compact header. |
-| 031 | [App resilience: banners, error boundary, Esc and Ctrl+Enter](031-app-resilience.md) | 008, 016, 018, 028 | 2 | review | Offline and new-version banners, crash screen, one `Esc` and `Ctrl+Enter` rule everywhere. |
+| 028 | [Demo data (`microjira seed`)](028-seed.md) | 017, 018, 019, 021, 023 | 2 | done | `microjira seed` fills an empty database with the seed.md dataset; a test proves its derived values. |
+| 029 | [Docker image, compose example and deploy guide](029-docker.md) | 005, 027, 028 | 1 | done | linux/amd64 + linux/arm64 image per A-16 that becomes healthy; compose example and deploy guide. |
+| 030 | [Mobile Board and header](030-mobile-board.md) | 014, 015, 017, 018, 020, 028 | 2 | done | Below 48em: one Column at a time, Card moves through the ⋯ menu, compact header. |
+| 031 | [App resilience: banners, error boundary, Esc and Ctrl+Enter](031-app-resilience.md) | 008, 016, 018, 028 | 2 | done | Offline and new-version banners, crash screen, one `Esc` and `Ctrl+Enter` rule everywhere. |
 | 032 | [E2E smoke flows and design screenshots](032-e2e-screenshots.md) | 019, 022, 023, 026, 027, 028, 030, 031 | 2 | todo | `task e2e` proves the four cross-layer seams on the real binary; `task screenshots` writes one PNG per brief §13 frame variant. |
 
 ## Phases

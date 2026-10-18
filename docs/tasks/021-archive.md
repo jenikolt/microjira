@@ -312,6 +312,19 @@ Part C — menus and the read-only modal (`feat(archive): the archive menus and 
 - `web/src/features/archive/ArchiveActions.test.tsx`: five tests for AC-12…AC-14.
 - `docs/tasks/021-screens/*.png`: the six screenshots of AC-15.
 
+### Commits
+
+| # | Commit | Subject |
+|---|---|---|
+| A | `c061e4d` | `feat(archive): archive, restore, archive-all and archive list API [task-021 part A]` |
+| B | `8e84f2d` | `feat(archive): Archive page with search, paging, restore and delete [task-021 part B]` |
+| C | `34321de` | `feat(archive): archive menus and the read-only Task modal [task-021 part C]` |
+| D | `18e9827` | `fix(archive): keep the Task modal menu from opening with a divider [task-021]` — the review repair: finding 1, the regression test and the encoding repair of `ArchiveActions.test.tsx` |
+
+D is the repair round of the review; the docs-only commit that adds this table follows D, so the
+branch is A–D plus that one commit. `CardMenu.tsx` and `ColumnMenu.tsx` were already correct and
+were not touched.
+
 ### Decisions
 
 - **The Timesheet is invalidated by every archive action.** A-14.3 lists Board, archive list and agenda only; a Timesheet row carries `taskArchived` and disables its inline edit (P-9), so `invalidateArchiveViews` also invalidates `getGetTimesheetQueryKey()`, as 022 records the same prefix next to A-14.3.
@@ -325,6 +338,7 @@ Part C — menus and the read-only modal (`feat(archive): the archive menus and 
 - **A search without a match shows `EmptyState` `SearchX` «Ничего не найдено»** — the P-12 string reused, as brief 10.3 says.
 - **`confirmArchiveAll` lives in `ColumnMenu.tsx`** (the one file the Files table names for that item) and reads the Column's unfiltered `taskCount`, so a Board filter never changes the number in the title.
 - **The desktop table cells are 13/20 in the text color and the header row is 12/18 500 dimmed** (brief §4, frame 60 D), and the actions column is 230 px wide.
+- **The Archive page keeps 014's `useIsDesktop()`** (review finding 2). The task file spells the desktop branch as `useMediaQuery('(min-width: 48em)')`; `useIsDesktop()` *is* that query (`DESKTOP_QUERY = '(min-width: 48em)'`, 48em = Mantine `sm`, A-14.8), 019's Timesheet rows already use it off the Board for the same table/rows split, and `ArchivePage.test.tsx` mocks and imports `DESKTOP_QUERY`. Keeping the hook leaves one source of truth for the desktop boundary and changes neither the breakpoint nor the behaviour, so the task file's line is met by the hook's implementation instead of by a second literal query.
 
 ### Deviations from the task file
 
@@ -332,6 +346,8 @@ Part C — menus and the read-only modal (`feat(archive): the archive menus and 
 - **Two hand-written files beyond the Files table**: `TaskProperties.tsx` (the read-only property rows, D-A) and `TimeBlock.test.tsx` (018's over-broad assertion, D-B). Two files, inside the three-file tolerance of AGENTS.md; no other file of another task was touched.
 - **The completion date on the screenshots is the real date of the run** («18 окт.», not the mockup's «10 окт.»). `microjira seed` (028) and a frozen clock do not exist yet; 032 records the same difference for every frame.
 - **The task file's Notes say the Part commits carry `[task-021]`**; the role file (`.dsh/skills/autopilot/agents/worker.md`) asks for `[task-NNN part X]`, so the three commits use `[task-021 part A|B|C]`.
+- **The Part C commit opened the Task modal ⋯ menu with a `Menu.Divider`** (review finding 1, fixed in D/`18e9827`). The task file's Menus section forbids a divider as the first item, and nothing precedes the archive group in that menu, so the divider was always the first child of `Menu.Dropdown`. D removes it and keeps the one between «В архив» and the red «Удалить»; an Archived Task still renders no group at all, so its menu holds only «Удалить». The new test `ArchiveActions.test.tsx` "modal menu never opens with a divider" asserts that every divider has a menu item on both sides, which stays true when 022 inserts «Переместить в проект…» before the archive item and the group gains its leading divider. No AC-15 screenshot shows that menu open, and the Archived Task's menu is unchanged, so the six screenshots still match their frames.
+- **At its Part C tip the branch did not pass `go tool task verify`: `lint:web` was red on `web/src/features/archive/ArchiveActions.test.tsx`.** Three «⋯» characters inside comments were committed as the truncated sequence `E2 8B 3F`; biome aborts such a file with `internalError/io: stream did not contain valid UTF-8`, and that abort also hid a real biome format violation at line 274 of the same file (a three-line `await user.click(…)` that the formatter wants on one line). D restores the three characters, runs `biome format`, and leaves the file valid UTF-8 and format-clean, so `lint:web` (biome, `tsc -b`, `check:cyrillic`) is green again. All 25 text files the branch changes were scanned for invalid UTF-8 afterwards: this one was the only one.
 
 ### Follow-ups
 

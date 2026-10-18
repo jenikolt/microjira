@@ -267,7 +267,9 @@ describe('Card', () => {
 
     serveBoard();
 
-    const { router } = renderRoute('/projects/1?due=today');
+    // `due` is the Board filter of P-12 (020), so this test keeps a parameter
+    // of its own next to `task`.
+    const { router } = renderRoute('/projects/1?view=board');
 
     await screen.findByRole('heading', { level: 1 });
 
@@ -280,14 +282,14 @@ describe('Card', () => {
     await user.click(cardNode('Разобрать балкон'));
 
     expect(router.state.location.search).toContain('task=104');
-    expect(router.state.location.search).toContain('due=today');
+    expect(router.state.location.search).toContain('view=board');
 
     // Enter on the focused Card does the same.
     cardNode('Записаться к стоматологу').focus();
     await user.keyboard('{Enter}');
 
     expect(router.state.location.search).toContain('task=103');
-    expect(router.state.location.search).toContain('due=today');
+    expect(router.state.location.search).toContain('view=board');
 
     // The ⋯ only opens its menu: it never opens the Task as well.
     await user.click(

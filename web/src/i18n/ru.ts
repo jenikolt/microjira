@@ -57,6 +57,16 @@ export const ru = {
     loadError: 'Не удалось загрузить доску',
     moveFailed: 'Не удалось переместить задачу',
     addTask: 'Добавить задачу',
+    filter: {
+      searchPlaceholder: 'Поиск',
+      overdue: 'Просрочено',
+      today: 'Сегодня',
+      week: 'Неделя',
+      none: 'Без срока',
+      dndHint: 'Сбросьте фильтр, чтобы перетаскивать задачи',
+      nothingFound: 'Ничего не найдено',
+      countOf: '{shown} из {total}',
+    },
     column: {
       finalTooltip: 'Задачи в этой колонке считаются выполненными',
       rename: 'Переименовать',

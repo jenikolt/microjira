@@ -31,12 +31,6 @@ func (s *Server) ListArchive(_ context.Context, _ apigen.ListArchiveRequestObjec
 	return nil, ErrNotImplemented
 }
 
-// SearchTasks Search the Board of a Project
-// (GET /projects/{projectId}/search)
-func (s *Server) SearchTasks(_ context.Context, _ apigen.SearchTasksRequestObject) (apigen.SearchTasksResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
 // ArchiveTask Archive a Task
 // (POST /tasks/{taskId}/archive)
 func (s *Server) ArchiveTask(_ context.Context, _ apigen.ArchiveTaskRequestObject) (apigen.ArchiveTaskResponseObject, error) {

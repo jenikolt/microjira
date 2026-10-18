@@ -7,6 +7,29 @@
   height: calc(100dvh - 48px);
 }
 
+.toolbar {
+  height: 44px;
+  flex: none;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+
+/* brief 7.1: 16 px after the last chip, so 8 px of the toolbar gap + 8 here. */
+.hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--mantine-color-dimmed);
+  white-space: nowrap;
+}
+
 .canvas {
   flex: 1;
   min-height: 0;
@@ -16,6 +39,13 @@
   display: flex;
   gap: 12px;
   align-items: flex-start;
+}
+
+/* brief 7.5: no Card matches — the canvas holds the EmptyState alone, 220 px
+   below its top (design spec, frame 24). */
+.canvasEmpty {
+  padding-top: 220px;
+  justify-content: center;
 }
 
 .column {

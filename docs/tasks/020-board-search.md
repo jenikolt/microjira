@@ -247,3 +247,196 @@ Global DoD in AGENTS.md, plus:
 - React Router 8.4.0: `setSearchParams(fn, { replace: true })` adds no history entry, so Back still closes the Task modal first (P-15).
 - A-14.8 says drag & drop is "disabled … while a Board filter is active"; this task applies it to the Board (Cards and Column headers) and leaves the sidebar Project order alone. Record it under Decisions.
 - Do not build the mobile search icon, mobile tab counts or the Archive search here (030, 021).
+
+## Report
+
+Three Parts, three commits on `task/020-board-search`; `go tool task verify` green at the end of
+each (the last one twice, after one unrelated `ColumnDialogs.test.tsx` flake under load passed on
+the re-run). The worktree base is `refs/heads/task/014-cards-web`; no other lane was touched,
+nothing was pushed or merged.
+
+### What changed
+
+**Part A — `searchTasks` over the real router.**
+
+- `internal/markdown/query.go`: `NormalizeQuery` (the 013 `normalize`: lower case, then «ё» → «е»)
+  and `EscapeLike` (every `\`, `%` and `_` gets a backslash, the backslash first).
+- `internal/markdown/query_test.go`: `TestNormalizeQuery`, `TestEscapeLike`.
+- `internal/db/store/store.go`: the hand-written `SearchTaskIDs` of A-6 with the
+  `// hand-written: sqlc cannot parse LIKE ... ESCAPE (sqlc v1.31.1, SQLite engine)` comment, the
+  SQL kept in a raw string literal so `'\'` stays one backslash. The deferred `rows.Close()` drops
+  its error on purpose (`_ =`) and the checked close plus `rows.Err()` follow the sqlc style, which
+  is what `sqlclosecheck` and `rowserrcheck` want.
+- `internal/httpapi/search.go`: `(*Server).SearchTasks` reads the Project first (404 `not_found`),
+  builds the pattern from `NormalizeQuery` + `EscapeLike`, and answers the ids through a `make`d
+  slice, so no match is `{"taskIds":[]}`.
+- `internal/httpapi/stubs.go`: the `SearchTasks` 501 stub is gone.
+- `internal/httpapi/search_test.go`: `TestSearchTasks` with the eight subtests of AC-1–AC-5; every
+  Task is written through `createTask` / `updateTask`, so `search_text` is the real 013 column.
+
+**Part B — due chips, counts and drag & drop off.**
+
+- `web/src/i18n/ru.ts`: `board.filter.overdue|today|week|none|dndHint|nothingFound|countOf`.
+- `web/src/features/board/boardFilter.ts` + `boardFilter.test.tsx`: `DueFilter`, `DUE_FILTERS`,
+  `parseDue`, `matchesDue` (the P-8 «Сегодня» + «Скоро» window as a string compare) and
+  `filterBoard` (`visibleIds`, `shownByColumn`, `totalByColumn`).
+- `web/src/features/board/BoardFilterControls.tsx`: `BoardToolbar` — 44 px, four outline chips in
+  one `Chip.Group`, the per-`Chip` `onClick` that clears the checked one, and the P-5 hint.
+- `web/src/features/board/Column.tsx`: the `dragDisabled` and `filterCount` props; the header count
+  reads `board.filter.countOf` when a filter is set and the plain `taskCount` otherwise.
+- `web/src/features/board/BoardCanvas.tsx`: the `filter` prop — visible Cards only, the per-Column
+  counts, and one `dragDisabled` expression for the Column headers and the Cards.
+- `web/src/features/board/BoardPage.tsx`: `useBoardFilter`, the toolbar with Board data, the
+  filtered canvas and the «Ничего не найдено» state.
+- `web/src/features/board/board.module.css`: `.toolbar`, `.hint`, `.canvasEmpty` (the 220 px
+  padding-top of frame 24).
+- `web/src/features/board/BoardSearch.test.tsx`: the integration tests of AC-7–AC-9.
+
+**Part C — the header search field.**
+
+- `web/src/i18n/ru.ts`: `board.filter.searchPlaceholder`; the close button reuses `common.close`.
+- `web/src/features/board/useBoardFilter.ts`: `inputValue`, `setInputValue`, `clearSearch`, `q`,
+  the 300 ms `useDebouncedValue` write to `?q=`, `useSearchTasks` with `placeholderData:
+  keepPreviousData`, `searchIds`, `searchError` and the stable `refetchSearch`.
+- `web/src/features/board/BoardFilterControls.tsx`: `BoardSearchInput` — 240 px, `Search` 16
+  dimmed, the `CloseButton` right section with `rightSectionPointerEvents="all"`, `maxLength` 200
+  and the `/` shortcut through 014's `useHotkey('Slash', …)`.
+- `web/src/features/board/BoardPage.tsx`: the field in `HeaderActions` while the Board loads and
+  while it has data (not in the error state), the red notification per search failure, and the
+  refetch of the search when a later Board answer arrives.
+- `web/src/features/board/BoardSearch.test.tsx`: the tests of AC-10–AC-14.
+- `docs/tasks/020-screens/`: the two PNGs of AC-15.
+
+No generated file changed: `gen:check` (oapi-codegen, sqlc, orval) leaves `internal/apigen`,
+`internal/db/store/*.sql.go` and `web/src/api/gen` byte-identical, so there is no contract or
+schema change.
+
+### Decisions
+
+1. **A-14.8 applies to the Board only.** `BoardCanvas` computes
+   `dragDisabled = !useIsDesktop() || filter !== null` and hands it to every Column (which forwards
+   it to its Cards); the sidebar Project order of 010 is untouched, as the task file asks.
+2. **`searchIds === null` on error, not only while loading.** The contract says null "on error"
+   too, and that is exactly what keeps every Card visible after a failed search (AC-14) instead of
+   filtering by a stale answer.
+3. **The field re-initialises from `?q=` by adjusting state during render**, not in an effect: the
+   state carries the `projectId` it was seeded for, and a new `projectId` re-seeds it. Typing is
+   never overwritten, because the URL only feeds the field through that one path.
+4. **`refetchSearch` is a stable callback** (it reads the current `q` and the query's `refetch`
+   from one ref). `BoardPage` calls it from an effect keyed on the Board's `dataUpdatedAt`; an
+   unstable callback would re-run that effect on every render and loop.
+5. **The Board effect skips the first Board answer.** The spec says "`dataUpdatedAt` changes after
+   the first render"; without the guard the search is requested twice on a Board load (the search
+   starts on its own as well), which showed up as two notifications in AC-14.
+6. **One notification per error object**: the effect depends on `searchError` alone and Mantine's
+   `notifications.show({ color: 'red', message: errorMessage(error) })` is called once per distinct
+   failure.
+7. **`BoardSearchInput` is built once** in `BoardPage` and rendered in both the loading and the data
+   branch, so the field keeps its text, its focus and its debounce across the loading → data
+   transition.
+8. **`Column`'s `dragDisabled` is a required prop** owned by the canvas: the old local
+   `!useIsDesktop()` moved up, so 014's mobile rule and 020's filter rule are one expression and
+   cannot drift. `Column` no longer imports `useIsDesktop`.
+9. **`shownByColumn` holds an entry for every Column that has Cards**, zero included, so «0 из 1»
+   is a counted value and not a `?? 0` default in the canvas.
+10. **The hint sits 16 px after the chips** as `Group gap={8}` + `.hint { padding-left: 8px }`, the
+    arithmetic of brief 7.1.
+11. **`EscapeLike` escapes the backslash first** (A-13 and the Contracts section of this task), so
+    `\` is one literal backslash under `ESCAPE '\'` — see the deviation on the step-2 case list.
+12. `q` is read from the URL without trimming and cut to 200 characters; the debounced write trims
+    and drops the parameter when the trimmed value is empty, which is also what `clearSearch` does
+    at once. A keystroke still in flight when another Board opens cannot land on it: the re-seed of
+    `inputValue` is an `inputValue` change, so `useDebouncedValue` drops the pending timer and
+    schedules a new one with the new text.
+13. The `week` filter uses a lexicographic compare of local dates (`today ≤ date ≤ today + 7`) and
+    excludes Completed and Overdue Cards, matching the Agenda window of P-8.
+
+### Design frames
+
+The three frames of this task (`20-board-work`, `23-board-filter-overdue`, `24-board-search-empty`)
+reached this run as the text spec `.dsh/.state/design/020-board-search.md` written by the design
+stage; `docs/design/design.pen` and the PNGs were not opened (R14). The implementation follows that
+spec: the header order title → search → «Новая задача» (014's `AppHeader` already orders
+`HeaderActionsSlot` → button → theme), the 240 px field with the search icon and the close button
+only while it has text, the 44 px toolbar with the four chips 8 px apart and the hint 16 px after
+them (info 14 + 12/18 dimmed), the checked chip as Mantine's primary outline state, the Column count
+«1 из 4», and frame 24's canvas with `padding-top: 220px`, `justify-content: center` and the 24 px
+`search-x` EmptyState. Nothing was restyled: `Chip`, `TextInput` and `EmptyState` stay stock
+(brief §3.1), and the `--empty-state-indicator-size: rem(24)` of 003's theme already matched.
+
+### Deviations from the task file
+
+1. **The `TestEscapeLike` cases of step 2 for the backslash.** The step list gives `c:\dir` →
+   `c:\dir` and `\%` → `\\%`, which is a `EscapeLike` that leaves `\` alone. A-13 ("escape `%`, `_`
+   and `\`") and this task's Contracts section ("prefix every `\`, `%` and `_` with `\`, escaping
+   `\` first") both say otherwise, and only the escaped backslash makes `c:\t` skip a Title
+   `c:temp`. The tests therefore read `c:\dir` → `c:\\dir` and `\%` → `\\\%`, and the AC-3 subtest
+   adds the extra Title `c:temp` so the difference is proven rather than assumed.
+2. **`web/src/features/board/Card.test.tsx` (014's file) uses `?view=board` instead of
+   `?due=today`.** That test proves that opening a Task keeps the other parameters, and `due` was an
+   arbitrary parameter before P-12; with the filter in place `?due=today` would hide the Cards the
+   test clicks. The 012 and 014 Board tests with no `q` and no `due` are unchanged and pass.
+3. **Two files beyond the Files table**: `web/src/features/board/board.module.css` (the `.toolbar`,
+   `.hint` and `.canvasEmpty` rules — the Board layouts live there, A-14.10) and the 014 test above.
+   The rest is the table: 15 files named there, none skipped.
+4. **The screenshots were taken by a throwaway Playwright script** kept outside the worktree
+   (`D:/repos/microjira/.dsh/.state/020-shot.cjs`), as 012 and 014 did, so the worktree holds no
+   scratch file: a real login on `127.0.0.1:8099` with a temporary data directory and
+   `page.route()` overrides for `settings`, `meta`, `listProjects`, the «Дом» Board of
+   `web/src/test/fixtures/board-home.json` and `searchTasks` (`microjira seed` is 028).
+5. **Part B committed `useBoardFilter(_projectId)`** with an underscore, because `projectId` is only
+   read from Part C on and `noUnusedParameters`/biome would reject an unused parameter. Part C
+   renames it and uses it for `useSearchTasks`.
+
+### Acceptance criteria
+
+| Criterion | Proof |
+|---|---|
+| AC-1 | `internal/httpapi/search_test.go` `TestSearchTasks/matches_title_and_description_ignoring_case` |
+| AC-2 | `TestSearchTasks/yo_equals_ie`; `internal/markdown/query_test.go` `TestNormalizeQuery` |
+| AC-3 | `TestSearchTasks/like_wildcards_are_literal` (with the extra Title `c:temp`); `TestEscapeLike` |
+| AC-4 | `TestSearchTasks/archived_and_other_projects_excluded`, `TestSearchTasks/no_match_returns_empty_array` (raw body) |
+| AC-5 | `TestSearchTasks/unknown_project_gives_404`, `missing_or_empty_q_gives_required`, `long_q_gives_too_long` |
+| AC-6 | `web/src/features/board/boardFilter.test.tsx` "matches each due filter on the seed Board" |
+| AC-7 | `BoardSearch.test.tsx` "one chip at a time and a second click clears it" |
+| AC-8 | `BoardSearch.test.tsx` "column headers show filtered counts" |
+| AC-9 | `BoardSearch.test.tsx` "filter disables drag and drop and shows the hint" |
+| AC-10 | `BoardSearch.test.tsx` "search hides non-matching Cards and writes q to the URL" |
+| AC-11 | `BoardSearch.test.tsx` "nothing found state" |
+| AC-12 | `BoardSearch.test.tsx` "slash focuses search outside inputs" |
+| AC-13 | `BoardSearch.test.tsx` "q and due from the URL are applied on load" |
+| AC-14 | `BoardSearch.test.tsx` "search failure keeps all Cards visible" |
+| AC-15 | the two PNGs below |
+
+Oracle: the criteria are the task file's own, and the oracles behind the behavior are
+`api/openapi.yaml` (the `q` parameter with `minLength`/`maxLength` and the `SearchResult` schema,
+enforced by the 006 validator in front of the handler), A-13 for the normalization and the escaping,
+`docs/spec/seed.md` with 014's fixture for the due windows, and the design spec of §Design frames
+for the two visual criteria. `go tool task verify` passes: gen:check, `golangci-lint`, biome,
+`tsc -b`, the Cyrillic check (A-14.9), `go test ./...` and 161 web tests in 31 files, plus the web
+and binary builds.
+
+### Screenshots
+
+`docs/tasks/020-screens/`, 1440×900, desktop light, viewport 1440×900, `colorScheme: 'light'`,
+`locale: 'ru-RU'`, `timezoneId: 'Europe/Moscow'` and `page.clock.setFixedTime(1791964800000)`:
+
+- `23-board-filter-overdue.desktop.light.png` — `/projects/1?due=overdue`: «Просрочено» checked,
+  «1 из 4» on «Сделать», «0 из 1» on «В работе» and «Готово», the hint «Сбросьте фильтр, чтобы
+  перетаскивать задачи» and the single Card «Оплатить коммунальные услуги» with its «Вчера» chip.
+  The waits that gated the capture were the checked chip, the text «1 из 4», the hint and that Card.
+- `24-board-search-empty.desktop.light.png` — `/projects/1?q=пылесос`: the field holds «пылесос»
+  (read back from the live DOM with `inputValue()`), the close button is there, the hint is there,
+  no Column is drawn and the centered EmptyState reads «Ничего не найдено» (`isVisible() === true`).
+
+### Follow-ups
+
+- 030 adds the mobile search icon and the full-width field (brief 6.2) and the filtered counts on
+  the mobile Column tabs (brief 7.6); `filterBoard` and `QUERY_MAX_LENGTH` are the pieces to reuse.
+- 021 reuses `markdown.NormalizeQuery` and `markdown.EscapeLike` for the Archive search.
+- 031 owns the global `Esc` and `Ctrl+Enter`; `/` is registered here and already yields to inputs,
+  dialogs and an open Task modal.
+- 032 replaces these two hand-made PNGs with the `task screenshots` capture.
+- A future task that refetches the search from another event must keep the "one notification per
+  error object" rule of AC-14.
+

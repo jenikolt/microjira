@@ -1,14 +1,21 @@
 import { Button, Center, EmptyState, Group, Skeleton } from '@mantine/core';
-import { RotateCw, TriangleAlert } from 'lucide-react';
+import { notifications } from '@mantine/notifications';
+import { RotateCw, SearchX, TriangleAlert } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { useParams } from 'react-router';
+import { errorMessage } from '../../api/errors';
 import { ApiError } from '../../api/fetcher';
 import { useGetBoard } from '../../api/gen/endpoints/board/board';
-import { HeaderTitle, PageTitle } from '../../components/AppShell/HeaderTitle';
+import { HeaderActions, HeaderTitle, PageTitle } from '../../components/AppShell/HeaderTitle';
 import { NotFoundPage } from '../../components/NotFoundPage';
 import { t } from '../../i18n/t';
 import { ProjectMenu } from '../projects/ProjectMenu';
+import { useOwnerTimeZone } from '../settings/ownerTimeZone';
 import { BoardCanvas } from './BoardCanvas';
+import { BoardSearchInput, BoardToolbar } from './BoardFilterControls';
 import classes from './board.module.css';
+import { filterBoard } from './boardFilter';
+import { useBoardFilter } from './useBoardFilter';
 
 /** The Column shells of the loading state with their Card skeletons (brief 7.5). */
 const SKELETON_COLUMNS = [
@@ -19,14 +26,63 @@ const SKELETON_COLUMNS = [
 
 /**
  * BoardPage is the `/projects/:projectId` page of P-19 (P-3, brief 7.1): the
- * header with the Project name and its ⋯ menu, and the canvas with the Columns
- * and the ghost column. A 404 shows the not-found content; a failing `getBoard`
- * shows `board.loadError` with `common.retry` (P-19). The toolbar, search,
- * quick add, the full Card and the mobile tabs come in later tasks.
+ * header with the Project name, its ⋯ menu and the search field of P-12, the
+ * toolbar with the due chips, and the canvas with the Columns and the ghost
+ * column. A 404 shows the not-found content; a failing `getBoard` shows
+ * `board.loadError` with `common.retry` (P-19) and no search field (brief 6.1);
+ * a search or a filter that hides every Card shows the nothing-found EmptyState
+ * with the toolbar still there (brief 7.5). The mobile tabs come in 030.
  */
 export function BoardPage() {
   const { projectId } = useParams();
-  const board = useGetBoard(Number(projectId));
+  const id = Number(projectId);
+  const board = useGetBoard(id);
+  const {
+    inputValue,
+    setInputValue,
+    clearSearch,
+    due,
+    setDue,
+    filterActive,
+    searchIds,
+    searchError,
+    refetchSearch,
+  } = useBoardFilter(id);
+  const timeZone = useOwnerTimeZone();
+  const boardUpdatedAt = board.dataUpdatedAt;
+  const lastBoardUpdate = useRef(boardUpdatedAt);
+
+  // One red notification per failed search; every Card stays visible (AC-14).
+  useEffect(() => {
+    if (searchError === null) {
+      return;
+    }
+
+    notifications.show({ color: 'red', message: errorMessage(searchError) });
+  }, [searchError]);
+
+  // A later Board answer means the answer of the search may be stale: a Task was
+  // renamed, created or completed. The first answer is not a change — the search
+  // starts (or continues) on its own — and `refetchSearch` does nothing without
+  // `?q=`.
+  useEffect(() => {
+    const previous = lastBoardUpdate.current;
+
+    if (boardUpdatedAt === previous || previous === 0) {
+      lastBoardUpdate.current = boardUpdatedAt;
+
+      return;
+    }
+
+    lastBoardUpdate.current = boardUpdatedAt;
+    refetchSearch();
+  }, [boardUpdatedAt, refetchSearch]);
+
+  const search = (
+    <HeaderActions>
+      <BoardSearchInput value={inputValue} onChange={setInputValue} onClear={clearSearch} />
+    </HeaderActions>
+  );
 
   if (board.error instanceof ApiError && board.error.status === 404) {
     return <NotFoundPage />;
@@ -57,6 +113,8 @@ export function BoardPage() {
         <HeaderTitle>
           <Skeleton height={20} width={120} />
         </HeaderTitle>
+        {/* The search field stays while the Board loads; the toolbar does not. */}
+        {search}
         <div className={classes.page}>
           <div className={classes.canvas}>
             {SKELETON_COLUMNS.map((shell) => (
@@ -75,6 +133,10 @@ export function BoardPage() {
     );
   }
 
+  const filter = filterActive
+    ? filterBoard(board.data.cards, { searchIds, due, tz: timeZone, now: Date.now() })
+    : null;
+
   return (
     <>
       <HeaderTitle>
@@ -83,8 +145,17 @@ export function BoardPage() {
           <ProjectMenu project={board.data.project} />
         </Group>
       </HeaderTitle>
+      {search}
       <div className={classes.page}>
-        <BoardCanvas board={board.data} />
+        {/* The toolbar needs the Board: it reads the Cards the canvas draws. */}
+        <BoardToolbar due={due} onDueChange={setDue} filterActive={filterActive} />
+        {filter !== null && filter.visibleIds.size === 0 ? (
+          <div className={`${classes.canvas} ${classes.canvasEmpty}`}>
+            <EmptyState icon={<SearchX size={24} />} title={t('board.filter.nothingFound')} />
+          </div>
+        ) : (
+          <BoardCanvas board={board.data} filter={filter} />
+        )}
       </div>
     </>
   );

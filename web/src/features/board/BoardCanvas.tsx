@@ -13,9 +13,11 @@ import { arrayMove, horizontalListSortingStrategy, SortableContext } from '@dnd-
 import { useCallback, useState } from 'react';
 import type { Board, Card as CardModel, Column as ColumnModel } from '../../api/gen/model';
 import { useDndSensors } from '../../lib/dnd';
+import { useIsDesktop } from '../../lib/useIsDesktop';
 import { computeMove } from '../projects/reorder';
 import { AddColumn } from './AddColumn';
 import classes from './board.module.css';
+import type { BoardFilterResult } from './boardFilter';
 import { CARD_ID_PREFIX, CARD_OVERLAY_PREFIX, Card } from './Card';
 import { Column } from './Column';
 import { dropTarget } from './moveCard';
@@ -31,8 +33,17 @@ const COLUMN_ID_PREFIX = 'column-';
  * scrolls horizontally and each Column scrolls its own Cards. This is the one
  * `DndContext` of the Board (A-14.8, D10): it holds the Columns of 012 and the
  * Cards of 014, which share the sensors of 010 and the four handlers below.
+ * With a `filter` (020) every Column draws only its visible Cards and its
+ * shown-of-total count, and drag & drop is off for the whole Board (P-5, P-12).
  */
-export function BoardCanvas({ board }: { board: Board }) {
+export function BoardCanvas({
+  board,
+  filter = null,
+}: {
+  board: Board;
+  filter?: BoardFilterResult | null;
+}) {
+  const isDesktop = useIsDesktop();
   const sensors = useDndSensors();
   const handleColumnDragEnd = useColumnDrag(board);
   const { move } = useMoveCard(board.project.id);
@@ -41,8 +52,13 @@ export function BoardCanvas({ board }: { board: Board }) {
   const [previewCards, setPreviewCards] = useState<CardModel[] | null>(null);
   const [activeCardId, setActiveCardId] = useState<number | null>(null);
 
+  // Below 48em a Card moves through its ⋯ menu only (P-19), and while a search
+  // or a filter is active the Board is off limits to drag & drop too (P-5).
+  const dragDisabled = !isDesktop || filter !== null;
   const cards = previewCards ?? board.cards;
-  const cardsByColumn = groupCards(cards);
+  const visibleCards =
+    filter === null ? cards : cards.filter((card) => filter.visibleIds.has(card.id));
+  const cardsByColumn = groupCards(visibleCards);
   const activeCard = cards.find((card) => card.id === activeCardId) ?? null;
 
   const collisionDetection = useCallback<CollisionDetection>((args) => {
@@ -158,6 +174,15 @@ export function BoardCanvas({ board }: { board: Board }) {
               column={column}
               columns={board.columns}
               cards={cardsByColumn.get(column.id) ?? []}
+              dragDisabled={dragDisabled}
+              filterCount={
+                filter === null
+                  ? undefined
+                  : {
+                      shown: filter.shownByColumn.get(column.id) ?? 0,
+                      total: filter.totalByColumn.get(column.id) ?? 0,
+                    }
+              }
             />
           ))}
         </SortableContext>

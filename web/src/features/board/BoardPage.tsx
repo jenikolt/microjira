@@ -1,5 +1,5 @@
 import { Button, Center, EmptyState, Group, Skeleton } from '@mantine/core';
-import { RotateCw, TriangleAlert } from 'lucide-react';
+import { RotateCw, SearchX, TriangleAlert } from 'lucide-react';
 import { useParams } from 'react-router';
 import { ApiError } from '../../api/fetcher';
 import { useGetBoard } from '../../api/gen/endpoints/board/board';
@@ -7,8 +7,12 @@ import { HeaderTitle, PageTitle } from '../../components/AppShell/HeaderTitle';
 import { NotFoundPage } from '../../components/NotFoundPage';
 import { t } from '../../i18n/t';
 import { ProjectMenu } from '../projects/ProjectMenu';
+import { useOwnerTimeZone } from '../settings/ownerTimeZone';
 import { BoardCanvas } from './BoardCanvas';
+import { BoardToolbar } from './BoardFilterControls';
 import classes from './board.module.css';
+import { filterBoard } from './boardFilter';
+import { useBoardFilter } from './useBoardFilter';
 
 /** The Column shells of the loading state with their Card skeletons (brief 7.5). */
 const SKELETON_COLUMNS = [
@@ -19,14 +23,19 @@ const SKELETON_COLUMNS = [
 
 /**
  * BoardPage is the `/projects/:projectId` page of P-19 (P-3, brief 7.1): the
- * header with the Project name and its ⋯ menu, and the canvas with the Columns
- * and the ghost column. A 404 shows the not-found content; a failing `getBoard`
- * shows `board.loadError` with `common.retry` (P-19). The toolbar, search,
- * quick add, the full Card and the mobile tabs come in later tasks.
+ * header with the Project name and its ⋯ menu, the toolbar with the due chips
+ * of P-12, and the canvas with the Columns and the ghost column. A 404 shows the
+ * not-found content; a failing `getBoard` shows `board.loadError` with
+ * `common.retry` (P-19); a filter that hides every Card shows the nothing-found
+ * EmptyState with the toolbar still there (brief 7.5). The header search field
+ * comes in 020 step 20, the mobile tabs in 030.
  */
 export function BoardPage() {
   const { projectId } = useParams();
-  const board = useGetBoard(Number(projectId));
+  const id = Number(projectId);
+  const board = useGetBoard(id);
+  const { due, setDue, filterActive, searchIds } = useBoardFilter(id);
+  const timeZone = useOwnerTimeZone();
 
   if (board.error instanceof ApiError && board.error.status === 404) {
     return <NotFoundPage />;
@@ -75,6 +84,10 @@ export function BoardPage() {
     );
   }
 
+  const filter = filterActive
+    ? filterBoard(board.data.cards, { searchIds, due, tz: timeZone, now: Date.now() })
+    : null;
+
   return (
     <>
       <HeaderTitle>
@@ -84,7 +97,15 @@ export function BoardPage() {
         </Group>
       </HeaderTitle>
       <div className={classes.page}>
-        <BoardCanvas board={board.data} />
+        {/* The toolbar needs the Board: it reads the Cards the canvas draws. */}
+        <BoardToolbar due={due} onDueChange={setDue} filterActive={filterActive} />
+        {filter !== null && filter.visibleIds.size === 0 ? (
+          <div className={`${classes.canvas} ${classes.canvasEmpty}`}>
+            <EmptyState icon={<SearchX size={24} />} title={t('board.filter.nothingFound')} />
+          </div>
+        ) : (
+          <BoardCanvas board={board.data} filter={filter} />
+        )}
       </div>
     </>
   );

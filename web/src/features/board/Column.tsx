@@ -6,7 +6,6 @@ import { CircleCheck } from 'lucide-react';
 import { useState } from 'react';
 import type { Card as CardModel, Column as ColumnModel } from '../../api/gen/model';
 import { t } from '../../i18n/t';
-import { useIsDesktop } from '../../lib/useIsDesktop';
 import classes from './board.module.css';
 import { CARD_ID_PREFIX, Card } from './Card';
 import { ColumnMenu } from './ColumnMenu';
@@ -20,6 +19,14 @@ interface ColumnProps {
   column: ColumnModel;
   columns: ColumnModel[];
   cards: CardModel[];
+  /**
+   * Drag & drop of this Column header and of its Cards is off: below 48em, or
+   * while a search or a filter is active (P-5, A-14.8). The Board canvas owns
+   * the rule.
+   */
+  dragDisabled: boolean;
+  /** While a search or a filter hides Cards: the count reads shown of total. */
+  filterCount?: { shown: number; total: number };
 }
 
 /**
@@ -32,8 +39,7 @@ interface ColumnProps {
  * and the Column does not drag while the rename input is open. 030 wraps this in
  * the mobile Column tabs.
  */
-export function Column({ column, columns, cards }: ColumnProps) {
-  const isDesktop = useIsDesktop();
+export function Column({ column, columns, cards, dragDisabled, filterCount }: ColumnProps) {
   const { renameColumn } = useColumnMutations(column.projectId);
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(column.name);
@@ -49,15 +55,13 @@ export function Column({ column, columns, cards }: ColumnProps) {
     isDragging,
   } = useSortable({
     id: `column-${column.id}`,
-    disabled: !isDesktop || renaming,
+    disabled: dragDisabled || renaming,
   });
   const { setNodeRef: setListRef } = useDroppable({
     id: `${CARDS_ID_PREFIX}${column.id}`,
     data: { type: 'cards', columnId: column.id },
   });
   const cardIds = cards.map((card) => card.id);
-  // Below 48em a Card moves through its ⋯ menu only (P-19, A-14.8).
-  const dragDisabled = !isDesktop;
 
   function startRename() {
     setName(column.name);
@@ -151,7 +155,11 @@ export function Column({ column, columns, cards }: ColumnProps) {
         ) : (
           <Text className={classes.columnName}>{column.name}</Text>
         )}
-        <Text className={classes.columnCount}>{column.taskCount}</Text>
+        <Text className={classes.columnCount}>
+          {filterCount === undefined
+            ? column.taskCount
+            : t('board.filter.countOf', { shown: filterCount.shown, total: filterCount.total })}
+        </Text>
         {column.isFinal ? (
           <Tooltip label={t('board.column.finalTooltip')}>
             <span className={classes.finalIcon}>

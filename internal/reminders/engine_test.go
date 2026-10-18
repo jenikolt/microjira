@@ -512,7 +512,8 @@ func dueKey(taskID, deadlineAt int64) string {
 }
 
 // TestDeadlineChangeAndPastDeadline proves AC-2: a changed Deadline re-arms
-// both Reminders with new keys, and a Deadline set in the past sends nothing.
+// both Reminders with new keys, a Deadline set in the past sends nothing, and a
+// moment exactly at deadline_set_at is not considered (P-16.2 says after).
 func TestDeadlineChangeAndPastDeadline(t *testing.T) {
 	t.Run("a changed Deadline re-arms both Reminders", func(t *testing.T) {
 		e := newEnv(t, testMorning)
@@ -586,6 +587,48 @@ func TestDeadlineChangeAndPastDeadline(t *testing.T) {
 
 		if got := e.logCount(); got != 0 {
 			t.Errorf("reminder_log rows: got %d, want 0", got)
+		}
+	})
+
+	t.Run("a Deadline set exactly at its before moment skips only that moment", func(t *testing.T) {
+		e := newEnv(t, testMorning)
+		e.link()
+
+		project := e.project("Дом")
+		column := e.column(project, "В работе", false, 0)
+		e.column(project, "Готово", true, 1)
+
+		// 18:00 local is 15:00Z, so the lead-60 before moment is 14:00Z; the
+		// Deadline is set at that same moment. Rule 3 of A-10 considers a
+		// moment only when it is strictly after deadline_set_at: the before
+		// moment never goes out, and the later due moment still does.
+		setAt := time.Date(2026, 10, 14, 14, 0, 0, 0, time.UTC)
+		task := e.task(project, column, "Ровно в срок", "2026-10-14", "18:00", setAt)
+
+		e.clock.Set(time.Date(2026, 10, 14, 14, 0, 10, 0, time.UTC))
+		e.tick()
+
+		if got := len(e.sent()); got != 0 {
+			t.Errorf("sends at the before moment: got %d, want 0", got)
+		}
+
+		if got := e.logCount(); got != 0 {
+			t.Errorf("reminder_log rows at the before moment: got %d, want 0", got)
+		}
+
+		e.clock.Set(time.Date(2026, 10, 14, 15, 0, 10, 0, time.UTC))
+		e.tick()
+
+		if got := len(e.sent()); got != 1 {
+			t.Fatalf("sends at the due moment: got %d, want 1", got)
+		}
+
+		if row := e.logRowOf(dueKeyOf(e, task)); row.Status != "sent" {
+			t.Errorf("due row: got %q, want sent", row.Status)
+		}
+
+		if got := e.logCount(); got != 1 {
+			t.Errorf("reminder_log rows: got %d, want 1 (the before moment is never considered)", got)
 		}
 	})
 }

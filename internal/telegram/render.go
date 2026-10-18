@@ -1,0 +1,285 @@
+// render.go builds the Reminder, Digest and missed-message texts of 025
+// (P-16.2–P-16.5, A-11). Every function here is pure: it takes the data the
+// reminders engine read, and no clock, no database and no Bot state reach it.
+package telegram
+
+import (
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf16"
+
+	"microjira/internal/tz"
+)
+
+const (
+	// maxTitleRunes is the cut of P-16.3: longer Titles end at 200 runes.
+	maxTitleRunes = 200
+	// maxMessageLength is the Telegram limit of A-11 in UTF-16 units.
+	maxMessageLength = 4096
+	// digestLineLimit is the per-section line count a Digest starts with
+	// (P-16.2); the length loop lowers it one line at a time.
+	digestLineLimit = 15
+)
+
+// ReminderItem is the Task data one line of a Reminder, the Digest or the missed
+// message needs. DeadlineDate is a local date, DeadlineTime is a local time or
+// "" for a date-only Deadline (P-7); HasFinalColumn says whether the Project has
+// a Final column right now, which hides «Готово» (P-16.4).
+type ReminderItem struct {
+	TaskID         int64
+	Title          string
+	ProjectName    string
+	ColumnName     string
+	DeadlineDate   string
+	DeadlineTime   string
+	HasFinalColumn bool
+}
+
+// RenderBefore builds the before Reminder of P-16.3: the lead, the Title, the
+// Project and Column, and the Deadline. publicURL "" means no URL button.
+func RenderBefore(it ReminderItem, leadMinutes int64, today, publicURL string) OutMessage {
+	text := strings.Join([]string{
+		fmt.Sprintf(TextBefore, leadLabel(leadMinutes), escapeTitle(it.Title)),
+		projectLine(it),
+		fmt.Sprintf(TextDeadlineLine, formatDeadline(it.DeadlineDate, it.DeadlineTime, today)),
+	}, "\n")
+
+	return reminderMessage(it, text, publicURL, false)
+}
+
+// RenderDue builds the due Reminder of P-16.3: the Title, the Project and
+// Column, and the buttons «Готово», «На завтра» and «Открыть».
+func RenderDue(it ReminderItem, today, publicURL string) OutMessage {
+	text := strings.Join([]string{
+		fmt.Sprintf(TextDue, escapeTitle(it.Title)),
+		projectLine(it),
+	}, "\n")
+
+	return reminderMessage(it, text, publicURL, true)
+}
+
+// RenderDigest builds the daily Digest of P-16.2: the three sections, each with
+// at most limit lines and «и ещё N» when it is cut, and the «Открыть «Сроки»»
+// button. The limit falls by one for every section while the text is too long
+// for Telegram (A-11).
+func RenderDigest(overdue, dueToday, dueTomorrow []ReminderItem, today, publicURL string) OutMessage {
+	limit := digestLineLimit
+	text := renderDigest(overdue, dueToday, dueTomorrow, today, limit)
+
+	for utf16Len(text) > maxMessageLength && limit > 0 {
+		limit--
+		text = renderDigest(overdue, dueToday, dueTomorrow, today, limit)
+	}
+
+	out := OutMessage{Text: text}
+	if publicURL != "" {
+		out.URLButtons = []Button{{Text: ButtonOpenAgenda, Data: publicURL + "/"}}
+	}
+
+	return out
+}
+
+// RenderMissed builds the one message about the moments that fell into downtime
+// (P-16.5). items arrives in moment order; the lines are cut like a Digest
+// section.
+func RenderMissed(items []ReminderItem, today string) OutMessage {
+	limit := digestLineLimit
+	text := renderMissed(items, today, limit)
+
+	for utf16Len(text) > maxMessageLength && limit > 0 {
+		limit--
+		text = renderMissed(items, today, limit)
+	}
+
+	return OutMessage{Text: text}
+}
+
+// reminderMessage adds the buttons of a single Reminder (P-16.4): «Готово» only
+// while the Project has a Final column, «На завтра» only on a due Reminder, and
+// «Открыть» only with a public URL.
+func reminderMessage(it ReminderItem, text, publicURL string, postpone bool) OutMessage {
+	out := OutMessage{Text: text}
+
+	if it.HasFinalColumn {
+		out.CallbackButtons = append(out.CallbackButtons, Button{
+			Text: ButtonDone,
+			Data: fmt.Sprintf(CallbackDone, it.TaskID),
+		})
+	}
+
+	if postpone {
+		out.CallbackButtons = append(out.CallbackButtons, Button{
+			Text: ButtonTomorrow,
+			Data: fmt.Sprintf(CallbackPostpone, it.TaskID),
+		})
+	}
+
+	if publicURL != "" {
+		out.URLButtons = append(out.URLButtons, Button{
+			Text: ButtonOpen,
+			Data: fmt.Sprintf(TaskURLFormat, publicURL, it.TaskID),
+		})
+	}
+
+	return out
+}
+
+// renderDigest joins the non-empty sections with one empty line between them
+// (P-16.2). today and tomorrow lines carry only the time of day: the section
+// title already names the day.
+func renderDigest(overdue, dueToday, dueTomorrow []ReminderItem, today string, limit int) string {
+	sections := []struct {
+		title string
+		items []ReminderItem
+		timed bool
+	}{
+		{TextOverdue, overdue, false},
+		{TextTodayOn, dueToday, true},
+		{TextTomorrowOn, dueTomorrow, true},
+	}
+
+	parts := make([]string, 0, len(sections))
+
+	for _, section := range sections {
+		if len(section.items) == 0 {
+			continue
+		}
+
+		lines := []string{"<b>" + section.title + "</b>"}
+
+		shown := min(limit, len(section.items))
+		for _, item := range section.items[:shown] {
+			lines = append(lines, digestLine(item, today, section.timed))
+		}
+
+		if cut := len(section.items) - shown; cut > 0 {
+			lines = append(lines, fmt.Sprintf(TextMore, cut))
+		}
+
+		parts = append(parts, strings.Join(lines, "\n"))
+	}
+
+	return strings.Join(parts, "\n\n")
+}
+
+// renderMissed joins the header and the at-most-limit lines of the missed list.
+func renderMissed(items []ReminderItem, today string, limit int) string {
+	lines := []string{TextMissedHeader}
+
+	shown := min(limit, len(items))
+	for _, item := range items[:shown] {
+		lines = append(lines, missedLine(item, today))
+	}
+
+	if cut := len(items) - shown; cut > 0 {
+		lines = append(lines, fmt.Sprintf(TextMore, cut))
+	}
+
+	return strings.Join(lines, "\n")
+}
+
+// digestLine is one Task line of a Digest section. An Overdue line names its
+// whole Deadline; Today and Tomorrow name the time of day only, and no time at
+// all for a date-only Deadline (P-16.2).
+func digestLine(it ReminderItem, today string, timed bool) string {
+	line := "• " + escapeTitle(it.Title) + TextSeparator + EscapeHTML(it.ProjectName)
+
+	if timed {
+		if it.DeadlineTime != "" {
+			line += TextSeparator + it.DeadlineTime
+		}
+
+		return line
+	}
+
+	return line + TextSeparator + formatDeadline(it.DeadlineDate, it.DeadlineTime, today)
+}
+
+// missedLine is one Task line of the missed message (P-16.5): the same fields
+// as an Overdue Digest line.
+func missedLine(it ReminderItem, today string) string {
+	return "• " + escapeTitle(it.Title) + TextSeparator + EscapeHTML(it.ProjectName) +
+		TextSeparator + formatDeadline(it.DeadlineDate, it.DeadlineTime, today)
+}
+
+// projectLine is the `{project} · {column}` line of a Reminder (P-16.3).
+func projectLine(it ReminderItem) string {
+	return EscapeHTML(it.ProjectName) + TextSeparator + EscapeHTML(it.ColumnName)
+}
+
+// escapeTitle cuts a Title to 200 runes and escapes it (P-16.3). The cut comes
+// first, so the limit counts the Owner's characters, not the entities.
+func escapeTitle(title string) string {
+	runes := []rune(title)
+	if len(runes) > maxTitleRunes {
+		title = string(runes[:maxTitleRunes])
+	}
+
+	return EscapeHTML(title)
+}
+
+// leadLabel is the `{lead}` of a before Reminder (P-16.2): the four settings
+// labels, and a plain minute label for a value the settings cannot store.
+func leadLabel(leadMinutes int64) string {
+	switch leadMinutes {
+	case 15:
+		return TextLead15
+	case 60:
+		return TextLead60
+	case 180:
+		return TextLead180
+	case 1440:
+		return TextLead1440
+	default:
+		return fmt.Sprintf(TextLeadMinutes, leadMinutes)
+	}
+}
+
+// formatDeadline is the one Deadline label of the Bot (P-7): «сегодня»,
+// «завтра» or «вчера» where they fit, otherwise `D MMM` with the year only when
+// it differs from today's. A timed Deadline gets `, HH:mm`; timeOrEmpty "" is a
+// date-only Deadline. It matches the `formatDeadline` of 004 in the web client.
+func formatDeadline(date, timeOrEmpty, today string) string {
+	label := absoluteDate(date, today)
+
+	if timeOrEmpty != "" {
+		label += fmt.Sprintf(TextTimeSuffix, timeOrEmpty)
+	}
+
+	return label
+}
+
+// absoluteDate words the date part of formatDeadline. A date the layout rejects
+// is returned as it came: the schema only stores `YYYY-MM-DD`, and a reminder
+// must not fail on it.
+func absoluteDate(date, today string) string {
+	day, err := time.Parse(tz.LocalDateLayout, date)
+	if err != nil {
+		return date
+	}
+
+	current, err := time.Parse(tz.LocalDateLayout, today)
+	if err != nil {
+		return date
+	}
+
+	switch {
+	case date == today:
+		return TextToday
+	case date == current.AddDate(0, 0, 1).Format(tz.LocalDateLayout):
+		return TextTomorrow
+	case date == current.AddDate(0, 0, -1).Format(tz.LocalDateLayout):
+		return TextYesterday
+	case day.Year() != current.Year():
+		return fmt.Sprintf(TextDateYear, day.Day(), MonthsShort[day.Month()-1], day.Year())
+	default:
+		return fmt.Sprintf(TextDate, day.Day(), MonthsShort[day.Month()-1])
+	}
+}
+
+// utf16Len counts the UTF-16 units of s, which is how Telegram measures the
+// 4096 limit of A-11: an astral rune costs two units.
+func utf16Len(s string) int {
+	return len(utf16.Encode([]rune(s)))
+}

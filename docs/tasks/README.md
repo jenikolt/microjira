@@ -24,19 +24,19 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 009 | [Settings: general, security, about; Owner time zone](009-settings-general.md) | 008 | 3 | done | Owner time zone and public URL stored and editable; one Go place for local dates and Deadline moments. |
 | 010 | [Projects](010-projects.md) | 009 | 4 | done | Create, edit, reorder and delete Projects; open a Board from the sidebar. |
 | 011 | [Columns API and Board read](011-columns-backend.md) | 010 | 3 | done | `getBoard`; add, rename, reorder, delete and mark Final Columns, Completed state per P-6. |
-| 012 | [Board page and Column management (web)](012-board-web.md) | 011 | 3 | review | Board page with Columns and Column management; owns the one `DndContext`. |
-| 013 | [Tasks API](013-tasks-backend.md) | 011 | 4 | review | Create, read, edit, move, complete and delete Tasks with Positions, Deadline moments and version checks. |
-| 014 | [Cards on the Board](014-cards-web.md) | 004, 012, 013 | 2 | review | Full Cards, quick add, create dialog, `N`; move and delete through the ⋯ menu and drag & drop. |
-| 015 | [Task modal](015-task-modal-web.md) | 014 | 2 | review | Task modal with autosaving fields that survive refetches and report version conflicts. |
-| 016 | [Description editor](016-description-editor.md) | 015 | 2 | review | WYSIWYG Description editor; Markdown survives load → save without loss. |
-| 017 | [Attachments](017-attachments.md) | 016 | 4 | review | Add, view and delete image Attachments; uploaded images inline in the Description. |
-| 018 | [Time entries and Spent time](018-time-entries.md) | 004, 015 | 4 | review | Estimate and Time entries in the Task modal; Spent time / Estimate on every Card per P-9. |
-| 019 | [Timesheet](019-timesheet.md) | 018 | 4 | review | `/time`: Time entries week by week, Project filter, inline edit and delete, open the Task. |
-| 020 | [Board search and due filters](020-board-search.md) | 014 | 3 | review | Server text search and one client due filter chip on the Board, both kept in the URL. |
+| 012 | [Board page and Column management (web)](012-board-web.md) | 011 | 3 | done | Board page with Columns and Column management; owns the one `DndContext`. |
+| 013 | [Tasks API](013-tasks-backend.md) | 011 | 4 | done | Create, read, edit, move, complete and delete Tasks with Positions, Deadline moments and version checks. |
+| 014 | [Cards on the Board](014-cards-web.md) | 004, 012, 013 | 2 | done | Full Cards, quick add, create dialog, `N`; move and delete through the ⋯ menu and drag & drop. |
+| 015 | [Task modal](015-task-modal-web.md) | 014 | 2 | done | Task modal with autosaving fields that survive refetches and report version conflicts. |
+| 016 | [Description editor](016-description-editor.md) | 015 | 2 | done | WYSIWYG Description editor; Markdown survives load → save without loss. |
+| 017 | [Attachments](017-attachments.md) | 016 | 4 | done | Add, view and delete image Attachments; uploaded images inline in the Description. |
+| 018 | [Time entries and Spent time](018-time-entries.md) | 004, 015 | 4 | done | Estimate and Time entries in the Task modal; Spent time / Estimate on every Card per P-9. |
+| 019 | [Timesheet](019-timesheet.md) | 018 | 4 | done | `/time`: Time entries week by week, Project filter, inline edit and delete, open the Task. |
+| 020 | [Board search and due filters](020-board-search.md) | 014 | 3 | done | Server text search and one client due filter chip on the Board, both kept in the URL. |
 | 021 | [Archive](021-archive.md) | 015, 017, 018, 020 | 3 | todo | Archive Completed Tasks one by one or per Final column; browse, search, restore, delete, read-only view. |
 | 022 | [Move a Task to another Project](022-move-to-project.md) | 015, 017, 018 | 2 | todo | Move a non-Archived Task to the end of a chosen Column of another Project. |
 | 023 | [Agenda](023-agenda.md) | 018, 019 | 2 | todo | `/`: upcoming and overdue Deadlines across Projects, open or complete a Task, Overdue total in the sidebar. |
-| 024 | [Telegram Bot and linking](024-telegram-link.md) | 009 | 5 | review | Link a Telegram chat from Settings, all Bot states, test message, unlink. |
+| 024 | [Telegram Bot and linking](024-telegram-link.md) | 009 | 5 | done | Link a Telegram chat from Settings, all Bot states, test message, unlink. |
 | 025 | [Reminders and Digest](025-reminders.md) | 013, 024 | 5 | todo | Each Reminder and the daily Digest sent at most once, on time, per A-10; notification settings. |
 | 026 | [Bot buttons «Готово» and «На завтра»](026-bot-buttons.md) | 025 | 2 | todo | Complete or postpone a Task from the Linked chat; the result shows in the message. |
 | 027 | [Backups](027-backups.md) | 017 | 4 | todo | Daily database copy at 03:00 Owner time (7 kept); full tar archive from the CLI and from Settings. |

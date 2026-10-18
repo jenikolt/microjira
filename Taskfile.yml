@@ -97,6 +97,9 @@ tasks:
   build:web:
     desc: Build the SPA into web/dist
     dir: web
+    env:
+      # 031: the SPA carries the same version string as `-X main.version` (005, D11).
+      VITE_APP_VERSION: '{{.VERSION}}'
     cmds:
       - npm run build
 

@@ -122,6 +122,21 @@ function serve(board: Board = home, initial: Task = lamp): Served {
 
   server.use(
     http.get('/api/v1/settings', () => HttpResponse.json(settings)),
+    // 031: the Archive page reads its Project for the title. An unhandled
+    // request is a network error to the fetcher, which starts the offline probe
+    // and its recovery refetch; the page needs a real answer (see the Report).
+    http.get('/api/v1/projects/1', () =>
+      HttpResponse.json({
+        id: 1,
+        name: 'Дом',
+        description: '',
+        color: 'teal',
+        position: 0,
+        overdueCount: 1,
+        createdAt: 1791100800000,
+        updatedAt: 1791100800000,
+      }),
+    ),
     http.get(boardPath, () => HttpResponse.json(board)),
     http.get('/api/v1/tasks/:taskId', () => HttpResponse.json(current)),
     http.post('/api/v1/tasks/:taskId/archive', ({ params }) => {

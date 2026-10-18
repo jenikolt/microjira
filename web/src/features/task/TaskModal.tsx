@@ -42,6 +42,7 @@ import { openDeleteTaskConfirm } from './openDeleteTaskConfirm';
 import { TaskProperties } from './TaskProperties';
 import { TitleField } from './TitleField';
 import { useTaskAutosave } from './useTaskAutosave';
+import { useTaskModalEscape } from './useTaskModalEscape';
 
 /** The `theme.other` numbers this modal reads (brief 3.3); the frame keys belong to the theme. */
 type TaskModalSizes = AppFrameSizes & {
@@ -86,8 +87,11 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
   const autosave = useTaskAutosave(task);
   const archive = useArchiveTaskAction();
   const restore = useRestoreTaskAction();
-  const [titleEditing, setTitleEditing] = useState(false);
-  const [descriptionEditing, setDescriptionEditing] = useState(false);
+  // 031: the fields still report their focus, but the modal no longer reads it.
+  // `useTaskModalEscape` decides from the event target, so one `Esc` in a
+  // Popover, a stacked confirm or an inline edit never closes the whole modal.
+  const [, setTitleEditing] = useState(false);
+  const [, setDescriptionEditing] = useState(false);
   const [moving, setMoving] = useState(false);
   const descriptionFlushRef = useRef<(() => void) | null>(null);
   const now = Date.now();
@@ -98,8 +102,8 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
   // Task that is not Archived; any other Task has no such item, and the server
   // answers 409 `task_not_completed` for it.
   const archivable = task.completedAt !== null && !archived;
-  // P-19: `Esc` in the Title input or in the Description must not close the dialog.
-  const fieldEditing = titleEditing || descriptionEditing;
+  // P-19: the one `Esc` rule of this modal; Mantine's own listener is off below.
+  useTaskModalEscape(true, onClose);
   // A Task with nowhere to go leaves the item off (brief 9.1). An Archived Task
   // cannot be moved at all (P-14), so the item is hidden for it.
   const canMove =
@@ -326,7 +330,8 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
       yOffset={48}
       fullScreen={!desktop}
       withCloseButton={false}
-      closeOnEscape={!fieldEditing}
+      closeOnEscape={false}
+      data-mj-task-modal="true"
       aria-label={task.title}
     >
       <Box

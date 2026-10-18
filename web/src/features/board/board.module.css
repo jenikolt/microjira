@@ -4,7 +4,8 @@
 .page {
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - 48px);
+  /* 031: the banners of brief 6.1 push the Board down by their own height. */
+  height: calc(100dvh - 48px - var(--mj-banner-height, 0px));
 }
 
 .toolbar {

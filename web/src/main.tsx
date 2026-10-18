@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
 import { setUnauthorizedHandler } from './api/fetcher';
 import { createQueryClient } from './api/queryClient';
+import { AppErrorBoundary } from './components/ErrorFallback';
 import { redirectToLogin } from './features/auth/session';
 import { router } from './router';
 import { cssVariablesResolver, theme } from './theme/theme';
@@ -40,7 +41,9 @@ createRoot(container).render(
         <Notifications />
         <ModalsProvider>
           <QueryClientProvider client={queryClient}>
-            <RouterProvider router={router} />
+            <AppErrorBoundary>
+              <RouterProvider router={router} />
+            </AppErrorBoundary>
           </QueryClientProvider>
         </ModalsProvider>
       </DatesProvider>

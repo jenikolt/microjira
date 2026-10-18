@@ -43,7 +43,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 028 | [Demo data (`microjira seed`)](028-seed.md) | 017, 018, 019, 021, 023 | 2 | review | `microjira seed` fills an empty database with the seed.md dataset; a test proves its derived values. |
 | 029 | [Docker image, compose example and deploy guide](029-docker.md) | 005, 027, 028 | 1 | todo | linux/amd64 + linux/arm64 image per A-16 that becomes healthy; compose example and deploy guide. |
 | 030 | [Mobile Board and header](030-mobile-board.md) | 014, 015, 017, 018, 020, 028 | 2 | todo | Below 48em: one Column at a time, Card moves through the ⋯ menu, compact header. |
-| 031 | [App resilience: banners, error boundary, Esc and Ctrl+Enter](031-app-resilience.md) | 008, 016, 018, 028 | 2 | todo | Offline and new-version banners, crash screen, one `Esc` and `Ctrl+Enter` rule everywhere. |
+| 031 | [App resilience: banners, error boundary, Esc and Ctrl+Enter](031-app-resilience.md) | 008, 016, 018, 028 | 2 | in-progress | Offline and new-version banners, crash screen, one `Esc` and `Ctrl+Enter` rule everywhere. |
 | 032 | [E2E smoke flows and design screenshots](032-e2e-screenshots.md) | 019, 022, 023, 026, 027, 028, 030, 031 | 2 | todo | `task e2e` proves the four cross-layer seams on the real binary; `task screenshots` writes one PNG per brief §13 frame variant. |
 
 ## Phases

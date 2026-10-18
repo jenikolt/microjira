@@ -1,3 +1,4 @@
+import { isGatewayFailure, reportNetworkFailure, reportNetworkSuccess } from '../lib/network';
 import type { ErrorCode, FieldCode, Problem } from './gen/model';
 
 /**
@@ -52,7 +53,25 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
  * URL already carries the `/api/v1` base path of the spec.
  */
 export async function customFetch<T>(url: string, options: RequestInit): Promise<T> {
-  const response = await fetch(url, { ...options, credentials: 'same-origin' });
+  let response: Response;
+
+  try {
+    response = await fetch(url, { ...options, credentials: 'same-origin' });
+  } catch (error) {
+    // P-19: a request that fails without an abort means the server is unreachable.
+    if (!isAbortedRequest(options, error)) {
+      reportNetworkFailure();
+    }
+
+    throw error;
+  }
+
+  // P-19: a reverse proxy answer without the server behind it counts as a loss too.
+  if (isGatewayFailure(response)) {
+    reportNetworkFailure();
+  } else {
+    reportNetworkSuccess();
+  }
 
   if (!response.ok) {
     const error = await toApiError(response);
@@ -66,6 +85,23 @@ export async function customFetch<T>(url: string, options: RequestInit): Promise
   }
 
   return (await readBody(response)) as T;
+}
+
+/**
+ * isAbortedRequest tells an abort from a network failure (P-19): the signal is
+ * already aborted, or the rejection is the DOMException named `AbortError`.
+ */
+function isAbortedRequest(options: RequestInit, error: unknown): boolean {
+  if (options.signal?.aborted === true) {
+    return true;
+  }
+
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'name' in error &&
+    (error as { name: unknown }).name === 'AbortError'
+  );
 }
 
 /** toApiError builds the ApiError of a response with a status of 4xx or 5xx. */

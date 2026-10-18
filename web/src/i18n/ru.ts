@@ -1,6 +1,9 @@
 export const ru = {
   app: {
     wordmark: 'microjira',
+    offline: 'Нет связи с сервером',
+    newVersion: 'Доступна новая версия',
+    crashed: 'Что-то пошло не так',
   },
   nav: {
     agenda: 'Сроки',
@@ -26,6 +29,7 @@ export const ru = {
     confirm: 'Подтвердить',
     retry: 'Повторить',
     delete: 'Удалить',
+    reload: 'Обновить',
   },
   projects: {
     newTitle: 'Новый проект',

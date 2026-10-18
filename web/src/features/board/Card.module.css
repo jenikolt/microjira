@@ -133,8 +133,19 @@
 }
 
 /* Touch layouts have no hover: the ⋯ is always visible and the Title keeps room
-   for it (brief 7.3). */
+   for it (brief 7.3, 7.6). A viewport below 48em counts as a touch layout even
+   when the browser reports a hovering pointer. */
 @media (hover: none) {
+  .cardMenuButton {
+    opacity: 1;
+  }
+
+  .cardTitle {
+    padding-right: 20px;
+  }
+}
+
+@media (max-width: 47.99em) {
   .cardMenuButton {
     opacity: 1;
   }

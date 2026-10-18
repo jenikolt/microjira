@@ -14,12 +14,14 @@ import { useCallback, useState } from 'react';
 import type { Board, Card as CardModel, Column as ColumnModel } from '../../api/gen/model';
 import { useDndSensors } from '../../lib/dnd';
 import { useIsDesktop } from '../../lib/useIsDesktop';
+import { useIsMobile } from '../../lib/useIsMobile';
 import { computeMove } from '../projects/reorder';
 import { AddColumn } from './AddColumn';
 import classes from './board.module.css';
 import type { BoardFilterResult } from './boardFilter';
 import { CARD_ID_PREFIX, CARD_OVERLAY_PREFIX, Card } from './Card';
 import { Column } from './Column';
+import { MobileBoard } from './MobileBoard';
 import { dropTarget } from './moveCard';
 import { useColumnMutations } from './useColumnMutations';
 import { useMoveCard } from './useMoveCard';
@@ -44,6 +46,7 @@ export function BoardCanvas({
   filter?: BoardFilterResult | null;
 }) {
   const isDesktop = useIsDesktop();
+  const isMobile = useIsMobile();
   const sensors = useDndSensors();
   const handleColumnDragEnd = useColumnDrag(board);
   const { move } = useMoveCard(board.project.id);
@@ -73,6 +76,31 @@ export function BoardCanvas({
       ),
     });
   }, []);
+
+  /**
+   * renderColumn is the one Column of the Board: the desktop row and the mobile
+   * tab panel both draw it with exactly these props, so a Column keeps its
+   * visible Cards, its filtered count and its quick add on both widths.
+   */
+  function renderColumn(column: ColumnModel, layout: 'desktop' | 'mobile') {
+    return (
+      <Column
+        column={column}
+        columns={board.columns}
+        cards={cardsByColumn.get(column.id) ?? []}
+        dragDisabled={dragDisabled}
+        layout={layout}
+        filterCount={
+          filter === null
+            ? undefined
+            : {
+                shown: filter.shownByColumn.get(column.id) ?? 0,
+                total: filter.totalByColumn.get(column.id) ?? 0,
+              }
+        }
+      />
+    );
+  }
 
   function clearDrag() {
     setActiveCardId(null);
@@ -168,23 +196,37 @@ export function BoardCanvas({
           items={board.columns.map((column) => `${COLUMN_ID_PREFIX}${column.id}`)}
           strategy={horizontalListSortingStrategy}
         >
-          {board.columns.map((column) => (
-            <Column
-              key={column.id}
-              column={column}
+          {/* P-19, brief 7.6: below 48em one Column at a time, with its tabs.
+              The mobile Board stays inside this `DndContext` and this
+              `SortableContext`, so the droppable of every Column is the one of
+              the Board; `dragDisabled` keeps drag & drop off there. */}
+          {isMobile ? (
+            <MobileBoard
+              key={board.project.id}
+              projectId={board.project.id}
               columns={board.columns}
-              cards={cardsByColumn.get(column.id) ?? []}
-              dragDisabled={dragDisabled}
-              filterCount={
-                filter === null
-                  ? undefined
-                  : {
-                      shown: filter.shownByColumn.get(column.id) ?? 0,
-                      total: filter.totalByColumn.get(column.id) ?? 0,
-                    }
-              }
+              filter={filter}
+              renderColumn={(column) => renderColumn(column, 'mobile')}
             />
-          ))}
+          ) : (
+            board.columns.map((column) => (
+              <Column
+                key={column.id}
+                column={column}
+                columns={board.columns}
+                cards={cardsByColumn.get(column.id) ?? []}
+                dragDisabled={dragDisabled}
+                filterCount={
+                  filter === null
+                    ? undefined
+                    : {
+                        shown: filter.shownByColumn.get(column.id) ?? 0,
+                        total: filter.totalByColumn.get(column.id) ?? 0,
+                      }
+                }
+              />
+            ))
+          )}
         </SortableContext>
         <DragOverlay>
           {activeCard === null ? null : (
@@ -200,7 +242,11 @@ export function BoardCanvas({
           )}
         </DragOverlay>
       </DndContext>
-      <AddColumn projectId={board.project.id} columnCount={board.columns.length} />
+      {/* The ghost column of brief 7.2 belongs to the desktop row; below 48em
+          `AddColumnTab` in the tab row is the way to add a Column (7.6). */}
+      {isMobile ? null : (
+        <AddColumn projectId={board.project.id} columnCount={board.columns.length} />
+      )}
     </div>
   );
 }

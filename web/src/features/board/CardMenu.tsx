@@ -22,6 +22,7 @@ import {
 import { getGetTaskQueryKey, useDeleteTask } from '../../api/gen/endpoints/tasks/tasks';
 import type { Card as CardModel, Column as ColumnModel } from '../../api/gen/model';
 import { t } from '../../i18n/t';
+import { useIsTouchLayout } from '../../lib/useIsMobile';
 import { useArchiveTaskAction } from '../archive/useArchiveActions';
 import { MoveToProjectDialog } from '../task/MoveToProjectDialog';
 import { otherProjects } from '../task/moveToProjectDefaults';
@@ -50,6 +51,7 @@ export function CardMenu({ card, columns, columnCardIds, onOpenTask }: CardMenuP
   const { move } = useMoveCard(card.projectId);
   const archive = useArchiveTaskAction();
   const projects = useListProjects();
+  const touch = useIsTouchLayout();
   const [opened, setOpened] = useState(false);
   const [moving, setMoving] = useState(false);
 
@@ -117,14 +119,11 @@ export function CardMenu({ card, columns, columnCardIds, onOpenTask }: CardMenuP
           <Menu.Item leftSection={<Maximize2 size={16} />} onClick={onOpenTask}>
             {t('card.open')}
           </Menu.Item>
-          <Menu.Sub>
-            <Menu.Sub.Target>
-              <Menu.Sub.Item leftSection={<ArrowRightLeft size={16} />}>
-                {t('card.move')}
-              </Menu.Sub.Item>
-            </Menu.Sub.Target>
-            {/* The sub-dropdown of brief 9.3: 180 px, Column names only. */}
-            <Menu.Sub.Dropdown w={180}>
+          {/* brief 9.3: `Menu.Sub` opens only on hover or ArrowRight, so a touch
+              layout lists the Columns inline under the `card.move` label. */}
+          {touch ? (
+            <>
+              <Menu.Label>{t('card.move')}</Menu.Label>
               {columns.map((column) => (
                 <Menu.Item
                   key={column.id}
@@ -135,8 +134,29 @@ export function CardMenu({ card, columns, columnCardIds, onOpenTask }: CardMenuP
                   {column.name}
                 </Menu.Item>
               ))}
-            </Menu.Sub.Dropdown>
-          </Menu.Sub>
+            </>
+          ) : (
+            <Menu.Sub>
+              <Menu.Sub.Target>
+                <Menu.Sub.Item leftSection={<ArrowRightLeft size={16} />}>
+                  {t('card.move')}
+                </Menu.Sub.Item>
+              </Menu.Sub.Target>
+              {/* The sub-dropdown of brief 9.3: 180 px, Column names only. */}
+              <Menu.Sub.Dropdown w={180}>
+                {columns.map((column) => (
+                  <Menu.Item
+                    key={column.id}
+                    closeMenuOnClick
+                    disabled={column.id === card.columnId}
+                    onClick={() => move(card, { columnId: column.id, placement: 'end' })}
+                  >
+                    {column.name}
+                  </Menu.Item>
+                ))}
+              </Menu.Sub.Dropdown>
+            </Menu.Sub>
+          )}
           <Menu.Item
             leftSection={<ArrowUp size={16} />}
             disabled={up === null}

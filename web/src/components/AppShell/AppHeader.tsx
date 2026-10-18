@@ -1,15 +1,17 @@
-import { Burger, Button, Group } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
+import { ActionIcon, Burger, Button, Group } from '@mantine/core';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useListProjects } from '../../api/gen/endpoints/projects/projects';
 import { NewTaskModal } from '../../features/task/NewTaskModal';
 import { t } from '../../i18n/t';
 import { useHotkey } from '../../lib/hotkeys';
+import { MOBILE_QUERY, useIsMobile } from '../../lib/useIsMobile';
 import { HeaderActionsSlot, HeaderTitleSlot } from './HeaderTitle';
 import { ThemeControl } from './ThemeControl';
 
-export const MOBILE_QUERY = '(max-width: 47.99em)';
+// 030 moved the constant into `lib/useIsMobile.ts`, where the mobile layout of
+// the Board reads it too; it is re-exported so 003's imports keep working.
+export { MOBILE_QUERY };
 
 interface AppHeaderProps {
   drawerOpened: boolean;
@@ -23,7 +25,7 @@ interface AppHeaderProps {
  * 030 turns the button into an ActionIcon on mobile.
  */
 export function AppHeader({ drawerOpened, onOpenDrawer }: AppHeaderProps) {
-  const isMobile = useMediaQuery(MOBILE_QUERY, false, { getInitialValueInEffect: false });
+  const isMobile = useIsMobile();
   const projects = useListProjects();
   const [newTaskOpened, setNewTaskOpened] = useState(false);
   const hasProjects = (projects.data?.length ?? 0) > 0;
@@ -38,13 +40,27 @@ export function AppHeader({ drawerOpened, onOpenDrawer }: AppHeaderProps) {
       <HeaderTitleSlot />
       <Group gap={8} ml="auto" wrap="nowrap">
         <HeaderActionsSlot />
-        <Button
-          leftSection={<Plus size={16} />}
-          disabled={!hasProjects}
-          onClick={() => setNewTaskOpened(true)}
-        >
-          {t('task.newTask')}
-        </Button>
+        {/* brief 6.2: below 48em the new-Task button is a filled ActionIcon;
+            014's dialog and the `N` key stay the same on both widths. */}
+        {isMobile ? (
+          <ActionIcon
+            variant="filled"
+            size={28}
+            aria-label={t('task.newTask')}
+            disabled={!hasProjects}
+            onClick={() => setNewTaskOpened(true)}
+          >
+            <Plus size={16} />
+          </ActionIcon>
+        ) : (
+          <Button
+            leftSection={<Plus size={16} />}
+            disabled={!hasProjects}
+            onClick={() => setNewTaskOpened(true)}
+          >
+            {t('task.newTask')}
+          </Button>
+        )}
         {isMobile ? null : <ThemeControl />}
       </Group>
       {/* The dialog is mounted only while it is open: a closed one would read the

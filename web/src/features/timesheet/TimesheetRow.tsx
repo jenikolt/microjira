@@ -1,26 +1,72 @@
 import { Box, ColorSwatch, Group, Text, UnstyledButton } from '@mantine/core';
-import { useHover } from '@mantine/hooks';
+import { useHover, useMergedRef } from '@mantine/hooks';
+import { useState } from 'react';
 import type { TimesheetEntry } from '../../api/gen/model';
 import { formatDuration } from '../../lib/duration';
 import { useIsDesktop } from '../../lib/useIsDesktop';
 import { useOpenTask } from '../task/useOpenTask';
+import {
+  DeleteTimeEntryButton,
+  EditTimeEntryButton,
+  TimeEntryEditFields,
+  useRowActionsVisible,
+} from '../time/TimeEntryRow';
+import { useTimeEntryMutations } from '../time/useTimeEntryMutations';
 
 export interface TimesheetRowProps {
   entry: TimesheetEntry;
-  /** The Owner time zone, so the inline edit of part D reads the P-9 dates (A-9). */
+  /** The Owner time zone: the inline edit reads the P-9 dates in it (A-9). */
   tz: string;
 }
 
 /**
  * TimesheetRow is one row of the Timesheet (P-9, brief 10.4): on a desktop one
- * 40 px line with the Project, the Task Title, the duration and the note; below
- * 48em two 56 px lines. Only the Title is a button — its actions are siblings,
- * because a button may not wrap a button (brief §11) — and it opens the Task
- * modal through `?task=` (P-15), which keeps the shown week.
+ * 40 px line with the Project, the Task Title, the duration, the note and the
+ * two actions; below 48em two 56 px lines. Only the Title is a button — the
+ * pencil and the trash are its siblings, because a button may not wrap a button
+ * (brief §11) — and it opens the Task modal through `?task=` (P-15), which keeps
+ * the shown week. Its writes go through the 018 `useTimeEntryMutations`, so a
+ * change refreshes this page, the Task, its Board and the Agenda (A-14.3).
  */
-export function TimesheetRow({ entry }: TimesheetRowProps) {
+export function TimesheetRow({ entry, tz }: TimesheetRowProps) {
   const isDesktop = useIsDesktop();
-  const { hovered, ref } = useHover<HTMLDivElement>();
+  const { hovered, ref: hoverRef } = useHover<HTMLDivElement>();
+  const { ref: actionsRef, visible } = useRowActionsVisible<HTMLDivElement>();
+  const ref = useMergedRef(hoverRef, actionsRef);
+  const [editing, setEditing] = useState(false);
+  const { updateEntry, deleteEntry } = useTimeEntryMutations({
+    taskId: entry.taskId,
+    projectId: entry.projectId,
+  });
+
+  if (editing) {
+    return (
+      <TimeEntryEditFields
+        entry={{ workDate: entry.workDate, minutes: entry.minutes, note: entry.note }}
+        tz={tz}
+        onSave={(patch) => {
+          // The row stays open until the write went through: a failure keeps the
+          // draft and shows the notification of its code (018).
+          updateEntry({ entryId: entry.id, data: patch }, { onSuccess: () => setEditing(false) });
+        }}
+        onCancel={() => setEditing(false)}
+      />
+    );
+  }
+
+  const actions = (
+    <Group
+      gap={4}
+      wrap="nowrap"
+      style={{ opacity: visible ? 1 : 0, transition: 'opacity 100ms', flexShrink: 0 }}
+    >
+      <EditTimeEntryButton onClick={() => setEditing(true)} disabled={entry.taskArchived} />
+      <DeleteTimeEntryButton
+        onConfirm={() => deleteEntry({ entryId: entry.id })}
+        disabled={entry.taskArchived}
+      />
+    </Group>
+  );
 
   return (
     <Box
@@ -43,12 +89,14 @@ export function TimesheetRow({ entry }: TimesheetRowProps) {
           <TaskTitleButton entry={entry} />
           <DurationCell entry={entry} width={80} />
           <NoteCell entry={entry} width={240} />
+          {actions}
         </>
       ) : (
         <>
           <Group gap={8} wrap="nowrap" align="center">
             <TaskTitleButton entry={entry} />
             <DurationCell entry={entry} />
+            {actions}
           </Group>
           <Group gap={6} wrap="nowrap" align="center" style={{ minWidth: 0 }}>
             <ColorSwatch

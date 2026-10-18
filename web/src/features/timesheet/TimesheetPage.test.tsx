@@ -5,7 +5,13 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Project, Settings, Timesheet, TimesheetEntry } from '../../api/gen/model';
+import type {
+  Project,
+  Settings,
+  TimeEntryPatch,
+  Timesheet,
+  TimesheetEntry,
+} from '../../api/gen/model';
 import { addDays, weekRange } from '../../lib/dates';
 import { server } from '../../test/msw/server';
 import { renderWithProviders } from '../../test/render';
@@ -168,18 +174,23 @@ function timesheetOf(week: string, entries: TimesheetEntry[]): Timesheet {
   };
 }
 
-/** What `serve` records: the query string of every Timesheet request. */
+/** What `serve` records: every request the page and its rows send. */
 interface Served {
   urls: string[];
+  updates: { entryId: number; body: TimeEntryPatch }[];
+  deletes: number[];
 }
 
 /**
  * serve answers the page with the Owner time zone, the three Projects and the
  * week it asks for; `entries` is the whole dataset, so a request for another
- * week answers 7 empty days.
+ * week answers 7 empty days. The PATCH and DELETE of a Time entry answer the way
+ * 018 does (P-9).
  */
 function serve(entries: TimesheetEntry[] = week42Entries): Served {
   const urls: string[] = [];
+  const updates: { entryId: number; body: TimeEntryPatch }[] = [];
+  const deletes: number[] = [];
 
   server.use(
     http.get('/api/v1/settings', () => HttpResponse.json(settings)),
@@ -197,9 +208,23 @@ function serve(entries: TimesheetEntry[] = week42Entries): Served {
 
       return HttpResponse.json(timesheetOf(week, kept));
     }),
+    http.patch('/api/v1/time-entries/:entryId', async ({ request, params }) => {
+      const entryId = Number(params.entryId);
+      const body = (await request.json()) as TimeEntryPatch;
+      const stored = entries.find((entry) => entry.id === entryId);
+
+      updates.push({ entryId, body });
+
+      return HttpResponse.json({ ...stored, ...body });
+    }),
+    http.delete('/api/v1/time-entries/:entryId', ({ params }) => {
+      deletes.push(Number(params.entryId));
+
+      return new HttpResponse(null, { status: 204 });
+    }),
   );
 
-  return { urls };
+  return { urls, updates, deletes };
 }
 
 /** LocationProbe shows the URL the page is on, `?task=` and `?week=` included. */
@@ -237,6 +262,35 @@ function location(): string {
 /** The Project filter of the toolbar: the Select input (brief 10.4). */
 function projectFilter(): HTMLInputElement {
   return screen.getByRole('combobox', { name: 'Все проекты' });
+}
+
+/** The row of one Task Title, so a test reaches its two actions (brief 10.4). */
+function rowOf(title: string): HTMLElement {
+  const row = screen.getByRole('button', { name: title }).closest('[data-testid="timesheet-row"]');
+
+  if (row === null) {
+    throw new Error(`no Timesheet row holds the title ${title}`);
+  }
+
+  return row as HTMLElement;
+}
+
+/** The inline edit of a row (018's `TimeEntryEditFields`, brief 8.1). */
+function editFields(): HTMLElement {
+  return screen.getByTestId('time-entry-edit');
+}
+
+/** The dropdown of the delete confirm Popover; it lives in its own portal. */
+function deletePopover(): HTMLElement {
+  const dropdown = Array.from(
+    document.querySelectorAll<HTMLElement>('.mantine-Popover-dropdown'),
+  ).find((node) => node.textContent === 'Удалить запись?ОтменаУдалить');
+
+  if (dropdown === undefined) {
+    throw new Error('the delete confirm popover is not open');
+  }
+
+  return dropdown;
 }
 
 /** The Title of every row of one day group, in DOM order. */
@@ -427,5 +481,104 @@ describe('TimesheetPage', () => {
     await waitFor(() => {
       expect(location()).toBe('/time?week=2026-W42&task=104');
     });
+  });
+
+  it('edits and deletes an entry', async () => {
+    // AC-13: the pencil turns the row into the 018 fields, Enter saves only what
+    // changed, Esc leaves without a request, and the trash asks before it deletes.
+    const served = serve();
+    const user = userEvent.setup({ delay: null });
+
+    renderTimesheet();
+
+    await screen.findByText('Итого за неделю');
+
+    const row = rowOf('Написать ТЗ на лендинг');
+
+    await user.click(within(row).getByRole('button', { name: 'Изменить' }));
+
+    const duration = within(editFields()).getByLabelText('Длительность');
+
+    expect(duration).toHaveValue('45 мин');
+
+    // Esc leaves the edit mode and sends nothing.
+    await user.clear(duration);
+    await user.type(duration, '9ч');
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('time-entry-edit')).toBeNull();
+    });
+    expect(served.updates).toHaveLength(0);
+
+    // «1ч» + Enter sends `{minutes: 60}` and nothing else (AC-13).
+    const reads = served.urls.length;
+
+    await user.click(
+      within(rowOf('Написать ТЗ на лендинг')).getByRole('button', { name: 'Изменить' }),
+    );
+    await user.clear(within(editFields()).getByLabelText('Длительность'));
+    await user.type(within(editFields()).getByLabelText('Длительность'), '1ч');
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => {
+      expect(served.updates).toEqual([{ entryId: 4, body: { minutes: 60 } }]);
+    });
+
+    // AC-13: the mutation invalidates the Timesheet, so the week is read again.
+    await waitFor(() => {
+      expect(served.urls.length).toBeGreaterThan(reads);
+    });
+
+    // The trash asks in its Popover first and only then deletes (018, brief 8.1).
+    await user.click(
+      within(rowOf('Написать ТЗ на лендинг')).getByRole('button', { name: 'Удалить' }),
+    );
+
+    await waitFor(() => {
+      expect(deletePopover()).toBeInTheDocument();
+    });
+    expect(served.deletes).toHaveLength(0);
+
+    await user.click(within(deletePopover()).getByRole('button', { name: 'Удалить' }));
+
+    await waitFor(() => {
+      expect(served.deletes).toEqual([4]);
+    });
+  });
+
+  it('archived entries are read-only', async () => {
+    // AC-14: an entry of an Archived Task carries `taskArchived` and both
+    // actions are disabled, so no write can leave (P-9, P-13).
+    const archived: TimesheetEntry = {
+      id: 9,
+      taskId: 108,
+      taskTitle: 'Вызвать мастера по стиральной машине',
+      taskArchived: true,
+      projectId: home.id,
+      projectName: home.name,
+      projectColor: home.color,
+      workDate: '2026-10-13',
+      minutes: 30,
+      note: '',
+    };
+    const served = serve([archived]);
+    const user = userEvent.setup({ delay: null });
+
+    renderTimesheet();
+
+    await screen.findByText('Итого за неделю');
+
+    const row = rowOf('Вызвать мастера по стиральной машине');
+
+    expect(within(row).getByRole('button', { name: 'Изменить' })).toBeDisabled();
+    expect(within(row).getByRole('button', { name: 'Удалить' })).toBeDisabled();
+
+    await user.click(within(row).getByRole('button', { name: 'Изменить' }));
+    await user.click(within(row).getByRole('button', { name: 'Удалить' }));
+
+    expect(screen.queryByTestId('time-entry-edit')).toBeNull();
+    expect(served.updates).toHaveLength(0);
+    expect(served.deletes).toHaveLength(0);
   });
 });

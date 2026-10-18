@@ -218,12 +218,12 @@ export function shiftWeek(week: IsoWeek, delta: number): IsoWeek {
 }
 
 /**
- * formatWeekLabel is the week label of brief 10.4 and 12.1 #8: «12–18 окт.»
- * inside one month (U+2013 without spaces), «28 сент. – 4 окт.» across months
- * (U+2013 with spaces). The year appears only when it is not the current year of
- * `now` in `tz`: once after the last date when both dates share it
- * («13–19 окт. 2025»), and otherwise on the date that does not sit in the
- * current year («28 дек. – 3 янв. 2027», «29 дек. 2025 – 4 янв.»).
+ * formatWeekLabel is the week label of brief 10.4 and 12.1 #8: `D` of the Monday
+ * and `D MMM` of the Sunday joined by U+2013 without spaces inside one month, and
+ * two `D MMM` dates joined by U+2013 with spaces across months. The year appears
+ * only when it is not the current year of `now` in `tz`: once after the last date
+ * when both dates share it, and otherwise on the date that does not sit in the
+ * current year.
  */
 export function formatWeekLabel(week: IsoWeek, tz: string, now: number): string {
   const { from, to } = weekRange(week, tz);
@@ -243,8 +243,8 @@ export function formatWeekLabel(week: IsoWeek, tz: string, now: number): string 
 /**
  * formatWeekdayDate is the day-header date of the Timesheet (brief 10.4,
  * 12.1 #7): the P-8 sub-header format `dd, D MMM` with its first letter
- * upper-cased — «Пн, 12 окт.» — and the year only outside the current one. No
- * «Сегодня» or «Вчера»: a Timesheet day always names its date.
+ * upper-cased, and the year only outside the current one. It never uses the
+ * relative day names of `formatDeadline`: a Timesheet day always names its date.
  */
 export function formatWeekdayDate(date: LocalDate, tz: string, now: number): string {
   const day = dayjs.utc(date).locale('ru');

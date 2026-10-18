@@ -9,12 +9,14 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"time"
 
 	"microjira/internal/attachments"
 	"microjira/internal/auth"
 	"microjira/internal/clock"
 	"microjira/internal/config"
 	"microjira/internal/db/store"
+	"microjira/internal/reminders"
 	"microjira/internal/security"
 	"microjira/internal/telegram"
 )
@@ -31,6 +33,8 @@ type Services struct {
 	// Telegram is the Bot of the Instance (P-16.1): its client exists only when
 	// the configuration carries a token, and Serve runs its poller.
 	Telegram *telegram.Service
+	// Reminders is the Reminder and Digest engine of A-10; Serve runs its loop.
+	Reminders *reminders.Engine
 	// Attachments stores the image Attachments under the data directory (A-12).
 	// Close releases the one os.Root it holds.
 	Attachments *attachments.Store
@@ -90,8 +94,36 @@ func NewServices(ctx context.Context, cfg config.Config, db *sql.DB, clk clock.C
 		CSRF:        csrf,
 		Proxies:     security.NewTrustedProxies(cfg.TrustedProxies),
 		Telegram:    botService,
+		Reminders:   newReminderEngine(db, botService, clk, logger),
 		Attachments: attachmentStore,
 	}, nil
+}
+
+// newReminderEngine builds the Reminder and Digest engine of A-10 over the one
+// Bot service; Serve runs its loop with the other background loops.
+func newReminderEngine(db *sql.DB, telegramService *telegram.Service, clk clock.Clock, logger *slog.Logger) *reminders.Engine {
+	return reminders.New(reminders.Options{
+		DB:        db,
+		Clock:     clk,
+		Telegram:  telegramService,
+		Logger:    logger,
+		StartedAt: clk.Now(),
+		Sleep:     sleepContext,
+	})
+}
+
+// sleepContext waits d or until ctx ends, whichever comes first (A-9); the
+// engine's retry waits use it.
+func sleepContext(ctx context.Context, d time.Duration) error {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
 }
 
 // newAttachmentStore opens the one data-directory root of A-5, builds the

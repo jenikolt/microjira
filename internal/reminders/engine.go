@@ -1,0 +1,353 @@
+// Package reminders is the Reminder and Digest engine of A-10 and
+// P-16.2–P-16.5: one loop every 30 seconds that plans the before and due
+// Reminders of timed Deadlines, the one missed message of a restart and the
+// daily Digest, and sends each through telegram.Service. The 1.1 s spacing of
+// P-16.5 stays inside that service; this engine adds none.
+package reminders
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"log/slog"
+	"sort"
+	"time"
+
+	"microjira/internal/clock"
+	"microjira/internal/db/store"
+	"microjira/internal/telegram"
+	"microjira/internal/tz"
+)
+
+// tickInterval is the period of the engine loop (A-6, A-10).
+const tickInterval = 30 * time.Second
+
+// Sender is the part of telegram.Service this engine talks to (A-10). Sendable
+// is the global gate of the pass; Send waits for the 1.1 s spacing itself.
+type Sender interface {
+	Sendable(ctx context.Context) (bool, error)
+	Send(ctx context.Context, out telegram.OutMessage) (telegram.SendResult, error)
+}
+
+var _ Sender = (*telegram.Service)(nil)
+
+// Options are the dependencies of an Engine.
+type Options struct {
+	DB        *sql.DB
+	Clock     clock.Clock
+	Telegram  Sender
+	Logger    *slog.Logger
+	StartedAt time.Time
+	Sleep     func(ctx context.Context, d time.Duration) error
+}
+
+// Engine is the one sender goroutine of A-10.
+type Engine struct {
+	q         *store.Queries
+	clock     clock.Clock
+	telegram  Sender
+	logger    *slog.Logger
+	startedAt time.Time
+	sleep     func(ctx context.Context, d time.Duration) error
+}
+
+// New builds the engine. A nil Logger discards, a nil Clock reads the real time
+// and a nil Sleep waits with a timer; Serve passes all three.
+func New(options Options) *Engine {
+	logger := options.Logger
+	if logger == nil {
+		logger = slog.New(slog.DiscardHandler)
+	}
+
+	clk := options.Clock
+	if clk == nil {
+		clk = clock.Real{}
+	}
+
+	sleep := options.Sleep
+	if sleep == nil {
+		sleep = defaultSleep
+	}
+
+	startedAt := options.StartedAt
+	if startedAt.IsZero() {
+		startedAt = clk.Now()
+	}
+
+	return &Engine{
+		q:         store.New(options.DB),
+		clock:     clk,
+		telegram:  options.Telegram,
+		logger:    logger,
+		startedAt: startedAt,
+		sleep:     sleep,
+	}
+}
+
+// Run is the engine loop of A-6 and A-10: stale `sending` rows of a crashed
+// process become `failed` and are never resent, then one pass runs at once and
+// every 30 s. An error of a pass is logged, never fatal. Run returns when ctx
+// ends.
+func (e *Engine) Run(ctx context.Context) {
+	if err := e.q.FailStaleSending(ctx, e.clock.Now().UnixMilli()); err != nil {
+		e.logger.ErrorContext(ctx, "reminders: fail stale sending rows", "err", err)
+	}
+
+	e.tickLogged(ctx)
+
+	ticker := time.NewTicker(tickInterval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			e.tickLogged(ctx)
+		}
+	}
+}
+
+// tickLogged runs one pass and logs its error, unless the pass failed only
+// because the process is shutting down.
+func (e *Engine) tickLogged(ctx context.Context) {
+	if err := e.Tick(ctx); err != nil && ctx.Err() == nil {
+		e.logger.ErrorContext(ctx, "reminders: pass", "err", err)
+	}
+}
+
+// passPlan is what one planning pass found: the messages to send, the rows to
+// record as skipped, and the moments the missed message lists.
+type passPlan struct {
+	jobs    []deliverJob
+	skipped []store.InsertReminderLogParams
+	missed  []missedReminder
+}
+
+// missedReminder is one late moment that fell into downtime, in moment order.
+type missedReminder struct {
+	At   int64
+	Item telegram.ReminderItem
+}
+
+// Tick runs one pass of A-10: the checks, the Reminder plan, the missed message,
+// the Reminders by moment then Task id, and the Digest, in that order.
+func (e *Engine) Tick(ctx context.Context) error {
+	nowTime := e.clock.Now()
+	now := nowTime.UnixMilli()
+
+	settings, err := e.q.GetSettings(ctx)
+	if err != nil {
+		return fmt.Errorf("read settings: %w", err)
+	}
+
+	// Rule 1: notifications off or no usable Linked chat writes nothing.
+	if settings.NotificationsEnabled == 0 {
+		return nil
+	}
+
+	sendable, err := e.telegram.Sendable(ctx)
+	if err != nil {
+		return fmt.Errorf("check the bot: %w", err)
+	}
+
+	if !sendable {
+		return nil
+	}
+
+	location, err := tz.LoadOwnerLocation(settings.TimeZone.String)
+	if err != nil {
+		return fmt.Errorf("owner time zone: %w", err)
+	}
+
+	today := tz.LocalToday(location, nowTime)
+
+	plan, err := e.plan(ctx, settings, now, today)
+	if err != nil {
+		return err
+	}
+
+	if err := e.recordSkipped(ctx, plan.skipped); err != nil {
+		return err
+	}
+
+	for _, job := range plan.jobs {
+		if err := e.deliver(ctx, job, settings, location); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// plannedMoment is one considered moment together with the Task it belongs to.
+type plannedMoment struct {
+	task   candidate
+	moment moment
+	// pair marks the two considered moments of one Task: its before moment is
+	// recorded as skipped and its due moment is handled (rule 4).
+	pair bool
+}
+
+// plan is rules 2–5 of Tick: the candidates, their considered moments, the pair
+// rule, the late rule and the order Reminders go out in.
+func (e *Engine) plan(ctx context.Context, settings store.Setting, now int64, today string) (*passPlan, error) {
+	horizon := now + settings.ReminderLeadMinutes*minuteMillis
+
+	rows, err := e.q.ListReminderCandidates(ctx, sql.NullInt64{Int64: horizon, Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("list the reminder candidates: %w", err)
+	}
+
+	tasks := make([]candidate, 0, len(rows))
+	for _, row := range rows {
+		tasks = append(tasks, candidateFromList(row))
+	}
+
+	sort.SliceStable(tasks, func(i, j int) bool { return tasks[i].TaskID < tasks[j].TaskID })
+
+	plan := &passPlan{}
+	planned := make([]plannedMoment, 0, len(tasks)*2)
+
+	for _, task := range tasks {
+		considered := make([]moment, 0, 2)
+
+		for _, candidateMoment := range momentsFor(task, settings.ReminderLeadMinutes) {
+			if candidateMoment.At > now {
+				continue
+			}
+
+			// P-16.2: a moment that was already past when the Deadline was set
+			// is never sent; a NULL deadline_set_at skips nothing.
+			if task.HasDeadlineSet && candidateMoment.At <= task.DeadlineSetAt {
+				continue
+			}
+
+			exists, err := e.q.ReminderKeyExists(ctx, candidateMoment.Key)
+			if err != nil {
+				return nil, fmt.Errorf("check the key %s: %w", candidateMoment.Key, err)
+			}
+
+			if exists != 0 {
+				continue
+			}
+
+			considered = append(considered, candidateMoment)
+		}
+
+		// Rule 4: when both moments are due in one pass, the due message is
+		// handled and the before one is only recorded as skipped.
+		pair := len(considered) == 2
+
+		for _, consideredMoment := range considered {
+			planned = append(planned, plannedMoment{
+				task:   task,
+				moment: consideredMoment,
+				pair:   pair,
+			})
+		}
+	}
+
+	sort.SliceStable(planned, func(i, j int) bool {
+		if planned[i].moment.At != planned[j].moment.At {
+			return planned[i].moment.At < planned[j].moment.At
+		}
+
+		if planned[i].moment.TaskID != planned[j].moment.TaskID {
+			return planned[i].moment.TaskID < planned[j].moment.TaskID
+		}
+
+		return planned[i].moment.Kind < planned[j].moment.Kind
+	})
+
+	startedAt := e.startedAt.UnixMilli()
+
+	for _, entry := range planned {
+		piece := entry.moment
+
+		if entry.pair && piece.Kind == kindBefore {
+			plan.skipped = append(plan.skipped, skippedRow(piece, now))
+
+			continue
+		}
+
+		if isLate(now, piece.At) {
+			plan.skipped = append(plan.skipped, skippedRow(piece, now))
+
+			// P-16.5: only a moment that was missed while the server was down
+			// joins the one missed message; a late moment after the start is
+			// skipped silently.
+			if piece.At < startedAt {
+				plan.missed = append(plan.missed, missedReminder{At: piece.At, Item: entry.task.item()})
+			}
+
+			continue
+		}
+
+		plan.jobs = append(plan.jobs, deliverJob{
+			kind:       piece.Kind,
+			taskID:     sql.NullInt64{Int64: piece.TaskID, Valid: true},
+			key:        piece.Key,
+			fireAt:     piece.At,
+			deadlineAt: piece.DeadlineAt,
+			out:        reminderMessage(entry.task, piece, settings, today),
+		})
+	}
+
+	sort.SliceStable(plan.missed, func(i, j int) bool {
+		if plan.missed[i].At != plan.missed[j].At {
+			return plan.missed[i].At < plan.missed[j].At
+		}
+
+		return plan.missed[i].Item.TaskID < plan.missed[j].Item.TaskID
+	})
+
+	return plan, nil
+}
+
+// skippedRow is the row of a moment that is considered but not sent.
+func skippedRow(piece moment, now int64) store.InsertReminderLogParams {
+	return store.InsertReminderLogParams{
+		TaskID:    sql.NullInt64{Int64: piece.TaskID, Valid: true},
+		Kind:      piece.Kind,
+		DedupeKey: piece.Key,
+		FireAt:    piece.At,
+		Status:    "skipped",
+		Attempts:  0,
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+}
+
+// reminderMessage renders one Reminder of a Task (P-16.3).
+func reminderMessage(task candidate, piece moment, settings store.Setting, today string) telegram.OutMessage {
+	if piece.Kind == kindBefore {
+		return telegram.RenderBefore(task.item(), settings.ReminderLeadMinutes, today, settings.PublicUrl.String)
+	}
+
+	return telegram.RenderDue(task.item(), today, settings.PublicUrl.String)
+}
+
+// recordSkipped writes the rows of the moments the pass did not send.
+func (e *Engine) recordSkipped(ctx context.Context, rows []store.InsertReminderLogParams) error {
+	for _, row := range rows {
+		if _, err := e.q.InsertReminderLog(ctx, row); err != nil {
+			return fmt.Errorf("insert the skipped row %s: %w", row.DedupeKey, err)
+		}
+	}
+
+	return nil
+}
+
+// defaultSleep waits d or until ctx ends, whichever comes first (A-9).
+func defaultSleep(ctx context.Context, d time.Duration) error {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}

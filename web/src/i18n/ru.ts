@@ -221,6 +221,11 @@ export const ru = {
     hourUnits: ['ч', 'h'],
     minuteUnits: ['мин', 'м', 'm'],
   },
+  time: {
+    spentOfEstimate: '{spent} / {estimate}',
+    remaining: 'Осталось {value}',
+    overrun: 'Перерасход {value}',
+  },
   notFound: {
     title: 'Страница не найдена',
   },

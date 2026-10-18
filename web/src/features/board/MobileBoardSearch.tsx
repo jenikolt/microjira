@@ -30,16 +30,20 @@ export function MobileBoardSearch({ value, onChange, onClear }: MobileBoardSearc
   const [searchParams] = useSearchParams();
   const field = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(value !== '');
-  // The field follows `?q=` while it is open — the URL is the one source of the
-  // search (P-12) — but a keystroke never reopens a field the Owner closed.
-  const [shown, setShown] = useState(value);
+  // The text the field showed while it was open. The field follows `?q=` while
+  // it is open — the URL is the one source of the search (P-12) — but the ref
+  // stops following it at the moment the Owner closes the overlay, so the text
+  // that 020 writes back from its debounced `?q=` is not a new query: the close
+  // is the Owner's decision and no write reopens the field.
+  const shownText = useRef(value);
 
-  if (shown !== value) {
-    setShown(value);
-
-    if (value !== '' && !open) {
-      setOpen(true);
-    }
+  if (open) {
+    shownText.current = value;
+  } else if (value !== '' && value !== shownText.current) {
+    // A query the closed field never showed still opens it: a `?q=` of another
+    // link would otherwise filter the Board with no sign of it (P-12).
+    shownText.current = value;
+    setOpen(true);
   }
 
   const focusField = useCallback(() => {

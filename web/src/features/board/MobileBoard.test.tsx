@@ -224,6 +224,12 @@ describe('MobileBoard', () => {
     expect(doing.querySelector('[aria-hidden="true"]')).toBeNull();
     expect(done.querySelector('[aria-hidden="true"]')).not.toBeNull();
 
+    // brief 7.6 runs the name and the count together in the drawing; the
+    // accessible name separates them, so a screen reader does not say
+    // «Сделать4» (P-19).
+    expect(make).toHaveAccessibleName('Сделать 4');
+    expect(done).toHaveAccessibleName('Готово 1');
+
     // The add-Column item sits next to the tab list, never inside it (brief
     // 7.6): a non-tab element inside `role="tablist"` breaks the tab pattern.
     const tablist = screen.getByRole('tablist');
@@ -256,7 +262,7 @@ describe('MobileBoard', () => {
     renderRoute('/projects/1', { routes });
     await screen.findByRole('heading', { level: 1 });
 
-    await user.click(screen.getByRole('tab', { name: 'В работе1' }));
+    await user.click(screen.getByRole('tab', { name: 'В работе 1' }));
 
     // AC-2: only the one Card of «В работе», under its 36 px header row.
     expect(selectedTab()).toBe('В работе1');
@@ -296,7 +302,7 @@ describe('MobileBoard', () => {
     renderRoute('/projects/1', { routes });
     await screen.findByRole('heading', { level: 1 });
 
-    await user.click(screen.getByRole('tab', { name: 'В работе1' }));
+    await user.click(screen.getByRole('tab', { name: 'В работе 1' }));
 
     const region = screen.getByRole('region', { name: 'В работе' });
     await user.click(within(region).getByRole('button', { name: 'Добавить задачу' }));
@@ -369,7 +375,7 @@ describe('MobileBoard', () => {
     await waitFor(() => {
       expect(created).toEqual([{ name: 'Идеи' }]);
     });
-    expect(await screen.findByRole('tab', { name: 'Идеи0' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Идеи 0' })).toBeInTheDocument();
     expect(selectedTab()).toBe('Идеи0');
     expect(screen.getByRole('region', { name: 'Идеи' })).toBeInTheDocument();
 
@@ -434,7 +440,7 @@ describe('MobileBoard', () => {
     await screen.findByRole('heading', { level: 1 });
 
     // A tap selects «Сделать», which is already the first Column (brief 7.6).
-    await user.click(screen.getByRole('tab', { name: 'Сделать4' }));
+    await user.click(screen.getByRole('tab', { name: 'Сделать 4' }));
     expect(selectedTab()).toBe('Сделать4');
 
     // AC-5: «Сделать» stays the shown Column after «Сдвинуть вправо».
@@ -463,10 +469,10 @@ describe('MobileBoard', () => {
     await screen.findByRole('heading', { level: 1 });
 
     // «В работе» is shown after a tap, «Готово» after a second one.
-    await user.click(screen.getByRole('tab', { name: 'В работе1' }));
+    await user.click(screen.getByRole('tab', { name: 'В работе 1' }));
     expect(selectedTab()).toBe('В работе1');
 
-    await user.click(screen.getByRole('tab', { name: 'Готово1' }));
+    await user.click(screen.getByRole('tab', { name: 'Готово 1' }));
     expect(selectedTab()).toBe('Готово1');
 
     // AC-5: the shown Column disappears from the Board data — the first one

@@ -216,6 +216,40 @@ Part B (commit `feat(board): search overlay, compact header and the mobile check
 - Tests: `MobileBoard.test.tsx`, `MobileShell.test.tsx`,
   `TaskModalMobile.test.tsx`.
 
+Repair round (commit `fix(board): repair the search guard, the tab name and the mobile captures [task-030]`):
+
+- `web/src/features/board/MobileBoardSearch.tsx` — the guard of the overlay (A).
+  The `shown` state was written and never read, so the guard the comment promised
+  did not hold. The text the open field showed last now lives in a ref: the ref
+  follows `value` while the overlay is open and stops following it when the
+  Owner closes it, and a text that arrives while it is closed opens the overlay
+  only when the field never showed that text. A non-empty `value` written back
+  after «Закрыть» — 020's debounced `?q=` sync — no longer reopens it. Proof:
+  the new `MobileShell.test.tsx` test "stays closed when the cleared query is
+  written back" was run against the previous guard and fails there with
+  `expected <input …> to be null` (the overlay came back), and passes with the
+  ref; the case whose text the field never showed still opens the overlay, so
+  the rule did not become "never reopen".
+- `web/src/features/board/MobileBoard.tsx` — every Column tab carries
+  `aria-label={`${column.name} ${count}`}` (B), so a screen reader announces
+  «Сделать 4» and not «Сделать4»; the visible DOM (name, count, Final icon) and
+  the visible text node are untouched. `MobileBoard.test.tsx` looks the tabs up
+  by the new name and asserts it with `toHaveAccessibleName`; the helpers that
+  read the drawn text still read the DOM text.
+- `docs/tasks/030-screens/29-board-card-menu.mobile.light.png`,
+  `50-task-modal.mobile.light.png` and `50-task-modal.mobile.dark.png` —
+  re-captured (C, D); see «Screenshots (AC-12)» below. The other three PNGs are
+  the accepted captures of the Part B commit: neither fix changes the drawing of
+  frames 21 and 94, and the chip row of frame 21 is a scroll row by design (E).
+- Nothing else moved (F): no new dependency, no new `ru.ts` key, no change to
+  `api/openapi.yaml` or to the generated code, and no change to 020's `useBoardFilter`,
+  `BoardSearchInput` or `BoardToolbar`.
+- Gate of the repair: the Part A and Part B Verify lines were re-run one by one
+  (`MobileShell.test.tsx` 6, `TaskModalMobile.test.tsx` 3, `BoardSearch.test.tsx`
+  8, `CardMenu.test.tsx` 4, `MobileBoard.test.tsx` 11 — all pass) and
+  `go tool task verify` exits 0: `gen:check`, lint (Go, biome, `tsc`, the
+  Cyrillic check) and both builds green, 56 web test files / 330 tests passed.
+
 ### Decisions
 
 - **The `Scroller` controls take no width.** Mantine's `Scroller` draws a
@@ -241,7 +275,26 @@ Part B (commit `feat(board): search overlay, compact header and the mobile check
   column id to its callbacks, and its file is not in the Files table; the
   notification and the D4 `name_taken` rule are the same.
 - **`MobileBoardSearch` closes the overlay when the search is cleared.** A hidden
-  search would go on filtering the Board with no sign of it.
+  search would go on filtering the Board with no sign of it. The ref of the last
+  shown text (repair round) keeps that rule while the Owner's «Закрыть» wins over
+  a text the field already showed: the overlay comes back for a query it never
+  drew — a `?q=` of another Board — never for the one the Owner just cleared.
+- **The search guard is the ref of the last shown text, not a state (A).** The
+  ref follows `value` while the overlay is open and stops with the close, so the
+  guard is "the field never showed this text" and not "the text is not empty".
+  Measured in the running app (Chrome, 390×844): after «Закрыть» of a settled
+  «кран», 020's debounce writes `?q=кран` back into the URL for about 200 ms (the
+  same text the Owner cleared) and then drops it again, while the overlay stays
+  closed and the icon stays in the header for the whole window; closing inside
+  the debounce window writes no `?q=` at all. The overlay only reopens when the
+  text is one the field never showed.
+- **The chip row of frame 21 scrolls horizontally (E).** The design spec draws
+  the row «390x44, gap 8, padding 0 16, align center, clip (scroll-x)» with the
+  four chips, and 020's `BoardToolbar` is a `Group wrap="nowrap"`: at 390 px the
+  fourth chip («Без срока») is clipped and reaches the Owner by scrolling the
+  row, exactly as the frame's `clip` says. 020's component and its padding are
+  left untouched; the committed capture of frame 21 keeps the clipped
+  «Без ср…».
 - The `Column` of a tab is remounted with `key={shown.id}`, so a rename input
   never carries the name of the Column shown before it.
 
@@ -270,18 +323,18 @@ Part B (commit `feat(board): search overlay, compact header and the mobile check
 
 | Criterion | Oracle |
 |---|---|
-| AC-1 | Frame `21-board-home` M/L + M/D (tabs «Сделать 4», «В работе 1», «Готово 1» with the check, «+ Колонка», «Сделать» shown, four Cards); test `MobileBoard.test.tsx` "shows one column with scrollable tabs"; screenshot `030-screens/21-board-home.mobile.light.png`, `.dark.png` |
+| AC-1 | Frame `21-board-home` M/L + M/D (tabs «Сделать 4», «В работе 1», «Готово 1» with the check, «+ Колонка», «Сделать» shown, four Cards); tests `MobileBoard.test.tsx` "shows one column with scrollable tabs" (with the `toHaveAccessibleName` check of the tab name), "switches the shown column"; screenshot `030-screens/21-board-home.mobile.light.png`, `.dark.png` |
 | AC-2 | Frame `21-board-home` (`cJstF`: name + ⋯ only, no count); test "switches the shown column" |
 | AC-3 | `api/openapi.yaml#/paths/~1tasks/post` (`TaskCreate.columnId`); test "quick add uses the shown column" |
 | AC-4 | Frame `21-board-home` `xeKFP` («+ Колонка»); `api/openapi.yaml` `createColumn` (201 `Column`, 409 `name_taken`); P-3's 20-Column limit; tests "adds a column from the tab row", "hides the column tab at 20 columns" |
 | AC-5 | brief 7.6 «The first Column is shown first»; tests "selection survives moves and deletes", "falls back to the first column when the shown one is gone" |
 | AC-6 | Frame `23-board-filter-overdue` D/L (counts «1 из 4», «0 из 1», «0 из 1»); test "tabs show filtered counts" |
 | AC-7 | Frame `29-board-card-menu` M/L (inline list, no chevron, the Card's own Column disabled); test "card menu lists columns inline on touch layouts", plus the desktop and tablet cases |
-| AC-8 | Frame `21-board-home` `BeLou` (the search ActionIcon); brief 6.2 (the full-width field is NOT IN SOURCE, spec `030-mobile-board.md`); test `MobileShell.test.tsx` "mobile header search" |
+| AC-8 | Frame `21-board-home` `BeLou` (the search ActionIcon); brief 6.2 (the full-width field is NOT IN SOURCE, spec `030-mobile-board.md`); tests `MobileShell.test.tsx` "mobile header search", "mobile header search closes on Escape", "mobile header search opens on a query in the URL" and the guard test "stays closed when the cleared query is written back" |
 | AC-9 | Frame `21-board-home` `Qal9M` (28×28 filled ActionIcon, plus 16 white) and 94 M/L (no theme control in the header); test "compact header" |
 | AC-10 | Frame `94-mobile-drawer` M/L (the whole tree); test "drawer navigation closes it" |
 | AC-11 | Frame `50-task-modal` M/L, M/D (`wS418`: 390×844 at 0,0; `P9h90f` block order); tests `TaskModalMobile.test.tsx` "full screen below 48em", "not full screen at desktop width", "mobile block order" |
-| AC-12 | The six screenshots below, captured on a seeded Instance (`microjira seed`, 028) at 390×844 with `hasTouch`, `deviceScaleFactor: 2` |
+| AC-12 | The six screenshots below, captured on a seeded Instance (`microjira seed`, 028) at 390×844 with `hasTouch`, `deviceScaleFactor: 2`; frames 29 and 50 re-captured in the repair round with the checks listed there |
 
 ### Screenshots (AC-12)
 
@@ -293,7 +346,7 @@ CSS px with a touch pointer, 2× export, on a temporary Instance seeded with
 |---|---|---|
 | 21-board-home M/L | `21-board-home.mobile.light.png` | the «Дом» Board: Burger, «Дом» + ⋯, search icon, filled «Новая задача»; the chips row; tabs «Сделать 4», «В работе 1», «Готово 1» ✓, «+ Колонка»; the 36 px header of «Сделать» with its ⋯; four 358 px Cards with their ⋯; «Добавить задачу» |
 | 21-board-home M/D | `21-board-home.mobile.dark.png` | the same tree, dark tokens (`#242424` body, `#2e2e2e` Cards, `#424242` borders) |
-| 29-board-card-menu M/L | `29-board-card-menu.mobile.light.png` | the ⋯ of «Купить продукты на неделю» open: «Открыть», the label «Переместить», then «Сделать» (disabled), «В работе», «Готово» inline, «Выше», «Ниже», «Переместить в проект…», «Удалить»; no chevron and no sub-dropdown |
+| 29-board-card-menu M/L | `29-board-card-menu.mobile.light.png` | the «Работа» Board of the frame — tabs «Бэклог 2», «Сделать 2» (selected, underlined), «В работе 1», «На проверке 1», «Готово 1» ✓, «Отменено 1» ✓, «Колонка» clipped at 390 — with the ⋯ of «Написать ТЗ на лендинг» open: «Открыть», the label «Переместить», then «Бэклог», «Сделать» (the Card's own Column, disabled), «В работе», «На проверке», «Готово», «Отменено» inline, «Выше», «Ниже» (disabled: the Card is the last of «Сделать»), «Переместить в проект…», «Удалить»; no chevron and no sub-dropdown |
 | 50-task-modal M/L | `50-task-modal.mobile.light.png` | «Дом / В работе», «Сохранено», ⋯, x; Title; «Колонка», «Срок», «Не напоминать»; the Description with its toolbar, checklist and image; «Время» |
 | 50-task-modal M/D | `50-task-modal.mobile.dark.png` | the same tree, dark tokens |
 | 94-mobile-drawer M/L | `94-mobile-drawer.mobile.light.png` | the Drawer over `/`: «microjira», «Тема», «Закрыть», «Сроки» 4, «Журнал времени», «Проекты», «Дом» 2, «Работа» 1, «Ремонт» 1, «Проект», «Настройки», «Выйти» |
@@ -304,8 +357,49 @@ brief's reference now (Wed 2026-10-14 11:00 Europe/Moscow) while the dataset was
 seeded on 2026-10-18, so «17 окт.» is drawn where the mockup draws «Вчера». Every
 other value — the counts, the titles, the order, the sizes — matches.
 
+#### Repair round: the three re-captured frames
+
+The re-capture ran against the **same** seeded Instance and the same fixed clock
+as the Part B captures, so frames 21 and 94 are untouched and the dates of the
+new frames did not move.
+
+- **29 (C).** The Part B capture caught the open transition of the popper: the
+  items were drawn at low opacity and no menu surface was there. The capture now
+  works on the frame's own project — `/projects/2`, the «Работа» Board with the
+  «Сделать» tab selected — and, after the `menuitem` wait, waits for the visible
+  `.mantine-Menu-dropdown` to reach `opacity: 1` with no transform (the same kind
+  of settle the Drawer capture already had). Before the screenshot the frame is
+  checked, so the PNG cannot be written from a state the spec does not draw:
+  - the items read back as
+    `Открыть | Бэклог | Сделать (disabled) | В работе | На проверке | Готово | Отменено | Выше | Ниже (disabled) | Переместить в проект… | Удалить`
+    and the label before them as `Переместить` — frame 29 M/L item for item, with
+    the Card's own Column disabled;
+  - the Board is at `scrollX 0 scrollY 0` and the ⋯ is clicked through a
+    dispatched click, so the capture is not scrolled to another position.
+  Measured on the PNG: 780×1688 (390×844 at 2×), the 2 px primary underline of
+  the tab row starts at x ≈ 118 CSS px, i.e. under «Сделать» and not under
+  «Бэклог»; the menu region carries nine full-contrast text rows where the former
+  capture carried two faint ones (the two disabled items and the dimmed
+  «Переместить» label stay lighter, as frame 29 draws them).
+- **50 M/L and M/D (D).** The Part B capture showed the blue focus ring of the
+  header ⋯ — the Mantine focus trap lands on the first control of the modal
+  header and lands again while the modal settles, so one `blur()` was not enough.
+  The capture now blurs until two checks in a row find no focused control and no
+  outline inside the dialog, and fails the frame otherwise. Measured on the PNG:
+  the ring's box (x 620–691, y 12–83 device px) holds 980 primary-blue pixels in
+  the old light capture and 14 in the new one, i.e. the ring is gone.
+
 ### Follow-ups
 
-- None for 030. 031 owns the banners, the `Esc` rule of the Task modal and
-  `Ctrl+Enter`; 032 owns the e2e specs and the automated screenshots.
+- **020's debounced `?q=` is written back for about 200 ms after `clearSearch`.**
+  `useBoardFilter` keeps the last debounced value for the 300 ms of
+  `useDebouncedValue`, and its effect depends on `q`, so deleting `q` re-arms the
+  write with the stale text before the debounce catches up (measured in the
+  running app, above). No visible state of 030 depends on it — the overlay stayed
+  closed and the field stayed empty — and finding F keeps 020's component out of
+  this task, so it is reported here only: the window is invisible in the URL bar
+  but it does refetch the search once. 020 or a later task can drop the stale
+  write, e.g. by ignoring a debounced value that the field no longer holds.
+- 031 owns the banners, the `Esc` rule of the Task modal and `Ctrl+Enter`; 032
+  owns the e2e specs and the automated screenshots.
 

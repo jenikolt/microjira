@@ -87,24 +87,35 @@ export function MobileBoard({ projectId, columns, filter, renderColumn }: Mobile
         endControlProps={HIDDEN_CONTROLS}
       >
         <Tabs.List>
-          {columns.map((column) => (
-            <Tabs.Tab key={column.id} value={String(column.id)}>
-              <span className={classes.mobileTab}>
-                {column.name}
-                <span className={classes.mobileTabCount}>
-                  {filter === null
-                    ? column.taskCount
-                    : t('board.filter.countOf', {
-                        shown: filter.shownByColumn.get(column.id) ?? 0,
-                        total: filter.totalByColumn.get(column.id) ?? 0,
-                      })}
+          {columns.map((column) => {
+            const count =
+              filter === null
+                ? String(column.taskCount)
+                : t('board.filter.countOf', {
+                    shown: filter.shownByColumn.get(column.id) ?? 0,
+                    total: filter.totalByColumn.get(column.id) ?? 0,
+                  });
+
+            return (
+              // brief 7.6 draws the name, the count and the Final icon next to
+              // one another; the accessible name joins the first two with a
+              // space, so a screen reader does not run them into one word. The
+              // Final icon is `aria-hidden` and adds nothing.
+              <Tabs.Tab
+                key={column.id}
+                value={String(column.id)}
+                aria-label={`${column.name} ${count}`}
+              >
+                <span className={classes.mobileTab}>
+                  {column.name}
+                  <span className={classes.mobileTabCount}>{count}</span>
+                  {column.isFinal ? (
+                    <CircleCheck size={14} color="var(--mj-final)" aria-hidden />
+                  ) : null}
                 </span>
-                {column.isFinal ? (
-                  <CircleCheck size={14} color="var(--mj-final)" aria-hidden />
-                ) : null}
-              </span>
-            </Tabs.Tab>
-          ))}
+              </Tabs.Tab>
+            );
+          })}
         </Tabs.List>
         {/* Inside the same `Scroller` as the tab list, so the two sit in one
             row (brief 7.6). It is not a `Tabs.Tab` and not inside the list: a

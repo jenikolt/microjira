@@ -2,18 +2,19 @@ import { notifications } from '@mantine/notifications';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Agenda, Board, Project, Settings, Timesheet } from '../../api/gen/model';
 import { AppLayout } from '../../components/AppShell/AppLayout';
 import { AgendaPage } from '../../features/agenda/AgendaPage';
 import { BoardPage } from '../../features/board/BoardPage';
+import { MobileBoardSearch } from '../../features/board/MobileBoardSearch';
 import { OwnerTimeZoneProvider } from '../../features/settings/ownerTimeZone';
 import { TimesheetPage } from '../../features/timesheet/TimesheetPage';
 import homeBoard from '../../test/fixtures/board-home.json';
 import { server } from '../../test/msw/server';
-import { renderRoute } from '../../test/render';
+import { renderRoute, renderWithProviders } from '../../test/render';
 import { mockViewport } from '../../test/viewport';
 
 /** The reference `now` of brief 7.7: Wed 2026-10-14 11:00 Europe/Moscow. */
@@ -314,5 +315,56 @@ describe('MobileShell', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
+  });
+});
+
+/**
+ * SearchHarness drives `MobileBoardSearch` the way 020's hook does: `value` is
+ * the text of the field (`inputValue`), `onClear` drops it, and the two buttons
+ * write a text from outside — the debounced `?q=` sync that runs after the
+ * Owner closed the overlay.
+ */
+function SearchHarness() {
+  const [value, setValue] = useState('');
+
+  return (
+    <>
+      <MobileBoardSearch value={value} onChange={setValue} onClear={() => setValue('')} />
+      <button type="button" onClick={() => setValue('кран')}>
+        {'write кран'}
+      </button>
+      <button type="button" onClick={() => setValue('плитка')}>
+        {'write плитка'}
+      </button>
+    </>
+  );
+}
+
+describe('MobileBoardSearch', () => {
+  it('stays closed when the cleared query is written back', async () => {
+    const user = userEvent.setup({ delay: null });
+
+    renderWithProviders(<SearchHarness />, { route: '/projects/1' });
+
+    // The icon opens the field, typing writes it, «Закрыть» clears and closes.
+    await user.click(screen.getByRole('button', { name: 'Поиск' }));
+    await user.type(screen.getByRole('textbox', { name: 'Поиск' }), 'кран');
+    await user.click(screen.getByRole('button', { name: 'Закрыть' }));
+
+    expect(screen.queryByRole('textbox', { name: 'Поиск' })).toBeNull();
+
+    // 020 writes the cleared query back from its debounced `?q=`: a text the
+    // field already showed never reopens it — «Закрыть» stays the Owner's
+    // decision (brief 6.2, AC-8).
+    await user.click(screen.getByRole('button', { name: 'write кран' }));
+
+    expect(screen.queryByRole('textbox', { name: 'Поиск' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Поиск' })).toBeInTheDocument();
+
+    // A query the closed field never showed still opens it, so a filtered Board
+    // is never hidden behind the icon (P-12).
+    await user.click(screen.getByRole('button', { name: 'write плитка' }));
+
+    expect(screen.getByRole('textbox', { name: 'Поиск' })).toHaveValue('плитка');
   });
 });

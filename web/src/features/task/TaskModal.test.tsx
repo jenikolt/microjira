@@ -560,6 +560,28 @@ describe('TaskModal', () => {
     expect(router.state.location.search).toBe('');
   });
 
+  it('archive menu item is completed only', async () => {
+    const served = serveModal();
+    const user = userEvent.setup({ delay: null });
+    const { queryClient } = renderApp('/projects/1?task=105');
+    await screen.findByRole('dialog');
+
+    // P-13, brief 8.1: a Task that is neither Completed nor Archived has no
+    // «В архив» item — the server answers 409 `task_not_completed` for it.
+    await user.click(within(dialog()).getByRole('button', { name: 'Действия' }));
+    expect(await screen.findByRole('menuitem', { name: 'Удалить' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'В архив' })).toBeNull();
+
+    // The same Task once Completed: the item is offered above «Удалить».
+    served.setTask({ ...task105, completedAt: NOW });
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: getGetTaskQueryKey(105) });
+    });
+
+    expect(await screen.findByRole('menuitem', { name: 'В архив' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Удалить' })).toBeInTheDocument();
+  });
+
   it('column select moves to the end', async () => {
     serveModal();
     const moves: MoveTaskRequest[] = [];

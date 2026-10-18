@@ -87,6 +87,10 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
   // P-13: an Archived Task opens read-only, with the banner and `common.delete`
   // as the only menu item; the Title is plain text and no field ever saves.
   const archived = task.archivedAt !== null;
+  // P-13, brief 8.1: the `archive.toArchive` item is offered only for a Completed
+  // Task that is not Archived; any other Task has no such item, and the server
+  // answers 409 `task_not_completed` for it.
+  const archivable = task.completedAt !== null && !archived;
   // P-19: `Esc` in the Title input or in the Description must not close the dialog.
   const fieldEditing = titleEditing || descriptionEditing;
 
@@ -165,19 +169,20 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
           </Tooltip>
         </Menu.Target>
         <Menu.Dropdown>
-          {/* An Archived Task only deletes (P-13, brief 8.1). 022 adds the move
-              to another Project before the archive item, and this group then
-              gains the leading divider; today the archive item is the first
-              item, so a divider here would open the menu. The divider below
-              belongs to the items that are really there and never doubles. */}
-          {archived ? null : (
+          {/* An Archived or non-Completed Task only deletes (P-13, brief 8.1).
+              022 adds the move to another Project before the archive item, and
+              this group then gains the leading divider; today the archive item
+              is the first item, so a divider here would open the menu. The
+              divider below belongs to the items that are really there and never
+              doubles. */}
+          {archivable ? (
             <>
               <Menu.Item leftSection={<Archive size={16} />} onClick={() => archive(task.id)}>
                 {t('archive.toArchive')}
               </Menu.Item>
               <Menu.Divider />
             </>
-          )}
+          ) : null}
           <Menu.Item color="red" leftSection={<Trash size={16} />} onClick={confirmDelete}>
             {t('common.delete')}
           </Menu.Item>

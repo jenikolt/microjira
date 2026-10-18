@@ -149,6 +149,22 @@ export function formatMomentDate(ms: number, tz: string, now: number): string {
 }
 
 /**
+ * The P-7 display of an absolute moment with its local time: `formatDeadline`
+ * of the local date and the wall clock `HH:mm` in the Owner time zone. The
+ * Settings backup line shows `settings.lastBackupAt` this way and lower-cases
+ * the first letter itself (027).
+ */
+export function formatMoment(ms: number, tz: string, now: number): string {
+  const hhmm = new Intl.DateTimeFormat('en-GB', {
+    timeZone: tz,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(ms);
+  return formatDeadline(todayLocal(tz, ms), hhmm, tz, now);
+}
+
+/**
  * capitalizeFirst makes the first character upper-case: dayjs locale `ru` gives
  * the lower-case month names and weekdays of P-7, and P-20 wants sentence case.
  */

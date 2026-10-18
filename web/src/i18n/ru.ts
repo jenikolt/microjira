@@ -198,6 +198,12 @@ export const ru = {
       testSent: 'Тестовое сообщение отправлено',
       testFailed: 'Не удалось отправить тестовое сообщение',
     },
+    backup: {
+      title: 'Резервные копии',
+      lastCopy: 'Последняя копия: {value}',
+      never: 'нет',
+      download: 'Скачать архив',
+    },
   },
   errors: {
     validation_failed: 'Проверьте введённые данные',

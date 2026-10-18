@@ -165,13 +165,13 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
           </Tooltip>
         </Menu.Target>
         <Menu.Dropdown>
-          {/* An Archived Task only deletes (P-13, brief 8.1); 022 adds the move
-              to another Project to this group. Its divider belongs to the items
-              that are really there, so it never doubles and never opens the
-              menu. */}
+          {/* An Archived Task only deletes (P-13, brief 8.1). 022 adds the move
+              to another Project before the archive item, and this group then
+              gains the leading divider; today the archive item is the first
+              item, so a divider here would open the menu. The divider below
+              belongs to the items that are really there and never doubles. */}
           {archived ? null : (
             <>
-              <Menu.Divider />
               <Menu.Item leftSection={<Archive size={16} />} onClick={() => archive(task.id)}>
                 {t('archive.toArchive')}
               </Menu.Item>

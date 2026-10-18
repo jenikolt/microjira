@@ -180,7 +180,7 @@ async function settle(): Promise<void> {
   }
 }
 
-/** openCardMenu opens the �?menu of the Card with this Title (014). */
+/** openCardMenu opens the ⋯menu of the Card with this Title (014). */
 async function openCardMenu(user: ReturnType<typeof userEvent.setup>, title: string) {
   const titleNode = screen.getByText(title, { exact: true, selector: 'span' });
   const card = titleNode.closest('[role="button"]') as HTMLElement;
@@ -188,7 +188,7 @@ async function openCardMenu(user: ReturnType<typeof userEvent.setup>, title: str
   await user.click(within(card).getByRole('button', { name: 'Действия' }));
 }
 
-/** openColumnMenu opens the �?menu of the Column with this name (012). */
+/** openColumnMenu opens the ⋯menu of the Column with this name (012). */
 async function openColumnMenu(user: ReturnType<typeof userEvent.setup>, name: string) {
   const region = screen.getByRole('region', { name });
 
@@ -271,9 +271,7 @@ describe('ArchiveActions', () => {
     expect(await screen.findByText('Архивировать 2 задачи?')).toBeInTheDocument();
     expect(two.archiveAlls).toEqual([]);
 
-    await user.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'В архив' }),
-    );
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'В архив' }));
 
     await waitFor(() => {
       expect(two.archiveAlls).toEqual([13]);
@@ -353,8 +351,48 @@ describe('ArchiveActions', () => {
     ).toBeInTheDocument();
   });
 
+  it('modal menu never opens with a divider', async () => {
+    // The task file's Menus rule: a group's divider belongs to the items that
+    // are really there, so it is never the first item, never the last and never
+    // doubled. Nothing sits before «В архив» on a Completed Task yet (022 adds
+    // the move item, and this group then gains its leading divider).
+    serve(home, lamp);
+
+    const user = userEvent.setup({ delay: null });
+
+    renderApp('/projects/1?task=106');
+
+    const modal = await taskModal();
+
+    await within(modal).findByText('Сохранено');
+    await user.click(within(modal).getByRole('button', { name: 'Действия' }));
+
+    const archive = await screen.findByRole('menuitem', { name: 'В архив' });
+    const dropdown = archive.closest('[data-menu-dropdown]') as HTMLElement;
+    // The dropdown also holds the initial-focus placeholder; the rows are the
+    // menu items and the dividers only.
+    const rows = Array.from(dropdown.children).filter(
+      (child) => child.getAttribute('role') !== 'presentation',
+    );
+    const isItem = (row: Element) => row.hasAttribute('data-menu-item');
+
+    expect(rows[0]).toBe(archive);
+    expect(rows[rows.length - 1]).toBe(screen.getByRole('menuitem', { name: 'Удалить' }));
+    expect(rows.some((row) => !isItem(row))).toBe(true);
+    expect(
+      rows.every(
+        (row, index) =>
+          isItem(row) ||
+          (index > 0 &&
+            index < rows.length - 1 &&
+            isItem(rows[index - 1]) &&
+            isItem(rows[index + 1])),
+      ),
+    ).toBe(true);
+  });
+
   it('modal menu archives a completed task', async () => {
-    // AC-14: the �?item of a Completed Task posts archiveTask and the modal
+    // AC-14: the ⋯item of a Completed Task posts archiveTask and the modal
     // switches to the archived mode of P-13.
     const served = serve(home, lamp);
     const user = userEvent.setup({ delay: null });

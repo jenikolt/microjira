@@ -1,0 +1,43 @@
+-- name: SeedCountProjects :one
+SELECT COUNT(*) FROM projects;
+
+-- name: SeedGetTimeZone :one
+SELECT time_zone FROM settings WHERE id = 1;
+
+-- name: SeedUpdateSettings :exec
+UPDATE settings
+SET time_zone = ?, notifications_enabled = 1, digest_time = '09:00',
+    reminder_lead_minutes = 60, quiet_enabled = 1, quiet_from = '23:00',
+    quiet_to = '08:00', updated_at = ?
+WHERE id = 1;
+
+-- name: SeedInsertProject :one
+INSERT INTO projects (name, name_key, description, color, position, created_at, updated_at)
+VALUES (?, ?, '', ?, ?, ?, ?)
+RETURNING id;
+
+-- name: SeedInsertColumn :one
+INSERT INTO columns (project_id, name, name_key, is_final, position, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+RETURNING id;
+
+-- name: SeedInsertTask :one
+INSERT INTO tasks (project_id, column_id, position, title, description, search_text,
+                   deadline_date, deadline_time, deadline_at, deadline_set_at,
+                   estimate_minutes, muted, completed_at, archived_at,
+                   created_at, updated_at)
+VALUES (?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id;
+
+-- name: SeedSetTaskDescription :exec
+UPDATE tasks SET description = ?, search_text = ?, checklist_total = ?, checklist_done = ?
+WHERE id = ?;
+
+-- name: SeedInsertTimeEntry :exec
+INSERT INTO time_entries (task_id, work_date, minutes, note, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?);
+
+-- name: SeedInsertAttachment :one
+INSERT INTO attachments (task_id, file_name, content_type, ext, size_bytes, width, height, created_at)
+VALUES (?, ?, 'image/png', 'png', ?, 1200, 800, ?)
+RETURNING id;

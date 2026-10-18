@@ -1,0 +1,23 @@
+services:
+  microjira:
+    build: .
+    image: microjira:local
+    container_name: microjira
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data
+    environment:
+      MICROJIRA_PASSWORD: "change-me"
+      # MICROJIRA_PASSWORD_FILE: /run/secrets/microjira-password
+      # MICROJIRA_TELEGRAM_TOKEN: ""
+      # MICROJIRA_TELEGRAM_TOKEN_FILE: /run/secrets/microjira-telegram-token
+      # MICROJIRA_TELEGRAM_API_URL: ""
+      # MICROJIRA_TRUSTED_PROXIES: ""
+      # MICROJIRA_LOG_LEVEL: "info"
+      # MICROJIRA_LOG_FORMAT: "text"
+      # HTTPS_PROXY: ""
+      # NO_PROXY: ""
+    # NAS: run as the owner of ./data (UID:GID from "id" on the NAS)
+    # user: "1026:100"

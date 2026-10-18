@@ -176,3 +176,155 @@ Global DoD in AGENTS.md, plus:
 - Windows: the build context is sent from the repo root; `.gitattributes` keeps `Dockerfile` in LF. Docker Desktop must run Linux containers.
 - `go test -race` stays out of this task even though Docker could run it (A-4: not used locally).
 - Do not add a registry push, a CI workflow, a reverse proxy or a second compose file.
+
+## Report
+
+### What changed
+
+- `Dockerfile` (new): the three A-16 stages, instruction for instruction as the contract writes them.
+  `web` (`node:24.21.0-bookworm-slim`) runs `npm ci` and `npm run build` with
+  `VITE_APP_VERSION=$VERSION`; `build` (`golang:1.27.2-trixie`) cross-compiles with
+  `CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH`, `-tags embedspa,timetzdata` and
+  `-ldflags "-X main.version=${VERSION}"`, and takes the SPA from the `web` stage; the runtime stage
+  is `gcr.io/distroless/static-debian13:nonroot` with `/data` owned by `65532:65532`,
+  `MICROJIRA_DATA_DIR=/data`, `EXPOSE 8080`, `VOLUME /data`, the `healthcheck` health check and the
+  binary as the entrypoint.
+- `.dockerignore` (new): the contract's 14 patterns, so `.git`, `bin/`, `data/`, `docs/`, `tools/`,
+  `tmp/`, database files, `web/node_modules/`, `web/dist/` and the Playwright output never enter the
+  build context.
+- `compose.example.yaml` (new): one `microjira` service with `build: .`, `image: microjira:local`,
+  `container_name: microjira`, `restart: unless-stopped`, `ports: ["8080:8080"]`,
+  `volumes: ["./data:/data"]`, the A-5 variables (with `MICROJIRA_DATA_DIR` left to the image and
+  `MICROJIRA_LISTEN_ADDR` to the port mapping) and the commented NAS `# user: "1026:100"`.
+- `Taskfile.yml`: `docker` (A-4's command plus `--build-arg VERSION={{.VERSION}}`) and `docker:smoke`
+  (`go test -tags dockersmoke -run TestDockerSmoke -count=1 -timeout 20m ./cmd/microjira`); neither is
+  referenced by `verify`.
+- `cmd/microjira/docker_smoke_test.go` (new, first line `//go:build dockersmoke`, package `main`):
+  the `runDocker` helper and `TestDockerSmoke` with the five contract subtests `build`,
+  `image_config`, `healthy`, `cli_in_container`, `multi_platform`.
+- `README.md`: the "Deploy with Docker" section between the dev section and "Backup and restore":
+  Requirements, First start, Data directory, Environment variables, Public URL, Telegram, CLI in the
+  container, Update, Multi-arch build.
+
+### Decisions
+
+- `--platform=$BUILDPLATFORM` on both builder stages, as the contract asks to record: A-16 states it
+  for `build`; `web` has it too because the SPA is platform-independent. npm and Go run natively and
+  Go cross-compiles, so the arm64 image needs no QEMU. The build log confirms it: the arm64 binary is
+  built by the amd64 builder stage (`[linux/amd64->arm64 build 5/5]`), and the `web` stage runs once.
+- `/data` is created in the `build` stage and copied with `--chown=65532:65532` before
+  `VOLUME /data`: distroless has no shell, so the runtime stage cannot `mkdir`, and a new anonymous or
+  named volume copies the directory with this owner, which lets the default `nonroot` user write. The
+  `healthy` subtest proves the write check passes with the anonymous volume and no `user:` override.
+- `ARG VERSION=dev` sits in both builder stages, so `main.version` and `VITE_APP_VERSION` carry the
+  same Taskfile string (A-4 `build`) and a plain `docker build` without the argument reports `dev`.
+- In `TestDockerSmoke/healthy` the container removal is registered with the parent test's `t.Cleanup`,
+  not the subtest's: the contract puts the cleanup in the `healthy` subtest, but `cli_in_container`
+  needs the container after that subtest returns, and a subtest cleanup would run too early. The
+  command and its ignored error are the contract's.
+- A failing subtest stops the rest through the parent's `t.FailNow` (`runStep`), as the contract
+  says; the parent cleanup still removes the container when a later subtest fails.
+- The smoke test fails instead of skipping when `docker` is not on `PATH`: the task's Verify list
+  runs it, and a skip would hide a missing dependency.
+- `docker` and `docker:smoke` are appended after `verify`, in the A-4 table order; `verify` does not
+  reference either.
+- Design spec: `.dsh/.state/design/029-docker.md` does not exist and the task cites no design frame
+  (it is an operations task, not a UI task). The README copy therefore follows the task file, A-5,
+  P-18, P-21 and P-22 wording. No design gap affects the result.
+
+### Deviations from the task file
+
+- None. The `Dockerfile` was compared line by line with the contract block (identical), and
+  `compose.example.yaml` parses with `docker compose -f compose.example.yaml config`.
+- Step 7 needed no fallback: Docker Desktop 29.7.2 already uses the containerd image store
+  (`docker info` driver `overlayfs`, status `io.containerd.snapshotter.v1`), so the default
+  `desktop-linux` builder built both platforms and `go tool task docker` exited 0 without
+  `docker buildx create` or a Settings change.
+- The fresh worktree needed `go tool task setup` once (`npm ci`) before `verify`, as the worker rules
+  allow; no project file changed for it.
+
+### Acceptance criteria and their oracle
+
+| AC | Proving test | Oracle |
+|---|---|---|
+| AC-1 | `TestDockerSmoke/build`, `TestDockerSmoke/image_config` | A-16 fixes the stage sequence, `EXPOSE 8080`, `VOLUME /data`, `ENV MICROJIRA_DATA_DIR=/data`, the health check and the entrypoint; A-2 fixes the three image tags. The assertion reads `.Config` of the image Docker built, not the Dockerfile text. |
+| AC-2 | `TestDockerSmoke/healthy` | A-16 makes the `healthcheck` subcommand the Docker health check; A-4/A-5 define it as `GET http://127.0.0.1:<port>/healthz`, port from `MICROJIRA_LISTEN_ADDR`. The container gets only `MICROJIRA_PASSWORD`, so the anonymous `/data` volume must be writable by UID 65532. |
+| AC-3 | `TestDockerSmoke/cli_in_container` | A-4 defines `version` (prints `main.version`) and `backup --out <file.tar>` (works while `serve` runs, P-21). The expected `smoke` comes from the test's own `--build-arg VERSION=smoke`, so the literal default `dev` cannot satisfy it. |
+| AC-4 | `TestDockerSmoke/multi_platform` (reads both `FROM --platform=$BUILDPLATFORM` lines, then builds `linux/amd64,linux/arm64`), and `go tool task docker` exit 0 | A-16 lists the two platforms and the `$BUILDPLATFORM` builder stage; A-2 pins the image tags. The build log shows the arm64 binary compiled by the amd64 stage, so a successful build cannot be explained by QEMU alone. |
+
+The README section has no acceptance criterion of its own: the Definition of Done list is checked by
+the reviewer on a different model against Steps 8 and the DoD bullets. There is no visual criterion
+in this task, so the Report names no screenshot.
+
+### Verification
+
+Step 6, `go tool task docker:smoke` — cold build (first run), exit code 0:
+
+```
+ok  	microjira/cmd/microjira	145.642s
+```
+
+Rerun of the same command after the tree settled, exit code 0:
+
+```
+ok  	microjira/cmd/microjira	38.051s
+```
+
+A verbose run of the same test shows every subtest separately (`go test -tags dockersmoke -run
+TestDockerSmoke -count=1 -v ./cmd/microjira`, exit code 0):
+
+```
+--- PASS: TestDockerSmoke (39.69s)
+    --- PASS: TestDockerSmoke/build (2.99s)
+    --- PASS: TestDockerSmoke/image_config (0.09s)
+    --- PASS: TestDockerSmoke/healthy (33.39s)
+    --- PASS: TestDockerSmoke/cli_in_container (0.22s)
+    --- PASS: TestDockerSmoke/multi_platform (2.71s)
+```
+
+`healthy` takes about 33 s because Docker's default health interval is 30 s. The loaded image's
+config, read back from Docker (`docker image inspect --format '{{json .Config}}' microjira:smoke`):
+
+```json
+{"User":"65532","ExposedPorts":{"8080/tcp":{}},"Env":["PATH=…","SSL_CERT_FILE=…","MICROJIRA_DATA_DIR=/data"],"Entrypoint":["/microjira"],"Volumes":{"/data":{}},"WorkingDir":"/home/nonroot","Healthcheck":{"Test":["CMD","/microjira","healthcheck"]}}
+```
+
+Step 7, `go tool task docker` (`VERSION=7aee6e0-dirty` at the time), exit code 0:
+
+```
+#20 [linux/amd64 build 5/5] RUN … GOOS=linux GOARCH=amd64 … go build …        DONE 0.8s
+#21 [linux/amd64->arm64 build 5/5] RUN … GOOS=linux GOARCH=arm64 … go build … DONE 0.8s
+#26 exporting manifest list sha256:436a43de…  DONE 0.0s
+#26 naming to docker.io/library/microjira:dev done
+```
+
+No fallback builder was created (see Deviations). Step 9, `go tool task verify`, exit code 0:
+
+```
+task: [gen:check] … git diff --exit-code --stat -- internal/apigen internal/db/store web/src/api/gen   (clean)
+task: [gen:check] … test -z "$(… git ls-files --others --exclude-standard -- …)"                      (clean)
+task: [lint] golangci-lint run                 → 0 issues
+task: [lint:web] biome ci .                    → Checked 168 files in 71ms. No fixes applied.
+task: [lint:web] tsc -b                        (clean)
+task: [lint:web] node scripts/check-cyrillic.mjs  (clean)
+task: [test] go test ./...                     → cmd/microjira, app, attachments, auth, backup, clock,
+                                                 config, db, httpapi, markdown, reminders, security,
+                                                 seed, spa, telegram, tz: ok
+task: [test:web] vitest run                    → Test Files 53 passed (53), Tests 310 passed (310)
+task: [build:web] vite build                   → built in 689ms
+task: [build] go build -tags embedspa,timetzdata -trimpath -ldflags "-X main.version=7aee6e0-dirty" \
+              -o bin/microjira.exe ./cmd/microjira
+```
+
+`verify` ran no Docker command, so it still passes without Docker (DoD).
+
+### Follow-ups
+
+- `README.md` "Dev mode" and "Production build" use `MICJIRA_PASSWORD` and `MICJIRA_DATA_DIR`; the
+  real variables are `MICROJIRA_PASSWORD` and `MICROJIRA_DATA_DIR` (A-5). Those lines are outside this
+  task's "Deploy with Docker" section, so they are left for a docs follow-up.
+- The smoke test leaves the loaded `microjira:smoke` image and the Buildkit cache behind on purpose:
+  they are the cache of the next run. The `microjira-smoke-<pid>` container is removed by the parent
+  cleanup, and a killed run leaves a name that the pid suffix keeps out of the next run's way.
+- 031 reads `VITE_APP_VERSION` for the new-version banner; the `web` stage already passes the
+  Taskfile `VERSION` to it, so 031 needs no Dockerfile change.

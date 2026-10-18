@@ -10,6 +10,7 @@ import type {
   Task,
   TaskPatch,
   TimeEntry,
+  TimeEntryCreate,
   TimeEntryPatch,
 } from '../../api/gen/model';
 import { server } from '../../test/msw/server';
@@ -105,6 +106,7 @@ const entry45: TimeEntry = {
 /** What `serveTimeBlock` records: every request the block sends. */
 interface Served {
   patches: TaskPatch[];
+  creates: TimeEntryCreate[];
   updates: TimeEntryPatch[];
   deletes: number[];
 }
@@ -135,6 +137,26 @@ function deletePopover(): HTMLElement {
   return dropdown;
 }
 
+/** The inline edit row of a Time entry (brief 8.1). */
+function editRow(): HTMLElement {
+  return within(dialog()).getByTestId('time-entry-edit');
+}
+
+/** The add form of the Time block (brief 8.1). */
+function addForm(): HTMLElement {
+  return within(dialog()).getByTestId('time-entry-form');
+}
+
+/** The duration input of the add form. */
+function formDuration(): HTMLInputElement {
+  return within(addForm()).getByLabelText('Длительность');
+}
+
+/** The note input of the add form. */
+function formNote(): HTMLInputElement {
+  return within(addForm()).getByLabelText('Заметка');
+}
+
 /**
  * serveTimeBlock answers the page of the Task modal with the Owner time zone, the
  * Board, the Task and its Time entries, and records every write. `current` is
@@ -143,6 +165,7 @@ function deletePopover(): HTMLElement {
 function serveTimeBlock(initial: Task = task105, entries: TimeEntry[] = [entry45]): Served {
   let current = initial;
   const patches: TaskPatch[] = [];
+  const creates: TimeEntryCreate[] = [];
   const updates: TimeEntryPatch[] = [];
   const deletes: number[] = [];
 
@@ -151,6 +174,23 @@ function serveTimeBlock(initial: Task = task105, entries: TimeEntry[] = [entry45
     http.get(boardPath, () => HttpResponse.json(board)),
     http.get(taskPath, () => HttpResponse.json(current)),
     http.get(listPath, () => HttpResponse.json(entries)),
+    http.post(listPath, async ({ request }) => {
+      const body = (await request.json()) as TimeEntryCreate;
+      creates.push(body);
+
+      return HttpResponse.json(
+        {
+          id: 8,
+          taskId: 105,
+          workDate: body.workDate,
+          minutes: body.minutes,
+          note: body.note ?? '',
+          createdAt: NOW,
+          updatedAt: NOW,
+        },
+        { status: 201 },
+      );
+    }),
     http.patch(taskPath, async ({ request }) => {
       const body = (await request.json()) as TaskPatch;
       patches.push(body);
@@ -171,7 +211,7 @@ function serveTimeBlock(initial: Task = task105, entries: TimeEntry[] = [entry45
     }),
   );
 
-  return { patches, updates, deletes };
+  return { patches, creates, updates, deletes };
 }
 
 /** openModal renders the modal of Task 105 and waits for its Time block. */
@@ -333,7 +373,7 @@ describe('TimeBlock', () => {
 
     await user.click(within(dialog()).getByRole('button', { name: 'Изменить' }));
 
-    const duration = within(dialog()).getByLabelText('Длительность');
+    const duration = within(editRow()).getByLabelText('Длительность');
 
     expect(duration).toHaveValue('45 мин');
 
@@ -342,7 +382,9 @@ describe('TimeBlock', () => {
     await user.type(duration, 'abc');
     await user.keyboard('{Enter}');
 
-    expect(await within(dialog()).findByText('Введите время, например 1ч 30м')).toBeInTheDocument();
+    expect(
+      await within(editRow()).findByText('Введите время, например 1ч 30м'),
+    ).toBeInTheDocument();
     expect(served.updates).toHaveLength(0);
 
     // AC-11: «2ч» + Enter sends `{minutes: 120}` and nothing else.
@@ -353,16 +395,16 @@ describe('TimeBlock', () => {
     await waitFor(() => {
       expect(served.updates).toEqual([{ minutes: 120 }]);
     });
-    expect(within(dialog()).queryByLabelText('Длительность')).toBeNull();
+    expect(within(dialog()).queryByTestId('time-entry-edit')).toBeNull();
 
     // AC-11: Esc restores the row without a request.
     await user.click(within(dialog()).getByRole('button', { name: 'Изменить' }));
-    await user.clear(within(dialog()).getByLabelText('Длительность'));
-    await user.type(within(dialog()).getByLabelText('Длительность'), '9ч');
+    await user.clear(within(editRow()).getByLabelText('Длительность'));
+    await user.type(within(editRow()).getByLabelText('Длительность'), '9ч');
     await user.keyboard('{Escape}');
 
     await waitFor(() => {
-      expect(within(dialog()).queryByLabelText('Длительность')).toBeNull();
+      expect(within(dialog()).queryByTestId('time-entry-edit')).toBeNull();
     });
     expect(served.updates).toHaveLength(1);
     expect(dialog()).toBeInTheDocument();
@@ -408,7 +450,7 @@ describe('TimeBlock', () => {
 
     await user.click(within(dialog()).getByRole('button', { name: 'Изменить' }));
 
-    const note = within(dialog()).getByLabelText('Заметка');
+    const note = within(editRow()).getByLabelText('Заметка');
 
     await user.clear(note);
     await user.type(note, 'Черновик');
@@ -444,5 +486,78 @@ describe('TimeBlock', () => {
     await user.click(within(dialog()).getByLabelText('Оценка'));
 
     expect(within(dialog()).queryByRole('button', { name: '2 ч' })).toBeNull();
+  });
+
+  it('lists and adds entries', async () => {
+    // AC-13: the API order with «Вчера», the two chips that add up, and the
+    // create that posts the date, the minutes and the note and clears the fields.
+    const served = serveTimeBlock();
+    const user = userEvent.setup({ delay: null });
+
+    await openModal();
+
+    const block = dialog();
+
+    expect(within(block).getByText('Вчера')).toBeInTheDocument();
+
+    // The date defaults to today in the Owner time zone, which P-7 shows as
+    // «Сегодня».
+    expect(within(addForm()).getByRole('button', { name: 'Дата' })).toHaveTextContent('Сегодня');
+
+    // AC-13: «+15 мин» then «+1 ч» adds up to «1 ч 15 мин».
+    await user.click(within(block).getByRole('button', { name: '+15 мин' }));
+    expect(formDuration()).toHaveValue('15 мин');
+
+    await user.click(within(block).getByRole('button', { name: '+1 ч' }));
+    expect(formDuration()).toHaveValue('1 ч 15 мин');
+
+    await user.type(formNote(), 'Черновик');
+    await user.click(within(block).getByRole('button', { name: 'Добавить' }));
+
+    await waitFor(() => {
+      expect(served.creates).toEqual([{ workDate: '2026-10-14', minutes: 75, note: 'Черновик' }]);
+    });
+
+    // The duration and the note are cleared; the date stays.
+    await waitFor(() => {
+      expect(formDuration()).toHaveValue('');
+    });
+    expect(formNote()).toHaveValue('');
+    expect(within(addForm()).getByRole('button', { name: 'Дата' })).toHaveTextContent('Сегодня');
+  });
+
+  it('rejects invalid durations', async () => {
+    // AC-14: the P-9 message of every value the grammar or the range rejects, and
+    // no request at all.
+    const served = serveTimeBlock();
+    const user = userEvent.setup({ delay: null });
+
+    await openModal();
+
+    for (const value of ['0', 'abc', '25ч']) {
+      await user.clear(formDuration());
+      await user.type(formDuration(), value);
+      await user.click(within(dialog()).getByRole('button', { name: 'Добавить' }));
+
+      expect(
+        await within(addForm()).findByText('Введите время, например 1ч 30м'),
+      ).toBeInTheDocument();
+    }
+
+    // An empty duration is no request either.
+    await user.clear(formDuration());
+    await user.click(within(dialog()).getByRole('button', { name: 'Добавить' }));
+
+    expect(served.creates).toHaveLength(0);
+  });
+
+  it('archived task has no form', async () => {
+    // AC-12: brief 8.1 — an Archived Task has no add form at all.
+    serveTimeBlock({ ...task105, completedAt: NOW, archivedAt: NOW });
+
+    await openModal();
+
+    expect(within(dialog()).queryByText('Добавить время')).toBeNull();
+    expect(within(dialog()).queryByTestId('time-entry-form')).toBeNull();
   });
 });

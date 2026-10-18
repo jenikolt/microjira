@@ -234,6 +234,10 @@ export const ru = {
     note: 'Заметка',
     edit: 'Изменить',
     deleteConfirm: 'Удалить запись?',
+    addTitle: 'Добавить время',
+    durationPlaceholder: '1ч 30м',
+    add: 'Добавить',
+    addChip: '+{value}',
   },
   notFound: {
     title: 'Страница не найдена',

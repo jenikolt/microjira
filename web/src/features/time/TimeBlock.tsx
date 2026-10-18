@@ -8,6 +8,7 @@ import { t } from '../../i18n/t';
 import { formatDuration, parseDuration } from '../../lib/duration';
 import { useOwnerTimeZone } from '../settings/ownerTimeZone';
 import { progressView } from './spentEstimate';
+import { TimeEntryForm } from './TimeEntryForm';
 import { stoppableProps, TimeEntryRow } from './TimeEntryRow';
 import { useTimeEntryMutations } from './useTimeEntryMutations';
 
@@ -72,7 +73,29 @@ export function TimeBlock({ task, onEstimateSave }: TimeBlockProps) {
         </Stack>
       )}
       <TimeEntryList task={task} readOnly={readOnly} />
+      {readOnly ? null : <AddTimeEntry task={task} />}
     </Stack>
+  );
+}
+
+/**
+ * AddTimeEntry is the add form of the Time block (`time.addTitle`, P-9, brief
+ * 8.1), absent on an Archived Task. It creates through
+ * `useTimeEntryMutations`, so a success refreshes the Task, its Board, the
+ * Timesheet and the Agenda.
+ */
+function AddTimeEntry({ task }: { task: Task }) {
+  const timeZone = useOwnerTimeZone();
+  const { createEntry } = useTimeEntryMutations({
+    taskId: task.id,
+    projectId: task.projectId,
+  });
+
+  return (
+    <TimeEntryForm
+      tz={timeZone}
+      onCreate={(entry) => createEntry({ taskId: task.id, data: entry })}
+    />
   );
 }
 

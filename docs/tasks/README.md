@@ -33,13 +33,13 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 018 | [Time entries and Spent time](018-time-entries.md) | 004, 015 | 4 | done | Estimate and Time entries in the Task modal; Spent time / Estimate on every Card per P-9. |
 | 019 | [Timesheet](019-timesheet.md) | 018 | 4 | done | `/time`: Time entries week by week, Project filter, inline edit and delete, open the Task. |
 | 020 | [Board search and due filters](020-board-search.md) | 014 | 3 | done | Server text search and one client due filter chip on the Board, both kept in the URL. |
-| 021 | [Archive](021-archive.md) | 015, 017, 018, 020 | 3 | review | Archive Completed Tasks one by one or per Final column; browse, search, restore, delete, read-only view. |
-| 022 | [Move a Task to another Project](022-move-to-project.md) | 015, 017, 018 | 2 | review | Move a non-Archived Task to the end of a chosen Column of another Project. |
-| 023 | [Agenda](023-agenda.md) | 018, 019 | 2 | review | `/`: upcoming and overdue Deadlines across Projects, open or complete a Task, Overdue total in the sidebar. |
+| 021 | [Archive](021-archive.md) | 015, 017, 018, 020 | 3 | done | Archive Completed Tasks one by one or per Final column; browse, search, restore, delete, read-only view. |
+| 022 | [Move a Task to another Project](022-move-to-project.md) | 015, 017, 018 | 2 | done | Move a non-Archived Task to the end of a chosen Column of another Project. |
+| 023 | [Agenda](023-agenda.md) | 018, 019 | 2 | done | `/`: upcoming and overdue Deadlines across Projects, open or complete a Task, Overdue total in the sidebar. |
 | 024 | [Telegram Bot and linking](024-telegram-link.md) | 009 | 5 | done | Link a Telegram chat from Settings, all Bot states, test message, unlink. |
-| 025 | [Reminders and Digest](025-reminders.md) | 013, 024 | 5 | review | Each Reminder and the daily Digest sent at most once, on time, per A-10; notification settings. |
-| 026 | [Bot buttons «Готово» and «На завтра»](026-bot-buttons.md) | 025 | 2 | review | Complete or postpone a Task from the Linked chat; the result shows in the message. |
-| 027 | [Backups](027-backups.md) | 017 | 4 | review | Daily database copy at 03:00 Owner time (7 kept); full tar archive from the CLI and from Settings. |
+| 025 | [Reminders and Digest](025-reminders.md) | 013, 024 | 5 | done | Each Reminder and the daily Digest sent at most once, on time, per A-10; notification settings. |
+| 026 | [Bot buttons «Готово» and «На завтра»](026-bot-buttons.md) | 025 | 2 | done | Complete or postpone a Task from the Linked chat; the result shows in the message. |
+| 027 | [Backups](027-backups.md) | 017 | 4 | done | Daily database copy at 03:00 Owner time (7 kept); full tar archive from the CLI and from Settings. |
 | 028 | [Demo data (`microjira seed`)](028-seed.md) | 017, 018, 019, 021, 023 | 2 | todo | `microjira seed` fills an empty database with the seed.md dataset; a test proves its derived values. |
 | 029 | [Docker image, compose example and deploy guide](029-docker.md) | 005, 027, 028 | 1 | todo | linux/amd64 + linux/arm64 image per A-16 that becomes healthy; compose example and deploy guide. |
 | 030 | [Mobile Board and header](030-mobile-board.md) | 014, 015, 017, 018, 020, 028 | 2 | todo | Below 48em: one Column at a time, Card moves through the ⋯ menu, compact header. |

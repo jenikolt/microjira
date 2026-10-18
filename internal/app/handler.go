@@ -80,6 +80,13 @@ func newAPIHandler(d HandlerDeps) http.Handler {
 		Attachments: d.Services.Attachments,
 	})
 
+	// 026: the two Reminder buttons apply through the same Task logic as the
+	// API. internal/telegram never imports internal/httpapi, so the one place
+	// both exist wires the service to the server.
+	if d.Services.Telegram != nil {
+		d.Services.Telegram.SetTaskActions(server)
+	}
+
 	handler, err := httpapi.NewHandler(server)
 	if err != nil {
 		panic(fmt.Sprintf("app: build the API handler: %v", err))

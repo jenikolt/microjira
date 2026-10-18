@@ -4,12 +4,16 @@
 package httpapi_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
+
+	"github.com/go-telegram/bot/models"
 
 	"microjira/internal/apigen"
 	"microjira/internal/httpapi"
 	"microjira/internal/telegram"
+	"microjira/internal/telegram/telegramtest"
 )
 
 // botServer builds the Server the Bot actions run on: a second Service over the
@@ -291,5 +295,50 @@ func TestPostponeFromBot(t *testing.T) {
 
 	if outcome.Kind != telegram.OutcomeDeleted {
 		t.Errorf("unknown outcome: got %d, want %d (deleted)", outcome.Kind, telegram.OutcomeDeleted)
+	}
+}
+
+// TestBotActionsWiring proves the app wires the one Server to the 024 Bot
+// service: a press that reaches HandleUpdate completes the Task through the
+// same logic and edits the message (Steps 11 and 12, AC-1 with AC-7).
+func TestBotActionsWiring(t *testing.T) {
+	fake := &telegramtest.FakeAPI{}
+	a, service := newTestAPIWithTelegram(t, fake)
+
+	board := getBoard(t, a, newProject(t, a, map[string]any{"name": "Работа"}).Id)
+	task := newTask(t, a, board, "Починить кран")
+
+	// The Linked chat of A-11: chat 555 and user 777, the pair the press carries.
+	if _, _, _, err := service.LinkedChat(t.Context()); err != nil {
+		t.Fatalf("LinkedChat: %v", err)
+	}
+
+	if _, err := a.db.ExecContext(t.Context(),
+		"UPDATE telegram_link SET chat_id = 555, user_id = 777 WHERE id = 1"); err != nil {
+		t.Fatalf("link the chat: %v", err)
+	}
+
+	update := &models.Update{CallbackQuery: &models.CallbackQuery{
+		ID:   "wiring-1",
+		From: models.User{ID: 777},
+		Data: fmt.Sprintf(telegram.CallbackDone, task.Id),
+		Message: models.MaybeInaccessibleMessage{
+			Type: models.MaybeInaccessibleMessageTypeMessage,
+			Message: &models.Message{
+				ID:   42,
+				Chat: models.Chat{ID: 555, Type: models.ChatTypePrivate},
+				Text: "⚠️ Срок наступил: Починить кран\nРабота · Сделать",
+			},
+		},
+	}}
+
+	service.HandleUpdate(t.Context(), nil, update)
+
+	if row := readTask(t, a.db, task.Id); row.ColumnID != board.Columns[2].Id {
+		t.Errorf("columnId: got %d, want the leftmost Final column %d", row.ColumnID, board.Columns[2].Id)
+	}
+
+	if edited := fake.EditedMessages(); len(edited) != 1 {
+		t.Fatalf("edits: got %d, want 1", len(edited))
 	}
 }

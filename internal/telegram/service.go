@@ -31,6 +31,10 @@ const linkCodeBytes = 24
 // SendInterval is the least distance between two outgoing messages (P-16.5).
 const SendInterval = 1100 * time.Millisecond
 
+// handledLimit bounds the duplicate-press guard of P-16.4: the oldest message
+// leaves the set first.
+const handledLimit = 1000
+
 // Errors of the linking API; the HTTP handlers map them to the Problem codes of
 // A-7 (telegram_not_configured, telegram_not_linked, telegram_error).
 var (
@@ -155,6 +159,14 @@ type Service struct {
 	configured bool
 	sleep      func(ctx context.Context, d time.Duration) error
 
+	// actions is the Task logic of the two Reminder buttons (P-16.4); app
+	// wiring installs it once the HTTP server exists.
+	actions TaskActions
+	// handled remembers the messages whose press was applied, oldest first
+	// (P-16.4), so a replay cannot repeat the Task change.
+	handled     map[[2]int64]struct{}
+	handledFIFO [][2]int64
+
 	q      *store.Queries
 	clock  clock.Clock
 	logger *slog.Logger
@@ -189,6 +201,7 @@ func NewService(options Options) *Service {
 		api:        options.API,
 		configured: options.Configured,
 		noAccess:   make(map[int64]bool),
+		handled:    make(map[[2]int64]struct{}),
 		sleep:      defaultSleep,
 		q:          store.New(options.DB),
 		clock:      clk,
@@ -212,6 +225,62 @@ func (s *Service) SetSleep(sleep func(ctx context.Context, d time.Duration) erro
 	defer s.mu.Unlock()
 
 	s.sleep = sleep
+}
+
+// SetTaskActions installs the Task logic of the two Reminder buttons (P-16.4).
+// internal/app calls it right after it builds the HTTP server; while it is nil a
+// press is logged and dropped.
+func (s *Service) SetTaskActions(actions TaskActions) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.actions = actions
+}
+
+// taskActions returns the installed Task logic, or nil before the wiring.
+func (s *Service) taskActions() TaskActions {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.actions
+}
+
+// isHandled reports whether the press of this message was applied before
+// (P-16.4). The guard is in memory on purpose: after the edit the keyboard is
+// gone, so only a press racing the edit or a replay after a failed edit repeats.
+func (s *Service) isHandled(chatID int64, messageID int) bool {
+	key := [2]int64{chatID, int64(messageID)}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	_, seen := s.handled[key]
+
+	return seen
+}
+
+// markHandled records one message as applied and drops the oldest entry past
+// handledLimit (P-16.4). A message whose edit failed counts too, so a replay
+// after the failure cannot change the Task twice.
+func (s *Service) markHandled(chatID int64, messageID int) {
+	key := [2]int64{chatID, int64(messageID)}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if _, seen := s.handled[key]; seen {
+		return
+	}
+
+	s.handled[key] = struct{}{}
+	s.handledFIFO = append(s.handledFIFO, key)
+
+	if len(s.handledFIFO) > handledLimit {
+		oldest := s.handledFIFO[0]
+		s.handledFIFO = s.handledFIFO[1:]
+
+		delete(s.handled, oldest)
+	}
 }
 
 // defaultSleep waits d or until ctx ends, whichever comes first (A-9).

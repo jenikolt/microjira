@@ -1,7 +1,7 @@
 // updates.go is the one update handler of the Bot (P-16.1, A-11): the linking
-// command, the single answer to a stranger, the Bot leaving a group and the
-// my_chat_member that blocks or unblocks the Linked chat. Button presses belong
-// to 026 and are ignored here.
+// command, the single answer to a stranger, a press on the two Reminder buttons
+// (026) and the Bot leaving a group and the my_chat_member that blocks or
+// unblocks the Linked chat.
 package telegram
 
 import (
@@ -31,6 +31,8 @@ func (s *Service) HandleUpdate(ctx context.Context, _ *bot.Bot, update *models.U
 	switch {
 	case update.Message != nil:
 		s.handleMessage(ctx, update.Message)
+	case update.CallbackQuery != nil:
+		s.handleCallback(ctx, update.CallbackQuery)
 	case update.MyChatMember != nil:
 		s.handleMyChatMember(ctx, update.MyChatMember)
 	}

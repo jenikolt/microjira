@@ -70,6 +70,29 @@ const (
 	TextTimeSuffix = ", %s"
 )
 
+// The result lines a button press appends to its message and the one answer to
+// a press from outside the Linked chat (P-16.4). TextNoAccess stays the answer
+// to `/start` only.
+const (
+	// LineDone is the line of a completed Task (P-16.4).
+	LineDone = "✅ Выполнено"
+	// LinePostponed is the line of a Postponed date-only Deadline; P-16.4 gives
+	// the timed form only and brief §12.2 approves this one.
+	LinePostponed = "➡️ Перенесено на завтра"
+	// LinePostponedAt is the line of a Postponed timed Deadline (P-16.4).
+	LinePostponedAt = "➡️ Перенесено на завтра, %s"
+	// TextTaskDeleted is the line of a press on a deleted Task (P-16.4).
+	TextTaskDeleted = "Задача удалена"
+	// TextAlreadyCompleted is the line of a press on a Completed Task (P-16.4).
+	TextAlreadyCompleted = "Уже выполнена"
+	// TextNoFinalColumn is the line of a press when the Project has no Final
+	// column (P-16.4).
+	TextNoFinalColumn = "В проекте нет финальной колонки"
+	// TextNoAccessButton is the one answer to a press from outside the Linked
+	// chat (P-16.4).
+	TextNoAccessButton = "Нет доступа"
+)
+
 // MonthsShort are the month abbreviations of P-7, January first. They match the
 // dayjs `ru` locale `MMM` form that 004 uses: the short form carries a full stop
 // except for May, June and July, which are written out.

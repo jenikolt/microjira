@@ -321,9 +321,9 @@ Part C — menus and the read-only modal (`feat(archive): the archive menus and 
 | C | `34321de` | `feat(archive): archive menus and the read-only Task modal [task-021 part C]` |
 | D | `18e9827` | `fix(archive): keep the Task modal menu from opening with a divider [task-021]` — the review repair: finding 1, the regression test and the encoding repair of `ArchiveActions.test.tsx` |
 
-D is the repair round of the review; the docs-only commit that adds this table follows D, so the
-branch is A–D plus that one commit. `CardMenu.tsx` and `ColumnMenu.tsx` were already correct and
-were not touched.
+D is the repair round of the review; the docs-only commits that record it follow D (this table, and
+one correction of the encoding note below), so the branch is A–D plus those two. `CardMenu.tsx` and
+`ColumnMenu.tsx` were already correct and were not touched.
 
 ### Decisions
 
@@ -347,7 +347,7 @@ were not touched.
 - **The completion date on the screenshots is the real date of the run** («18 окт.», not the mockup's «10 окт.»). `microjira seed` (028) and a frozen clock do not exist yet; 032 records the same difference for every frame.
 - **The task file's Notes say the Part commits carry `[task-021]`**; the role file (`.dsh/skills/autopilot/agents/worker.md`) asks for `[task-NNN part X]`, so the three commits use `[task-021 part A|B|C]`.
 - **The Part C commit opened the Task modal ⋯ menu with a `Menu.Divider`** (review finding 1, fixed in D/`18e9827`). The task file's Menus section forbids a divider as the first item, and nothing precedes the archive group in that menu, so the divider was always the first child of `Menu.Dropdown`. D removes it and keeps the one between «В архив» and the red «Удалить»; an Archived Task still renders no group at all, so its menu holds only «Удалить». The new test `ArchiveActions.test.tsx` "modal menu never opens with a divider" asserts that every divider has a menu item on both sides, which stays true when 022 inserts «Переместить в проект…» before the archive item and the group gains its leading divider. No AC-15 screenshot shows that menu open, and the Archived Task's menu is unchanged, so the six screenshots still match their frames.
-- **At its Part C tip the branch did not pass `go tool task verify`: `lint:web` was red on `web/src/features/archive/ArchiveActions.test.tsx`.** Three «⋯» characters inside comments were committed as the truncated sequence `E2 8B 3F`; biome aborts such a file with `internalError/io: stream did not contain valid UTF-8`, and that abort also hid a real biome format violation at line 274 of the same file (a three-line `await user.click(…)` that the formatter wants on one line). D restores the three characters, runs `biome format`, and leaves the file valid UTF-8 and format-clean, so `lint:web` (biome, `tsc -b`, `check:cyrillic`) is green again. All 25 text files the branch changes were scanned for invalid UTF-8 afterwards: this one was the only one.
+- **`web/src/features/archive/ArchiveActions.test.tsx` was committed as invalid UTF-8, so biome silently skipped the file.** Three «⋯» characters inside comments had been written as the truncated sequence `E2 8B 3F`. Biome reports `internalError/io: stream did not contain valid UTF-8` for such a file but tolerates it in a directory scan: replaying the exact Part C bytes through `go tool task lint:web` exits 0 (measured), so the gate was green while one of its files was never checked. The committed bytes also carry a real format violation — the three-line `await user.click(…)` at line 274 that biome's formatter joins onto one line — which that skip had hidden. D restores the three characters and runs `biome format`; the file is valid UTF-8 and format-clean, and `biome ci .` checks it again. All 25 text files the branch changes were scanned for invalid UTF-8: this one was the only one.
 
 ### Follow-ups
 
@@ -356,6 +356,7 @@ were not touched.
 - 022 adds «Переместить в проект…» to the same two menu groups; both dividers already exist only together with their items, so the new item needs no divider change.
 - 028 seeds the Archived «Вызвать мастера по стиральной машине» (and its «10 окт.» completion date) and makes the frame data reproducible.
 - 023 (Agenda) and 025 (Reminders) must skip Archived Tasks server-side; `listArchive` and the four write operations have no part in that.
+- **Biome tolerates an unreadable source file.** `biome ci .` printed the `internalError/io` diagnostic for the Part C bytes and still exited 0 (measured), so invalid UTF-8 passes `lint:web` unchecked. Any other branch written by the same tooling is worth scanning for the `E2 8B 3F` sequence; only this branch's 25 text files were scanned here.
 
 ### Oracles per acceptance criterion
 

@@ -124,3 +124,13 @@ tasks:
       - task: lint
       - task: test
       - task: build
+
+  docker:
+    desc: Build the image for linux/amd64 and linux/arm64 (build cache only)
+    cmds:
+      - docker buildx build --platform linux/amd64,linux/arm64 --build-arg VERSION={{.VERSION}} -t microjira:dev .
+
+  docker:smoke:
+    desc: Build the linux/amd64 image, run it and wait for a healthy container
+    cmds:
+      - go test -tags dockersmoke -run TestDockerSmoke -count=1 -timeout 20m ./cmd/microjira

@@ -1,0 +1,14 @@
+.git
+bin/
+data/
+docs/
+tools/
+tmp/
+**/*.db
+**/*.db-wal
+**/*.db-shm
+web/node_modules/
+web/dist/
+web/e2e/__screens__/
+web/test-results/
+web/playwright-report/

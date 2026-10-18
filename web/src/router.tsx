@@ -2,7 +2,7 @@ import { createBrowserRouter, type RouteObject } from 'react-router';
 import { AppLayout } from './components/AppShell/AppLayout';
 import type { RouteHandle } from './components/AppShell/HeaderTitle';
 import { NotFoundPage } from './components/NotFoundPage';
-import { PlaceholderPage } from './components/PlaceholderPage';
+import { ArchivePage } from './features/archive/ArchivePage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RequireSession } from './features/auth/RequireSession';
 import { BoardPage } from './features/board/BoardPage';
@@ -26,7 +26,7 @@ export const routes: RouteObject[] = [
             handle: { titleKey: 'nav.agenda' } satisfies RouteHandle,
           },
           { path: 'projects/:projectId', element: <BoardPage /> },
-          { path: 'projects/:projectId/archive', element: <PlaceholderPage /> },
+          { path: 'projects/:projectId/archive', element: <ArchivePage /> },
           {
             path: 'time',
             element: <TimesheetPage />,

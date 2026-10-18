@@ -95,6 +95,21 @@ export const ru = {
       ],
     },
   },
+  archive: {
+    toArchive: 'В архив',
+    archiveAll: 'Архивировать все',
+    archiveAllTitle: [
+      'Архивировать {n} задачу?',
+      'Архивировать {n} задачи?',
+      'Архивировать {n} задач?',
+    ],
+    titleSeparator: ' / ',
+    restore: 'Восстановить',
+    showMore: 'Показать ещё',
+    empty: 'В архиве пусто',
+    banner: 'Задача в архиве',
+    noSpent: '—',
+  },
   card: {
     open: 'Открыть',
     move: 'Переместить',

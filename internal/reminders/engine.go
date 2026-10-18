@@ -171,13 +171,19 @@ func (e *Engine) Tick(ctx context.Context) error {
 		return err
 	}
 
+	if len(plan.missed) > 0 {
+		if err := e.sendMissed(ctx, plan.missed, today, settings, location, now); err != nil {
+			return err
+		}
+	}
+
 	for _, job := range plan.jobs {
 		if err := e.deliver(ctx, job, settings, location); err != nil {
 			return err
 		}
 	}
 
-	return nil
+	return e.sendDigest(ctx, settings, location, today, now)
 }
 
 // plannedMoment is one considered moment together with the Task it belongs to.
@@ -337,6 +343,117 @@ func (e *Engine) recordSkipped(ctx context.Context, rows []store.InsertReminderL
 	}
 
 	return nil
+}
+
+// sendMissed sends the one message about the moments missed in downtime
+// (P-16.5). Its key is the process start, so at most one goes out per start.
+func (e *Engine) sendMissed(ctx context.Context, missed []missedReminder, today string, settings store.Setting, location *time.Location, now int64) error {
+	key := fmt.Sprintf("missed:%d", e.startedAt.UnixMilli())
+
+	exists, err := e.q.ReminderKeyExists(ctx, key)
+	if err != nil {
+		return fmt.Errorf("check the missed key: %w", err)
+	}
+
+	if exists != 0 {
+		return nil
+	}
+
+	items := make([]telegram.ReminderItem, 0, len(missed))
+	for _, entry := range missed {
+		items = append(items, entry.Item)
+	}
+
+	return e.deliver(ctx, deliverJob{
+		kind:   kindMissed,
+		key:    key,
+		fireAt: now,
+		out:    telegram.RenderMissed(items, today),
+	}, settings, location)
+}
+
+// sendDigest is rule 7 of Tick: the daily Digest at «Время дайджеста», at most
+// once per local date, skipped when empty but still recorded as done.
+func (e *Engine) sendDigest(ctx context.Context, settings store.Setting, location *time.Location, today string, now int64) error {
+	if e.clock.Now().In(location).Format("15:04") < settings.DigestTime {
+		return nil
+	}
+
+	if settings.LastDigestDate.Valid && settings.LastDigestDate.String == today {
+		return nil
+	}
+
+	tomorrow := nextDate(today)
+
+	rows, err := e.q.ListDigestTasks(ctx, sql.NullString{String: tomorrow, Valid: true})
+	if err != nil {
+		return fmt.Errorf("list the Digest Tasks: %w", err)
+	}
+
+	if len(rows) == 0 {
+		return e.setLastDigestDate(ctx, today)
+	}
+
+	overdue, dueToday, dueTomorrow := digestSections(rows, now, today, tomorrow)
+
+	out := telegram.RenderDigest(
+		digestItems(overdue), digestItems(dueToday), digestItems(dueTomorrow),
+		today, settings.PublicUrl.String,
+	)
+
+	fireAt, err := tz.DeadlineAt(today, settings.DigestTime, location)
+	if err != nil {
+		return fmt.Errorf("the Digest moment: %w", err)
+	}
+
+	key := kindDigest + ":" + today
+
+	exists, err := e.q.ReminderKeyExists(ctx, key)
+	if err != nil {
+		return fmt.Errorf("check the Digest key: %w", err)
+	}
+
+	var sendErr error
+	if exists == 0 {
+		sendErr = e.deliver(ctx, deliverJob{
+			kind:   kindDigest,
+			key:    key,
+			fireAt: fireAt.UnixMilli(),
+			out:    out,
+		}, settings, location)
+	}
+
+	// The task file: last_digest_date is written whatever the send answered, so
+	// a failed Digest is never retried on the same local date (P-16.5).
+	if err := e.setLastDigestDate(ctx, today); err != nil {
+		return err
+	}
+
+	return sendErr
+}
+
+// setLastDigestDate records the local date of the last Digest of the Instance.
+func (e *Engine) setLastDigestDate(ctx context.Context, today string) error {
+	err := e.q.SetLastDigestDate(ctx, store.SetLastDigestDateParams{
+		LastDigestDate: sql.NullString{String: today, Valid: true},
+		UpdatedAt:      e.clock.Now().UnixMilli(),
+	})
+	if err != nil {
+		return fmt.Errorf("set the last Digest date: %w", err)
+	}
+
+	return nil
+}
+
+// nextDate returns the local date after today. All arithmetic happens in UTC,
+// which has no transitions.
+func nextDate(today string) string {
+	day, err := time.Parse(tz.LocalDateLayout, today)
+	if err != nil {
+		return today
+	}
+
+	return day.AddDate(0, 0, 1).Format(tz.LocalDateLayout)
 }
 
 // defaultSleep waits d or until ctx ends, whichever comes first (A-9).

@@ -224,3 +224,168 @@ Global DoD in AGENTS.md, plus:
 - React Router 8.4.0: `setSearchParams` without `replace` pushes a history entry; the functional form keeps the other params.
 - `vi.setSystemTime` without `vi.useFakeTimers` mocks only `Date` (Vitest 5.0.4), so MSW, user-event and Mantine transitions keep real timers.
 - Do not add an "add Time entry" form, a timer or URL state for the Project filter here.
+
+## Report
+
+Задача `019-timesheet`, ветка `task/019-timesheet`, база `refs/heads/task/018-time-entries`
+(`bf9407a`, рабочее дерево уже стояло на ней, слияний не было). Четыре части по таблице `## Parts`,
+по одному коммиту на часть; прогоны `go tool task verify` перечислены в таблице «Verification».
+
+### Пробел входа: текстового design spec нет
+
+`.dsh/.state/design/019-timesheet.md` не существует: в `.dsh/.state/design/` лежат только `017-*` и
+`018-*` (и скрипты `pen-*.mjs`). Поэтому кадры 70 и 71 прочитаны по тексту: brief 10.4, brief §10
+(общие правила списков), brief §12.1 #6–#8 (строки, заголовок дня, метка недели), таблица кадров
+`docs/design/README.md` (строки `70-timesheet-week` D/L + M/L, `71-timesheet-empty` D/L) и
+`docs/design/brief.md` §11 (строки списка: только Title — `UnstyledButton`). Файлы `design.pen` и
+`*.png` не открывались (R14 этого маршрута). Кадры сняты и измерены (см. «Скриншоты»).
+
+### Что изменилось
+
+**Часть A — API (`24a4eff`).** `internal/db/queries/timesheet.sql` — один запрос
+`ListTimesheetEntries` ровно в тексте контракта; `go tool sqlc generate` (v1.31.1) дал
+`internal/db/store/timesheet.sql.go` с `ListTimesheetEntriesParams{FromDate, ToDate string;
+ProjectID sql.NullInt64}` и строкой с `int64` для id и `Minutes` — как и предсказано в Notes.
+`internal/httpapi/timesheet.go` — `GetTimesheet` и чистая `buildTimesheet(week, days, rows)`;
+`internal/httpapi/stubs.go` лишился заглушки `GetTimesheet`. `internal/httpapi/timesheet_test.go` —
+`TestGetTimesheet` с шестью подтестами AC-1…AC-6.
+
+**Часть B — помощники недели (`09d2d04`).** `web/src/lib/dates.ts`: `isValidIsoWeek`, `shiftWeek`,
+`formatWeekLabel`, `formatWeekdayDate`; `web/src/lib/dates.week.test.tsx` — 10 тестов AC-7.
+
+**Часть C — страница `/time` (`63b2151`).** Строки `timesheet.*` в `web/src/i18n/ru.ts`;
+`web/src/features/timesheet/useTimesheetWeek.ts` (состояние `?week=`), `TimesheetToolbar.tsx`,
+`TimesheetDayGroup.tsx`, `TimesheetRow.tsx`, `TimesheetPage.tsx`; `web/src/router.tsx` ведёт `/time`
+на `TimesheetPage` и сохраняет `handle: { titleKey: 'nav.timesheet' }`; в
+`web/src/test/msw/handlers.ts` добавлен обработчик по умолчанию (7 пустых дней, итог 0);
+`TimesheetPage.test.tsx` — тесты AC-8…AC-12.
+
+**Часть D — правка и удаление (`4a00eb8`).** `TimesheetRow.tsx` получил карандаш, корзину и
+`TimeEntryEditFields` из 018 и пишет через `useTimeEntryMutations`; `TimesheetPage.test.tsx` — тесты
+AC-13 и AC-14.
+
+### Decisions
+
+- `formatWeekLabel` строит метку из `D` понедельника и `D MMM` воскресенья: внутри одного месяца —
+  через U+2013 без пробелов, через месяцы — через U+2013 с пробелами. Год добавляется только к той
+  дате, которая не лежит в текущем году `now` в поясе `tz`; когда год общий и не текущий, он стоит
+  один раз после последней даты. Это ровно примеры brief 12.1 #8.
+- `shiftWeek` идёт через понедельник недели (`weekRange().from` + `7 × delta`), а не через номер
+  недели: номеров недель в году 52 или 53, и арифметика по номерам ломается на границе года.
+- Хук `useTimesheetWeek` возвращает `week`, `currentWeek`, `isCurrentWeek`, `goToWeek`; неверный
+  `?week=` игнорируется без перезаписи URL (как и требует контракт UI).
+- Фильтр проекта — состояние компонента (`'all'` по умолчанию), в URL живёт только `week` (P-9
+  кладёт в URL только неделю). Константа `ALL_PROJECTS` экспортируется из `TimesheetToolbar.tsx`.
+- `TimesheetDayGroup` сам рендерит свои `TimesheetRow`, поэтому `TimesheetPage` не знает о строках, а
+  часть D меняет только `TimesheetRow.tsx`.
+- День с записями определяется по `day.entries.length > 0`, а не по `totalMinutes`: минуты всегда
+  ≥ 1 (P-9), но зависимость от списка прямее.
+- Заголовок «Журнал времени» остаётся в `handle` маршрута (003); страница не монтирует `HeaderTitle`,
+  поэтому в тесте она рендерится без `AppLayout`.
+- Строка в режиме правки живёт до успеха записи: `updateEntry.mutate(..., { onSuccess: () =>
+  setEditing(false) })`. При ошибке черновик и сообщение остаются (поведение 018).
+- Фон строки при наведении — `useHover` + `--mj-row-hover`; видимость кнопок — 018-й
+  `useRowActionsVisible` (наведение, фокус внутри, всегда на `(hover: none)`), ссылки на DOM
+  объединены `useMergedRef`. `global.css` не тронут: файла нет в таблице Files.
+- Обработчик MSW по умолчанию отвечает на `getTimesheet` 7 пустыми днями запрошенной недели: маршрут
+  `/time` открывают тесты 003 (`AppLayout.test.tsx`) и 009 (`ownerTimeZone.test.tsx`), а MSW работает
+  с `onUnhandledFrame: 'error'`.
+
+### Deviations from the task file
+
+- Функциональных отклонений нет. Два уточнения:
+  - помощник создания записи в тестах называется `postTimeEntry`, а не `createTimeEntry` (Notes: «где
+    более ранняя задача использует другие имена, использовать имена в коде»);
+  - правка комментариев в `web/src/lib/dates.ts` (кириллица в докблоках нарушала A-14.9) попала в
+    коммит части D: она сделана после коммита части B, а часть B иначе не проходит `task lint`.
+- Файлы сверх таблицы Files не заводились: 15 путей, ровно как в таблице.
+
+### Oracles (один на критерий)
+
+| AC | Oracle |
+|---|---|
+| AC-1 | A-9 + P-7 в `api/openapi.yaml#/paths/~1timesheet` (описание `getTimesheet`), `internal/tz` (009); `TestGetTimesheet/default_week_in_owner_time_zone` |
+| AC-2 | Таблица кадра 70 в brief 10.4 (дни 12–14 окт., итоги 310/225/120, неделя 655); `TestGetTimesheet/seven_days_with_totals` |
+| AC-3 | `api/openapi.yaml#/components/schemas/TimesheetDay.entries` («oldest `createdAt` first, then lowest `id` first»); `TestGetTimesheet/entry_order_within_day` |
+| AC-4 | P-9 (фильтр Project) + описание `projectId` в контракте (404 не предусмотрен); `TestGetTimesheet/project_filter` |
+| AC-5 | `TimesheetEntry` в контракте (обязательные поля) + P-9/P-13 (архив — только чтение); `TestGetTimesheet/fields_and_archived_flag` |
+| AC-6 | `IsoWeek.pattern` контракта и правила ISO-недель (2026-W53, 2026-W01, 2027-W53); `TestGetTimesheet/week_parameter` |
+| AC-7 | brief 10.4 и 12.1 #7/#8 (все примеры метки и заголовка дня) + локаль dayjs `ru`; `web/src/lib/dates.week.test.tsx` «week label», «weekday date», «shift and validate weeks» |
+| AC-8 | brief 10.4 (кадр 70) + P-9; `TimesheetPage.test.tsx` «renders the week with day groups and totals» |
+| AC-9 | P-9 (`?week=`, «‹»/«›»/«Эта неделя») + React Router 8 (push); `TimesheetPage.test.tsx` «navigates between weeks» |
+| AC-10 | brief 12.1 #6 и 10.4 (кадр 71, пустая неделя); `TimesheetPage.test.tsx` «shows the empty state for a week without entries» |
+| AC-11 | P-9 (Select «Все проекты»), 010 (порядок проектов и цветная точка); `TimesheetPage.test.tsx` «filters by project» |
+| AC-12 | P-9 (клик по Title открывает Task modal) + P-15 (`?task=`); `TimesheetPage.test.tsx` «opens the Task modal from a row title» |
+| AC-13 | P-9 (правка и удаление на месте) + brief 8.1/9.14 (поля правки 018 и Popover подтверждения); `TimesheetPage.test.tsx` «edits and deletes an entry» |
+| AC-14 | P-9/P-13 («на Archived Tasks они read-only»); `TimesheetPage.test.tsx` «archived entries are read-only» |
+| AC-15 | Снятые кадры 70 и 71 против brief 10.4/12.1 #7–#8 и таблицы кадров `docs/design/README.md` |
+
+### Скриншоты (AC-15)
+
+Снято против собранного бинарника (`bin/microjira.exe`, версия `63b2151-dirty`, `serve` на
+`127.0.0.1:8099`, пустой `MICROJIRA_DATA_DIR` во временном каталоге) одноразовым Playwright-скриптом
+из `.dsh/.state/scratch/019-screens.mjs` (вне рабочего дерева, не коммитится). Скрипт логинится,
+ставит `Europe/Moscow`, создаёт три проекта (Дом teal, Работа blue, Ремонт orange), шесть задач и
+восемь записей времени таблицы brief 10.4 через API, затем снимает кадры в контексте с
+`colorScheme: 'light'`, `locale: 'ru-RU'`, `timezoneId: 'Europe/Moscow'`. `seed` — задача 028, поэтому
+данные введены руками; реальная дата запуска (18 октября 2026) — это воскресенье недели 2026-W42,
+поэтому кадр 70 показывает текущую неделю, а кадр 71 — будущую 2026-W43.
+
+| Файл (коммит, AC-15) | Кадр | Измерено |
+|---|---|---|
+| `docs/tasks/019-screens/70-timesheet-week.desktop.light.png` | 70 D/L | 1440×900 RGB; «Журнал времени» 20/28 600 (`x 256`); кнопки «‹» и «›» 36×36 (`x 264`, `x 436`), метка «12–18 окт.» 13/20 600 шириной 120 (`x 308`), «Эта неделя» 36 px и **выключена** (`#adb5bd`), Select 200×36 (`x 976`, правый край 1176 = 960 + 24 + 240 − 48); «Итого за неделю» 12/18 dimmed и «10 ч 55 мин» 15/22 600; полосы дней 32 px `--mj-column-bg` (#f8f9fa, 85 543 px внутри контента) с «Пн, 12 окт.» / «5 ч 10 мин», «Вт, 13 окт.» / «3 ч 45 мин», «Ср, 14 окт.» / «2 ч» (13/20 600); 8 строк по 40 px, заголовки задач по порядку brief 10.4 |
+| `docs/tasks/019-screens/70-timesheet-week.mobile.light.png` | 70 M/L | 390×844 RGB; бургер-заголовок, «Журнал времени» 16/24 600; тулбар в две строки: «‹» (`x 16`, 36×36), метка «12–18 окт.» растянута (`x 60`, ширина 157, по центру), «›» (`x 225`), «Эта неделя» (`x 269`, выключена), под ними Select во всю ширину 358×36 (`x 16`); недельный итог и те же три группы дней; строки по 56 px в две строки (Title + длительность + карандаш и корзина; ниже точка проекта · заметка) |
+| `docs/tasks/019-screens/71-timesheet-empty.desktop.light.png` | 71 D/L | 1440×900 RGB; тулбар тот же, метка «19–25 окт.» 13/20 600, «Эта неделя» **включена** (`#212529`); в контенте нет ни одной полосы дня (0 px `#f8f9fa` вне сайдбара) и нет «Итого за неделю»; `EmptyState` по центру контента: иконка `timer` 24 и «За эту неделю записей нет» 15/19.5 600 (`x 618`) |
+
+### Verification
+
+Каждый прогон `go tool task verify` идёт по дереву рабочего каталога, поэтому таблица называет и
+часть, на которой дерево стояло.
+
+| # | Дерево | Команда | Итог |
+|---|---|---|---|
+| 1 | после A | `go tool task test:go:one PKG=./internal/httpapi RUN=TestGetTimesheet` | exit 0 |
+| 2 | после A | `go tool task verify` | exit 1 — `gen:check`, `golangci-lint` и `lint:web` прошли, упал только `TestMoveProject/failures`: `TempDir RemoveAll cleanup` (Windows: каталог занят). `go test ./internal/httpapi -run TestMoveProject -count=1` — exit 0 |
+| 3 | после B | `go tool task test:web:one FILE=src/lib/dates.week.test.tsx` | exit 0 — `Tests 10 passed (10)` |
+| 4 | после B | `go tool task verify` | exit 1 — `biome ci` нашёл формат двух файлов; `npx biome check --write` исправил |
+| 5 | после B | `go tool task verify` | exit 1 — `check:cyrillic`: кириллица в докблоках `dates.ts` (A-14.9); комментарии переписаны без кириллицы |
+| 6 | после C | `go tool task test:web:one FILE=src/features/timesheet/TimesheetPage.test.tsx` | exit 0 — `Tests 5 passed (5)` |
+| 7 | после C | `go tool task test:web:one FILE=src/components/AppShell/AppLayout.test.tsx` | exit 0 — `Tests 6 passed (6)` |
+| 8 | после C | `go tool task test:web:one FILE=src/features/settings/ownerTimeZone.test.tsx` | exit 0 — `Tests 6 passed (6)` |
+| 9 | после C+D | `go tool task verify` | exit 1 — `TestStubReturns501`, снова только `TempDir RemoveAll cleanup` |
+| 10 | после C+D | `go tool task verify` | exit 0 — `golangci-lint` 0 issues, web `Test Files 41 passed (41)`, `Tests 247 passed (247)`, `vite build` и `go build` ok |
+| 11 | после C (часть C восстановлена для отдельного коммита) | `go tool task test:web:one FILE=src/features/timesheet/TimesheetPage.test.tsx` + `go tool task verify` | exit 0 — `Tests 5 passed (5)`, затем web `Test Files 41 passed (41)`, `Tests 245 passed (245)` |
+| 12 | после D | `go tool task test:web:one FILE=src/features/timesheet/TimesheetPage.test.tsx` + `go tool task verify` | exit 0 — `Tests 7 passed (7)`, затем `golangci-lint` 0 issues, web `Test Files 41 passed (41)`, `Tests 247 passed (247)` |
+| 13 | части A–D и Report | `go tool task verify` | exit 0 — `golangci-lint` 0 issues, web `Test Files 41 passed (41)`, `Tests 247 passed (247)`, `vite build` и `go build` ok (`main.version=4a00eb8-dirty`) |
+
+Три падения `go test ./...` (прогоны 2, 9 и первый из 12-го) — один класс среды:
+`testing.go:1619: TempDir RemoveAll cleanup: unlinkat …: The directory is not empty`, каждый раз на
+другом тесте (`TestMoveProject`, `TestStubReturns501`), при том что одиночный прогон этого теста и
+следующий полный `verify` зелёные. Код этой задачи тех тестов не касается. Прогоны 4 и 5 — обычные
+ошибки линтера, исправленные до коммита части B.
+
+### Definition of Done
+
+- `go tool task verify` — зелёный (см. таблицу).
+- `getTimesheet` больше не 501: заглушка удалена, `days` всегда 7 элементов, списки всегда `[]`
+  (`wantEntries` и проверка сырого тела в AC-2), `null` не отдаётся.
+- Кириллицы вне `web/src/i18n/**` и `*.test.tsx` нет (`npm run check:cyrillic` — 0).
+- Компоненты 018 переиспользованы: `TimesheetRow` импортирует `EditTimeEntryButton`,
+  `DeleteTimeEntryButton`, `TimeEntryEditFields`, `useRowActionsVisible` из
+  `web/src/features/time/TimeEntryRow.tsx` и `useTimeEntryMutations` — копий нет.
+- Ничего не генерируется руками: `timesheet.sql.go` создан `go tool sqlc generate`; контракт и схема
+  не менялись.
+
+### Follow-ups
+
+- 023 может взять `formatWeekdayDate` для под-заголовков Agenda (brief 10.2) — функция уже отдаёт
+  «Пт, 16 окт.» и год только вне текущего.
+- 028 (`seed`) наполняет неделю 2026-W42 данными таблицы brief 10.4; тесты и скриншоты этой задачи
+  используют те же числа, так что кадры 70/71 после 028 не изменятся.
+- 031 добавит `Ctrl+Enter` для формы добавления записи в модалке задачи; страница `/time` формы
+  добавления не имеет (P-9).
+- 032 снимет кадры 70 и 71 спекой Playwright; три PNG этой задачи тогда станут историей, как у 003,
+  008, 009, 010, 014–018.
+- Фильтр Project сознательно не в URL. Если Owner захочет делиться ссылкой с фильтром, это отдельная
+  правка P-9 (URL-состояние) — сейчас `?week=` единственный параметр страницы.
+

@@ -15,7 +15,7 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useQueryClient } from '@tanstack/react-query';
-import { Ellipsis, Trash, TriangleAlert, X } from 'lucide-react';
+import { Archive, Ellipsis, Trash, TriangleAlert, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { errorMessage } from '../../api/errors';
 import { getGetAgendaQueryKey } from '../../api/gen/endpoints/agenda/agenda';
@@ -27,6 +27,8 @@ import { t } from '../../i18n/t';
 import { formatMomentDate } from '../../lib/dates';
 import { useIsDesktop } from '../../lib/useIsDesktop';
 import type { AppFrameSizes } from '../../theme/theme';
+import { ArchivedBanner } from '../archive/ArchivedBanner';
+import { useArchiveTaskAction, useRestoreTaskAction } from '../archive/useArchiveActions';
 import { AttachmentsPanel } from '../attachments/AttachmentsPanel';
 import { DescriptionEditor } from '../editor/DescriptionEditor';
 import { useOwnerTimeZone } from '../settings/ownerTimeZone';
@@ -76,10 +78,19 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
   const timeZone = useOwnerTimeZone();
   const queryClient = useQueryClient();
   const autosave = useTaskAutosave(task);
+  const archive = useArchiveTaskAction();
+  const restore = useRestoreTaskAction();
   const [titleEditing, setTitleEditing] = useState(false);
   const [descriptionEditing, setDescriptionEditing] = useState(false);
   const descriptionFlushRef = useRef<(() => void) | null>(null);
   const now = Date.now();
+  // P-13: an Archived Task opens read-only, with the banner and `common.delete`
+  // as the only menu item; the Title is plain text and no field ever saves.
+  const archived = task.archivedAt !== null;
+  // P-13, brief 8.1: the `archive.toArchive` item is offered only for a Completed
+  // Task that is not Archived; any other Task has no such item, and the server
+  // answers 409 `task_not_completed` for it.
+  const archivable = task.completedAt !== null && !archived;
   // P-19: `Esc` in the Title input or in the Description must not close the dialog.
   const fieldEditing = titleEditing || descriptionEditing;
 
@@ -124,24 +135,31 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
           {task.columnName}
         </Text>
       </Breadcrumbs>
-      <Text
-        aria-live="polite"
-        fz="sm"
-        lh="sm"
-        c={autosave.status === 'error' ? undefined : 'dimmed'}
-        style={autosave.status === 'error' ? { color: 'var(--mantine-color-error)' } : undefined}
-      >
-        {autosave.status === 'saving'
-          ? t('task.saving')
-          : autosave.status === 'error'
-            ? t('task.notSaved')
-            : t('task.saved')}
-      </Text>
-      {autosave.status === 'error' && !autosave.conflict ? (
-        <Button size="compact-xs" variant="subtle" onClick={autosave.retry}>
-          {t('common.retry')}
-        </Button>
-      ) : null}
+      {/* P-13: an Archived Task shows no autosave indicator at all (brief 8.1). */}
+      {archived ? null : (
+        <>
+          <Text
+            aria-live="polite"
+            fz="sm"
+            lh="sm"
+            c={autosave.status === 'error' ? undefined : 'dimmed'}
+            style={
+              autosave.status === 'error' ? { color: 'var(--mantine-color-error)' } : undefined
+            }
+          >
+            {autosave.status === 'saving'
+              ? t('task.saving')
+              : autosave.status === 'error'
+                ? t('task.notSaved')
+                : t('task.saved')}
+          </Text>
+          {autosave.status === 'error' && !autosave.conflict ? (
+            <Button size="compact-xs" variant="subtle" onClick={autosave.retry}>
+              {t('common.retry')}
+            </Button>
+          ) : null}
+        </>
+      )}
       <Menu width={220} position="bottom-end">
         <Menu.Target>
           <Tooltip label={t('common.actions')}>
@@ -151,7 +169,20 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
           </Tooltip>
         </Menu.Target>
         <Menu.Dropdown>
-          {/* Slot: the 022 move-to-project item and the 021 archive item come here. */}
+          {/* An Archived or non-Completed Task only deletes (P-13, brief 8.1).
+              022 adds the move to another Project before the archive item, and
+              this group then gains the leading divider; today the archive item
+              is the first item, so a divider here would open the menu. The
+              divider below belongs to the items that are really there and never
+              doubles. */}
+          {archivable ? (
+            <>
+              <Menu.Item leftSection={<Archive size={16} />} onClick={() => archive(task.id)}>
+                {t('archive.toArchive')}
+              </Menu.Item>
+              <Menu.Divider />
+            </>
+          ) : null}
           <Menu.Item color="red" leftSection={<Trash size={16} />} onClick={confirmDelete}>
             {t('common.delete')}
           </Menu.Item>
@@ -223,7 +254,22 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
     />
   );
 
-  const title = <TitleField task={task} autosave={autosave} onEditingChange={setTitleEditing} />;
+  const title = archived ? (
+    <Box
+      data-field="title"
+      style={{
+        fontSize: 20,
+        lineHeight: '28px',
+        fontWeight: 600,
+        overflowWrap: 'anywhere',
+        whiteSpace: 'pre-wrap',
+      }}
+    >
+      {task.title}
+    </Box>
+  ) : (
+    <TitleField task={task} autosave={autosave} onEditingChange={setTitleEditing} />
+  );
   // 017 uses `descriptionFlushRef` to save the pending Description before it uploads an image.
   const description = (
     <DescriptionEditor
@@ -231,8 +277,15 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
       autosave={autosave}
       onEditingChange={setDescriptionEditing}
       flushRef={descriptionFlushRef}
+      readOnly={archived}
     />
   );
+
+  // The banner of an Archived Task sits at the top of the left pane, or of the
+  // single column below 48em (P-13, brief 8.1).
+  const banner = archived ? (
+    <ArchivedBanner onRestore={() => restore(task.id)} onDelete={confirmDelete} />
+  ) : null;
 
   return (
     <Modal
@@ -268,6 +321,7 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
               }}
             >
               <Stack gap="sm">
+                {banner}
                 {conflictAlert}
                 {title}
                 {description}
@@ -294,6 +348,7 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
         ) : (
           <Box style={{ padding: 16 }}>
             <Stack gap="sm">
+              {banner}
               {conflictAlert}
               {title}
               {properties}

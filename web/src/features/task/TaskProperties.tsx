@@ -46,11 +46,13 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
  * `task.column` as a Select of the Board Columns that moves the Task,
  * `task.deadline` as a button with the Deadline in its state color and the P-7
  * popover, and `task.mute`. The move runs through `runExclusive`, so it never
- * races a save of the same Task (P-5, P-6).
+ * races a save of the same Task (P-5, P-6). An Archived Task is read-only
+ * (P-13): all three controls are disabled and the popover never opens.
  */
 export function TaskProperties({ task, autosave }: TaskPropertiesProps) {
   const queryClient = useQueryClient();
   const timeZone = useOwnerTimeZone();
+  const archived = task.archivedAt !== null;
   // The Columns come from the Board the page already loaded; the modal does not
   // start a second Board request of its own (`refetchOnMount: false`), and every
   // Task write invalidates the key anyway (A-14.3).
@@ -103,7 +105,7 @@ export function TaskProperties({ task, autosave }: TaskPropertiesProps) {
           style={{ flex: 1 }}
           aria-label={t('task.column')}
           allowDeselect={false}
-          disabled={board.data === undefined}
+          disabled={archived || board.data === undefined}
           value={String(task.columnId)}
           data={columns.map((column) => ({ value: String(column.id), label: column.name }))}
           onChange={(value) => {
@@ -127,6 +129,7 @@ export function TaskProperties({ task, autosave }: TaskPropertiesProps) {
               variant="default"
               justify="flex-start"
               leftSection={<Calendar size={16} />}
+              disabled={archived}
               onClick={() => setPopoverOpen((open) => !open)}
             >
               {task.deadlineDate === null
@@ -181,6 +184,7 @@ export function TaskProperties({ task, autosave }: TaskPropertiesProps) {
         <Switch
           aria-label={t('task.mute')}
           checked={task.muted}
+          disabled={archived}
           onChange={(event) => {
             void autosave.save({ muted: event.currentTarget.checked });
           }}

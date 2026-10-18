@@ -277,3 +277,118 @@ Global DoD in AGENTS.md, plus:
 - Mantine 9.7.2 has `EmptyState` (brief §15). Use `var(--mj-row-hover)` for row hover, never `c="red"` for state text (brief 3.2).
 - Windows file names are case-insensitive: keep `ArchivePage.test.tsx` and `ArchiveActions.test.tsx` distinct; tests with Russian text end in `.test.tsx` (A-14.9).
 - Do not add «Переместить в проект…» (022) or touch the Agenda (023).
+
+## Report
+
+### What changed
+
+Part A — backend (`feat(archive): archive, restore, archive-all and archive list API [task-021 part A]`, `c061e4d`)
+
+- `internal/db/queries/archive.sql`: `GetTaskForArchive`, `ArchiveTaskRow`, `ArchiveColumnTasks`, `ShiftTasksAfterPosition`; `internal/db/store/archive.sql.go` is regenerated from it (`go tool task gen`).
+- `internal/db/store/store.go`: the hand-written `ListArchivedTasks` (sqlc v1.31.1 cannot parse `LIKE … ESCAPE`, A-6), in the same style and with the same cursor/derived-columns SQL as the task file, next to 020's `SearchTaskIDs`.
+- `internal/httpapi/archive.go`: `ArchiveTask`, `RestoreTask`, `ArchiveColumn`, `ListArchive`, `encodeArchiveCursor`, `decodeArchiveCursor`. Every write runs in one `s.inTx`, and every Task answer is built by 013's `taskView` inside that transaction.
+- `internal/httpapi/stubs.go`: the four 006 stubs are gone (`downloadBackup` and `moveTaskToProject` stay).
+- `internal/httpapi/archive_test.go`: 18 subtests for AC-1…AC-7 over the real router.
+
+Part B — Archive page (`feat(archive): Archive page with search, paging, restore and delete [task-021 part B]`, `8e84f2d`)
+
+- `web/orval.config.ts`: `override.operations.listArchive.query = { useQuery: true, useInfinite: true, useInfiniteQueryParam: 'cursor' }`; orval 8.41.0 generated `useListArchiveInfinite`, `getListArchiveInfiniteQueryKey` and `getListArchiveInfiniteQueryOptions` (`web/src/api/gen/endpoints/archive/archive.ts`).
+- `web/src/i18n/ru.ts`: the `archive.*` block of the Contracts table (nine keys; `archive.archiveAllTitle` is a three-form tuple).
+- `web/src/features/archive/useArchiveActions.ts`: `invalidateArchiveViews`, `useArchiveTaskAction`, `useRestoreTaskAction`, `useArchiveColumnAction`.
+- `web/src/features/archive/ArchivePage.tsx` and `ArchiveRow.tsx`: the page of brief 10.3 — `HeaderTitle` «Дом / Архив» with the Project as an `Anchor` to its Board, the 320 px search with a 300 ms debounce, the desktop Table (40 px rows, `--mj-row-hover`) and the mobile two-line row with its ⋯ menu, «Показать ещё», the restore and delete actions, the three Skeleton blocks and the two empty states.
+- `web/src/router.tsx`: `/projects/:projectId/archive` renders `ArchivePage` (the `PlaceholderPage` import went with the last placeholder route).
+- `web/src/test/msw/handlers.ts`: the empty-Archive default handler (010's `ProjectNavList.test.tsx` renders that route).
+- `web/src/features/archive/ArchivePage.test.tsx`: eight tests for AC-8…AC-11, one of them on the mobile row (`mockMatchMedia()` and the ⋯ menu).
+
+Part C — menus and the read-only modal (`feat(archive): the archive menus and the read-only Task modal [task-021 part C]`)
+
+- `web/src/features/board/CardMenu.tsx`: `archive.toArchive` for a Completed Card, behind a `Menu.Divider` that exists only together with the item.
+- `web/src/features/board/ColumnMenu.tsx`: `archive.archiveAll` for a Final column (disabled at `taskCount === 0`) and the exported `confirmArchiveAll` (brief 9.13: `plural(n, ru.archive.archiveAllTitle)`, no body, «Отмена» / «В архив»).
+- `web/src/features/editor/DescriptionEditor.tsx`: the `readOnly` prop — no toolbar, no placeholder, `editor.setEditable(false, false)`.
+- `web/src/features/archive/ArchivedBanner.tsx`: the `Alert` of frame 55 with «Восстановить» and «Удалить».
+- `web/src/features/task/TaskModal.tsx`: the banner at the top of the left pane (or of the single column), the plain-text Title, the disabled properties, the `readOnly` editor, no autosave indicator, and a ⋯ menu that holds only `common.delete` for an Archived Task and `archive.toArchive` for a Completed one.
+- `web/src/features/task/TaskProperties.tsx`: the three property rows are disabled for an Archived Task.
+- `web/src/features/time/TimeBlock.test.tsx`: 018's two row-action assertions are scoped to the Time block, because the modal now also holds the banner's own «Удалить» (D-B below).
+- `web/src/features/archive/ArchiveActions.test.tsx`: five tests for AC-12…AC-14.
+- `docs/tasks/021-screens/*.png`: the six screenshots of AC-15.
+
+### Commits
+
+| # | Commit | Subject |
+|---|---|---|
+| A | `c061e4d` | `feat(archive): archive, restore, archive-all and archive list API [task-021 part A]` |
+| B | `8e84f2d` | `feat(archive): Archive page with search, paging, restore and delete [task-021 part B]` |
+| C | `34321de` | `feat(archive): archive menus and the read-only Task modal [task-021 part C]` |
+| D | `18e9827` | `fix(archive): keep the Task modal menu from opening with a divider [task-021]` — the review repair: finding 1, the regression test and the encoding repair of `ArchiveActions.test.tsx` |
+
+D is the repair round of the review; the docs-only commits that record it follow D (this table, and
+one correction of the encoding note below), so the branch is A–D plus those two. `CardMenu.tsx` and
+`ColumnMenu.tsx` were already correct and were not touched.
+
+### Decisions
+
+- **The Timesheet is invalidated by every archive action.** A-14.3 lists Board, archive list and agenda only; a Timesheet row carries `taskArchived` and disables its inline edit (P-9), so `invalidateArchiveViews` also invalidates `getGetTimesheetQueryKey()`, as 022 records the same prefix next to A-14.3.
+- **`TaskProperties.tsx` is the one product file beyond the Files table** (D-A). 017's `AttachmentsPanel` and 018's `TimeBlock` already read `task.archivedAt` themselves, so the same pattern was applied here: the «Колонка» `Select`, the «Срок» `Button` (which therefore never opens its popover) and the «Не напоминать» `Switch` are `disabled`, not hidden. `TitleField.tsx` was left untouched: for an Archived Task `TaskModal` renders the Title as a plain text block in the `20/28 600` style of the Title field, so the field never becomes editable and no `role="button"` appears (D-A below).
+- **The banner's «Удалить» has no icon.** The task file asks for `Trash` 16; frame 55 switches that one button's icon off (`ZjuQv.enabled = false`, node `ACaFK`) while the Archive row keeps `trash-2` (node `AWx54`). The design spec names both, so the frame won for the banner and the row keeps its icon.
+- **The mobile row meta line is 11/16 dimmed, not 12/18.** Frame 60 M draws it at 11 px, which is also brief §4's mobile-meta size; the design spec records the difference from the task file.
+- **`editor.setEditable(false, false)`.** Tiptap's `setEditable` emits an `update` by default, which would queue an autosave of the unchanged text when the modal mounts; passing `emitUpdate = false` keeps the DoD rule «no `updateTask` for an Archived Task» true and also removed a test-ordering regression in `TaskModal.test.tsx` («deadline popover» saw the 016 Description draft of the previous test saved as its first PATCH).
+- **018's row-action assertion is scoped to the Time block** (`TimeBlock.test.tsx`, D-B). The banner of frame 55 adds a second button named «Удалить» to the same dialog, so `within(dialog()).queryByRole('button', { name: 'Удалить' })` — which pinned «no Time entry row shows an action» — now matches the banner. The new `timeBlock()` helper scopes the assertion to the block it tests; the intent of 018's criterion is unchanged, and no product code was touched for it.
+- **`ListArchive` sends `limit=50` explicitly** from the page; the handler's `defaultArchiveLimit` stays as the fallback the contract's `default: 50` cannot give (oapi-codegen applies no default).
+- **The Archive first-page loading state is three 40 px Skeletons**, as the task file decides; brief §7.5 defines Skeletons for the Board only, and no frame draws this page loading.
+- **A search without a match shows `EmptyState` `SearchX` «Ничего не найдено»** — the P-12 string reused, as brief 10.3 says.
+- **`confirmArchiveAll` lives in `ColumnMenu.tsx`** (the one file the Files table names for that item) and reads the Column's unfiltered `taskCount`, so a Board filter never changes the number in the title.
+- **The desktop table cells are 13/20 in the text color and the header row is 12/18 500 dimmed** (brief §4, frame 60 D), and the actions column is 230 px wide.
+- **The Archive page keeps 014's `useIsDesktop()`** (review finding 2). The task file spells the desktop branch as `useMediaQuery('(min-width: 48em)')`; `useIsDesktop()` *is* that query (`DESKTOP_QUERY = '(min-width: 48em)'`, 48em = Mantine `sm`, A-14.8), 019's Timesheet rows already use it off the Board for the same table/rows split, and `ArchivePage.test.tsx` mocks and imports `DESKTOP_QUERY`. Keeping the hook leaves one source of truth for the desktop boundary and changes neither the breakpoint nor the behaviour, so the task file's line is met by the hook's implementation instead of by a second literal query.
+
+### Deviations from the task file
+
+- **Part A is about 1040 hand-written lines** (the Parts table estimates ≈550). The 18 subtests AC-1…AC-7 need that room; no file beyond the Files table was added, and B stays near its estimate (8 files / ≈500 lines).
+- **Two hand-written files beyond the Files table**: `TaskProperties.tsx` (the read-only property rows, D-A) and `TimeBlock.test.tsx` (018's over-broad assertion, D-B). Two files, inside the three-file tolerance of AGENTS.md; no other file of another task was touched.
+- **The completion date on the screenshots is the real date of the run** («18 окт.», not the mockup's «10 окт.»). `microjira seed` (028) and a frozen clock do not exist yet; 032 records the same difference for every frame.
+- **The task file's Notes say the Part commits carry `[task-021]`**; the role file (`.dsh/skills/autopilot/agents/worker.md`) asks for `[task-NNN part X]`, so the three commits use `[task-021 part A|B|C]`.
+- **The Part C commit opened the Task modal ⋯ menu with a `Menu.Divider`** (review finding 1, fixed in D/`18e9827`). The task file's Menus section forbids a divider as the first item, and nothing precedes the archive group in that menu, so the divider was always the first child of `Menu.Dropdown`. D removes it and keeps the one between «В архив» and the red «Удалить»; an Archived Task still renders no group at all, so its menu holds only «Удалить». The new test `ArchiveActions.test.tsx` "modal menu never opens with a divider" asserts that every divider has a menu item on both sides, which stays true when 022 inserts «Переместить в проект…» before the archive item and the group gains its leading divider. No AC-15 screenshot shows that menu open, and the Archived Task's menu is unchanged, so the six screenshots still match their frames.
+- **`web/src/features/archive/ArchiveActions.test.tsx` was committed as invalid UTF-8, so biome silently skipped the file.** Three «⋯» characters inside comments had been written as the truncated sequence `E2 8B 3F`. Biome reports `internalError/io: stream did not contain valid UTF-8` for such a file but tolerates it in a directory scan: replaying the exact Part C bytes through `go tool task lint:web` exits 0 (measured), so the gate was green while one of its files was never checked. The committed bytes also carry a real format violation — the three-line `await user.click(…)` at line 274 that biome's formatter joins onto one line — which that skip had hidden. D restores the three characters and runs `biome format`; the file is valid UTF-8 and format-clean, and `biome ci .` checks it again. All 25 text files the branch changes were scanned for invalid UTF-8: this one was the only one.
+
+- **`ArchiveActions.test.tsx` «modal menu archives a completed task» is not the only witness of the item** (second review round, review finding 1): the Task modal ⋯ item was gated on `archived` alone, so a Task that is neither Completed nor Archived — every Task of «Сделать» and «В работе» — was offered «В архив», which the server answers with 409 `task_not_completed`. `TaskModal.tsx` now gates the group on `task.completedAt !== null && task.archivedAt === null` (one `archivable` flag) and renders nothing otherwise; the new `TaskModal.test.tsx` "archive menu item is completed only" opens the same ⋯ menu for Task 105 (`completedAt: null`) and for the same Task once Completed, and it fails against the old gate on the first assertion (measured). Nothing else about the menu changed.
+
+### Follow-ups
+
+- `internal/telegram` is intermittently red under the load of the full `go test ./...` on this Windows machine: `TestRunSupervisor/the_context_ends` (a `t.TempDir` that is not empty at cleanup), `TestStartLinking/the_display_name_falls_back_to_the_first_name`, `TestStartLinking/the_same_code_again` and `TestSendFallbackAndBlocked/without_a_Linked_chat` were each seen once and each passes in isolation and on the next full run. It is untouched by this task and out of its scope; the `verify` runs of this branch were repeated until the package was green.
+- 032 replaces `docs/tasks/021-screens/*.png` with `go tool task screenshots` output in `web/e2e/__screens__/` (git-ignored).
+- 022 adds «Переместить в проект…» to the same two menu groups; both dividers already exist only together with their items, so the new item needs no divider change.
+- 028 seeds the Archived «Вызвать мастера по стиральной машине» (and its «10 окт.» completion date) and makes the frame data reproducible.
+- 023 (Agenda) and 025 (Reminders) must skip Archived Tasks server-side; `listArchive` and the four write operations have no part in that.
+- **Biome tolerates an unreadable source file.** `biome ci .` printed the `internalError/io` diagnostic for the Part C bytes and still exited 0 (measured), so invalid UTF-8 passes `lint:web` unchecked. Any other branch written by the same tooling is worth scanning for the `E2 8B 3F` sequence; only this branch's 25 text files were scanned here.
+
+### Oracles per acceptance criterion
+
+| AC | Oracle (independent of this session) | Proof |
+|---|---|---|
+| AC-1, AC-2 | `api/openapi.yaml` `archiveTask` (the 200/404/409 table and its description) and the schema of `docs/spec/data-model.md` (`tasks` CHECK, dense Positions) | `internal/httpapi/archive_test.go` `TestArchiveTask` (4 subtests) |
+| AC-3 | `api/openapi.yaml` `restoreTask` + P-6/P-13 and the `tasks` schema | `archive_test.go` `TestRestoreTask` (3 subtests) |
+| AC-4 | `api/openapi.yaml` `archiveColumn` and `ArchiveColumnResult` | `archive_test.go` `TestArchiveColumn` (4 subtests) |
+| AC-5, AC-6, AC-7 | `api/openapi.yaml` `listArchive`/`ArchivePage`/`ArchivedTask` (ordering, cursor, `default: 50`), A-13 for the search, the 006 validator for `limit` and `q` | `archive_test.go` `TestListArchive` (7 subtests) |
+| AC-8, AC-9, AC-10, AC-11 | design spec frames 60 D/M and 61 (through `.dsh/.state/design/021-archive.md`), brief 10.3, and the strings of `web/src/i18n/ru.ts` | `web/src/features/archive/ArchivePage.test.tsx` (8 tests) |
+| AC-12, AC-13 | design spec frames 28 and 32, brief 9.2/9.3/9.13 | `web/src/features/archive/ArchiveActions.test.tsx` «card menu archives completed cards only», «archive all with confirm» |
+| AC-14 | design spec frame 55, brief 8.1/8.5 row 4, P-13 | `ArchiveActions.test.tsx` «archived task modal is read-only», «restore from the banner», «modal menu archives a completed task» |
+| AC-15 (visual) | design spec frames 28, 32, 55, 60 D/M, 61 | the six screenshots below |
+
+### Screenshots (AC-15)
+
+Taken from this branch's production build (`go tool task build`, `8e84f2d-dirty`) on a temp data dir
+with the brief 7.7 / 10.3 data entered by hand through the API (no `seed` before 028), light theme,
+desktop 1440×900 and mobile 390×844. A throwaway Playwright 1.64 script drove the UI and was deleted
+before the commit; the PNGs are committed under `docs/tasks/021-screens/`.
+
+| Frame | File | State shown |
+|---|---|---|
+| 28-board-column-menu | `28-board-column-menu.desktop.light.png` | the ⋯ of the Final column «Готово» with «Архивировать все» between «Сдвинуть вправо» and the delete divider |
+| 32-board-archive-all | `32-board-archive-all.desktop.light.png` | the confirm «Архивировать 1 задачу?» with «Отмена» and the filled «В архив» |
+| 55-task-archived | `55-task-archived.desktop.light.png` | the Archived Task modal over the Archive page: banner «Задача в архиве», plain-text Title, grey disabled «Срок», no editor toolbar, no autosave indicator |
+| 60-archive-list | `60-archive-list.desktop.light.png` | «Дом / Архив», the search field, the Table with «Вызвать мастера по стиральной машине» · a completion date · «—» and the two row buttons |
+| 60-archive-list | `60-archive-list.mobile.light.png` | the mobile page: 16 px padding, the full-width search and the two-line row with its ⋯ |
+| 61-archive-empty | `61-archive-empty.desktop.light.png` | the Archive of «Работа» with `EmptyState` «В архиве пусто» 64 px under the search field |
+
+The only difference from the mockups: the completion date of the Archived Task is the date of the run
+(«18 окт.») instead of the mockup's «10 окт.» — the seed and its relative dates arrive with 028.
+

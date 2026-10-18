@@ -15,6 +15,13 @@ export default defineConfig({
         mutator: { path: 'src/api/fetcher.ts', name: 'customFetch' },
         fetch: { includeHttpResponseReturnType: false },
         query: { version: 5 },
+        // The Archive pages by `nextCursor` (P-13): one infinite hook whose
+        // page parameter is the `cursor` query string (021).
+        operations: {
+          listArchive: {
+            query: { useQuery: true, useInfinite: true, useInfiniteQueryParam: 'cursor' },
+          },
+        },
       },
     },
   },

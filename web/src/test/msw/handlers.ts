@@ -90,4 +90,10 @@ export const defaultHandlers: HttpHandler[] = [
   http.get('/api/v1/timesheet', ({ request }) =>
     HttpResponse.json(emptyTimesheet(new URL(request.url).searchParams.get('week') ?? defaultWeek)),
   ),
+  // `/projects/:projectId/archive` is a P-19 route of the shell too: 010's
+  // ProjectNavList test renders it, so an empty Archive answers every render
+  // until a test adds its own handler (021).
+  http.get('/api/v1/projects/:projectId/archive', () =>
+    HttpResponse.json({ items: [], nextCursor: null }),
+  ),
 ];

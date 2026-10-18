@@ -12,16 +12,21 @@
  * OpenAPI spec version: 1.0.0
  */
 import {
+  useInfiniteQuery,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
+  DefinedUseInfiniteQueryResult,
   DefinedUseQueryResult,
+  InfiniteData,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseInfiniteQueryOptions,
+  UseInfiniteQueryResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
@@ -94,12 +99,91 @@ export const listArchive = async (projectId: number,
 
 
 
+export const getListArchiveInfiniteQueryKey = (projectId: number,
+    params?: ListArchiveParams,) => {
+    return [
+    'infinite', `/api/v1/projects/${projectId}/archive`, ...(params ? [params] : [])
+    ] as const;
+    }
+
 export const getListArchiveQueryKey = (projectId: number,
     params?: ListArchiveParams,) => {
     return [
     `/api/v1/projects/${projectId}/archive`, ...(params ? [params] : [])
     ] as const;
     }
+
+
+export const getListArchiveInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof listArchive>>, ListArchiveParams['cursor']>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse | InternalResponse>>(projectId: number,
+    params?: ListArchiveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listArchive>>, TError, TData, QueryKey, ListArchiveParams['cursor']>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListArchiveInfiniteQueryKey(projectId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listArchive>>, QueryKey, ListArchiveParams['cursor']> = ({ signal, pageParam }) => listArchive(projectId,{...params, 'cursor': pageParam ?? params?.['cursor']}, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: projectId !== null && projectId !== undefined, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof listArchive>>, TError, TData, QueryKey, ListArchiveParams['cursor']> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListArchiveInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof listArchive>>>
+export type ListArchiveInfiniteQueryError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse | InternalResponse>
+
+
+export function useListArchiveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listArchive>>, ListArchiveParams['cursor']>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse | InternalResponse>>(
+ projectId: number,
+    params: undefined |  ListArchiveParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listArchive>>, TError, TData, QueryKey, ListArchiveParams['cursor']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listArchive>>,
+          TError,
+          Awaited<ReturnType<typeof listArchive>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListArchiveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listArchive>>, ListArchiveParams['cursor']>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse | InternalResponse>>(
+ projectId: number,
+    params?: ListArchiveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listArchive>>, TError, TData, QueryKey, ListArchiveParams['cursor']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listArchive>>,
+          TError,
+          Awaited<ReturnType<typeof listArchive>>, QueryKey
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListArchiveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listArchive>>, ListArchiveParams['cursor']>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse | InternalResponse>>(
+ projectId: number,
+    params?: ListArchiveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listArchive>>, TError, TData, QueryKey, ListArchiveParams['cursor']>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List the Archived Tasks of a Project
+ */
+
+export function useListArchiveInfinite<TData = InfiniteData<Awaited<ReturnType<typeof listArchive>>, ListArchiveParams['cursor']>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse | InternalResponse>>(
+ projectId: number,
+    params?: ListArchiveParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof listArchive>>, TError, TData, QueryKey, ListArchiveParams['cursor']>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListArchiveInfiniteQueryOptions(projectId,params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
 
 
 export const getListArchiveQueryOptions = <TData = Awaited<ReturnType<typeof listArchive>>, TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse | InternalResponse>>(projectId: number,

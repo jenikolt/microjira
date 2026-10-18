@@ -1,8 +1,12 @@
 import { ActionIcon, Menu, Tooltip } from '@mantine/core';
-import { ArrowLeft, ArrowRight, Ellipsis, Pencil, Trash } from 'lucide-react';
+import { modals } from '@mantine/modals';
+import { Archive, ArrowLeft, ArrowRight, Ellipsis, Pencil, Trash } from 'lucide-react';
 import { useState } from 'react';
 import type { Column as ColumnModel } from '../../api/gen/model';
-import { t } from '../../i18n/t';
+import { plural } from '../../i18n/plural';
+import { ru } from '../../i18n/ru';
+import { format, t } from '../../i18n/t';
+import { useArchiveColumnAction } from '../archive/useArchiveActions';
 import { confirmFinalChange, DeleteColumnModal } from './ColumnDialogs';
 import { useColumnMutations } from './useColumnMutations';
 
@@ -10,6 +14,24 @@ interface ColumnMenuProps {
   column: ColumnModel;
   columns: ColumnModel[];
   onRename: () => void;
+}
+
+/**
+ * confirmArchiveAll asks before every non-Archived Task of a Final column is
+ * Archived (P-13, brief 9.13): the whole `archive.archiveAllTitle` phrase of the
+ * Column's Task count, `common.cancel`, and the filled `archive.toArchive`.
+ * `modals.openConfirmModal` renders outside the QueryClientProvider (A-14.1),
+ * so the owner of the hook passes its own confirm as a closure.
+ */
+export function confirmArchiveAll(column: ColumnModel, onConfirm: () => void): void {
+  modals.openConfirmModal({
+    title: format(plural(column.taskCount, ru.archive.archiveAllTitle), { n: column.taskCount }),
+    size: 'sm',
+    labels: { confirm: t('archive.toArchive'), cancel: t('common.cancel') },
+    confirmProps: { variant: 'filled' },
+    cancelProps: { variant: 'default' },
+    onConfirm,
+  });
 }
 
 /**
@@ -22,8 +44,14 @@ interface ColumnMenuProps {
 export function ColumnMenu({ column, columns, onRename }: ColumnMenuProps) {
   const index = columns.findIndex((item) => item.id === column.id);
   const { moveColumn, setFinal, deleteColumn } = useColumnMutations(column.projectId);
+  const archiveColumn = useArchiveColumnAction(column.projectId);
   const [deleting, setDeleting] = useState(false);
   const heldTasks = column.taskCount + column.archivedCount;
+
+  function archiveAll() {
+    // The unfiltered count of the Column: a Board filter never changes it (P-3).
+    confirmArchiveAll(column, () => archiveColumn(column.id));
+  }
 
   function changeFinal() {
     const isFinal = !column.isFinal;
@@ -107,6 +135,16 @@ export function ColumnMenu({ column, columns, onRename }: ColumnMenuProps) {
           >
             {t('board.column.moveRight')}
           </Menu.Item>
+          {/* Only a Final column archives all of its Tasks (P-13, brief 9.2). */}
+          {column.isFinal ? (
+            <Menu.Item
+              leftSection={<Archive size={16} />}
+              disabled={column.taskCount === 0}
+              onClick={archiveAll}
+            >
+              {t('archive.archiveAll')}
+            </Menu.Item>
+          ) : null}
           <Menu.Divider />
           <Menu.Item
             color="red"

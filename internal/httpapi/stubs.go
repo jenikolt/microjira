@@ -19,32 +19,8 @@ func (s *Server) DownloadBackup(_ context.Context, _ apigen.DownloadBackupReques
 	return nil, ErrNotImplemented
 }
 
-// ArchiveColumn Archive all Tasks of a Final column
-// (POST /columns/{columnId}/archive-all)
-func (s *Server) ArchiveColumn(_ context.Context, _ apigen.ArchiveColumnRequestObject) (apigen.ArchiveColumnResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// ListArchive List the Archived Tasks of a Project
-// (GET /projects/{projectId}/archive)
-func (s *Server) ListArchive(_ context.Context, _ apigen.ListArchiveRequestObject) (apigen.ListArchiveResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// ArchiveTask Archive a Task
-// (POST /tasks/{taskId}/archive)
-func (s *Server) ArchiveTask(_ context.Context, _ apigen.ArchiveTaskRequestObject) (apigen.ArchiveTaskResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
 // MoveTaskToProject Move a Task to another Project
 // (POST /tasks/{taskId}/move-to-project)
 func (s *Server) MoveTaskToProject(_ context.Context, _ apigen.MoveTaskToProjectRequestObject) (apigen.MoveTaskToProjectResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// RestoreTask Restore an Archived Task
-// (POST /tasks/{taskId}/restore)
-func (s *Server) RestoreTask(_ context.Context, _ apigen.RestoreTaskRequestObject) (apigen.RestoreTaskResponseObject, error) {
 	return nil, ErrNotImplemented
 }

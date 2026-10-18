@@ -36,11 +36,18 @@ func (s *Server) GetBoard(ctx context.Context, request apigen.GetBoardRequestObj
 		return nil, s.projectsError(ctx, err)
 	}
 
+	// Spent time and the Time entry count of every Card come from one query for
+	// the whole Board, not from one per Card (P-9).
+	totals, err := projectTimeTotals(ctx, s.q, request.ProjectId)
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
 	// make, never nil: a Project without a Task answers `cards: []` (A-7).
 	cards := make([]apigen.Card, 0, len(rows))
 
 	for _, card := range rows {
-		cards = append(cards, toAPICard(card))
+		cards = append(cards, toAPICard(card, totals[card.ID]))
 	}
 
 	return apigen.GetBoard200JSONResponse{
@@ -50,10 +57,10 @@ func (s *Server) GetBoard(ctx context.Context, request apigen.GetBoardRequestObj
 	}, nil
 }
 
-// toAPICard maps one row of ListBoardCards to the Card schema (A-7). The row
-// carries everything but the three derived counts: 017 makes attachmentCount
-// real, 018 spentMinutes and timeEntryCount.
-func toAPICard(row store.ListBoardCardsRow) apigen.Card {
+// toAPICard maps one row of ListBoardCards and the Task's timeTotals to the Card
+// schema (A-7). The row carries everything but the three derived counts:
+// attachmentCount is 0 here because 017 makes it real.
+func toAPICard(row store.ListBoardCardsRow, totals timeTotals) apigen.Card {
 	return apigen.Card{
 		Id:              row.ID,
 		ProjectId:       row.ProjectID,
@@ -64,11 +71,11 @@ func toAPICard(row store.ListBoardCardsRow) apigen.Card {
 		DeadlineTime:    nullableString(row.DeadlineTime),
 		DeadlineAt:      nullableInt64(row.DeadlineAt),
 		EstimateMinutes: nullableInt32(row.EstimateMinutes),
-		SpentMinutes:    0,
+		SpentMinutes:    totals.spent,
 		ChecklistTotal:  int32(row.ChecklistTotal),
 		ChecklistDone:   int32(row.ChecklistDone),
 		AttachmentCount: 0,
-		TimeEntryCount:  0,
+		TimeEntryCount:  totals.count,
 		Muted:           row.Muted != 0,
 		CompletedAt:     nullableInt64(row.CompletedAt),
 		Version:         row.Version,

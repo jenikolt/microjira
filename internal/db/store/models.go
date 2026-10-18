@@ -90,3 +90,13 @@ type TelegramLink struct {
 	LinkedAt         sql.NullInt64
 	UpdatedAt        int64
 }
+
+type TimeEntry struct {
+	ID        int64
+	TaskID    int64
+	WorkDate  string
+	Minutes   int64
+	Note      string
+	CreatedAt int64
+	UpdatedAt int64
+}

@@ -28,15 +28,20 @@ const (
 
 // taskView reads one Task the way every operation that answers a Task answers
 // it (A-7): the fields of the Task, the Project and Column names with the two
-// derived flags, and the three derived counts. spentMinutes, attachmentCount and
-// timeEntryCount are 0 here; 017 and 018 make them real. An unknown id is the
-// 404 of A-7.
+// derived flags, and the three derived counts. Spent time and the Time entry
+// count come from taskTimeTotals (P-9); attachmentCount is 0 here because 017
+// makes it real. An unknown id is the 404 of A-7.
 func taskView(ctx context.Context, q *store.Queries, id int64) (apigen.Task, error) {
 	row, err := q.GetTaskView(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return apigen.Task{}, NotFound()
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return apigen.Task{}, NotFound()
+		}
+
+		return apigen.Task{}, err
 	}
 
+	totals, err := taskTimeTotals(ctx, q, id)
 	if err != nil {
 		return apigen.Task{}, err
 	}
@@ -57,11 +62,11 @@ func taskView(ctx context.Context, q *store.Queries, id int64) (apigen.Task, err
 		DeadlineTime:    nullableString(row.DeadlineTime),
 		DeadlineAt:      nullableInt64(row.DeadlineAt),
 		EstimateMinutes: nullableInt32(row.EstimateMinutes),
-		SpentMinutes:    0,
+		SpentMinutes:    totals.spent,
 		ChecklistTotal:  int32(row.ChecklistTotal),
 		ChecklistDone:   int32(row.ChecklistDone),
 		AttachmentCount: 0,
-		TimeEntryCount:  0,
+		TimeEntryCount:  totals.count,
 		Muted:           row.Muted != 0,
 		CompletedAt:     nullableInt64(row.CompletedAt),
 		ArchivedAt:      nullableInt64(row.ArchivedAt),

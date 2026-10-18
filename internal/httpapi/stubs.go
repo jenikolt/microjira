@@ -79,30 +79,6 @@ func (s *Server) RestoreTask(_ context.Context, _ apigen.RestoreTaskRequestObjec
 	return nil, ErrNotImplemented
 }
 
-// ListTimeEntries List the Time entries of a Task
-// (GET /tasks/{taskId}/time-entries)
-func (s *Server) ListTimeEntries(_ context.Context, _ apigen.ListTimeEntriesRequestObject) (apigen.ListTimeEntriesResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// CreateTimeEntry Add a Time entry to a Task
-// (POST /tasks/{taskId}/time-entries)
-func (s *Server) CreateTimeEntry(_ context.Context, _ apigen.CreateTimeEntryRequestObject) (apigen.CreateTimeEntryResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// DeleteTimeEntry Delete a Time entry
-// (DELETE /time-entries/{entryId})
-func (s *Server) DeleteTimeEntry(_ context.Context, _ apigen.DeleteTimeEntryRequestObject) (apigen.DeleteTimeEntryResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
-// UpdateTimeEntry Change a Time entry
-// (PATCH /time-entries/{entryId})
-func (s *Server) UpdateTimeEntry(_ context.Context, _ apigen.UpdateTimeEntryRequestObject) (apigen.UpdateTimeEntryResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
 // GetTimesheet Get the Timesheet of one week
 // (GET /timesheet)
 func (s *Server) GetTimesheet(_ context.Context, _ apigen.GetTimesheetRequestObject) (apigen.GetTimesheetResponseObject, error) {

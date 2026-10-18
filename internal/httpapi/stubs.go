@@ -13,12 +13,6 @@ func (s *Server) GetAgenda(_ context.Context, _ apigen.GetAgendaRequestObject) (
 	return nil, ErrNotImplemented
 }
 
-// DownloadBackup Download a backup archive
-// (GET /backup/archive)
-func (s *Server) DownloadBackup(_ context.Context, _ apigen.DownloadBackupRequestObject) (apigen.DownloadBackupResponseObject, error) {
-	return nil, ErrNotImplemented
-}
-
 // ArchiveColumn Archive all Tasks of a Final column
 // (POST /columns/{columnId}/archive-all)
 func (s *Server) ArchiveColumn(_ context.Context, _ apigen.ArchiveColumnRequestObject) (apigen.ArchiveColumnResponseObject, error) {

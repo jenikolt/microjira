@@ -66,7 +66,9 @@ func NewHandler(s *Server) (http.Handler, error) {
 	pipeline.Handle(baseURL+"/", validator(router))
 	pipeline.Handle("POST "+baseURL+"/tasks/{taskId}/attachments", router)
 
-	return noStore(pipeline), nil
+	// The archive download lifts its write deadline here, inside the session
+	// middleware of 007 and in front of noStore (P-21).
+	return clearWriteDeadline(noStore(pipeline)), nil
 }
 
 // noStore sets Cache-Control: no-store before the next handler runs; a handler

@@ -35,12 +35,13 @@ func TestGetMeta(t *testing.T) {
 }
 
 // TestStubReturns501 proves that a valid request to an operation whose task is
-// not done yet answers 501 not_implemented (AC-7). It requests the last stub to
-// go, downloadBackup; task 027 deletes this test together with that stub.
+// not done yet answers 501 not_implemented (AC-7). It requests getAgenda, a
+// stub of task 023: task 027 implemented downloadBackup, so the last stub of
+// 006 is no longer that operation (the stubs.go file stays until 021–023).
 func TestStubReturns501(t *testing.T) {
 	a := newTestAPI(t)
 
-	res := a.do(http.MethodGet, "/api/v1/backup/archive", nil)
+	res := a.do(http.MethodGet, "/api/v1/agenda", nil)
 
 	if res.Status != http.StatusNotImplemented {
 		t.Fatalf("status: got %d, want %d (body %q)", res.Status, http.StatusNotImplemented, res.Body)

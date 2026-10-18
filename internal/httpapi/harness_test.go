@@ -56,8 +56,11 @@ type testAPI struct {
 	client     *http.Client
 	instanceID string
 	// dataDir is the temp data directory the services and the root handler
-	// share, so a test can check the files of A-12 (017).
+	// share, so a test can check the files of A-12 (017) and of P-21 (027).
 	dataDir string
+	// handler is the root handler srv serves, so a test can serve it from a
+	// server with other timeouts (AC-12).
+	handler http.Handler
 }
 
 // apiResponse is one answer of the Instance, fully read.
@@ -150,6 +153,7 @@ func newTestAPIWith(t *testing.T, login bool, options ...testOption) *testAPI {
 		client:     newTestClient(t),
 		instanceID: settings.InstanceID,
 		dataDir:    dataDir,
+		handler:    handler,
 	}
 
 	if login {

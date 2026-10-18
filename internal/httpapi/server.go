@@ -3,10 +3,12 @@ package httpapi
 import (
 	"context"
 	"database/sql"
+	"log/slog"
 
 	"microjira/internal/apigen"
 	"microjira/internal/attachments"
 	"microjira/internal/auth"
+	"microjira/internal/backup"
 	"microjira/internal/clock"
 	"microjira/internal/db/store"
 	"microjira/internal/security"
@@ -29,6 +31,11 @@ type Deps struct {
 	Telegram TelegramService
 	// Attachments stores the image files under the data directory (A-12).
 	Attachments *attachments.Store
+	// Backup prepares and streams the full archive of P-21.
+	Backup *backup.Service
+	// Logger is the process logger of the archive stream: the response object
+	// has no request context to log through (P-21).
+	Logger *slog.Logger
 }
 
 // Server implements the generated strict server. It holds the sqlc queries, the
@@ -44,6 +51,10 @@ type Server struct {
 	telegram TelegramService
 	// attachments is the data-directory storage of P-11 (A-12).
 	attachments *attachments.Store
+	// backup makes and streams the full archive of P-21.
+	backup *backup.Service
+	// log is the process logger of the archive stream (P-21).
+	log *slog.Logger
 }
 
 var _ apigen.StrictServerInterface = (*Server)(nil)
@@ -59,6 +70,8 @@ func New(d Deps) *Server {
 		csrf:        d.CSRF,
 		telegram:    d.Telegram,
 		attachments: d.Attachments,
+		backup:      d.Backup,
+		log:         d.Logger,
 	}
 }
 

@@ -82,6 +82,21 @@ function metaItems(title: string): (string | null)[] {
   );
 }
 
+/** timeItem is the Spent time / Estimate item (brief 7.3 item 4) of one Card. */
+function timeItem(title: string): HTMLElement {
+  const item = Array.from(
+    cardNode(title).querySelectorAll<HTMLElement>(`.${cardClasses.meta} > *`),
+  ).find(
+    (node) => node.querySelector('svg') !== null && node.textContent?.includes(' / ') === true,
+  );
+
+  if (item === undefined) {
+    throw new Error(`no Spent time / Estimate item on the Card ${title}`);
+  }
+
+  return item;
+}
+
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.setSystemTime(NOW);
@@ -131,11 +146,83 @@ describe('Card', () => {
     // Deadline and Checklist: «2/5» is checked / total (P-4, brief 7.3 item 2).
     expect(metaItems('Купить продукты на неделю')).toEqual(['Завтра', '2/5']);
 
-    // Deadline, Checklist and Attachments in the fixed order of brief 7.3.
-    expect(metaItems('Починить кран на кухне')).toEqual(['Сегодня, 18:00', '1/3', '1']);
+    // Deadline, Checklist, Attachments and the Spent time / Estimate item in the
+    // fixed order of brief 7.3.
+    expect(metaItems('Починить кран на кухне')).toEqual([
+      'Сегодня, 18:00',
+      '1/3',
+      '1',
+      '30 мин / 1 ч',
+    ]);
 
     // A Card with no meta item renders no meta row at all.
     expect(cardNode('Записаться к стоматологу').querySelector(`.${cardClasses.meta}`)).toBeNull();
+  });
+
+  it('spent time and estimate item', async () => {
+    // AC-10: the item of brief 7.4 on the Cards of the «Дом» fixture — the zero
+    // rule, a plain Estimate, an overrun and a Completed overrun.
+    serveBoard({
+      ...home,
+      cards: home.cards.map((card: Card) => {
+        if (card.id === 104) {
+          return { ...card, spentMinutes: 0, estimateMinutes: 240 };
+        }
+        if (card.id === 105) {
+          return { ...card, spentMinutes: 180, estimateMinutes: 120 };
+        }
+        if (card.id === 106) {
+          return { ...card, spentMinutes: 330, estimateMinutes: 300 };
+        }
+        return card;
+      }),
+    });
+
+    renderRoute('/projects/1');
+
+    await screen.findByRole('heading', { level: 1 });
+
+    // brief 12.1 #1: «0 мин / 4 ч» in the default color, not red.
+    const zero = timeItem('Разобрать балкон');
+
+    expect(zero.textContent).toBe('0 мин / 4 ч');
+    expect(zero.style.color).toBe('');
+    expect(zero.querySelector('svg')).not.toBeNull();
+
+    // P-9: past the Estimate both the icon and the text turn `--mj-overdue`.
+    const overrun = timeItem('Починить кран на кухне');
+
+    expect(overrun.textContent).toBe('3 ч / 2 ч');
+    expect(overrun.style.color).toBe('var(--mj-overdue)');
+
+    // A Completed Card keeps that red under its 0.6 opacity (brief 12.1 #5).
+    const completed = cardNode('Заменить лампочку в коридоре');
+
+    expect(completed).toHaveAttribute('data-completed', 'true');
+
+    const completedTime = timeItem('Заменить лампочку в коридоре');
+
+    expect(completedTime.textContent).toBe('5 ч 30 мин / 5 ч');
+    expect(completedTime.style.color).toBe('var(--mj-overdue)');
+  });
+
+  it('time item alone still renders the meta row', async () => {
+    // AC-10: brief 7.3 renders the meta row when it holds at least one item, and
+    // item 4 counts. «Записаться к стоматологу» has no Deadline, no Checklist and
+    // no Attachment in the fixture.
+    serveBoard({
+      ...home,
+      cards: home.cards.map((card: Card) =>
+        card.id === 103 ? { ...card, estimateMinutes: 60, spentMinutes: 45 } : card,
+      ),
+    });
+
+    renderRoute('/projects/1');
+
+    await screen.findByRole('heading', { level: 1 });
+
+    expect(metaItems('Записаться к стоматологу')).toEqual(['45 мин / 1 ч']);
+    expect(timeItem('Записаться к стоматологу').style.color).toBe('');
   });
 
   it('completed card', async () => {

@@ -459,8 +459,18 @@ describe('TaskModal', () => {
     await screen.findByRole('dialog');
 
     // 016: the Description is the WYSIWYG editor; it types without a mouse, because
-    // jsdom has no layout for ProseMirror's coordinate lookups.
-    const description = within(dialog()).getByRole('textbox');
+    // jsdom has no layout for ProseMirror's coordinate lookups. 018 adds the
+    // Estimate input, which is the second textbox of the modal, so the query takes
+    // the contenteditable editor of Tiptap.
+    const description = within(dialog())
+      .getAllByRole('textbox')
+      .find((node) => {
+        return node.getAttribute('contenteditable') === 'true';
+      });
+
+    if (description === undefined) {
+      throw new Error('the Description editor is not in the modal');
+    }
     description.focus();
     await user.keyboard('{Control>}a{/Control}');
     await user.keyboard('Новое');

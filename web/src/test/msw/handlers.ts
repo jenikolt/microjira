@@ -55,4 +55,7 @@ export const defaultHandlers: HttpHandler[] = [
   // The Task modal renders the Attachments panel of 017, so its Task answers an
   // empty list until a test adds its own handler.
   http.get('/api/v1/tasks/:taskId/attachments', () => HttpResponse.json([])),
+  // The Task modal renders its Time block on every open, so a Task without a
+  // Time entry answers the empty list until a test adds its own handler (018).
+  http.get('/api/v1/tasks/:taskId/time-entries', () => HttpResponse.json([])),
 ];

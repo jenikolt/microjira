@@ -1,7 +1,7 @@
 // board_test.go proves getBoard over the real router (AC-2): the Columns of a
 // Project by Position with their counts, the Cards of the non-Archived Tasks by
-// Column Position and then Task Position, the placeholder counts of 014 to 018
-// and the 404 of an unknown Project.
+// Column Position and then Task Position, the derived counts of a Task without
+// Time entries or Attachments and the 404 of an unknown Project.
 package httpapi_test
 
 import (
@@ -155,7 +155,7 @@ func TestGetBoard(t *testing.T) {
 			}
 
 			if card.SpentMinutes != 0 || card.AttachmentCount != 0 || card.TimeEntryCount != 0 {
-				t.Errorf("card %d placeholders: got %d/%d/%d, want 0/0/0",
+				t.Errorf("card %d derived counts: got %d/%d/%d, want 0/0/0",
 					index, card.SpentMinutes, card.AttachmentCount, card.TimeEntryCount)
 			}
 

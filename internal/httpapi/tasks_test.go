@@ -60,13 +60,14 @@ func getTask(t *testing.T, a *testAPI, id int64) apigen.Task {
 	return decodeJSON[apigen.Task](t, res)
 }
 
-// wantTaskPlaceholders proves the three derived counts an answer of this task
-// carries before 017 and 018 (AC-4).
+// wantTaskPlaceholders proves the three derived counts of a Task that has no
+// Time entry and no Attachment are zero (AC-4): spentMinutes and timeEntryCount
+// come from 018, attachmentCount from 017.
 func wantTaskPlaceholders(t *testing.T, task apigen.Task) {
 	t.Helper()
 
 	if task.SpentMinutes != 0 || task.AttachmentCount != 0 || task.TimeEntryCount != 0 {
-		t.Errorf("placeholders: got %d/%d/%d, want 0/0/0",
+		t.Errorf("derived counts: got %d/%d/%d, want 0/0/0",
 			task.SpentMinutes, task.AttachmentCount, task.TimeEntryCount)
 	}
 }

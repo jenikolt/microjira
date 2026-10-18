@@ -313,3 +313,159 @@ Global DoD in AGENTS.md, plus:
 - A-14.3 lists task, time entries, Board and `timesheet` for a Time entry change; `agenda` is added because Agenda rows show Spent time (P-8). Record it under Decisions.
 - Test files with Russian text end in `.test.tsx` (A-14.9). Close every DB handle in `t.Cleanup` (Windows). Never call `time.Now()` in handlers (A-9).
 - Do not add the Timesheet page, Agenda or Archive changes, or a timer here.
+
+## Report
+
+Task `018-time-entries`, branch `task/018-time-entries`, base `refs/heads/main` merged first (fast-forward,
+`16fff81..bd6527a`, no conflict). Worked as the four Parts of the Part table; every Part is one commit
+with its own green `go tool task verify`.
+
+### What changed
+
+**Part A — the API (`aa72aba`).** `internal/db/migrations/00006_time_entries.sql` creates `time_entries`
+and its two indexes; the DDL below the goose annotation is byte-identical to `docs/spec/data-model.md`
+(checked by string comparison, not by eye). `internal/db/queries/time_entries.sql` holds the eight
+queries of the contract and was generated with sqlc v1.31.1 (`internal/db/store/time_entries.sql.go`,
+`models.go`); the generated row types came out exactly as the task file's Notes predicted
+(`int64` minutes and timestamps, `sql.NullInt64` for `archived_at`). `internal/httpapi/time_entries.go`
+implements the four operations with the contract's check order and the two Totals helpers;
+`internal/httpapi/stubs.go` lost its four time-entry stubs. `taskView` now calls `taskTimeTotals` with
+the `*store.Queries` it receives, and `GetBoard` calls `projectTimeTotals` once and hands each Card
+its own `timeTotals` through `toAPICard`.
+
+**Part B — the Card item (`7fccca8`).** `spentEstimate.ts` is the pure view of P-9 and brief 7.4
+(`spentEstimateView`, `progressView`), the `SpentEstimate` component renders it with the Lucide `Clock`
+12, and `Card.tsx` renders it as meta item 4 and counts it in the "meta row has items" rule.
+
+**Part C — the Time block (`c858029`).** `useTimeEntryMutations` wraps the three generated mutations
+with the invalidation list and the red notification; `TimeEntryRow.tsx` exports `TimeEntryRow`,
+`TimeEntryEditFields`, `EditTimeEntryButton`, `DeleteTimeEntryButton`, `useRowActionsVisible` and
+`stoppableProps`; `TimeBlock.tsx` holds the Estimate field with its five presets, «Затрачено», the bar
+and the entry list; `TaskModal.tsx` renders it in both «Время» slots, and `handlers.ts` answers
+`listTimeEntries` with `[]` by default.
+
+**Part D — the form (`69079be`).** `TimeEntryForm.tsx` is «Добавить время», rendered after the list
+unless the Task is Archived.
+
+### Decisions
+
+- `SpentEstimateItem.tsx`, not `SpentEstimate.tsx`. Windows is case-insensitive, so the component file
+  the Files table names (`web/src/features/time/SpentEstimate.tsx`) and the pure module
+  (`spentEstimate.ts`) cannot both exist: `tsc` failed with TS1149/TS1261 and the Vite resolver handed
+  `undefined` to React. The component keeps its exported name `SpentEstimate` and moved to
+  `SpentEstimateItem.tsx`; nothing else about the Files table changed.
+- A-14.3 also lists `agenda` for a Time entry change, because Agenda rows show Spent time (P-8). The
+  invalidation list is `listTimeEntries(taskId)`, `getTask(taskId)`, `getBoard(projectId)`,
+  `getTimesheet()` (prefix: every week) and `getAgenda()`.
+- `EstimateField` compares the Estimate it renders against the previous one instead of clearing its
+  error in an effect. An unconditional `setError(null)` on the render that follows a refetch dropped
+  `time.durationError` before it was painted; the comparison keeps the message and still lets a refetch
+  replace the text whenever the Owner is not typing (P-15).
+- The delete confirm `Popover` of a row holds the question and the two buttons in a `Stack`, as brief
+  8.1 and 9.14 describe. The inline edit fields are scoped by `data-testid="time-entry-edit"` and the
+  form by `data-testid="time-entry-form"`, so the two `Длительность` inputs of one modal stay apart in
+  the tests.
+- The row actions keep brief 8.1 (22 px `ActionIcon`, `opacity: 0` until hover or focus-within, always
+  on `(hover: none)`) with the Lucide icons at 16 px, the size the task's §UI names; the design spec
+  records the 14 px the touch frames draw as a decision of the same kind.
+- Time entry writes run in the one `inTx` of the operation (A-6). `checkTimeEntryFields` is pure, so
+  the create keeps its single `BEGIN IMMEDIATE`: the checks run inside the transaction, after the
+  Archived check, exactly in the contract's order. `listTimeEntries` stays outside `inTx`.
+- `wantTaskPlaceholders` and the Card loop of `board_test.go` keep their assertions but say "derived
+  counts" now: after 018 the three counts are real, and the Tasks of those two tests have neither a
+  Time entry nor an Attachment.
+
+### Deviations from the task file
+
+- No functional deviation. Two test files changed beyond the Files table, both because 018 added a
+  second textbox to the modal: `TaskModal.test.tsx` picks the Tiptap contenteditable out of
+  `getAllByRole('textbox')` (the previous `getByRole('textbox')` became ambiguous), and `board_test.go`
+  and `tasks_test.go` only had their error-message wording changed. `TaskModal.test.tsx` is in the
+  Part C Verify list, so this is inside the budget.
+
+### Oracles (one per acceptance criterion)
+
+| Criterion | Oracle |
+|---|---|
+| AC-1 | `api/openapi.yaml` `TimeEntry` (required fields, `minutes` 1–1440) through the generated strict server; `internal/httpapi/time_entries_test.go` `TestCreateTimeEntry/valid_entry` |
+| AC-2 | A-9 and P-7 ("Time entry dates are local dates in the Owner time zone"); `TestCreateTimeEntry/today_in_owner_time_zone`, `/utc_until_time_zone_set` |
+| AC-3 | The contract's `TimeEntryCreate` (`pattern`, `minimum`/`maximum`, `maxLength`, `required`) and the `errors.field.*` dictionary of brief 12.2; `TestCreateTimeEntry/field_errors` |
+| AC-4 | P-9 ("Time entries can be added, edited and deleted on Completed Tasks. On Archived Tasks they are read-only") and P-13; `TestTimeEntriesArchivedAndCompleted` |
+| AC-5 | A-7 (404 `not_found`); `TestTimeEntriesNotFound` |
+| AC-6 | The `listTimeEntries` description of `api/openapi.yaml` ("newest `workDate` first, then newest `createdAt` first") and A-7 ("lists always return `[]`"); `TestListTimeEntries` |
+| AC-7 | A-7 ("PATCH is a merge") and the `updateTimeEntry` description; `TestUpdateTimeEntry`, `TestDeleteTimeEntry` |
+| AC-8 | data-model.md (`time_entries.task_id … ON DELETE CASCADE`) and `api/openapi.yaml` `Task.version` ("NOT on … Time entry changes"); `TestSpentTimeOnBoardAndTask` |
+| AC-9 | P-9 as the brief 7.4 table and brief 8.1/12.1 #1 state it; `web/src/features/time/spentEstimate.test.tsx` |
+| AC-10 | brief 7.3 item 4 and brief 7.4 rows 1–3 on the design frames 20/22/39; `web/src/features/board/Card.test.tsx` "spent time and estimate item" |
+| AC-11 | brief 8.1 ("Edit turns the row into input fields (Enter saves, Esc cancels)") and brief 9.14 (the delete Popover); `web/src/features/time/TimeBlock.test.tsx` "edits and deletes an entry" |
+| AC-12 | brief 8.1 and brief 8.5 rows 1 and 4 (frame 55: no presets, no bar, no form, no row action); `TimeBlock.test.tsx` "estimate field", "archived task is read-only", "archived task has no form" |
+| AC-13 | P-9 (the chips and the display) and brief 8.1 (the form); `TimeBlock.test.tsx` "lists and adds entries" |
+| AC-14 | P-9 ("Anything else, 0, negative or out of range gives a field error"); `TimeBlock.test.tsx` "rejects invalid durations" |
+| AC-15 | The committed frames below, measured against design.md frames 50, 53, 20 and 22 |
+
+The tests are regression proof for these rules; the oracle above each one is the document that fixes
+the rule, and the design spec `.dsh/.state/design/018-time-entries.md` is the frame reading they were
+written from. It was read first and it exists, so the Report records no gap.
+
+### Screenshots (AC-15)
+
+Captured against the real binary (`MICROJIRA_DATA_DIR` in a temp dir, `serve` on 127.0.0.1:8099) by a
+throwaway Playwright script that lived in `.dsh/.state/` and is deleted afterwards. The script logs in,
+sets the Owner time zone to `Europe/Moscow`, creates the Project «Работа» with the four Columns of
+brief 7.7 that fit a 1440 px canvas, creates the Tasks and their Time entries through the API (a
+`POST /api/v1/tasks/{id}/time-entries` each, so the values are the server's own arithmetic), moves the
+Completed Card into the Final column through `POST /api/v1/tasks/{id}/move`, and captures with an
+explicit light colour scheme. The data matches brief 7.7 and 8.5 row 1 and row 3; `seed` is task 028.
+The frames are committed in `docs/tasks/018-screens/`, the place 014, 015 and 016 keep theirs:
+
+| File (committed, AC-15) | Frame | Evidence (measured pixels, read back with Pillow) |
+|---|---|---|
+| `docs/tasks/018-screens/50-task-modal.desktop.light.png` | 50 D light | 1440×900 RGB; modal white `x 241..1199`, the right pane `--mj-sidebar-bg` `#f8f9fa` (152 396 px) from `x 881`; «Время» block in the frame's order: «Оценка» `3 ч`, the five presets, «Затрачено» `45 мин`, the bar, «Осталось 2 ч 15 мин», the entries `14 окт. · 30 мин · Структура` and `13 окт. · 15 мин · Структура`, «Добавить время» with `Дата Сегодня`; the primary section of the bar is 71 px of the 288 px track = **24.7 % ≈ 25 %** (frame 50: 72 px), track `#e9ecef` |
+| `docs/tasks/018-screens/53-task-overrun.desktop.light.png` | 53 D light | the same shell with «Оценка» `2 ч`, «Затрачено» `3 ч`, the entries `14 окт. · 1 ч · Правки` and `12 окт. · 2 ч`, and a red «Перерасход 1 ч»; the bar is primary `x 898..1087` then `--mj-overdue` `#fa5252` `x 1088..1182` = **67.7 % / 32.3 %** (frame 53: 67 / 33), 10 px of pure `#fa5252` in the caption |
+| `docs/tasks/018-screens/20-board-work.desktop.light.png` | 20 D light | 1440×900; the «Работа» Board at scroll 0 with «Бэклог» `2`, «В работе» `0`, «На проверке» `1`, «Готово» `1`; «Настроить резервное копирование ноутбука» `21 окт.` · **`0 мин / 2 ч`** dimmed (frame 20 `CVRq2`), «Обновить презентацию для клиента» **`3 ч / 2 ч`** red — 73 px of `#fa5252` on the Card's meta row `y 130..149` (frame 20 `W4aYJr`) |
+| `docs/tasks/018-screens/22-board-renovation-completed.desktop.light.png` | 22 D light | the same Board with the canvas scrolled to its end, so the «Готово» Column that frame 20 cuts at the right edge is fully visible; «Заменить лампочку в коридоре» is Completed (its own check mark inside the Column header's `1`, the Card at the 0.6 opacity, grey `12 окт.`) with a red **`5 ч 30 мин / 5 ч`**: 211 red pixels in the meta row `x 903..1002`, the purest `#f99e9e` — exactly `#fa5252` over white at `--mj-completed-opacity: 0.6`, the brief 12.1 #5 decision |
+
+The completed overrun needs the second Board frame because brief 7.7 puts the Completed Card of the
+«Работа» Board in a Column that scroll 0 clips, and the task asks for a Completed Card with a visible
+red overrun. The two Board frames are the two scroll positions of the same Board and the same data.
+
+### Verification
+
+| Command | Run | Outcome |
+|---|---|---|
+| `go tool task test:go:one PKG=./internal/httpapi RUN=TestCreateTimeEntry` | 1 | exit 0 |
+| `go tool task test:go:one PKG=./internal/httpapi RUN=TestTimeEntries` | 1 | exit 0 |
+| `go tool task test:go:one PKG=./internal/httpapi RUN=TestListTimeEntries` | 1 | exit 0 |
+| `go tool task test:go:one PKG=./internal/httpapi RUN=TestUpdateTimeEntry` | 1 | exit 0 |
+| `go tool task test:go:one PKG=./internal/httpapi RUN=TestDeleteTimeEntry` | 1 | exit 0 |
+| `go tool task test:go:one PKG=./internal/httpapi RUN=TestSpentTimeOnBoardAndTask` | 1 | exit 0 |
+| `go tool task verify` after Part A | 1 | exit 0 — `golangci-lint` 0 issues, web `Test Files 37 passed (37)`, `Tests 215 passed (215)`, `vite build` ok, `go build` ok |
+| `go tool task test:web:one FILE=src/features/time/spentEstimate.test.tsx` | 1 | exit 0 — `Tests 2 passed (2)` |
+| `go tool task test:web:one FILE=src/features/board/Card.test.tsx` | 1 | exit 0 — `Tests 10 passed (10)` |
+| `go tool task verify` after Part B | 2 | exit 0 — web `Test Files 38 passed (38)`, `Tests 219 passed (219)` |
+| `go tool task test:web:one FILE=src/features/time/TimeBlock.test.tsx` | 1 | exit 0 — `Tests 8 passed (8)` (Part C) |
+| `go tool task test:web:one FILE=src/features/task/TaskModal.test.tsx` | 1 | exit 0 — `Tests 13 passed (13)` |
+| `go tool task verify` after Part C | 3 | exit 0 — web `Test Files 39 passed (39)`, `Tests 227 passed (227)` |
+| `go tool task test:web:one FILE=src/features/time/TimeBlock.test.tsx` | 2 | exit 0 — `Tests 11 passed (11)` (Part D) |
+| `go tool task test:web:one FILE=src/features/task/TaskModal.test.tsx` | 2 | exit 0 — `Tests 13 passed (13)` |
+| `go tool task verify` after Part D | 4 | exit 0 — `golangci-lint` 0 issues, web `Test Files 39 passed (39)`, `Tests 230 passed (230)`, `vite build` ok, `go build` ok |
+| `go tool task verify` at the report commit | 5 | exit 0 — web `Test Files 39 passed (39)`, `Tests 230 passed (230)` |
+
+Runs 1 to 4 were each green on their own Part before its commit; the numbers are the ones the run
+printed. Two intermediate failures happened while the Parts were being written and were fixed before
+the Part commit: `spentEstimate.ts` lost the Cyrillic its comments carried (A-14.9), and the
+`description debounce and flush on close` test of 015 had to name the Tiptap editor, because the
+Estimate input made `getByRole('textbox')` ambiguous.
+
+### Follow-ups
+
+- 019 reuses `TimeEntryRow`, `TimeEntryEditFields`, `EditTimeEntryButton`, `DeleteTimeEntryButton` and
+  `useTimeEntryMutations` for the Timesheet page; the row already reads the zone through
+  `useOwnerTimeZone()`, so a Timesheet row needs no new props.
+- 023 reuses `SpentEstimate` in the Agenda rows (brief 10.2 column); it takes `spentMinutes`,
+  `estimateMinutes` and a `className` for the row layout.
+- 021 renders the Archived Task, where this block disables itself; the Estimate chips and the add form
+  hide themselves from `task.archivedAt`, so 021 needs no extra prop.
+- 028 gives the seed its Time entries; the numbers used by these screenshots are brief 7.7 and 8.5.
+- The `// Slot:` comment for the Time block is gone from `TaskModal.tsx`; the Attachments slot of 017
+  is the only one left there.

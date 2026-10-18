@@ -7,6 +7,8 @@ import { useCallback } from 'react';
 import type { Card as CardModel, Column as ColumnModel } from '../../api/gen/model';
 import { t } from '../../i18n/t';
 import { useOpenTask } from '../task/useOpenTask';
+import { SpentEstimate } from '../time/SpentEstimateItem';
+import { spentEstimateView } from '../time/spentEstimate';
 import classes from './Card.module.css';
 import { CardMenu } from './CardMenu';
 import { DeadlineChip } from './DeadlineChip';
@@ -38,8 +40,15 @@ export interface CardProps {
 export function Card({ card, columns, columnCardIds, dragDisabled, overlay = false }: CardProps) {
   const openTask = useOpenTask();
   const completed = card.completedAt !== null;
+  // Item 4 of brief 7.3 counts: a Card whose only meta item is the Spent time
+  // and Estimate pair still renders its meta row (P-9).
+  const hasTime = spentEstimateView(card.spentMinutes, card.estimateMinutes) !== null;
   const hasMeta =
-    card.deadlineDate !== null || card.checklistTotal > 0 || card.attachmentCount > 0 || card.muted;
+    card.deadlineDate !== null ||
+    card.checklistTotal > 0 ||
+    card.attachmentCount > 0 ||
+    hasTime ||
+    card.muted;
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, isDragging } =
     useSortable({
       id: overlay ? `${CARD_OVERLAY_PREFIX}${card.id}` : `${CARD_ID_PREFIX}${card.id}`,
@@ -116,7 +125,14 @@ export function Card({ card, columns, columnCardIds, dragDisabled, overlay = fal
               {card.attachmentCount}
             </span>
           ) : null}
-          {/* Slot 4 is the Spent time / Estimate item of brief 7.4; 018 fills it. */}
+          {/* Slot 4 is the Spent time / Estimate item of brief 7.4. */}
+          {hasTime ? (
+            <SpentEstimate
+              className={classes.metaItem}
+              spentMinutes={card.spentMinutes}
+              estimateMinutes={card.estimateMinutes}
+            />
+          ) : null}
           {card.muted ? (
             <Tooltip label={t('task.mute')}>
               <span className={classes.metaItem} role="img" aria-label={t('task.mute')}>

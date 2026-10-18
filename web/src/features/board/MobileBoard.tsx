@@ -13,8 +13,13 @@ import classes from './board.module.css';
 import type { BoardFilterResult } from './boardFilter';
 import { COLUMN_LIMIT, COLUMN_NAME_MAX_LENGTH } from './useColumnMutations';
 
-/** The English aria-labels Mantine's `Scroller` controls carry (brief §15). */
-const HIDDEN_CONTROLS = { 'aria-hidden': true, tabIndex: -1 } as const;
+/**
+ * The `Scroller` controls of Mantine carry English aria-labels (brief §15) and
+ * no Russian copy is approved for them, so they are hidden from assistive
+ * technology and take no width: the tab row uses the whole frame. The tabs stay
+ * keyboard reachable through the arrow keys of `Tabs`.
+ */
+const HIDDEN_CONTROLS = { 'aria-hidden': true, tabIndex: -1, style: { width: 0 } } as const;
 
 interface MobileBoardProps {
   projectId: number;

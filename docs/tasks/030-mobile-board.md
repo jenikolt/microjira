@@ -173,3 +173,139 @@ Global DoD in AGENTS.md, plus:
 - 014's fixture `board-home.json` holds the seed «Дом» Board (Columns 11, 12, 13; Cards 101–106); build a 20-Column Board for AC-4 in the test from it.
 - iOS zooms on inputs under 16 px; 003's theme already sets 16 px input text below 48em (brief 3.1); do not override it in the overlay.
 - Do not add banners, the `Esc` rule of the Task modal, `Ctrl+Enter` or e2e specs here (031, 032).
+
+## Report
+
+### What changed
+
+Part A (commit `feat(board): show one Column at a time below 48em [task-030 part A]`):
+
+- `web/src/lib/useIsMobile.ts` — `MOBILE_QUERY` (moved out of 003's `AppHeader.tsx`,
+  which imports and re-exports it), `TOUCH_QUERY`, `useIsMobile`, `useIsTouchLayout`.
+- `web/src/test/viewport.ts` — `mockViewport('mobile' | 'desktop')` over
+  `mockMatchMedia`.
+- `web/src/features/board/MobileBoard.tsx` — `MobileBoard` (tabs in a `Scroller`,
+  the shown Column in a `Tabs.Panel`, the tab scrolled into view after a
+  programmatic selection) and `AddColumnTab` («+ Колонка», 20-Column limit, the
+  409 `name_taken` error under the input, Esc closes, blur closes when empty).
+- `web/src/features/board/BoardCanvas.tsx` — renders `MobileBoard` inside the one
+  `DndContext` and the Column `SortableContext` below 48em, with `key={projectId}`;
+  the shared `renderColumn` gives both layouts the same props. The desktop ghost
+  column `AddColumn` is not rendered below 48em.
+- `web/src/features/board/Column.tsx` — the `layout?: 'desktop' | 'mobile'` prop.
+- `web/src/features/board/CardMenu.tsx` — on `useIsTouchLayout()` the `Menu.Sub`
+  of «Переместить» becomes `Menu.Label` «Переместить» plus one `Menu.Item` per
+  Column in Board order.
+- `web/src/features/board/board.module.css`, `Card.module.css` — `mobileBoard`,
+  `mobileTabs`, `mobileTab`, `mobileTabAdd`, `mobileTabInput`, `mobilePanel`,
+  `columnMobile`, `columnHeaderMobile`, `cardListMobile`, `mobileSearch`; the ⋯
+  rule now also applies under `(max-width: 47.99em)`.
+- `web/src/components/AppShell/AppHeader.tsx` — `MOBILE_QUERY` re-export and the
+  «Новая задача» ActionIcon (the icon belongs to Part B; both are in this file).
+- `web/src/features/board/useColumnMutations.ts` — a fix, see below.
+
+Part B (commit `feat(board): search overlay, compact header and the mobile checks [task-030 part B]`):
+
+- `web/src/features/board/MobileBoardSearch.tsx` — the search ActionIcon and the
+  full-width field over the header, `/` opens it, «Закрыть» and `Esc` clear the
+  search and close it, a `?q=` on load shows it open.
+- `web/src/features/board/BoardPage.tsx` — `MobileBoardSearch` below 48em,
+  `BoardSearchInput` above it.
+- `web/src/features/board/board.module.css` — the `mobileSearch` class.
+- `web/src/components/AppShell/AppHeader.tsx` — the filled ActionIcon.
+- Tests: `MobileBoard.test.tsx`, `MobileShell.test.tsx`,
+  `TaskModalMobile.test.tsx`.
+
+### Decisions
+
+- **The `Scroller` controls take no width.** Mantine's `Scroller` draws a
+  «Scroll left» / «Scroll right» control over each end of the row. No Russian
+  copy is approved for them, so they carry `aria-hidden` and `tabIndex: -1`; they
+  also get `style={{ width: 0 }}`, because at their stock 60 px the «+ Колонка»
+  item of the tab row was clipped out of the 390 px frame (frame 21 draws it at
+  the row's end). The tabs stay keyboard reachable through `Tabs`' arrow keys.
+- **`AddColumnTab` is a direct child of `Scroller`, next to `Tabs.List`, not
+  inside it** — the task's note; a non-tab element inside `role="tablist"` breaks
+  the tab pattern. `AddColumnTab` does not read the `Tabs` context, so it is
+  rendered inside the `Scroller` (as the Contracts put it) rather than as a
+  second `Tabs` child.
+- **The mobile Column carries no padding.** The design spec's frame 21 gives
+  «Cards — 390 x auto, padding 0 16» and a Card «358 wide», which cannot both
+  hold. The reading that matches the drawing and brief 7.3 (358 = 390 − 2 × 16)
+  is used: `.columnMobile` has no side padding, the 36 px header row keeps
+  `0 10 0 16`, and the Card list spans the full 358 px. Measured in the browser:
+  the Card box is 358 px at x = 16.
+- **`AddColumnTab` reads the answer of `createColumn` itself**, through the
+  generated `useCreateColumn` of the same operation, because the new Column
+  becomes the shown tab. 012's `useColumnMutations.createColumn` reports no
+  column id to its callbacks, and its file is not in the Files table; the
+  notification and the D4 `name_taken` rule are the same.
+- **`MobileBoardSearch` closes the overlay when the search is cleared.** A hidden
+  search would go on filtering the Board with no sign of it.
+- The `Column` of a tab is remounted with `key={shown.id}`, so a rename input
+  never carries the name of the Column shown before it.
+
+### Deviations from the task file
+
+- The task file lists `useColumnMutations.ts` under neither Part. One fix was
+  needed there: `moveColumn` answers *all Columns of the Project by Position*
+  (`api/openapi.yaml`), and 012's `writeBoard` wrote that array **over** the
+  cached Board, so `board.columns` became `undefined` and `BoardCanvas` threw
+  `board.columns.map is not a function`. It now replaces only the `columns` of
+  the cached Board. Found by AC-5.
+- `AppHeader.tsx` carries both the Part A re-export and the Part B ActionIcon;
+  the file is one line in the Files table, so it went into the Part A commit.
+
+### Checks of earlier work
+
+- The Drawer check (brief 6.2) found nothing to fix: 003's Drawer already holds
+  the wordmark, «Тема», the items and the Projects, and `onNavigate` closes it.
+- The full-screen Task modal check (P-15, brief 8.3) found nothing to fix: 015's
+  `TaskModal` already uses `fullScreen={!useIsDesktop()}` and the mobile block
+  order of brief 8.3.
+- The 012 tests of `Column`, `BoardPage`, `BoardSearch` and `CardMenu` pass
+  unchanged at desktop width.
+
+### Acceptance criteria and their oracle
+
+| Criterion | Oracle |
+|---|---|
+| AC-1 | Frame `21-board-home` M/L + M/D (tabs «Сделать 4», «В работе 1», «Готово 1» with the check, «+ Колонка», «Сделать» shown, four Cards); test `MobileBoard.test.tsx` "shows one column with scrollable tabs"; screenshot `030-screens/21-board-home.mobile.light.png`, `.dark.png` |
+| AC-2 | Frame `21-board-home` (`cJstF`: name + ⋯ only, no count); test "switches the shown column" |
+| AC-3 | `api/openapi.yaml#/paths/~1tasks/post` (`TaskCreate.columnId`); test "quick add uses the shown column" |
+| AC-4 | Frame `21-board-home` `xeKFP` («+ Колонка»); `api/openapi.yaml` `createColumn` (201 `Column`, 409 `name_taken`); P-3's 20-Column limit; tests "adds a column from the tab row", "hides the column tab at 20 columns" |
+| AC-5 | brief 7.6 «The first Column is shown first»; tests "selection survives moves and deletes", "falls back to the first column when the shown one is gone" |
+| AC-6 | Frame `23-board-filter-overdue` D/L (counts «1 из 4», «0 из 1», «0 из 1»); test "tabs show filtered counts" |
+| AC-7 | Frame `29-board-card-menu` M/L (inline list, no chevron, the Card's own Column disabled); test "card menu lists columns inline on touch layouts", plus the desktop and tablet cases |
+| AC-8 | Frame `21-board-home` `BeLou` (the search ActionIcon); brief 6.2 (the full-width field is NOT IN SOURCE, spec `030-mobile-board.md`); test `MobileShell.test.tsx` "mobile header search" |
+| AC-9 | Frame `21-board-home` `Qal9M` (28×28 filled ActionIcon, plus 16 white) and 94 M/L (no theme control in the header); test "compact header" |
+| AC-10 | Frame `94-mobile-drawer` M/L (the whole tree); test "drawer navigation closes it" |
+| AC-11 | Frame `50-task-modal` M/L, M/D (`wS418`: 390×844 at 0,0; `P9h90f` block order); tests `TaskModalMobile.test.tsx` "full screen below 48em", "not full screen at desktop width", "mobile block order" |
+| AC-12 | The six screenshots below, captured on a seeded Instance (`microjira seed`, 028) at 390×844 with `hasTouch`, `deviceScaleFactor: 2` |
+
+### Screenshots (AC-12)
+
+`docs/tasks/030-screens/`, Chrome (Playwright Chromium 1.64) device mode, 390×844
+CSS px with a touch pointer, 2× export, on a temporary Instance seeded with
+`microjira seed`:
+
+| Frame | File | Shows |
+|---|---|---|
+| 21-board-home M/L | `21-board-home.mobile.light.png` | the «Дом» Board: Burger, «Дом» + ⋯, search icon, filled «Новая задача»; the chips row; tabs «Сделать 4», «В работе 1», «Готово 1» ✓, «+ Колонка»; the 36 px header of «Сделать» with its ⋯; four 358 px Cards with their ⋯; «Добавить задачу» |
+| 21-board-home M/D | `21-board-home.mobile.dark.png` | the same tree, dark tokens (`#242424` body, `#2e2e2e` Cards, `#424242` borders) |
+| 29-board-card-menu M/L | `29-board-card-menu.mobile.light.png` | the ⋯ of «Купить продукты на неделю» open: «Открыть», the label «Переместить», then «Сделать» (disabled), «В работе», «Готово» inline, «Выше», «Ниже», «Переместить в проект…», «Удалить»; no chevron and no sub-dropdown |
+| 50-task-modal M/L | `50-task-modal.mobile.light.png` | «Дом / В работе», «Сохранено», ⋯, x; Title; «Колонка», «Срок», «Не напоминать»; the Description with its toolbar, checklist and image; «Время» |
+| 50-task-modal M/D | `50-task-modal.mobile.dark.png` | the same tree, dark tokens |
+| 94-mobile-drawer M/L | `94-mobile-drawer.mobile.light.png` | the Drawer over `/`: «microjira», «Тема», «Закрыть», «Сроки» 4, «Журнал времени», «Проекты», «Дом» 2, «Работа» 1, «Ремонт» 1, «Проект», «Настройки», «Выйти» |
+
+The dates on the frames differ from the mockups by the seed's own offsets: the
+seed is relative to the run time (P-22), and the browser clock was fixed at the
+brief's reference now (Wed 2026-10-14 11:00 Europe/Moscow) while the dataset was
+seeded on 2026-10-18, so «17 окт.» is drawn where the mockup draws «Вчера». Every
+other value — the counts, the titles, the order, the sizes — matches.
+
+### Follow-ups
+
+- None for 030. 031 owns the banners, the `Esc` rule of the Task modal and
+  `Ctrl+Enter`; 032 owns the e2e specs and the automated screenshots.
+

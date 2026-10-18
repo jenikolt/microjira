@@ -9,6 +9,7 @@ import { BoardPage } from './features/board/BoardPage';
 import { ProjectsHome } from './features/projects/ProjectsHome';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { TaskRedirectPage } from './features/task/TaskRedirectPage';
+import { TimesheetPage } from './features/timesheet/TimesheetPage';
 
 /** The P-19 routes; later tasks replace the placeholder elements and keep the `handle`. */
 export const routes: RouteObject[] = [
@@ -28,7 +29,7 @@ export const routes: RouteObject[] = [
           { path: 'projects/:projectId/archive', element: <PlaceholderPage /> },
           {
             path: 'time',
-            element: <PlaceholderPage />,
+            element: <TimesheetPage />,
             handle: { titleKey: 'nav.timesheet' } satisfies RouteHandle,
           },
           {

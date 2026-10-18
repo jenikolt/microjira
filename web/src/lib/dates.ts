@@ -192,3 +192,63 @@ export function weekRange(week: IsoWeek, _tz: string): { from: LocalDate; to: Lo
     .format('YYYY-MM-DD');
   return { from, to: addDays(from, 6) };
 }
+
+/**
+ * isValidIsoWeek tells an ISO week the calendar has — `2026-W53` — from one no
+ * year has: `2027-W53` (52 weeks) and `2026-W00` (P-9). 019 reads `?week=` with
+ * it and ignores a value it rejects.
+ */
+export function isValidIsoWeek(value: string): boolean {
+  const match = ISO_WEEK_PATTERN.exec(value);
+  if (match === null) {
+    return false;
+  }
+  const year = Number(match[1]);
+  const number = Number(match[2]);
+  return number >= 1 && number <= dayjs.utc(`${year}-12-28`).isoWeek();
+}
+
+/**
+ * shiftWeek moves a week by `delta` weeks through its Monday, so the week
+ * numbers of a year never overflow: `2026-W53` + 1 is `2027-W01` (P-9).
+ */
+export function shiftWeek(week: IsoWeek, delta: number): IsoWeek {
+  const { from } = weekRange(week, 'UTC');
+  return isoWeek(addDays(from, delta * 7));
+}
+
+/**
+ * formatWeekLabel is the week label of brief 10.4 and 12.1 #8: `D` of the Monday
+ * and `D MMM` of the Sunday joined by U+2013 without spaces inside one month, and
+ * two `D MMM` dates joined by U+2013 with spaces across months. The year appears
+ * only when it is not the current year of `now` in `tz`: once after the last date
+ * when both dates share it, and otherwise on the date that does not sit in the
+ * current year.
+ */
+export function formatWeekLabel(week: IsoWeek, tz: string, now: number): string {
+  const { from, to } = weekRange(week, tz);
+  const currentYear = dayjs.utc(todayLocal(tz, now)).year();
+  const first = dayjs.utc(from).locale('ru');
+  const last = dayjs.utc(to).locale('ru');
+  const lastLabel = last.format(last.year() === currentYear ? 'D MMM' : 'D MMM YYYY');
+
+  if (first.year() === last.year() && first.month() === last.month()) {
+    return `${first.format('D')}–${lastLabel}`;
+  }
+
+  const firstLabel = first.format(first.year() === currentYear ? 'D MMM' : 'D MMM YYYY');
+  return `${firstLabel} – ${lastLabel}`;
+}
+
+/**
+ * formatWeekdayDate is the day-header date of the Timesheet (brief 10.4,
+ * 12.1 #7): the P-8 sub-header format `dd, D MMM` with its first letter
+ * upper-cased, and the year only outside the current one. It never uses the
+ * relative day names of `formatDeadline`: a Timesheet day always names its date.
+ */
+export function formatWeekdayDate(date: LocalDate, tz: string, now: number): string {
+  const day = dayjs.utc(date).locale('ru');
+  const currentYear = dayjs.utc(todayLocal(tz, now)).year();
+  const pattern = day.year() === currentYear ? 'dd, D MMM' : 'dd, D MMM YYYY';
+  return capitalizeFirst(day.format(pattern));
+}

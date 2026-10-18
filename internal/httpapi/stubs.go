@@ -54,9 +54,3 @@ func (s *Server) MoveTaskToProject(_ context.Context, _ apigen.MoveTaskToProject
 func (s *Server) RestoreTask(_ context.Context, _ apigen.RestoreTaskRequestObject) (apigen.RestoreTaskResponseObject, error) {
 	return nil, ErrNotImplemented
 }
-
-// GetTimesheet Get the Timesheet of one week
-// (GET /timesheet)
-func (s *Server) GetTimesheet(_ context.Context, _ apigen.GetTimesheetRequestObject) (apigen.GetTimesheetResponseObject, error) {
-	return nil, ErrNotImplemented
-}

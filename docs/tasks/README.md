@@ -31,7 +31,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 016 | [Description editor](016-description-editor.md) | 015 | 2 | review | WYSIWYG Description editor; Markdown survives load → save without loss. |
 | 017 | [Attachments](017-attachments.md) | 016 | 4 | review | Add, view and delete image Attachments; uploaded images inline in the Description. |
 | 018 | [Time entries and Spent time](018-time-entries.md) | 004, 015 | 4 | review | Estimate and Time entries in the Task modal; Spent time / Estimate on every Card per P-9. |
-| 019 | [Timesheet](019-timesheet.md) | 018 | 4 | todo | `/time`: Time entries week by week, Project filter, inline edit and delete, open the Task. |
+| 019 | [Timesheet](019-timesheet.md) | 018 | 4 | review | `/time`: Time entries week by week, Project filter, inline edit and delete, open the Task. |
 | 020 | [Board search and due filters](020-board-search.md) | 014 | 3 | todo | Server text search and one client due filter chip on the Board, both kept in the URL. |
 | 021 | [Archive](021-archive.md) | 015, 017, 018, 020 | 3 | todo | Archive Completed Tasks one by one or per Final column; browse, search, restore, delete, read-only view. |
 | 022 | [Move a Task to another Project](022-move-to-project.md) | 015, 017, 018 | 2 | todo | Move a non-Archived Task to the end of a chosen Column of another Project. |

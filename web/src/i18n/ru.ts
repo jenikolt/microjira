@@ -58,6 +58,7 @@ export const ru = {
     moveFailed: 'Не удалось переместить задачу',
     addTask: 'Добавить задачу',
     filter: {
+      searchPlaceholder: 'Поиск',
       overdue: 'Просрочено',
       today: 'Сегодня',
       week: 'Неделя',

@@ -1,5 +1,5 @@
 import { notifications } from '@mantine/notifications';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { useLocation } from 'react-router';
@@ -11,8 +11,10 @@ import { server } from '../../test/msw/server';
 import { mockMatchMedia, renderRoute } from '../../test/render';
 import { OwnerTimeZoneProvider } from '../settings/ownerTimeZone';
 import { BoardPage } from './BoardPage';
+import classes from './board.module.css';
 
 const boardPath = '/api/v1/projects/1/board';
+const searchPath = '/api/v1/projects/1/search';
 
 /** The Owner time zone of the Board frames (brief 7.7). */
 const settings: Settings = {
@@ -63,16 +65,54 @@ function serveBoard(): void {
   );
 }
 
+/** The ids the search answers per query: the «Дом» Tasks of brief 7.7. */
+const ANSWERS: Record<string, number[]> = {
+  кран: [105],
+  пылесос: [],
+};
+
+/**
+ * serveSearch serves the settings, the Board and `searchTasks`, and answers the
+ * queries it received, in order: the debounce of the field is what writes `?q=`.
+ */
+function serveSearch(): string[] {
+  const queries: string[] = [];
+
+  server.use(
+    http.get('/api/v1/settings', () => HttpResponse.json(settings)),
+    http.get(boardPath, () => HttpResponse.json(board)),
+    http.get(searchPath, ({ request }) => {
+      const q = new URL(request.url).searchParams.get('q') ?? '';
+
+      queries.push(q);
+
+      return HttpResponse.json({ taskIds: ANSWERS[q] ?? [] });
+    }),
+  );
+
+  return queries;
+}
+
 /** location reads the path and query the app is on. */
 function location(): string {
   return screen.getByTestId('location').textContent ?? '';
 }
 
+/** queryParam reads one parameter of the current URL; the URL is encoded. */
+function queryParam(name: string): string | null {
+  return new URLSearchParams(location().split('?')[1] ?? '').get(name);
+}
+
+/** The header search field of P-12 (brief 6.1). */
+function searchField(): HTMLElement {
+  return screen.getByRole('textbox', { name: 'Поиск' });
+}
+
 /** The count of one Column header, «4» or «1 из 4» (brief 7.2). */
-function columnCount(name: string): number | string {
-  return (
-    within(screen.getByRole('region', { name })).getByText(/^(\d+|\d+ из \d+)$/).textContent ?? ''
-  );
+function columnCount(name: string): string {
+  const region = screen.getByRole('region', { name });
+
+  return region.querySelector(`.${classes.columnCount}`)?.textContent ?? '';
 }
 
 /**
@@ -188,5 +228,135 @@ describe('BoardSearch', () => {
 
     // The Card ⋯ menu still works: only the drag is off (brief 7.5).
     expect(screen.getAllByRole('button', { name: 'Действия' }).length).toBeGreaterThan(0);
+  });
+
+  it('search hides non-matching Cards and writes q to the URL', async () => {
+    const user = userEvent.setup({ delay: null });
+    const queries = serveSearch();
+
+    renderRoute('/projects/1', { routes });
+
+    await screen.findByRole('heading', { level: 1 });
+
+    await user.type(searchField(), 'кран');
+
+    // The debounced value reaches `?q=` and the server (P-12).
+    await waitFor(() => {
+      expect(queryParam('q')).toBe('кран');
+    });
+    await waitFor(() => {
+      expect(queries).toContain('кран');
+    });
+
+    // Only the matching Card stays, and its Column shows «1 из 1».
+    await waitFor(() => {
+      expect(screen.queryByText('Оплатить коммунальные услуги')).toBeNull();
+    });
+    expect(screen.getByText('Починить кран на кухне')).toBeInTheDocument();
+    expect(columnCount('Сделать')).toBe('0 из 4');
+    expect(columnCount('В работе')).toBe('1 из 1');
+
+    // The close button drops `?q=` at once and shows every Card again.
+    await user.click(screen.getByRole('button', { name: 'Закрыть' }));
+
+    await waitFor(() => {
+      expect(queryParam('q')).toBeNull();
+    });
+    expect(await screen.findByText('Оплатить коммунальные услуги')).toBeInTheDocument();
+    expect(searchField()).toHaveValue('');
+  });
+
+  it('nothing found state', async () => {
+    serveSearch();
+
+    renderRoute('/projects/1?q=пылесос', { routes });
+
+    await screen.findByRole('heading', { level: 1 });
+
+    // brief 7.5 with frame 24: the EmptyState alone, no Column, toolbar stays.
+    expect(await screen.findByText('Ничего не найдено')).toBeInTheDocument();
+    expect(screen.queryAllByRole('region')).toEqual([]);
+    expect(screen.queryByRole('button', { name: 'Колонка' })).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Просрочено' })).toBeInTheDocument();
+    expect(searchField()).toHaveValue('пылесос');
+  });
+
+  it('slash focuses search outside inputs', async () => {
+    const user = userEvent.setup({ delay: null });
+
+    serveSearch();
+    renderRoute('/projects/1', { routes });
+
+    await screen.findByRole('heading', { level: 1 });
+
+    expect(searchField()).not.toHaveFocus();
+
+    // The physical key: the Russian layout sends `.` for the `/` key (P-12).
+    fireEvent.keyDown(document.body, { code: 'Slash', key: '.' });
+
+    expect(searchField()).toHaveFocus();
+
+    // While the focus is in another input the key types its character there.
+    await user.click(
+      within(screen.getByRole('region', { name: 'Сделать' })).getByRole('button', {
+        name: 'Добавить задачу',
+      }),
+    );
+
+    const title = screen.getByPlaceholderText('Название');
+
+    await user.type(title, '/');
+
+    expect(title).toHaveValue('/');
+    expect(searchField()).not.toHaveFocus();
+  });
+
+  it('q and due from the URL are applied on load', async () => {
+    const queries = serveSearch();
+
+    renderRoute('/projects/1?q=кран&due=today', { routes });
+
+    await screen.findByRole('heading', { level: 1 });
+
+    expect(searchField()).toHaveValue('кран');
+    expect(screen.getByRole('radio', { name: 'Сегодня' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Просрочено' })).not.toBeChecked();
+
+    // The search runs for the query of the URL, without a keystroke.
+    await waitFor(() => {
+      expect(queries).toContain('кран');
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('Оплатить коммунальные услуги')).toBeNull();
+    });
+    expect(screen.getByText('Починить кран на кухне')).toBeInTheDocument();
+  });
+
+  it('search failure keeps all Cards visible', async () => {
+    server.use(
+      http.get('/api/v1/settings', () => HttpResponse.json(settings)),
+      http.get(boardPath, () => HttpResponse.json(board)),
+      http.get(searchPath, () =>
+        HttpResponse.json(
+          { type: 'about:blank', title: 'Internal', status: 500, code: 'internal' },
+          { status: 500 },
+        ),
+      ),
+    );
+
+    renderRoute('/projects/1?q=кран', { routes });
+
+    await screen.findByRole('heading', { level: 1 });
+
+    // One red notification with the 006 message, and no Card disappears.
+    expect(await screen.findByText('Ошибка сервера')).toBeInTheDocument();
+    expect(screen.getAllByText('Ошибка сервера')).toHaveLength(1);
+
+    for (const card of board.cards) {
+      expect(screen.getByText(card.title)).toBeInTheDocument();
+    }
+
+    // The field keeps its text.
+    expect(searchField()).toHaveValue('кран');
   });
 });

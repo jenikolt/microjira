@@ -116,6 +116,22 @@ func Serve(ctx context.Context, cfg config.Config, logger *slog.Logger, version 
 		services.Reminders.Run(loopCtx)
 	}()
 
+	// Interrupted snapshots of an earlier copy go before the first tick; a
+	// failure is a log line and never a failed start (P-21).
+	if err := services.Backup.CleanupStale(); err != nil {
+		logger.Warn("backup cleanup", "err", err)
+	}
+
+	// The daily copy of P-21 owns its loop like the A-6 scheduler loops: the
+	// same context and WaitGroup, so wg.Wait() covers it before the DB closes.
+	loops.Add(1)
+
+	go func() {
+		defer loops.Done()
+
+		services.Backup.Loop(loopCtx)
+	}()
+
 	ln, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)

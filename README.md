@@ -70,3 +70,53 @@ Open <http://localhost:8080>: the same binary serves the SPA, its hashed assets 
 client-side route.
 
 Run `go tool task verify` (lint, tests, build) before every commit.
+
+## Backup and restore
+
+The Instance makes two kinds of backup (P-21).
+
+### Automatic copies
+
+`serve` copies the database once per local day at 03:00 in the Owner time zone, or at the first start
+of the day when the server was down at 03:00. A failed copy is retried after an hour. The seven
+newest copies are kept:
+
+```
+<data dir>/backups/microjira-YYYYMMDD-HHMM.db
+```
+
+An automatic copy holds the database only, not the Attachment files.
+
+### Full archive
+
+The full archive holds the database and every Attachment file:
+
+- Settings → «Резервные копии» → «Скачать архив».
+- `microjira backup --out backup.tar` on the host. It works while the server runs; with Docker, run
+  it inside the container so that it reads the same data directory.
+
+The archive is a tar file with this layout:
+
+```
+microjira.db
+attachments/<taskId>/<attachmentId>.<ext>
+```
+
+### Restore a full archive
+
+1. Stop the Instance.
+2. Move the old data directory away and create an empty one.
+3. `tar -xf backup.tar -C <data dir>`
+4. Make the directory owned by the UID that runs microjira.
+5. Start the Instance.
+
+### Restore an automatic copy
+
+1. Stop the Instance.
+2. Replace `microjira.db` in the data directory with the copy.
+3. Delete `microjira.db-wal` and `microjira.db-shm` if they exist.
+4. Start the Instance.
+
+An automatic copy holds no Attachment files: files uploaded after the copy have no row and the
+startup sweep deletes them, and images deleted after the copy are missing. Restore a full archive to
+get the files back too.

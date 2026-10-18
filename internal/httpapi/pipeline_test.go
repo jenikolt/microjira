@@ -34,33 +34,10 @@ func TestGetMeta(t *testing.T) {
 	}
 }
 
-// TestStubReturns501 proves that a valid request to an operation whose task is
-// not done yet answers 501 not_implemented (AC-7). It requests the last stub to
-// go, downloadBackup; task 027 deletes this test together with that stub.
-func TestStubReturns501(t *testing.T) {
-	a := newTestAPI(t)
-
-	res := a.do(http.MethodGet, "/api/v1/backup/archive", nil)
-
-	if res.Status != http.StatusNotImplemented {
-		t.Fatalf("status: got %d, want %d (body %q)", res.Status, http.StatusNotImplemented, res.Body)
-	}
-
-	problem := readProblem(t, res)
-
-	if got, want := problem.Code, apigen.ErrorCodeNotImplemented; got != want {
-		t.Fatalf("code: got %q, want %q", got, want)
-	}
-	if got, want := problem.Title, "Not Implemented"; got != want {
-		t.Fatalf("title: got %q, want %q", got, want)
-	}
-	if got, want := problem.Status, int32(http.StatusNotImplemented); got != want {
-		t.Fatalf("status: got %d, want %d", got, want)
-	}
-	if problem.Type != "about:blank" {
-		t.Fatalf("type: got %q, want %q", problem.Type, "about:blank")
-	}
-}
+// TestStubReturns501 of task 006 (AC-7) went away with the last 501 stub: the
+// Owner merged 021–023, which implemented the remaining stubs, and 027
+// implemented downloadBackup, so no operation answers 501 any more and
+// internal/httpapi/stubs.go was deleted with this test.
 
 // TestUnknownAPIPath proves that an unknown path, a method the path does not
 // have and another API version all answer one 404 Problem (AC-8).

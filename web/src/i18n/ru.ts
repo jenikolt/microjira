@@ -237,6 +237,12 @@ export const ru = {
       quietFrom: 'с',
       quietTo: 'до',
     },
+    backup: {
+      title: 'Резервные копии',
+      lastCopy: 'Последняя копия: {value}',
+      never: 'нет',
+      download: 'Скачать архив',
+    },
   },
   errors: {
     validation_failed: 'Проверьте введённые данные',

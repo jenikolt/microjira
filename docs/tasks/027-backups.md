@@ -276,3 +276,182 @@ Global DoD in AGENTS.md, plus:
 - Do not add a backup table, UI restore, archive compression or an upload endpoint. Do not move the daily copy into the 025 Reminders loop.
 - `BackupSection.test.tsx` renders through `web/src/test/render.tsx` (A-15); no per-test providers. The value is lower-cased in code; the dictionary keeps «нет» and the template only, and no Cyrillic goes into `.tsx` sources outside tests (A-14.9).
 - `formatMomentDate` (015) formats the date only; do not change it, add `formatMoment` beside it.
+
+## Report
+
+### What changed
+
+- `internal/backup` (new, Parts A and B): `Service` (`New`, `Prepare`, `ArchiveFileName`, `CleanupStale`,
+  `Tick`, `Loop`, `rotate`, `retryAllowed`/`waitRetry`), `Archive` (`WriteTo`, `Close`) and the small
+  helpers (`tempName`, `staleTemp`, `removeTemp`, `removeSidecars`, `countingWriter`).
+  `Prepare` writes one `VACUUM INTO` snapshot into `tmp/`, reads its `attachments` rows and leaves the
+  snapshot to `Close`; `WriteTo` writes `microjira.db`, `attachments/`, one directory per Task and every
+  Attachment file of the snapshot in `task_id`, `id` order. `Tick` makes one copy per Owner local day at
+  03:00 or at the first tick that day, retries an hour after a failure and rotates the seven newest.
+- `internal/db/queries/backup.sql` + generated `internal/db/store/backup.sql.go`: `ListAttachmentFiles`
+  (`ORDER BY task_id, id`) and `SetLastBackupAt` (touches `last_backup_at` only).
+- `internal/app`: the one data-directory `os.Root` of A-5 is now opened in `NewServices` and shared by
+  `attachments.Store` (017) and `backup.New`; `serve` calls `CleanupStale`, then runs `Loop` on the serve
+  context in the 007 `sync.WaitGroup` (`wg.Add(1)` / `defer wg.Done()`), so the existing `wg.Wait()` before
+  the DB closes covers it (A-6, D8).
+- `internal/httpapi/backup.go` (new): `DownloadBackup`, the hand-written `downloadBackupResponse` and
+  `clearWriteDeadline`; `Deps.Backup`/`Deps.Logger` are kept on `Server`, and `NewHandler` wraps its
+  pipeline in `clearWriteDeadline`. `app.NewHandler` passes `Services.Backup` and the Instance logger.
+- `internal/httpapi/stubs.go`: `DownloadBackup` gone. `pipeline_test.go`: `TestStubReturns501` now requests
+  `GET /api/v1/agenda`. `harness_test.go`: `handler http.Handler` exposed next to `dataDir`.
+- `cmd/microjira/backup.go` (new): `runBackup`; `main.go` dispatches `backup` and lists it in the usage.
+- `README.md`: the "Backup and restore" section (the automatic copy, the full archive, and both restore
+  procedures).
+- `web`: `formatMoment` in `lib/dates.ts`, the four `settings.backup.*` strings in `i18n/ru.ts`,
+  `features/settings/BackupSection.tsx` and its place in `SettingsPage` right before «Безопасность».
+- `docs/tasks/027-screens/*.png`: the five AC-16 screenshots.
+
+### Decisions
+
+- `backup.New` names its first parameter `database`, not `db`: the task file's signature would shadow the
+  `internal/db` package whose `db.FileName` is the first archive entry. The parameter type is unchanged.
+- The `os.Root` of A-5 is opened once in `app.NewServices` (it used to be opened inside
+  `newAttachmentStore`), because both `attachments.Store` and `backup.Service` need the same root.
+  `newAttachmentStore` now takes `root *os.Root` instead of `cfg config.Config`; `Services.Attachments.Close`
+  still owns the close, and the `Services.Backup` comment says so.
+- `httpapi.Deps` gained `Logger *slog.Logger`, kept on `Server` as `log`. `downloadBackupResponse` logs a
+  failed stream outside a request context, and the package-wide `slog.ErrorContext` would write to the
+  process default logger instead of the Instance logger (the harness passes a discard handler). No other
+  handler was changed to use it.
+- Rotation accepts only `^microjira-\d{8}-\d{4}\.db$` names, sorts them descending and removes everything
+  after the first seven; a missing `backups/` is not an error, a removal error is one. `pre-migrate-*` and
+  every other name are never candidates.
+- `staleTemp` matches the `backup-*` and `daily-*` names with the suffixes `.db`, `.db-wal`, `.db-shm`; the
+  `-wal`/`-shm` files are removed next to their database so an interrupted copy leaves nothing behind.
+- `runBackup` writes `<out>.partial`, syncs and closes it, then renames over `<out>` with `os.Rename`; its
+  service logs through a text handler on stderr because the command reports there. `flag.ContinueOnError`
+  with a discarded output prints only the one `usage: microjira backup --out <file.tar>` line.
+- `formatMoment` builds `HH:mm` with `Intl.DateTimeFormat('en-GB', { hourCycle: 'h23' })` exactly as the
+  contract says; the lower-casing stays in `BackupSection` (`toLocaleLowerCase('ru')`).
+- The AC-16 «Последняя копия: нет» capture: at the capture hour (17:3x Owner time) a genuinely fresh data
+  directory makes its first daily copy within a second of start, so the fifth capture uses a second data
+  directory whose `settings.time_zone` is `Etc/GMT+12` (local time 02:3x, before 03:00) and whose
+  `last_backup_at` is NULL. The P-21 rule keeps it without a copy and the page shows the pre-first-copy
+  state; «Часовой пояс» in that screenshot reads `Etc/GMT+12`, which is not a 027 assertion. The four other
+  captures run on a data directory with `Europe/Moscow` and one real automatic copy made by the startup
+  catch-up («Последняя копия: сегодня, 17:32»).
+
+### Deviations from the task file
+
+- Step 10 keeps `internal/httpapi/stubs.go`: `getAgenda` (021), `archiveColumn`, `listArchive`,
+  `archiveTask`, `restoreTask` (021) and `moveTaskToProject` (022) are still stubs, so
+  `TestStubReturns501` moved to `GET /api/v1/agenda` and `ErrNotImplemented` stayed in `problem.go`.
+  **Post-merge note (Owner's merge order 021, 022, 023, 025, 026, 027):** the other stubs are
+  implemented by then, so merging 027 left no 501 operation at all: the merge deleted
+  `internal/httpapi/stubs.go` and `TestStubReturns501`, exactly as task 006 says 027 must
+  («027 deletes `TestStubReturns501` together with the `downloadBackup` stub»). The `app.go` and
+  `services.go` merge keeps both background loops — the A-10 Reminder engine and the P-21 daily
+  copy — on the one `WaitGroup`.
+- The screenshots come from the production build (`go tool task build` → `bin/microjira.exe serve`, a temp
+  `MICROJIRA_DATA_DIR`, `127.0.0.1:8098/8099`), the way 008 and 009 did it, not from `go tool task dev`:
+  one origin serves the SPA and the API, and the shipped binary is the one under test. The temporary
+  Playwright capture script was deleted; it is not part of the commit.
+- The five screenshots are committed under `docs/tasks/027-screens/` (the 003/008/009 convention) rather
+  than in the git-ignored `web/e2e/__screens__/`, which 032 fills with `task screenshots`.
+
+### Acceptance criteria and their oracle
+
+| AC | Proving test | Oracle |
+|---|---|---|
+| AC-1 | `internal/backup/archive_test.go` › `TestArchive/contains_snapshot_and_attachment_files` | the archive layout of this task's Contracts, `api/openapi.yaml#/paths/~1backup~1archive` and `docs/spec/data-model.md` «backups»; the extracted snapshot is reopened through `db.Open` and answers the 2 rows the test wrote with plain SQL |
+| AC-2 | `TestArchive/orphan_files_excluded_and_missing_files_skipped` | the same archive rules 3 and 4 (a missing file is skipped, a file without a row is not included) |
+| AC-3 | `TestArchive/close_removes_snapshot` | Contract: the snapshot lives in `tmp/` and `Archive.Close` removes it; A-5 data-directory layout |
+| AC-4 | `internal/backup/daily_test.go` › `TestDaily/runs_at_0300_owner_time_once_per_day` | P-21 (03:00 Owner time, once per day) and `docs/spec/data-model.md` «backups» names; fake clock of A-9 |
+| AC-5 | `TestDaily/same_day_catch_up`, `TestDaily/utc_until_time_zone_set` | P-21 with the A-10 same-day catch-up rule and A-9 "UTC until the time zone is set" |
+| AC-6 | `TestDaily/keeps_seven_newest` | P-21 (7 newest) and 002's `pre-migrate-*` rule, which the rotation must not touch |
+| AC-7 | `TestDaily/failure_retries_after_one_hour` | this task's Contract for a failed copy (temp removed, `retryAt = now + 1 h`, `last_backup_at` unchanged), fake clock |
+| AC-8 | `internal/backup/archive_test.go` › `TestCleanupStale` | Contract: only `backup-*`/`daily-*` temp files older than 1 h |
+| AC-9 | `internal/httpapi/backup_test.go` › `TestDownloadBackup/streams_archive`, `/needs_session` | `api/openapi.yaml` 200 headers + P-21, `data-model.md` «backups» for "the download never writes `last_backup_at`"; the body is read with `archive/tar` to `io.EOF` |
+| AC-10 | `internal/httpapi/backup_internal_test.go` › `TestDownloadBackupResponse/stream_error_aborts`, `/complete` | A-7 (the 200 body is never a Problem) and the Contract for the hand-written response object; the failing body is a fresh `io.ReadCloser`, not the real archive |
+| AC-11 | `TestClearWriteDeadline/lifted`, `/not_lifted` | A-6 `WriteTimeout` and the `http.NewResponseController` contract; the negative control (`not_lifted`) fails without the wrapper |
+| AC-12 | `TestDownloadBackup/write_timeout_lifted` | the full 001/007 chain through `app.NewHandler`: with `clearWriteDeadline` removed from `httpapi.NewHandler` this same test fails with `GET /api/v1/backup/archive: EOF` (checked once, then restored) |
+| AC-13 | `cmd/microjira/backup_test.go` › `TestRunBackup` | A-5 CLI (no lock, no migrations) and P-21; the archive is read with `archive/tar`; the test holds 002's `.lock` while the command runs |
+| AC-14 | `web/src/lib/dates.test.tsx` › "formatMoment" (two cases, one under `TZ=America/New_York`) | P-7 display rules («Сегодня, 03:00», «Вчера, 03:00», «12 окт., 03:00») and `docs/spec/product.md` P-7's "never the runtime zone" |
+| AC-15 | `web/src/features/settings/BackupSection.test.tsx` › "shows the last copy and the download link" | the design spec of frame `80-settings` (`.dsh/.state/design/027-backups.md` §5.1/§5.2), brief §10.5 and §12.2, P-18/P-21 copy; the href is the generated `getDownloadBackupUrl()` |
+| AC-16 | the five screenshots below | the frame spec `80-settings` §1–§6 and `docs/design/screens/80-settings.{desktop,mobile}.{light,dark}.png` (read as text through the spec, R14) |
+
+### Screenshots (AC-16)
+
+Captured on `bin/microjira.exe` (build stamp `87a71c7-dirty`), `/settings`, `fullPage`, 1440×900 and
+390×844, the light and dark browser schemes. The captures were taken through a temporary Playwright script
+(not committed, the 009 precedent); it asserted the `Резервные копии` heading and the exact line before each
+shot. The page's sections above and below belong to 003/009/024 and are context, not 027 assertions.
+
+| State | File | What it shows |
+|---|---|---|
+| D light | `docs/tasks/027-screens/80-settings.desktop.light.png` | 1440×900; «Резервные копии» with the 13/20 line «Последняя копия: сегодня, 17:32» and the default button «Скачать архив» with the download icon 16; body pixel `#ffffff`, sidebar `#f8f9fa` |
+| D dark | `docs/tasks/027-screens/80-settings.desktop.dark.png` | the same on the dark tokens; body pixel `#242424` |
+| M light | `docs/tasks/027-screens/80-settings.mobile.light.png` | 390×844, mobile header of 003, the section across the 358 px content column; body pixel `#ffffff` |
+| M dark | `docs/tasks/027-screens/80-settings.mobile.dark.png` | same as M light on the dark tokens; body pixel `#242424` |
+| D light, no copy | `docs/tasks/027-screens/80-settings.desktop.light.no-copy.png` | 1440×900; «Последняя копия: нет» on a data directory without a copy (see the Decision above); the button is unchanged |
+
+The strings, type and spacing come from the theme (`h2` 16/24 600, `Text fz={13} lh="20px"`, `Button size="sm"
+variant="default"`), and the component test pins the strings and the link; the capture itself is not a pixel
+diff (A-15: screenshots are captures, and 032 adds `task screenshots`).
+
+### Verification
+
+`go tool task verify` on this tree, exit code 0:
+
+```
+task: [gen:check] … git diff --exit-code --stat -- internal/apigen internal/db/store web/src/api/gen  (clean)
+task: [gen:check] … test -z "$(… git ls-files --others --exclude-standard -- …)"                     (clean)
+task: [lint] golangci-lint run                    → 0 issues
+task: [lint:web] biome ci .                       → Checked 152 files. No fixes applied.
+task: [lint:web] tsc -b                           (clean)
+task: [lint:web] node scripts/check-cyrillic.mjs  (clean)
+task: [test] go test ./...                        → cmd/microjira, app, attachments, auth, backup, clock,
+                                                    config, db, httpapi, markdown, security, spa, telegram,
+                                                    tz: ok
+task: [test:web] vitest run                       → Test Files 46 passed (46), Tests 277 passed (277)
+task: [build:web] vite build                      → built in 508ms
+task: [build] go build -tags embedspa,timetzdata … -o bin/microjira.exe
+```
+
+The Part lines were run on their own as well:
+
+```
+# after Part A
+go tool task gen:check                                                          clean
+go tool task test:go:one PKG=./internal/backup RUN='TestArchive|TestCleanupStale'  ok
+# after Part B
+go tool task test:go:one PKG=./internal/backup RUN=TestDaily                       ok
+# after Part C
+go tool task test:go:one PKG=./internal/httpapi \
+  RUN='TestDownloadBackup|TestDownloadBackupResponse|TestClearWriteDeadline'      ok
+# after Part D
+go tool task test:go:one PKG=./cmd/microjira RUN=TestRunBackup                     ok
+go tool task test:web:one FILE=src/lib/dates.test.tsx                              25 passed
+go tool task test:web:one FILE=src/features/settings/BackupSection.test.tsx         1 passed
+```
+
+Definition of Done of this task: `downloadBackup` answers 200 with a tar (AC-9) instead of 501;
+`SetLastBackupAt` is called only from `internal/backup/daily.go` (`grep` over `internal/` and `cmd/`);
+002's pre-migrate naming and keep-3 rule are untouched (`migrate.go` unchanged, AC-6 proves rotation leaves
+those names alone); the README has both restore procedures; `DownloadBackup` is gone from `stubs.go` and the
+failed stream cannot end in a Problem (AC-10); `SettingsPage` always renders the line, «нет» included
+(AC-15); `internal/reminders` does not exist yet (025 is `todo`) and nothing was added there.
+
+A pre-existing Windows flake was observed while re-running the suite: `go test ./internal/httpapi` sometimes
+fails in `t.TempDir` cleanup (`RemoveAll … The directory is not empty`, different subtests each time). The
+same flake reproduces on the Part A tree (`git archive` of `HEAD` into a scratch directory, 2 of 4 runs), so
+it is not caused by this task; a rerun passes.
+
+### Follow-ups
+
+- 028 (`microjira seed`) and 032 (`task screenshots`) will replace the five committed screenshots with the
+  generated ones in `web/e2e/__screens__/` and set the public URL and the seed data of frame `80-settings`.
+- The daily copy's first tick runs immediately at start; a server started after 03:00 makes its copy then,
+  which is the P-21 catch-up but also means a fresh Instance rarely shows «нет» during the day. No AC asks
+  for a change; the behaviour is documented in the README.
+- The `downloadBackup` stream has no idle timeout of its own: a client that stops reading keeps the
+  goroutine until the request context ends (client disconnect). A-6's `WriteTimeout` is lifted for this
+  route by design; a per-write progress deadline would be the next step if a stuck client ever matters.
+- 029 (Docker) must document the container form of `microjira backup --out`; the README points to it.
+- `TestStubReturns501` should be deleted once 021–023 are done and `stubs.go` is empty.
+

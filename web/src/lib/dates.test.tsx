@@ -6,6 +6,7 @@ import {
   deadlineMoment,
   deadlineState,
   formatDeadline,
+  formatMoment,
   formatMomentDate,
   isoWeek,
   type LocalDate,
@@ -187,6 +188,26 @@ describe('formatMomentDate', () => {
     expect(formatMomentDate(Date.parse('2026-10-13T21:30:00Z'), UTC, REF)).toBe('Вчера');
     // The year of another year is shown (P-7).
     expect(formatMomentDate(Date.parse('2025-10-04T09:00:00Z'), MSK, REF)).toBe('4 окт. 2025');
+  });
+});
+
+describe('formatMoment', () => {
+  it('AC-14 shows the local date and time of the moment', () => {
+    expect(formatMoment(Date.parse('2026-10-14T00:00:00Z'), MSK, REF)).toBe('Сегодня, 03:00');
+    expect(formatMoment(Date.parse('2026-10-13T00:00:00Z'), MSK, REF)).toBe('Вчера, 03:00');
+    expect(formatMoment(Date.parse('2026-10-12T00:00:00Z'), MSK, REF)).toBe('12 окт., 03:00');
+  });
+
+  it('AC-14 ignores the runtime time zone', () => {
+    vi.stubEnv('TZ', 'America/New_York');
+
+    try {
+      expect(formatMoment(Date.parse('2026-10-14T00:00:00Z'), MSK, REF)).toBe('Сегодня, 03:00');
+      expect(formatMoment(Date.parse('2026-10-13T00:00:00Z'), MSK, REF)).toBe('Вчера, 03:00');
+      expect(formatMoment(Date.parse('2026-10-12T00:00:00Z'), MSK, REF)).toBe('12 окт., 03:00');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 

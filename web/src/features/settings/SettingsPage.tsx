@@ -13,6 +13,7 @@ import { useGetSettings } from '../../api/gen/endpoints/settings/settings';
 import { t } from '../../i18n/t';
 import type { AppFrameSizes } from '../../theme/theme';
 import { afterLogout } from '../auth/session';
+import { BackupSection } from './BackupSection';
 import { GeneralSection } from './GeneralSection';
 import { NotificationsSection } from './NotificationsSection';
 import { TelegramSection } from './TelegramSection';
@@ -29,9 +30,9 @@ type SettingsSizes = AppFrameSizes & {
 const narrowQuery = '(max-width: 47.99em)';
 
 /**
- * SettingsPage is the `/settings` page of P-18 and brief §10.5. It holds the
- * sections that exist after 009; 024, 025 and 027 insert theirs after the
- * general section, in the P-18 order.
+ * SettingsPage is the `/settings` page of P-18 and brief §10.5: the sections in
+ * the P-18 order — general, Telegram, notifications, backups, security, about.
+ * 025 adds the notifications section before backups.
  */
 export function SettingsPage() {
   const { settingsMaxWidth, pagePadding, pagePaddingMobile } = useMantineTheme()
@@ -51,6 +52,7 @@ export function SettingsPage() {
         </Section>
         <TelegramSection />
         <NotificationsSection settings={data} />
+        <BackupSection lastBackupAt={data.lastBackupAt} timeZone={data.timeZone ?? 'UTC'} />
         <SecuritySection />
         <AboutSection />
       </Stack>

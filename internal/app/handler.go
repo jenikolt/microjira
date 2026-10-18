@@ -78,6 +78,8 @@ func newAPIHandler(d HandlerDeps) http.Handler {
 		CSRF:        d.Services.CSRF,
 		Telegram:    d.Services.Telegram,
 		Attachments: d.Services.Attachments,
+		Backup:      d.Services.Backup,
+		Logger:      d.Logger,
 	})
 
 	// 026: the two Reminder buttons apply through the same Task logic as the

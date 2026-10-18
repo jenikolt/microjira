@@ -1,6 +1,7 @@
 import type { HttpHandler } from 'msw';
 import { HttpResponse, http } from 'msw';
-import type { Meta, SessionStatus, Settings, TelegramStatus } from '../../api/gen/model';
+import type { Meta, SessionStatus, Settings, TelegramStatus, Timesheet } from '../../api/gen/model';
+import { addDays, isValidIsoWeek, weekRange } from '../../lib/dates';
 
 const session: SessionStatus = { authenticated: true };
 
@@ -37,6 +38,31 @@ const telegram: TelegramStatus = {
   pendingExpiresAt: null,
 };
 
+/** The week a Timesheet request falls back to when it sends none (P-9). */
+const defaultWeek = '2026-W42';
+
+/**
+ * emptyTimesheet is the answer of a week without Time entries: 7 days Monday
+ * first, `entries: []` and a total of 0 (P-9). The page requests a concrete
+ * `week`, so the answer follows the request.
+ */
+function emptyTimesheet(week: string): Timesheet {
+  const asked = isValidIsoWeek(week) ? week : defaultWeek;
+  const { from } = weekRange(asked, 'UTC');
+
+  return {
+    week: asked,
+    from,
+    to: addDays(from, 6),
+    totalMinutes: 0,
+    days: Array.from({ length: 7 }, (_, index) => ({
+      date: addDays(from, index),
+      entries: [],
+      totalMinutes: 0,
+    })),
+  };
+}
+
 /**
  * The handlers every web test starts with (A-15). The session of the layout
  * guard (008) answers 200, so every route test renders a logged-in app; 009
@@ -55,4 +81,10 @@ export const defaultHandlers: HttpHandler[] = [
   // The Task modal renders its Time block on every open, so a Task without a
   // Time entry answers the empty list until a test adds its own handler (018).
   http.get('/api/v1/tasks/:taskId/time-entries', () => HttpResponse.json([])),
+  // `/time` is a P-19 route of the shell (003 navigates to it), so every render
+  // of the app answers a week without entries until a test adds its own handler
+  // (019).
+  http.get('/api/v1/timesheet', ({ request }) =>
+    HttpResponse.json(emptyTimesheet(new URL(request.url).searchParams.get('week') ?? defaultWeek)),
+  ),
 ];

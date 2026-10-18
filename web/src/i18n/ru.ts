@@ -239,6 +239,14 @@ export const ru = {
     add: 'Добавить',
     addChip: '+{value}',
   },
+  timesheet: {
+    thisWeek: 'Эта неделя',
+    previousWeek: 'Предыдущая неделя',
+    nextWeek: 'Следующая неделя',
+    allProjects: 'Все проекты',
+    weekTotal: 'Итого за неделю',
+    empty: 'За эту неделю записей нет',
+  },
   notFound: {
     title: 'Страница не найдена',
   },

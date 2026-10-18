@@ -1,4 +1,4 @@
-import type { Board, Card, Placement } from '../../api/gen/model';
+import type { Board, Card, Column, Placement } from '../../api/gen/model';
 
 /** Where a Card goes: first, last, or right after the Card `afterTaskId` (P-5). */
 export interface MoveTarget {
@@ -158,4 +158,83 @@ export function dropTarget(order: number[], taskId: number, columnId: number): M
   }
 
   return { columnId, placement: 'after', afterTaskId: order[index - 1] };
+}
+
+/**
+ * previewOrder is the Board the canvas draws while a Card is in the air (P-5,
+ * brief 7.3): the Card leaves its Column and enters `columnId` at `index`. Its
+ * own `columnId` follows the move, because the canvas draws each Card under the
+ * Column of its `columnId`; a stale one would leave the Card in its old Column.
+ */
+export function previewOrder(
+  cards: Card[],
+  cardId: number,
+  columnId: number,
+  index: number,
+  columns: Column[],
+): Card[] {
+  const moved = cards.find((card) => card.id === cardId);
+
+  if (moved === undefined) {
+    return cards;
+  }
+
+  const byColumn = groupCards(cards.filter((card) => card.id !== cardId));
+  const list = byColumn.get(columnId) ?? [];
+
+  list.splice(Math.min(Math.max(index, 0), list.length), 0, { ...moved, columnId });
+
+  return flatten(byColumn, columns);
+}
+
+/**
+ * dropMove is the move of a finished Card drag (P-5, A-14.8): the order of the
+ * target Column comes from the Board the canvas drew while the Card was in the
+ * air (`final`), so the Card lands where its placeholder stood. `null` answers
+ * a Card that is gone and a drop that keeps both the Column and the index,
+ * which sends no request (P-5).
+ */
+export function dropMove(
+  board: Card[],
+  final: Card[],
+  taskId: number,
+  columnId: number,
+): MoveTarget | null {
+  const order = final.filter((card) => card.columnId === columnId).map((card) => card.id);
+  const index = order.indexOf(taskId);
+  const moved = board.find((card) => card.id === taskId);
+
+  if (moved === undefined || index === -1) {
+    return null;
+  }
+
+  const before = board.filter((card) => card.columnId === moved.columnId).map((card) => card.id);
+
+  if (columnId === moved.columnId && index === before.indexOf(taskId)) {
+    return null;
+  }
+
+  return dropTarget(order, taskId, columnId);
+}
+
+/** groupCards groups the Cards of the Board by Column and keeps the API order. */
+export function groupCards(cards: Card[]): Map<number, Card[]> {
+  const byColumn = new Map<number, Card[]>();
+
+  for (const card of cards) {
+    const list = byColumn.get(card.columnId);
+
+    if (list === undefined) {
+      byColumn.set(card.columnId, [card]);
+    } else {
+      list.push(card);
+    }
+  }
+
+  return byColumn;
+}
+
+/** flatten puts the Columns in Board order, each with its own Cards in order. */
+function flatten(byColumn: Map<number, Card[]>, columns: Column[]): Card[] {
+  return columns.flatMap((column) => byColumn.get(column.id) ?? []);
 }

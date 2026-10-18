@@ -9,7 +9,7 @@ import {
   type DragStartEvent,
   type UniqueIdentifier,
 } from '@dnd-kit/core';
-import { arrayMove, horizontalListSortingStrategy, SortableContext } from '@dnd-kit/sortable';
+import { horizontalListSortingStrategy, SortableContext } from '@dnd-kit/sortable';
 import { useCallback, useState } from 'react';
 import type { Board, Card as CardModel, Column as ColumnModel } from '../../api/gen/model';
 import { useDndSensors } from '../../lib/dnd';
@@ -22,7 +22,7 @@ import type { BoardFilterResult } from './boardFilter';
 import { CARD_ID_PREFIX, CARD_OVERLAY_PREFIX, Card } from './Card';
 import { Column } from './Column';
 import { MobileBoard } from './MobileBoard';
-import { dropTarget } from './moveCard';
+import { dropMove, groupCards, previewOrder } from './moveCard';
 import { useColumnMutations } from './useColumnMutations';
 import { useMoveCard } from './useMoveCard';
 
@@ -139,35 +139,28 @@ export function BoardCanvas({
     setPreviewCards(previewOrder(cards, activeCardId, columnId, index, board.columns));
   }
 
+  /**
+   * finishDrag turns the finished Card drag into the one move of the Board
+   * (P-5, A-14.3): the Column under the pointer is the target, the order of the
+   * Board the canvas drew while the Card was in the air is the drop, and a drop
+   * that changes nothing sends no request.
+   */
   function finishDrag(event: DragEndEvent) {
     const moved = board.cards.find((card) => card.id === activeCardId);
     const final = cards;
+    const over = event.over;
 
     clearDrag();
 
-    if (moved === undefined || event.over === null) {
+    if (moved === undefined || over === null || !isCardArea(over.data.current)) {
       return;
     }
 
-    const over = event.over;
-    const sameColumn = over.data.current?.columnId === moved.columnId;
-    // Within one Column the drop lands on a Card, so the order of the drop is
-    // the plain `arrayMove` of that Column.
-    const ordered =
-      sameColumn && cardNumberOf(over.id) !== null
-        ? reorderInColumn(final, moved, over.id, board.columns)
-        : final;
-    const columnId = columnOf(ordered, moved.id);
-    const order = ordered.filter((card) => card.columnId === columnId).map((card) => card.id);
-    const before = board.cards.filter((card) => card.columnId === moved.columnId);
-    const index = order.indexOf(moved.id);
+    const target = dropMove(board.cards, final, moved.id, over.data.current.columnId);
 
-    // A drop that keeps both the Column and the index sends nothing (P-5).
-    if (columnId === moved.columnId && index === before.findIndex((card) => card.id === moved.id)) {
-      return;
+    if (target !== null) {
+      move(moved, target);
     }
-
-    move(moved, dropTarget(order, moved.id, columnId));
   }
 
   function finishColumnDrag(event: DragEndEvent) {
@@ -320,78 +313,4 @@ function isCardArea(data: unknown): data is CardArea {
   const { type, columnId } = data as Partial<CardArea>;
 
   return (type === 'card' || type === 'cards') && typeof columnId === 'number';
-}
-
-/**
- * previewOrder is the Board the canvas draws while the Card is over another
- * Column: the Card leaves its Column and enters the hovered one at `index`.
- */
-function previewOrder(
-  cards: CardModel[],
-  cardId: number,
-  columnId: number,
-  index: number,
-  columns: ColumnModel[],
-): CardModel[] {
-  const moved = cards.find((card) => card.id === cardId);
-
-  if (moved === undefined) {
-    return cards;
-  }
-
-  const byColumn = groupCards(cards.filter((card) => card.id !== cardId));
-  const list = byColumn.get(columnId) ?? [];
-
-  list.splice(Math.min(Math.max(index, 0), list.length), 0, moved);
-
-  return flatten(byColumn, columns);
-}
-
-/** reorderInColumn moves one Card to the place of another within one Column. */
-function reorderInColumn(
-  cards: CardModel[],
-  moved: CardModel,
-  overId: UniqueIdentifier,
-  columns: ColumnModel[],
-): CardModel[] {
-  const over = cardNumberOf(overId);
-  const list = cards.filter((card) => card.columnId === moved.columnId);
-  const from = list.findIndex((card) => card.id === moved.id);
-  const to = list.findIndex((card) => card.id === over);
-
-  if (from === -1 || to === -1) {
-    return cards;
-  }
-
-  const byColumn = groupCards(cards);
-  byColumn.set(moved.columnId, arrayMove(list, from, to));
-
-  return flatten(byColumn, columns);
-}
-
-/** columnOf answers the Column the Card is in, or -1 when it is gone. */
-function columnOf(cards: CardModel[], cardId: number): number {
-  return cards.find((card) => card.id === cardId)?.columnId ?? -1;
-}
-
-/** flatten puts the Columns in Board order, each with its own Cards in order. */
-function flatten(byColumn: Map<number, CardModel[]>, columns: ColumnModel[]): CardModel[] {
-  return columns.flatMap((column) => byColumn.get(column.id) ?? []);
-}
-
-/** groupCards groups the Cards of the Board by Column and keeps the API order. */
-function groupCards(cards: CardModel[]): Map<number, CardModel[]> {
-  const byColumn = new Map<number, CardModel[]>();
-
-  for (const card of cards) {
-    const list = byColumn.get(card.columnId);
-
-    if (list === undefined) {
-      byColumn.set(card.columnId, [card]);
-    } else {
-      list.push(card);
-    }
-  }
-
-  return byColumn;
 }

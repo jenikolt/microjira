@@ -222,9 +222,18 @@ export const ru = {
     minuteUnits: ['мин', 'м', 'm'],
   },
   time: {
+    title: 'Время',
+    estimate: 'Оценка',
+    spent: 'Затрачено',
     spentOfEstimate: '{spent} / {estimate}',
     remaining: 'Осталось {value}',
     overrun: 'Перерасход {value}',
+    durationError: 'Введите время, например 1ч 30м',
+    date: 'Дата',
+    duration: 'Длительность',
+    note: 'Заметка',
+    edit: 'Изменить',
+    deleteConfirm: 'Удалить запись?',
   },
   notFound: {
     title: 'Страница не найдена',

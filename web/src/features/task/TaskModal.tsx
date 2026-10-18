@@ -29,6 +29,7 @@ import { useIsDesktop } from '../../lib/useIsDesktop';
 import type { AppFrameSizes } from '../../theme/theme';
 import { DescriptionEditor } from '../editor/DescriptionEditor';
 import { useOwnerTimeZone } from '../settings/ownerTimeZone';
+import { TimeBlock } from '../time/TimeBlock';
 import { openDeleteTaskConfirm } from './openDeleteTaskConfirm';
 import { TaskProperties } from './TaskProperties';
 import { TitleField } from './TitleField';
@@ -207,6 +208,15 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
 
   const properties = <TaskProperties task={task} autosave={autosave} />;
 
+  // The Estimate is a field of the Task, so it saves through the one autosave
+  // engine of the modal; the Time entries have their own mutations (P-9, P-15).
+  const timeBlock = (
+    <TimeBlock
+      task={task}
+      onEstimateSave={(minutes) => autosave.save({ estimateMinutes: minutes })}
+    />
+  );
+
   const title = <TitleField task={task} autosave={autosave} onEditingChange={setTitleEditing} />;
   // 017 uses `descriptionFlushRef` to save the pending Description before it uploads an image.
   const description = (
@@ -269,7 +279,7 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
             >
               <Stack gap="lg">
                 {properties}
-                {/* Slot: the Time block of 018. */}
+                {timeBlock}
                 {/* Slot: the Attachments panel of 017. */}
                 {dates}
               </Stack>
@@ -282,7 +292,7 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
               {title}
               {properties}
               {description}
-              {/* Slot: the Time block of 018. */}
+              {timeBlock}
               {/* Slot: the Attachments panel of 017. */}
               {dates}
             </Stack>

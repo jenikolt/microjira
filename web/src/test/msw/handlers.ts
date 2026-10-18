@@ -52,4 +52,7 @@ export const defaultHandlers: HttpHandler[] = [
   // The sidebar lists the Projects on every route, so a fresh Instance answers
   // the empty list until a test adds its own handler (010).
   http.get('/api/v1/projects', () => HttpResponse.json([])),
+  // The Task modal renders its Time block on every open, so a Task without a
+  // Time entry answers the empty list until a test adds its own handler (018).
+  http.get('/api/v1/tasks/:taskId/time-entries', () => HttpResponse.json([])),
 ];

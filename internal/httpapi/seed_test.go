@@ -1,0 +1,492 @@
+// seed_test.go proves the derived values of docs/spec/seed.md (AC-6 to AC-11)
+// through the real router: the Projects with their Overdue badges and the Owner
+// time zone, the Agenda, the three Boards, the Archive, a Description with its
+// Attachment and the Timesheet. Ids are found by name or Title, never by number.
+package httpapi_test
+
+import (
+	"bytes"
+	"image/png"
+	"net/http"
+	"os"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"microjira/internal/apigen"
+	"microjira/internal/seed"
+)
+
+// TestSeedDerivedValues seeds the Instance of the harness at the reference now of
+// seed.md (Wed 2026-10-14 11:00 Europe/Moscow) and reads the result through the
+// logged-in client. The harness leaves the Owner time zone unset, so the command
+// writes Europe/Moscow itself.
+func TestSeedDerivedValues(t *testing.T) {
+	a := newTestAPI(t)
+
+	root, err := os.OpenRoot(a.dataDir)
+	if err != nil {
+		t.Fatalf("open the data dir root: %v", err)
+	}
+
+	t.Cleanup(func() {
+		if err := root.Close(); err != nil {
+			t.Errorf("close the data dir root: %v", err)
+		}
+	})
+
+	summary, err := seed.Run(t.Context(), a.db, root, a.clock)
+	if err != nil {
+		t.Fatalf("seed.Run: %v", err)
+	}
+
+	if want := (seed.Summary{Projects: 3, Columns: 13, Tasks: 20, TimeEntries: 10, Attachments: 6}); summary != want {
+		t.Fatalf("summary: got %+v, want %+v", summary, want)
+	}
+
+	t.Run("projects_and_settings", func(t *testing.T) {
+		res := a.do(http.MethodGet, "/api/v1/projects", nil)
+
+		if res.Status != http.StatusOK {
+			t.Fatalf("list projects: status %d, want %d (body %q)", res.Status, http.StatusOK, res.Body)
+		}
+
+		projects := decodeJSON[[]apigen.Project](t, res)
+
+		want := []struct {
+			name  string
+			color apigen.ProjectColor
+		}{
+			{"Дом", "teal"},
+			{"Работа", "blue"},
+			{"Ремонт", "orange"},
+		}
+
+		if len(projects) != len(want) {
+			t.Fatalf("projects: got %d, want %d", len(projects), len(want))
+		}
+
+		for index, item := range want {
+			project := projects[index]
+
+			if project.Name != item.name {
+				t.Errorf("projects[%d].name = %q, want %q", index, project.Name, item.name)
+			}
+
+			if project.Color != item.color {
+				t.Errorf("%s: color = %q, want %q", item.name, project.Color, item.color)
+			}
+
+			if project.Position != int32(index) {
+				t.Errorf("%s: position = %d, want %d", item.name, project.Position, index)
+			}
+
+			if project.OverdueCount != 1 {
+				t.Errorf("%s: overdueCount = %d, want 1", item.name, project.OverdueCount)
+			}
+		}
+
+		settings := decodeJSON[apigen.Settings](t, a.do(http.MethodGet, "/api/v1/settings", nil))
+
+		if settings.TimeZone == nil || *settings.TimeZone != "Europe/Moscow" {
+			t.Errorf("settings.timeZone = %v, want Europe/Moscow", settings.TimeZone)
+		}
+	})
+
+	t.Run("agenda", func(t *testing.T) {
+		agenda, _ := getAgenda(t, a)
+
+		wantTitles(t, "overdue", agenda.Overdue,
+			"Купить краску", "Обновить презентацию для клиента", "Оплатить коммунальные услуги")
+
+		if agenda.OverdueTotal != 3 {
+			t.Errorf("overdueTotal = %d, want 3", agenda.OverdueTotal)
+		}
+
+		wantTitles(t, "today", agenda.Today, "Починить кран на кухне", "Созвон с подрядчиком")
+
+		if got := agenda.Today[0].DeadlineTime; got == nil || *got != "18:00" {
+			t.Errorf("today[0].deadlineTime = %v, want 18:00", got)
+		}
+
+		if got := agenda.Today[1].DeadlineTime; got != nil {
+			t.Errorf("today[1].deadlineTime = %q, want null", *got)
+		}
+
+		want := []struct {
+			title string
+			date  string
+			time  string
+		}{
+			{"Написать ТЗ на лендинг", "2026-10-15", "10:00"},
+			{"Купить продукты на неделю", "2026-10-15", ""},
+			{"Выбрать плитку для ванной", "2026-10-16", ""},
+			{"Подготовить отчёт за квартал", "2026-10-17", "12:00"},
+			{"Покрасить стены в спальне", "2026-10-18", ""},
+			{"Разобрать балкон", "2026-10-19", ""},
+			{"Настроить резервное копирование ноутбука", "2026-10-21", ""},
+		}
+
+		if len(agenda.Upcoming) != len(want) {
+			t.Fatalf("upcoming: got %d rows, want %d", len(agenda.Upcoming), len(want))
+		}
+
+		for index, item := range want {
+			row := agenda.Upcoming[index]
+
+			if row.Title != item.title {
+				t.Errorf("upcoming[%d].title = %q, want %q", index, row.Title, item.title)
+			}
+
+			if date := string(row.DeadlineDate); date != item.date {
+				t.Errorf("upcoming[%d].deadlineDate = %q, want %q", index, date, item.date)
+			}
+
+			if got := row.DeadlineTime; (got == nil) != (item.time == "") || (got != nil && *got != item.time) {
+				t.Errorf("upcoming[%d].deadlineTime = %v, want %q", index, got, item.time)
+			}
+		}
+	})
+
+	t.Run("boards", func(t *testing.T) {
+		home := seedBoard(t, a, "Дом")
+
+		wantColumns(t, home, []columnWant{
+			{name: "Сделать", tasks: 4},
+			{name: "В работе", tasks: 1},
+			{name: "Готово", final: true, tasks: 1, archived: 1},
+		})
+
+		products := seedCard(t, home, "Купить продукты на неделю")
+
+		if products.ChecklistTotal != 5 || products.ChecklistDone != 2 {
+			t.Errorf("Купить продукты на неделю: checklist = %d/%d, want 2/5",
+				products.ChecklistDone, products.ChecklistTotal)
+		}
+
+		faucet := seedCard(t, home, "Починить кран на кухне")
+
+		if faucet.ChecklistTotal != 3 || faucet.ChecklistDone != 1 {
+			t.Errorf("Починить кран на кухне: checklist = %d/%d, want 1/3",
+				faucet.ChecklistDone, faucet.ChecklistTotal)
+		}
+
+		if faucet.SpentMinutes != 30 {
+			t.Errorf("Починить кран на кухне: spentMinutes = %d, want 30", faucet.SpentMinutes)
+		}
+
+		if faucet.EstimateMinutes == nil || *faucet.EstimateMinutes != 60 {
+			t.Errorf("Починить кран на кухне: estimateMinutes = %v, want 60", faucet.EstimateMinutes)
+		}
+
+		if faucet.AttachmentCount != 1 {
+			t.Errorf("Починить кран на кухне: attachmentCount = %d, want 1", faucet.AttachmentCount)
+		}
+
+		work := seedBoard(t, a, "Работа")
+
+		wantColumns(t, work, []columnWant{
+			{name: "Бэклог", tasks: 2},
+			{name: "Сделать", tasks: 2},
+			{name: "В работе", tasks: 1},
+			{name: "На проверке", tasks: 1},
+			{name: "Готово", final: true, tasks: 1},
+			{name: "Отменено", final: true, tasks: 1},
+		})
+
+		presentation := seedCard(t, work, "Обновить презентацию для клиента")
+
+		if presentation.SpentMinutes != 180 {
+			t.Errorf("Обновить презентацию для клиента: spentMinutes = %d, want 180", presentation.SpentMinutes)
+		}
+
+		if presentation.EstimateMinutes == nil || *presentation.EstimateMinutes != 120 {
+			t.Errorf("Обновить презентацию для клиента: estimateMinutes = %v, want 120", presentation.EstimateMinutes)
+		}
+
+		if brief := seedCard(t, work, "Написать ТЗ на лендинг"); brief.AttachmentCount != 2 {
+			t.Errorf("Написать ТЗ на лендинг: attachmentCount = %d, want 2", brief.AttachmentCount)
+		}
+
+		renovation := seedBoard(t, a, "Ремонт")
+
+		wantColumns(t, renovation, []columnWant{
+			{name: "Идеи", tasks: 1},
+			{name: "Закупка", tasks: 2},
+			{name: "Работы", tasks: 1},
+			{name: "Готово", final: true, tasks: 1},
+		})
+
+		if paint := seedCard(t, renovation, "Купить краску"); !paint.Muted {
+			t.Error("Купить краску: muted = false, want true")
+		}
+
+		if tiles := seedCard(t, renovation, "Выбрать плитку для ванной"); tiles.AttachmentCount != 3 {
+			t.Errorf("Выбрать плитку для ванной: attachmentCount = %d, want 3", tiles.AttachmentCount)
+		}
+
+		demolition := seedCard(t, renovation, "Демонтаж старой плитки")
+
+		if demolition.SpentMinutes != 330 {
+			t.Errorf("Демонтаж старой плитки: spentMinutes = %d, want 330", demolition.SpentMinutes)
+		}
+
+		if demolition.EstimateMinutes == nil || *demolition.EstimateMinutes != 300 {
+			t.Errorf("Демонтаж старой плитки: estimateMinutes = %v, want 300", demolition.EstimateMinutes)
+		}
+
+		if want := testNow.Add(-144 * time.Hour).UnixMilli(); demolition.CompletedAt == nil || *demolition.CompletedAt != want {
+			t.Errorf("Демонтаж старой плитки: completedAt = %v, want %d", demolition.CompletedAt, want)
+		}
+	})
+
+	t.Run("archive", func(t *testing.T) {
+		home := seedProject(t, a, "Дом")
+
+		page, _ := seedArchive(t, a, home.Id)
+
+		if len(page.Items) != 1 || page.Items[0].Title != "Вызвать мастера по стиральной машине" {
+			t.Fatalf("Дом: got %+v, want the one Archived Task of seed.md", page.Items)
+		}
+
+		if got, want := page.Items[0].CompletedAt, testNow.Add(-96*time.Hour).UnixMilli(); got != want {
+			t.Errorf("Дом: completedAt = %d, want %d", got, want)
+		}
+
+		if got, want := page.Items[0].ArchivedAt, testNow.Add(-24*time.Hour).UnixMilli(); got != want {
+			t.Errorf("Дом: archivedAt = %d, want %d", got, want)
+		}
+
+		if page.NextCursor != nil {
+			t.Errorf("Дом: nextCursor = %q, want null", *page.NextCursor)
+		}
+
+		for _, name := range []string{"Работа", "Ремонт"} {
+			project := seedProject(t, a, name)
+
+			page, res := seedArchive(t, a, project.Id)
+
+			if got, want := strings.TrimSpace(string(res.Body)), `{"items":[],"nextCursor":null}`; got != want {
+				t.Errorf("%s: body = %s, want %s", name, got, want)
+			}
+
+			if len(page.Items) != 0 || page.NextCursor != nil {
+				t.Errorf("%s: got %+v, want an empty page", name, page)
+			}
+		}
+	})
+
+	t.Run("description_and_attachment", func(t *testing.T) {
+		home := seedBoard(t, a, "Дом")
+		card := seedCard(t, home, "Починить кран на кухне")
+
+		task := getTask(t, a, card.Id)
+
+		res := a.do(http.MethodGet, attachmentsURL(task.Id), nil)
+
+		if res.Status != http.StatusOK {
+			t.Fatalf("list attachments: status %d, want %d (body %q)", res.Status, http.StatusOK, res.Body)
+		}
+
+		attachments := decodeJSON[[]apigen.Attachment](t, res)
+
+		if len(attachments) != 1 || attachments[0].FileName != "кран.png" {
+			t.Fatalf("attachments: got %+v, want the one «кран.png» of seed.md", attachments)
+		}
+
+		attachment := attachments[0]
+
+		if want := descriptionBWith(attachment.Id); task.Description != want {
+			t.Errorf("description: got %q, want %q", task.Description, want)
+		}
+
+		if got, want := task.CreatedAt, testNow.Add(-240*time.Hour).UnixMilli(); got != want {
+			t.Errorf("createdAt = %d, want %d", got, want)
+		}
+
+		if !attachment.UsedInDescription {
+			t.Error("usedInDescription = false, want true")
+		}
+
+		file := a.do(http.MethodGet, attachmentURL(attachment.Id), nil)
+
+		if file.Status != http.StatusOK {
+			t.Fatalf("get the Attachment file: status %d, want %d (body %q)", file.Status, http.StatusOK, file.Body)
+		}
+
+		if got := file.Header.Get("Content-Type"); got != "image/png" {
+			t.Errorf("Content-Type = %q, want image/png", got)
+		}
+
+		img, err := png.Decode(bytes.NewReader(file.Body))
+		if err != nil {
+			t.Fatalf("decode the Attachment: %v", err)
+		}
+
+		if bounds := img.Bounds(); bounds.Dx() != 1200 || bounds.Dy() != 800 {
+			t.Errorf("image bounds = %v, want 1200×800", bounds)
+		}
+	})
+
+	t.Run("timesheet", func(t *testing.T) {
+		res := a.do(http.MethodGet, "/api/v1/timesheet?week=2026-W42", nil)
+
+		if res.Status != http.StatusOK {
+			t.Fatalf("get the Timesheet: status %d, want %d (body %q)", res.Status, http.StatusOK, res.Body)
+		}
+
+		sheet := decodeJSON[apigen.Timesheet](t, res)
+
+		if sheet.TotalMinutes != 655 {
+			t.Errorf("totalMinutes = %d, want 655", sheet.TotalMinutes)
+		}
+
+		wantMinutes := []int32{310, 225, 120, 0, 0, 0, 0}
+
+		if len(sheet.Days) != len(wantMinutes) {
+			t.Fatalf("days: got %d, want 7", len(sheet.Days))
+		}
+
+		for index, want := range wantMinutes {
+			if got := sheet.Days[index].TotalMinutes; got != want {
+				t.Errorf("days[%d] (%s): totalMinutes = %d, want %d", index, sheet.Days[index].Date, got, want)
+			}
+		}
+
+		// Monday's rows follow the table order of seed.md (brief 10.4): the
+		// created_at stamps are equal, so their ids order them.
+		monday := []string{"Заменить лампочку в коридоре", "Обновить презентацию для клиента", "Покрасить стены в спальне"}
+		entries := sheet.Days[0].Entries
+
+		if len(entries) != len(monday) {
+			t.Fatalf("Monday: got %d entries, want %d", len(entries), len(monday))
+		}
+
+		for index, title := range monday {
+			if got := entries[index].TaskTitle; got != title {
+				t.Errorf("Monday[%d].taskTitle = %q, want %q", index, got, title)
+			}
+		}
+	})
+}
+
+// seedProject answers the Project of one name through listProjects.
+func seedProject(t *testing.T, a *testAPI, name string) apigen.Project {
+	t.Helper()
+
+	res := a.do(http.MethodGet, "/api/v1/projects", nil)
+
+	if res.Status != http.StatusOK {
+		t.Fatalf("list projects: status %d, want %d (body %q)", res.Status, http.StatusOK, res.Body)
+	}
+
+	for _, project := range decodeJSON[[]apigen.Project](t, res) {
+		if project.Name == name {
+			return project
+		}
+	}
+
+	t.Fatalf("no Project %q in %s", name, res.Body)
+
+	return apigen.Project{}
+}
+
+// seedBoard answers the Board of the Project of one name.
+func seedBoard(t *testing.T, a *testAPI, name string) apigen.Board {
+	t.Helper()
+
+	return getBoard(t, a, seedProject(t, a, name).Id)
+}
+
+// seedCard answers one Card of a Board by Title.
+func seedCard(t *testing.T, board apigen.Board, title string) apigen.Card {
+	t.Helper()
+
+	for _, card := range board.Cards {
+		if card.Title == title {
+			return card
+		}
+	}
+
+	t.Fatalf("board %q holds no Card %q", board.Project.Name, title)
+
+	return apigen.Card{}
+}
+
+// seedArchive answers one page of the Archive of a Project.
+func seedArchive(t *testing.T, a *testAPI, projectID int64) (apigen.ArchivePage, apiResponse) {
+	t.Helper()
+
+	res := a.do(http.MethodGet, archivePath(projectID), nil)
+
+	if res.Status != http.StatusOK {
+		t.Fatalf("list the archive of project %d: status %d, want %d (body %q)",
+			projectID, res.Status, http.StatusOK, res.Body)
+	}
+
+	return decodeJSON[apigen.ArchivePage](t, res), res
+}
+
+// wantTitles proves the Titles of one Agenda group in order (P-8).
+func wantTitles(t *testing.T, group string, items []apigen.AgendaItem, titles ...string) {
+	t.Helper()
+
+	if len(items) != len(titles) {
+		t.Fatalf("%s: got %d rows, want %d", group, len(items), len(titles))
+	}
+
+	for index, title := range titles {
+		if items[index].Title != title {
+			t.Errorf("%s[%d].title = %q, want %q", group, index, items[index].Title, title)
+		}
+	}
+}
+
+// columnWant is one Column of a Board as seed.md and the contract describe it.
+type columnWant struct {
+	name     string
+	final    bool
+	tasks    int32
+	archived int32
+}
+
+// wantColumns proves the Columns of a Board in Board order with their counts.
+func wantColumns(t *testing.T, board apigen.Board, want []columnWant) {
+	t.Helper()
+
+	if len(board.Columns) != len(want) {
+		t.Fatalf("%s: got %d Columns, want %d", board.Project.Name, len(board.Columns), len(want))
+	}
+
+	for index, item := range want {
+		column := board.Columns[index]
+
+		if column.Name != item.name {
+			t.Errorf("%s: column %d = %q, want %q", board.Project.Name, index, column.Name, item.name)
+		}
+
+		if column.IsFinal != item.final {
+			t.Errorf("%s/%s: isFinal = %v, want %v", board.Project.Name, item.name, column.IsFinal, item.final)
+		}
+
+		if column.TaskCount != item.tasks {
+			t.Errorf("%s/%s: taskCount = %d, want %d", board.Project.Name, item.name, column.TaskCount, item.tasks)
+		}
+
+		if column.ArchivedCount != item.archived {
+			t.Errorf("%s/%s: archivedCount = %d, want %d", board.Project.Name, item.name, column.ArchivedCount, item.archived)
+		}
+	}
+}
+
+// descriptionBWith is Description B of seed.md with the Attachment id in its
+// image link. The text is transcribed here, so the implementation cannot grade
+// its own transcription.
+func descriptionBWith(attachmentID int64) string {
+	return "Капает кран на кухне, нужен новый картридж 35 мм.\n\n" +
+		"- [x] Купить картридж\n" +
+		"- [ ] Перекрыть воду\n" +
+		"- [ ] Заменить картридж\n\n" +
+		"![кран.png](/api/v1/attachments/" + strconv.FormatInt(attachmentID, 10) + ")"
+}

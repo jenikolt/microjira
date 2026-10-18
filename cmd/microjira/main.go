@@ -36,6 +36,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return runServe(ctx, args[1:], stdout, stderr)
 	case "healthcheck":
 		return runHealthcheck(ctx, args[1:], stderr)
+	case "seed":
+		return runSeed(ctx, args[1:], stderr)
 	case "backup":
 		return runBackup(ctx, args[1:], stderr)
 	case "version":
@@ -107,6 +109,7 @@ const usageText = `usage: microjira [command]
 commands:
   serve        run the server (default)
   healthcheck  GET /healthz on the local server; exit 0 when it answers 200
+  seed         write the demo dataset into an empty database
   backup       write the database and the Attachments to a tar archive; needs --out <file.tar>
   version      print the version
 `

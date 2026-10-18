@@ -358,6 +358,30 @@ func (s *Service) LinkedChat(ctx context.Context) (int64, int64, bool, error) {
 	return row.ChatID.Int64, row.UserID.Int64, true, nil
 }
 
+// Sendable reports whether the Bot can send a message right now (A-10): a token
+// is configured, Telegram has not rejected it, a chat is linked and the Owner
+// has not blocked the Bot. The reminders engine gates every pass on it.
+func (s *Service) Sendable(ctx context.Context) (bool, error) {
+	s.mu.Lock()
+	configured, rejected := s.configured, s.rejected
+	s.mu.Unlock()
+
+	if !configured || rejected {
+		return false, nil
+	}
+
+	if err := s.ensure(ctx); err != nil {
+		return false, fmt.Errorf("ensure the telegram link row: %w", err)
+	}
+
+	row, err := s.q.GetTelegramLink(ctx)
+	if err != nil {
+		return false, fmt.Errorf("read the telegram link: %w", err)
+	}
+
+	return row.ChatID.Valid && row.State != string(StateBlocked), nil
+}
+
 // setRejected records the runtime token health of A-11.
 func (s *Service) setRejected(rejected bool) {
 	s.mu.Lock()

@@ -106,6 +106,16 @@ func Serve(ctx context.Context, cfg config.Config, logger *slog.Logger, version 
 		services.Telegram.Run(loopCtx)
 	}()
 
+	// The Reminder and Digest engine of A-10 is its own 30 s loop; the same
+	// WaitGroup waits for it before the database closes (D8).
+	loops.Add(1)
+
+	go func() {
+		defer loops.Done()
+
+		services.Reminders.Run(loopCtx)
+	}()
+
 	ln, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)

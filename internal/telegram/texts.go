@@ -19,6 +19,76 @@ const (
 	ButtonOpenAgenda = "Открыть «Сроки»"
 )
 
+// The Reminder, Digest and missed-message strings of 025 (P-16.2–P-16.5). The
+// format verbs stand for escaped user text, except TextDate and TextDateYear,
+// whose text is the Owner-facing date of P-7.
+const (
+	// TextBefore is the first line of a before Reminder (P-16.3).
+	TextBefore = "⏰ Через %s срок: <b>%s</b>"
+	// TextDue is the first line of a due Reminder (P-16.3).
+	TextDue = "⚠️ Срок наступил: <b>%s</b>"
+	// TextDeadlineLine is the third line of a before Reminder (P-16.3).
+	TextDeadlineLine = "Срок: %s"
+
+	// ButtonDone and ButtonTomorrow are the callback buttons of a Reminder
+	// (P-16.3, P-16.4); ButtonOpen opens the Task in the web app.
+	ButtonDone     = "Готово"
+	ButtonTomorrow = "На завтра"
+	ButtonOpen     = "Открыть"
+
+	// TextOverdue, TextTodayOn and TextTomorrowOn are the Digest sections
+	// (P-16.2). They are named apart from the relative day words of P-7 so the
+	// two sets of copy cannot drift into each other.
+	TextOverdue    = "Просрочено"
+	TextTodayOn    = "Сегодня"
+	TextTomorrowOn = "Завтра"
+	// TextMore ends a cut Digest section or missed list (P-16.2).
+	TextMore = "и ещё %d"
+
+	// TextMissedHeader opens the one message about downtime (P-16.5).
+	TextMissedHeader = "Пока сервер был недоступен, пропущены напоминания:"
+
+	// The lead labels of «Напоминать до срока» (P-16.2). TextLeadMinutes keeps
+	// the rendering total for a value the settings cannot store.
+	TextLead15      = "15 мин"
+	TextLead60      = "1 ч"
+	TextLead180     = "3 ч"
+	TextLead1440    = "1 день"
+	TextLeadMinutes = "%d мин"
+
+	// The relative day words and absolute date forms of P-7, shared with the
+	// web `formatDeadline` of 004.
+	TextToday     = "сегодня"
+	TextTomorrow  = "завтра"
+	TextYesterday = "вчера"
+	TextDate      = "%d %s"
+	TextDateYear  = "%d %s %d"
+
+	// TextSeparator joins the parts of a line; TextTimeSuffix appends a local
+	// time to a date word (P-7).
+	TextSeparator  = " · "
+	TextTimeSuffix = ", %s"
+)
+
+// MonthsShort are the month abbreviations of P-7, January first. They match the
+// dayjs `ru` locale `MMM` form that 004 uses: the short form carries a full stop
+// except for May, June and July, which are written out.
+var MonthsShort = [12]string{
+	"янв.", "февр.", "мар.", "апр.", "мая", "июня",
+	"июля", "авг.", "сент.", "окт.", "нояб.", "дек.",
+}
+
+// The callback data and URLs of the Reminder buttons (A-11). They are protocol,
+// not copy, but they leave the Bot too, so they live in this file with the rest.
+const (
+	// CallbackDone is the «Готово» button data of P-16.4; 026 handles the press.
+	CallbackDone = "v1:done:%d"
+	// CallbackPostpone is the «На завтра» button data of P-16.4.
+	CallbackPostpone = "v1:postpone:%d"
+	// TaskURLFormat is the «Открыть» target of A-11.
+	TaskURLFormat = "%s/tasks/%d"
+)
+
 // escaper turns the three characters HTML mode reserves into entities (A-11).
 // strings.Replacer runs in one pass, so the ampersands it writes are not
 // escaped again.

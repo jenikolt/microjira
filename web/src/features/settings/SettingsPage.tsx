@@ -14,6 +14,7 @@ import { t } from '../../i18n/t';
 import type { AppFrameSizes } from '../../theme/theme';
 import { afterLogout } from '../auth/session';
 import { GeneralSection } from './GeneralSection';
+import { NotificationsSection } from './NotificationsSection';
 import { TelegramSection } from './TelegramSection';
 
 /** The `theme.other` numbers of brief §3.3 this page reads. The app frame keys belong to
@@ -49,6 +50,7 @@ export function SettingsPage() {
           <GeneralSection settings={data} />
         </Section>
         <TelegramSection />
+        <NotificationsSection settings={data} />
         <SecuritySection />
         <AboutSection />
       </Stack>

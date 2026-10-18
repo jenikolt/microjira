@@ -294,3 +294,177 @@ Global DoD in AGENTS.md, plus:
 - Mantine 9.7.2 `TimeInput` is a native `type="time"` input that returns `HH:mm` strings; `Select` values are strings, convert to numbers for `reminderLeadMinutes`. `Select` defaults to `allowDeselect: true`: a click on the selected option calls `onChange(null)`, and `Number(null)` is 0, which would turn off every `before` Reminder; hence `allowDeselect={false}` and the `null` guard.
 - Web tests render through `web/src/test/render.tsx`; do not wrap providers per test.
 - Do not handle `callback_query`, edit messages, or add the backup job here (026, 027).
+
+## Report
+
+Five Parts, one commit each, plus the Report and the AC-15 screenshot in the Part E commit. The task
+file was written through a lossy encoding in `b12ea68`: the file carries 185 U+FFFD replacement
+characters, 58 of them in the spec above and 127 in the appended Report. The repair commit that
+carries this text restores `docs/tasks/025-reminders.md` byte-for-byte from `883ac5f` and writes the
+Report again. No code, test or screenshot of Parts A–E changes, and no commit is reset or amended.
+
+### What changed, Part by Part
+
+| Part | Commit | Content |
+|---|---|---|
+| A — message rendering | `fe11f2d` | `internal/telegram/texts.go` (Reminder, Digest and missed copy, the lead labels, the P-7 date words and months, the callback and URL formats), `internal/telegram/render.go` (`ReminderItem`, `RenderBefore`, `RenderDue`, `RenderDigest`, `RenderMissed`, `formatDeadline`, `utf16Len`) and `render_test.go` (AC-11, AC-12). |
+| B — Reminder planner and app loop | `b920bfb` | The migration `00008_reminder_log` (DDL verbatim from `data-model.md`), `internal/db/queries/reminders.sql` and the generated sqlc store; `telegram.Service.Sendable`; `internal/reminders/plan.go`, `engine.go` and `deliver.go` (rules 1–5, the first one-try delivery, Quiet hours); `engine_test.go` (AC-1, AC-2, AC-4, AC-5); the engine in `internal/app/services.go` and its loop on the `serve` `WaitGroup` in `app.go`. |
+| C — delivery rules | `b01c268` | The full `deliver` of A-10 (Task re-read before every try, 2/4/8/16 s retries, 429 `retry_after`, the stop on 403/401/not linked) and `delivery_test.go` (AC-3, AC-9, AC-10). |
+| D — Digest and missed message | `883ac5f` | `internal/reminders/digest.go` (`digestSections`, `digestItems`, the P-8 order) and rules 6–7 of `Tick` (the one missed message per start, the Digest) in `engine.go`; `digest_test.go` (AC-6, AC-7, AC-8). |
+| E — Settings «Уведомления» | `b12ea68` | `NotificationsSection.tsx`, its placement after «Telegram» in `SettingsPage.tsx`, the `ru.ts` strings and `NotificationsSection.test.tsx` (AC-13, AC-14); the status `review` and the screenshot of AC-15. |
+
+19 hand-written files (13 created, 6 modified) and 2 generated files
+(`internal/db/store/reminders.sql.go` created, `internal/db/store/models.go` gained `ReminderLog`).
+`internal/app/services.go` is the one path beyond the Files table: `NewServices` is the single wiring
+point (A-6, D8), so the engine is built there and `Serve` only starts its loop.
+
+### Decisions
+
+1. **The global switch sits next to the H2, not at the right edge.** The design spec of frame 80
+   resolves the wording «at the right end» of brief §10.5 against `design.pen` (`MyQzB`:
+   `fill_container`, gap 12, no spacer): the H2, 12 px, the switch. The component follows the frame;
+   `NotificationsSection.test.tsx` pins the placement after «Telegram».
+2. **The section is 592 px wide, not the frame's 640.** 009's `SettingsPage` wraps every section in
+   `Box maw={settingsMaxWidth} p={...}` (640 / 24), which leaves 592 px inside with
+   `box-sizing: border-box` (design spec, «Frame values vs task/brief» #2). 025 only inserts its
+   section and does not change the page; the same 48 px affects «Общие» and «Telegram».
+3. **The AC-6 «дом» / «Дом » pair cannot exist in the schema.** `projects.name_key` is
+   `NOT NULL UNIQUE`, so two Projects whose names normalize to `дом` are rejected (the test fails on
+   the constraint). `digestSections` still sorts by `project_name_key` first; the test proves that
+   key with «Дом» / «Работа», then the Title tie and the Task id tie inside one Project. The
+   implementation is exactly the P-8 order of the task file; only the AC's literal fixture is
+   impossible.
+4. **The Digest and the missed message check their dedupe key before the send.** Rule 7 names only
+   `last_digest_date`, and rule 6 does name the missed key. A crash after the `sending` insert but
+   before `SetLastDigestDate` or the send would leave a row whose UNIQUE key makes the next insert
+   fail forever; the extra `ReminderKeyExists` turns that into the intended at-most-once behaviour.
+   `last_digest_date` is still written whatever the delivery answer, as the task file says.
+5. **A late moment after `StartedAt` is recorded as `skipped` and joins no message.** This is the spec
+   gap the task file decided (P-16.5 covers downtime only): the planner compares the moment with
+   `StartedAt` and only an older moment enters `plan.missed`.
+6. **Skipped rows are written before the sends of the pass.** The order of a pass is the task file's
+   (missed message, Reminders by moment then Task id, Digest); the `skipped` rows of rule 4 and
+   rule 5 are written before the missed message. That way every considered moment has its row even
+   if a later send stops the pass.
+7. **`RenderDue` keeps the `today` parameter** although P-16.3 draws no Deadline line on a due
+   message: the exported contract of the task file names it, and the renderer stays symmetric with
+   `RenderBefore`.
+8. **The callback data and the button URLs live in `texts.go` too.** They are A-11 protocol, not
+   copy, but they leave the Bot with the same messages; 026 imports `telegram.CallbackDone` and
+   `telegram.CallbackPostpone`.
+9. **A pending state with a chat is `Sendable`.** The contract says true when the token is set, not
+   rejected, `chat_id` is not NULL and `state <> 'blocked'`; a `StartLink` call leaves the old chat in
+   place and sets `pending`, and 025 keeps sending until the Owner blocks or unlinks.
+10. **`Sendable` reads the link row lazily** through `ensure`, like every other service method, so
+    the first engine pass creates the row if nothing did (A-6).
+
+### Deviations from the task file
+
+- `internal/app/services.go` changed (Decision above); the task file's Files table listed only
+  `app.go`, but 007/009 put the service construction in `services.go`.
+- `internal/telegram/texts.go` holds more than the copy table: `MonthsShort`, the relative day words,
+  the date format strings, the two callback formats and the Task URL format. The DoD rule «every Bot
+  string is in this file» wins over the shorter list.
+- `digest.go` also holds `digestItems`, the row-to-`ReminderItem` mapping; the task file named
+  `digestSections` only.
+- Parts B and D hold more lines than the generic 500-line budget of AGENTS.md (the engine and its
+  tests). The task file itself assigns these files to these Parts, and each commit stays inside its
+  Part's Files list; 024 had the same deviation.
+- AC-6's literal «дом» / «Дом » fixture is replaced by the schema-valid tie-break scenario of
+  Decision 3.
+
+### Acceptance criteria — proof
+
+| Criterion | Test | Independent oracle |
+|---|---|---|
+| AC-1 | `TestBeforeAndDue` | P-16.3 copy and A-11 buttons; the same copy in `TestRenderReminders` |
+| AC-2 | `TestDeadlineChangeAndPastDeadline` | The `reminder_log` key formats of `data-model.md`; P-16.2 past-Deadline rule |
+| AC-3 | `TestSkippedTasks` | P-16.2 Completed/Archived/Muted/date-only; A-10 re-read before every try |
+| AC-4 | `TestGlobalGates` | P-16.2 global switch; P-16.5 blocked Bot; A-10 Linked chat |
+| AC-5 | `TestQuietHours` | P-16.2 Quiet hours (23:00–08:00, crosses midnight) |
+| AC-6 | `TestDigest` | P-16.2 sections and limits, P-8 order; `projects.name_key` of `data-model.md` |
+| AC-7 | `TestDigestDST` | A-9 DST rules and the Owner time zone; P-16.2 09:00 local |
+| AC-8 | `TestLateAndMissed` | P-16.5 15-minute grace and the downtime message |
+| AC-9 | `TestDeliveryRetries` | A-10 retries; P-16.5 1.1 s spacing and blocked Bot (024's `Send`) |
+| AC-10 | `TestStaleSendingFailed` | A-10 at-most-once after a crash |
+| AC-11 | `TestRenderReminders` | P-16.3 copy and limits (200 runes, 4096), P-7 dates |
+| AC-12 | `TestRenderDigestLimits` | P-16.2 section limit and «и ещё N» |
+| AC-13 | `NotificationsSection.test.tsx` «saves each control» | The design spec of frame 80 and brief §10.5 |
+| AC-14 | `NotificationsSection.test.tsx` «time inputs and quiet range» | The design spec of frame 80 and brief §10.5 |
+| AC-15 | The screenshots below | Frame 80 D light |
+
+A test written together with the code is regression proof, not the acceptance proof: the table names
+the independent document behind every criterion, and the reviewer on a different model is the second
+oracle.
+
+The migration DDL is byte-identical to `docs/spec/data-model.md` below the goose annotation (checked
+line by line: 12 lines, no difference), and the four `dedupe_key` formats are the `data-model.md`
+ones. No code path sends without first inserting its `reminder_log` row: `deliver` is the only sender
+of the engine and inserts before its first try.
+
+### Screenshots (AC-15, visual)
+
+| File | What it shows | Criterion |
+|---|---|---|
+| `docs/tasks/025-screens/80-settings-notifications.desktop.light.png` | The «Уведомления» section of `/settings`, desktop 1440×900, light, with the values entered through the controls: switch on, «09:00», «1 ч», Quiet hours on, «23:00»–«08:00» | AC-15 |
+| `docs/tasks/025-screens/80-settings.desktop.light.png` | The same Instance, the whole `/settings` page, desktop light (context; frame 80 placement) | AC-15 |
+
+The Instance was `go tool task build` and `bin/microjira.exe serve` on a fresh temp data dir with
+`MICROJIRA_PASSWORD`; the values were typed in the section itself (a different value first, then the
+frame value). A headless Chromium was launched with `viewport 1440×900`, `locale ru-RU` and
+`colorScheme light`; no console error.
+
+**Comparison with frame 80 D light** (computed styles read from the rendered DOM, since this model
+route cannot view image content — the same method as 024):
+
+| Value | Frame 80 D light | Rendered | Result |
+|---|---|---|---|
+| H2 | 16 px / 24 / 600 / `#212529` | `16px / 24px / 600 / rgb(33,37,41)` | ✓ |
+| Title row | row, gap 12, align center | `flex`, `gap: 12px`, `align-items: center` | ✓ |
+| Digest time | 120×36, radius 6, 12 px, `#ced4da` | `120×36`, `6px`, `12px`, `rgb(206,212,218)` | ✓ |
+| Lead Select | 200×36, radius 6, 12 px | `200×36`, `6px`, `12px` | ✓ |
+| Quiet row | row, gap 8, align center | `flex`, `gap: 8px`, `align-items: center` | ✓ |
+| Quiet TimeInputs | 120×36 each | `120×36` each | ✓ |
+| Switch track | 38×20, radius 10, `#228be6` | `38×20`, `1000px` (Mantine pill), `rgb(34,139,230)` | ✓ (stock Mantine radius) |
+| Section width | 640 inner in the frame | 592 (Decision 2) | known page difference of 009 |
+| Page | body `#ffffff`, text `#212529` | `rgb(255,255,255)`, `rgb(33,37,41)` | ✓ |
+| Copy | «Уведомления», «Время дайджеста», «09:00», «Напоминать до срока», «1 ч», «Тихие часы», «с», «23:00», «до», «08:00» | All in place (the quiet TimeInputs are labelled by `aria-label` «с» / «до») | ✓ |
+
+### Verification
+
+| Command | Part | Result |
+|---|---|---|
+| `go tool task test:go:one PKG=./internal/telegram RUN='TestRenderReminders\|TestRenderDigestLimits'` | A | pass |
+| `go tool task gen:check` | B | pass |
+| `go tool task test:go:one PKG=./internal/reminders RUN='TestBeforeAndDue\|TestDeadlineChangeAndPastDeadline\|TestGlobalGates\|TestQuietHours'` | B | pass |
+| `go tool task test:go:one PKG=./internal/reminders RUN='TestSkippedTasks\|TestDeliveryRetries\|TestStaleSendingFailed'` | C | pass |
+| `go tool task test:go:one PKG=./internal/reminders RUN='TestDigest\|TestLateAndMissed'` | D | pass |
+| `go tool task test:web:one FILE=src/features/settings/NotificationsSection.test.tsx` | E | pass |
+| `go tool task verify` | gate | pass — `gen:check`, `lint` (golangci-lint, web lint, typecheck, `check:cyrillic`), `test` (Go `go test ./...`, web 276 tests in 46 files) and `build` (SPA bundle, Go binary) |
+
+### Definition of Done
+
+| DoD item | Evidence |
+|---|---|
+| `go tool task verify` passes | The table above |
+| Every acceptance criterion is proven by an oracle independent of the implementation session | The AC table names P-n, A-n, `data-model.md`, brief §10.5 and frame 80 for every criterion; the reviewer on a different model is the second oracle |
+| A visual criterion is proven by a screenshot named in the Report | `docs/tasks/025-screens/80-settings-notifications.desktop.light.png` (AC-15) |
+| Generated code is regenerated, not hand-edited | `gen:check` green; `internal/db/store/reminders.sql.go` and `models.go` come from sqlc; `internal/apigen` and `web/src/api/gen` untouched (no API change) |
+| UI text lives only in `web/src/i18n/ru.ts` | The component holds no copy; `npm run check:cyrillic` checks the web sources |
+| Dependencies match architecture A-2 at the exact pinned version | No new dependency; `@mantine/dates` `TimeInput` and Mantine `Select` are already in the SPA |
+| The Report is written and the status is `review` | This section; the `025` cell of `docs/tasks/README.md` is `review` (Part E commit) |
+| The migration DDL is byte-identical to `docs/spec/data-model.md` below the goose annotation | Checked above |
+| Every Bot string is in `internal/telegram/texts.go` | `TextBefore`, `TextDue`, `TextDeadlineLine`, the three buttons, the four section words, `TextMore`, `TextMissedHeader`, the lead labels and the P-7 date words and months |
+| No code path sends a message without first inserting its `reminder_log` row | `deliver` inserts the `sending` row before its first try and is the engine's only sender |
+
+### Follow-ups
+
+- 026 handles `callback_query` and edits the message after a press; it uses the `v1:done:<id>` /
+  `v1:postpone:<id>` data and the `message_id` this task stores.
+- 027 adds the backup loop; it does not touch `internal/reminders`.
+- 032 captures frame 80 through the Playwright screenshot suite; this Report keeps the manual capture
+  for AC-15 only.
+- The switch placement is the frame's, not the brief's «right end» (Decision 1); if the Owner wants
+  it at the far right, the frame changes first.
+- The Part E commit `b12ea68` keeps the corrupted task file in history; the repair is a new commit,
+  not a rewrite.

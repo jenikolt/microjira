@@ -42,6 +42,19 @@ type Project struct {
 	UpdatedAt   int64
 }
 
+type ReminderLog struct {
+	ID        int64
+	TaskID    sql.NullInt64
+	Kind      string
+	DedupeKey string
+	FireAt    int64
+	Status    string
+	Attempts  int64
+	MessageID sql.NullInt64
+	CreatedAt int64
+	UpdatedAt int64
+}
+
 type Session struct {
 	ID         int64
 	TokenHash  []byte

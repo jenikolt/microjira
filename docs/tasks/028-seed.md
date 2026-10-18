@@ -225,3 +225,176 @@ Global DoD in AGENTS.md, plus:
 - Work the Parts in order and commit each one (AGENTS.md budget); do not ask before starting. Part A is above 500 lines only because `data.go` transcribes the dataset; do not split it further.
 - AC-4 runs at `2026-10-13T21:30:00Z` on purpose: Moscow and Berlin are on different dates then, so the test shows that dates follow the stored zone, not the Moscow default.
 - 029 documents the Docker form of `seed` (server stopped, `docker compose run --rm microjira seed`); do not edit the README here.
+
+## Report
+
+### What changed
+
+- `internal/db/queries/seed.sql` (new) + generated `internal/db/store/seed.sql.go`: the nine `Seed*`
+  queries of the Contracts, copied verbatim. sqlc v1.31.1 parsed every one of them, including the
+  `RETURNING id` inserts, so no hand-written fallback in `internal/db/store/store.go` was needed.
+- `internal/seed` (new, Part A):
+  - `data.go`: `projectSpec`, `columnSpec`, `taskSpec`, `entrySpec`, `imageSpec`, the `days`/`rgb`
+    helpers and `var dataset` — the whole of `docs/spec/seed.md`: «Дом» (teal, 3 Columns, 7 Tasks),
+    «Работа» (blue, 6 Columns, 8 Tasks), «Ремонт» (orange, 4 Columns, 5 Tasks), every Deadline,
+    Estimate, Time entry, note, Attachment and the Muted flag, with the three Descriptions as the
+    constants `descriptionA`/`descriptionB`/`descriptionC` (byte-exact, no trailing newline).
+  - `image.go`: `gradientPNG(top, bottom color.RGBA)` — RGBA 1200×800, per-row channels
+    `round(top + (bottom − top) × y / 799)`, alpha 255, then the three circles at (300, 400, 150),
+    (650, 300, 110) and (950, 520, 170) drawn with `draw.DrawMask` and a `circle` mask
+    (alpha 255 inside, 0 outside), encoded with `png.Encode`.
+  - `seed.go`: `ErrNotEmpty`, `Summary`, `Run` and the helpers `datasetImages`, `seedSettings`,
+    `writeDataset`, `insertTask`, `insertAttachments`, `setDescription`, `replaceAttachmentRefs`,
+    `removeTaskDirs`, `localDate`, `hoursAgo`, `nullableHoursAgo`, `nullableInt`, `latestStamp`,
+    `nameKey`, `boolInt`, `attachmentDir`, `attachmentFile`. `Run` generates the six PNGs in memory,
+    opens one transaction, refuses a database with a Project, writes the P-16 settings, inserts
+    Projects → Columns → Tasks → Time entries → Attachments → Description, commits, and on any
+    failure rolls back and removes the `attachments/<taskId>/` directories it wrote. The derived
+    columns come from `tz.LoadOwnerLocation`, `tz.DeadlineAt`, `markdown.SearchText` and
+    `markdown.CountChecklist`; every file goes through the `os.Root` (`MkdirAll` 0o700,
+    `WriteFile` 0o600).
+  - `seed_test.go`: `TestRun` (`fills_an_empty_database`, `derived_columns`,
+    `refuses_when_a_project_exists`, `second_run_refused`, `keeps_time_zone_and_public_url`) and
+    `TestGradientPNG`, on a data directory from the 002 `db.OpenDataDir`, with the root and the
+    handle closed in `t.Cleanup`.
+- `internal/httpapi/seed_test.go` (new, Part B): `TestSeedDerivedValues` seeds the harness database
+  through its own `os.OpenRoot(a.dataDir)` and proves AC-6 to AC-11 in six subtests
+  (`projects_and_settings`, `agenda`, `boards`, `archive`, `description_and_attachment`, `timesheet`)
+  with the logged-in client; ids are found by name or Title.
+- `cmd/microjira/seed.go` (new): `runSeed` — any argument is the usage error of A-5 (exit 2),
+  `config.Load`, the 002 startup sequence (so the `.lock` of a running server gives exit 1), the
+  data-dir `os.Root`, `seed.Run` with `clock.Real{}`, `ErrNotEmpty` → the P-22 line on stderr and
+  exit 1, success → `seeded 3 projects, 13 columns, 20 tasks, 10 time entries, 6 attachments` and
+  exit 0. The root and the handle (and so the lock) are closed before it returns.
+- `cmd/microjira/main.go`: dispatches `seed` and lists it in the usage text.
+- `cmd/microjira/seed_test.go` (new): `TestRunSeed` (AC-12).
+- `docs/tasks/README.md`: the 028 status cell, `in-progress` in the Part A commit, `review` here.
+
+### Decisions
+
+- `Summary` is counted from `dataset` (`len(dataset)`, the sums of Columns, Tasks, Entries and
+  Images) instead of the literal `3/13/20/10/6` of the task file. The numbers are the same, and a
+  later dataset edit cannot leave the Summary lying; the CLI message and AC-1 still read the
+  documented five numbers.
+- Internal names: the value rule's `time.LoadLocation` is the repo's `tz.LoadOwnerLocation` (009,
+  A-9), which rejects `Local` and answers UTC for an empty name. `seedSettings` therefore treats an
+  empty stored `time_zone` like NULL and writes `Europe/Moscow` for both (only NULL can occur today,
+  but a blank value would otherwise seed UTC dates). The other helpers keep the names the task file
+  gives them (`localDate`, `hoursAgo`, `defaultTimeZone`, `createdHoursAgo`).
+- `internal/seed/seed_test.go` is `package seed`, not `package seed_test`, because AC-5 proves the
+  unexported `gradientPNG`; `TestRun` lives in the same file and calls `Run` directly.
+- `internal/httpapi/harness_test.go` already exposes `dataDir string` (017/027), so Part B step 7
+  changed nothing; the derived-value test opens its own root on that path and closes it in
+  `t.Cleanup` before the harness closes its own.
+- `runSeed` keeps the A-6 startup logger on stderr, so a fresh data directory prints the
+  `database migrated` line before the summary; the summary line is asserted as the last line of
+  stderr rather than the whole of it.
+- `image.go` draws the gradient row by row with `draw.Draw` (`draw.Src`) and then all three circles
+  with one `draw.DrawMask` call each over the whole image; the `circle` mask answers the full image
+  bounds, so mask coordinates are destination coordinates exactly as the image rule states.
+- The attachment count of the Summary comes from the ids map `insertAttachments` returns, so a Task
+  without images contributes nothing and no separate counter can drift.
+- `datasetImages` draws each distinct file name once and the six images are shared by the Tasks that
+  name them; seed.md names six files for six Attachments, so the map has one entry per row.
+
+### Deviations from the task file
+
+- Size: Part A is 1112 hand-written lines (`data.go` 268, `seed.go` 355, `seed_test.go` 377,
+  `image.go` 77, `seed.sql` 35) where the Parts table estimates ~600, and Part B is 504
+  (`internal/httpapi/seed_test.go` 375, `cmd/microjira/seed.go` 51, `seed_test.go` 75) where it
+  estimates ~380. The file sets are exactly the Files table's five per Part and no file was added
+  beyond it; the overage is the repo's comment style plus the dataset transcription, which the task
+  file says not to split further.
+- The brief names a design spec (`.dsh/.state/design/028-seed.md`) only "when it exists"; that file
+  does not exist for 028 and the task has no UI, so no frame spec was read. `docs/design/brief.md`
+  §10.4 and §13 were read as text for the Timesheet order and the frame data (the frames themselves
+  are 032's).
+- No change to `internal/httpapi/harness_test.go` (see Decisions) and no test-file change beyond the
+  two new files in the Files table.
+- `docs/tasks/028-seed.md` and `docs/tasks/README.md` are edited (the Report and the status cell), as
+  the worker rules require; they are not in the Files table.
+
+### Acceptance criteria and their oracle
+
+| AC | Proving test | Oracle |
+|---|---|---|
+| AC-1 | `internal/seed/seed_test.go` › `TestRun/fills_an_empty_database` | the Summary and the row counts of the task file's `Run` flow step 5, the five tables of `docs/spec/data-model.md`, and the file layout of A-5/A-12 (`attachments/<taskId>/<id>.png`, size = `size_bytes`) |
+| AC-2 | `TestRun/derived_columns` | the Positions rule of `data-model.md` «Conventions», P-6 (`completed_at` iff Final), the `deadline_set_at` rule of P-16.2 and the task file's value rules table (`created_at` = now − 240 h) |
+| AC-3 | `TestRun/refuses_when_a_project_exists`, `TestRun/second_run_refused` | P-22 («refuses to run when any Project exists»); the settings row and the Tasks/Columns tables are read back with plain SQL, and the attachments directory is checked through the root |
+| AC-4 | `TestRun/keeps_time_zone_and_public_url` | seed.md «Settings written by the command» (time zone kept, public URL unchanged, notifications/digest/lead/quiet values) plus A-9/P-7: Moscow and Berlin are on different dates at `2026-10-13T21:30:00Z` |
+| AC-5 | `TestGradientPNG` | seed.md «Images» and the task file's image rule: 1200×800, `#4dabf7` at (0, 0), `#1864ab` at (0, 799), the circle at (650, 300) differs from (0, 300) |
+| AC-6 | `internal/httpapi/seed_test.go` › `TestSeedDerivedValues/projects_and_settings` | `api/openapi.yaml` `listProjects`/`getSettings` and seed.md «Expected derived values» (sidebar order, colors, per-Project Overdue 1); the Owner time zone written by the command |
+| AC-7 | `TestSeedDerivedValues/agenda` | seed.md «Expected derived values» + P-8 ordering (overdue oldest first, today by time with date-only last, upcoming by date, timed before date-only) through `getAgenda` |
+| AC-8 | `TestSeedDerivedValues/boards` | seed.md table rows and «Expected derived values» (checklists, Spent/Estimate, Attachment counts, `completedAt` now − 144 h) + `api/openapi.yaml` `Board`/`Card`/`Column` |
+| AC-9 | `TestSeedDerivedValues/archive` | seed.md «Expected derived values» (Archive of «Дом») and the `ArchivePage` shape of `api/openapi.yaml`; the raw body of the two empty Projects is compared to `{"items":[],"nextCursor":null}` |
+| AC-10 | `TestSeedDerivedValues/description_and_attachment` | seed.md Description B, transcribed independently in the test (`descriptionBWith`), the A-13 `usedInDescription` rule of `api/openapi.yaml#/components/schemas/Attachment`, and A-12 for the 200 `image/png` of 1200×800 |
+| AC-11 | `TestSeedDerivedValues/timesheet` | brief §10.4 (the week table: 10 ч 55 мин total, 5 ч 10 мин Monday, the row order) and seed.md's Time entry table through `getTimesheet?week=2026-W42` |
+| AC-12 | `cmd/microjira/seed_test.go` › `TestRunSeed` | A-5 (subcommand, usage error exit 2) and P-22; the Project count is read back through `store.CountProjects` |
+
+Every criterion is proven by a test that reads either the API contract (`api/openapi.yaml` and the
+generated models), the specs (seed.md, data-model.md, product.md, A-5/A-9/A-12/A-13) or the task
+file's own value rules — not by the implementation's own constants. Description B is transcribed a
+second time in the httpapi test so `data.go` cannot grade itself.
+
+There is no visual criterion in this task (no UI), so the Report names no screenshot.
+
+### Verification
+
+`go tool task verify` on this tree, exit code 0:
+
+```
+task: [gen:check] … git diff --exit-code --stat -- internal/apigen internal/db/store web/src/api/gen   (clean)
+task: [gen:check] … test -z "$(… git ls-files --others --exclude-standard -- …)"                      (clean)
+task: [lint] golangci-lint run                 → 0 issues
+task: [lint:web] biome ci .                    → Checked 168 files. No fixes applied.
+task: [lint:web] tsc -b                        (clean)
+task: [lint:web] node scripts/check-cyrillic.mjs  (clean)
+task: [test] go test ./...                     → cmd/microjira, app, attachments, auth, backup, clock,
+                                                 config, db, httpapi, markdown, reminders, security, seed,
+                                                 spa, telegram, tz: ok
+task: [test:web] vitest run                    → Test Files 53 passed (53), Tests 310 passed (310)
+task: [build:web] vite build                   → built in 990ms
+task: [build] go build -tags embedspa,timetzdata -trimpath -ldflags "-X main.version=c8eeeb1-dirty" \
+              -o bin/microjira.exe ./cmd/microjira
+```
+
+The Part lines were run on their own as well:
+
+```
+# after Part A
+go tool task gen:check                                                   clean
+go tool task test:go:one PKG=./internal/seed RUN='TestRun|TestGradientPNG'   ok (5 subtests + TestGradientPNG)
+go tool task verify                                                      exit 0 (third run, see below)
+# after Part B
+go tool task test:go:one PKG=./internal/httpapi RUN=TestSeedDerivedValues    ok (6 subtests)
+go tool task test:go:one PKG=./cmd/microjira RUN=TestRunSeed                 ok (2 subtests)
+go tool task verify                                                      exit 0
+```
+
+`TestSeedDerivedValues` was checked against a deliberately wrong expectation (the «Просрочено»
+order flipped): the test failed with `overdue[0].title = "Купить краску", want "Оплатить
+коммунальные услуги"`, so it reads live seeded data and is not vacuous; the flip was reverted.
+
+Two verify runs before that one failed, and neither failure belongs to 028: `internal/backup/TestDaily`,
+`internal/httpapi/TestListAttachments` and `internal/telegram/TestStartLinking` (run 1) and
+`internal/telegram/TestRunSupervisor` + `TestStatusPrecedence` (run 2) failed during
+`t.TempDir()` cleanup with `TempDir RemoveAll cleanup: unlinkat …: The directory is not empty`.
+The same flakiness reproduces on the base ref with none of this branch's code:
+`go test ./internal/telegram ./internal/backup -count=1` run three times on `main` failed run 3 in
+`internal/backup/TestCleanupStale`, and the two affected packages pass on their own in this worktree
+(`go test ./internal/httpapi -run TestListAttachments`, `go test ./internal/telegram -run
+TestStartLinking`). The gate passes on re-run, on `main` and here.
+
+### Follow-ups
+
+- 032 calls `microjira seed` in the Playwright global setup and captures the brief §13 frames; 029
+  documents `docker compose run --rm microjira seed` with the server stopped. The README was not
+  touched here, as the task file says.
+- The Windows `t.TempDir()` cleanup flakiness above is environmental and predates 028; it is not
+  fixed here (it lives in the 001/007 test harnesses of other packages).
+- `seed` writes no `reminder_log` row: every Deadline carries `deadline_set_at` = the seeding moment,
+  so no already-past Reminder moment fires (P-16.2), and the timed Deadlines get their `before` and
+  `due` Reminders from the next scheduler tick on. No seed rule covers that and 028 changes nothing
+  about it.
+- No reset or re-seed mode exists, by P-22 and the Out of scope list: a second run only refuses.
+

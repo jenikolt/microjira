@@ -46,6 +46,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 031 | [App resilience: banners, error boundary, Esc and Ctrl+Enter](031-app-resilience.md) | 008, 016, 018, 028 | 2 | done | Offline and new-version banners, crash screen, one `Esc` and `Ctrl+Enter` rule everywhere. |
 | 032 | [E2E smoke flows and design screenshots](032-e2e-screenshots.md) | 019, 022, 023, 026, 027, 028, 030, 031 | 2 | todo | `task e2e` proves the four cross-layer seams on the real binary; `task screenshots` writes one PNG per brief §13 frame variant. |
 | 033 | [Login throttle: no global lockout for the Owner](033-login-throttle-lockout.md) | 007 | 1 | todo | An IP that completed a login is never throttled; unknown IPs keep 5 per 15 min and the global 30 per 15 min. |
+| 034 | [VPS binary deploy and the SPA build-stamp guard](034-vps-binary-deploy.md) | 001, 005, 029, 031 | 1 | todo | `task build:linux` rebuilds the SPA before the cross-compile; a binary whose embedded SPA stamp differs from its version refuses to start; README VPS guide. |
 
 ## Phases
 
@@ -56,4 +57,4 @@ The phases group the tasks by topic. The order of work comes from the Index and 
 - **Phase 2 — Projects, Board, Tasks (010–023):** Projects, Columns, Board, Tasks, Cards, Task modal, Description, Attachments, Time entries, Timesheet, search, Archive, move to another Project, Agenda.
 - **Phase 3 — Telegram (024–026):** Bot linking, Reminders and Digest, Bot buttons.
 - **Phase 4 — Ops and quality (027–032):** Backups, seed, Docker, mobile Board, app resilience, E2E and screenshots.
-- **Phase 5 — Hardening after the first deployment (033):** the login throttle must not let a stranger lock the Owner out.
+- **Phase 5 — Hardening after the first deployment (033–034):** the login throttle must not let a stranger lock the Owner out; a binary deploy must not ship a SPA from another version.

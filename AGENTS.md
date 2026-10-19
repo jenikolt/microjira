@@ -1,4 +1,4 @@
-short description to start in DESCRIPTION.md.
+Short project description: `DESCRIPTION.md`.
 
 
 ## Dialog
@@ -11,26 +11,28 @@ A self-hosted personal task tracker between a todo list and Jira, for one **Owne
 
 ## Where things are
 
+- `README.md` — the Owner-facing guide: prerequisites, `task dev`, production build, Docker deploy (`Dockerfile`, `compose.example.yaml`), backup and restore, environment variables.
 - `CONTEXT.md` — the glossary. Use its terms in code, API, docs and commit messages; an _Avoid_ word never stands in for the term it is listed under (a Column is never a `status`, an Estimate never a `duration`).
 - `docs/spec/product.md` — product rules `P-n`: read the sections a task cites before writing behavior or UI copy.
 - `docs/spec/architecture.md` — technical conventions `A-n`, pinned versions (A-2), repo layout (A-3), commands (A-4).
 - `docs/spec/data-model.md` — the schema; migrations copy its DDL verbatim.
 - `api/openapi.yaml` — the API contract (ADR 0004); generated code comes from it.
 - `docs/spec/seed.md` — the demo dataset shared by `microjira seed`, tests and mockups.
-- `docs/design/` — `brief.md` (UI rules and tokens), `README.md` + `screens/*.png` (mockups from the Pencil session) for UI tasks. The Pencil source `design.pen` is read only by the `microjira-design-reader` agent (R14).
+- `docs/design/` — `brief.md` (UI rules and tokens), `README.md` + `screens/*.png` (mockups from the Pencil session) for UI tasks. The Pencil source `design.pen` is read only by the read-only design reader (R14): `microjira-design-reader` in the pi setup, `agents/design-reader.md` under `.dsh/skills/autopilot/` in DeepSeek Harness.
 - `docs/adr/` — decisions with trade-offs; read before changing anything they cover.
-- `docs/tasks/README.md` — the task index: order, dependencies, status.
+- `docs/tasks/README.md` — the task index: order, dependencies, status. Committed acceptance screenshots sit in per-task folders `docs/tasks/NNN-screens/` (the early tasks committed theirs flat in `docs/tasks/`).
+- `.agents/skills/` + `skills-lock.json` — third-party skills vendored into the repo; the lockfile records the source and hash of each skill installed through it (`pen-design/` is vendored without a lock entry).
 - `.dsh/skills/autopilot/SKILL.md` — the task-list autopilot for DeepSeek Harness: the unattended form of "Working a task". `.dsh/README.md` maps the directory. The old pi runner keeps its own copy at `.pi/skills/autopilot/SKILL.md`.
 
 ## Project status
 
-Planning is complete. Work proceeds one task file at a time from `docs/tasks/`; `docs/tasks/README.md` is the status. Commands come from `Taskfile.yml`: `go tool task --list` shows them, and `go tool task verify` is the gate for every task.
+Planning is complete. Tasks 001–031 in `docs/tasks/` are `done` and merged into `main`; 032 (E2E smoke flows and design screenshots) is the only `todo`. `docs/tasks/README.md` is the status. Commands come from `Taskfile.yml`: `go tool task --list` shows them, and `go tool task verify` is the gate for every task.
 
 ## Working a task
 
 1. Pick the first task in `docs/tasks/README.md` with status `todo` whose dependencies are all `done`.
 2. Create the branch `task/NNN-slug` from `main`; set the status to `in-progress`.
-3. Read the task file, then every `P-n`, `A-n`, ADR, schema section, operation and design frame it cites. A design frame is read through the read-only `microjira-design-reader` agent: ask it for the frame spec and work from that spec. Never open `docs/design/design.pen` (R14); the `screens/*.png` and the `README.md` frame table are yours to read.
+3. Read the task file, then every `P-n`, `A-n`, ADR, schema section, operation and design frame it cites. A design frame is read through the read-only design reader; the frame spec reaches the worker as text (in the autopilot, `.dsh/.state/design/<task>.md`). Never open `docs/design/design.pen` (R14). `brief.md` and the `README.md` frame table are text and are yours to read; a route that cannot take image content must not read a `*.png`.
 4. Implement exactly the task's In scope; leave Out of scope untouched.
 5. Run the task's Verify commands until all pass.
 6. Append a `## Report` to the task file: what changed, Decisions (see Ambiguity), deviations, follow-ups, the oracle behind every acceptance criterion, screenshots for visual criteria.
@@ -49,7 +51,7 @@ Runner rule: **DeepSeek Harness is the primary autopilot; the pi loop under `.pi
 - `go tool task verify` passes (from task 001 on).
 - Every acceptance criterion is proven by an oracle independent of the implementation session: the generated validator and `api/openapi.yaml`, the schema of `docs/spec/data-model.md`, the derived values of `docs/spec/seed.md`, a design frame, the reviewer on a different model, or the Owner. The Report names the oracle of every criterion.
 - A test written together with the code is regression proof, not acceptance proof. Write it where it pins behavior, an edge case or a data mapping; it never stands in for the oracle.
-- A visual criterion is proven by a screenshot named in the Report.
+- A visual criterion is proven by a screenshot named in the Report — committed with the task, unless the task file says its screenshots stay git-ignored (032: `web/e2e/__screens__/`).
 - Generated code is regenerated, not hand-edited (`internal/apigen`, `internal/db/store/*.sql.go`, `web/src/api/gen`).
 - UI text lives only in `web/src/i18n/ru.ts`.
 - Dependencies match architecture A-2 or the task file, at the exact pinned version.
@@ -67,8 +69,8 @@ Budget: one commit holds at most about 15 hand-written files and 500 hand-writte
 
 - Agent runners: DeepSeek Harness is the primary one; it discovers the project skill from `.dsh/skills/`. The old pi setup under `.pi/` is kept for reference. Autopilot worktrees live in `.worktrees/<task>` and its run state in `.dsh/.state/`; both are gitignored.
 - Dev machine: Windows 11, PowerShell and Git Bash. Run every command through `go tool task`; it behaves the same in both shells. `make` is not installed.
-- Local Go is 1.24; `GOTOOLCHAIN=auto` downloads go1.27.2 on first use (network needed once).
-- No C compiler: CGO stays off, so `go test -race` runs only in Docker or CI.
-- Tests close every DB handle, file and server in `t.Cleanup`; Windows cannot delete open files.
+- Local Go is 1.24; `GOTOOLCHAIN=auto` downloads go1.27.2 on first use (network needed once). Node 24 for `web/` (`web/.node-version`); the web tasks call npm, not pnpm.
+- No C compiler: CGO stays off, so `go test -race` cannot run locally — use a container (`docker` is installed); the repo has no CI.
+- Close every DB handle, file and server before a test ends (`t.Cleanup` or `defer`); Windows cannot delete open files.
 - `.gitattributes` enforces LF; the machine has `core.autocrlf=true`.
 - The app must work over plain HTTP on a LAN address (ADR 0005): use only APIs available in non-secure browser contexts.

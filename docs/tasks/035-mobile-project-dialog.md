@@ -124,3 +124,145 @@ The global Definition of Done in AGENTS.md: `go tool task verify` green, every c
 - The `prefers-reduced-motion` case needs no code of its own; it is the same unmount.
 - Do not open `docs/design/design.pen` (R14). `docs/design/brief.md` and the frame table are text and are yours to read.
 - In the Report, name the audit result (the create `ProjectModal` was the only dialog inside the Drawer; the other ten are outside) and the follow-up about the off-canvas `AppShell.Navbar`.
+
+## Report
+
+### What changed
+
+- `web/src/features/projects/ProjectCreateDialog.tsx` (new): `ProjectCreateDialogProvider` owns the
+  `opened` state and publishes `openProjectCreate` / `closeProjectCreate` through
+  `useProjectCreateDialog`; `ProjectCreateDialogHost` renders the single create `ProjectModal`. The
+  hook is deliberately not called `useCreateProject` (that name is the generated API hook).
+- `web/src/components/AppShell/AppLayout.tsx`: the provider wraps the whole frame; the host is a
+  sibling of `<Drawer>` and outside `<AppShell>`, so the Drawer exit transition never reaches it.
+- `web/src/features/projects/ProjectNavList.tsx`: the local `creating` state and the local
+  `<ProjectModal>` are gone; «Новый проект» still calls `onNavigate?.()` (the Drawer starts closing at
+  once) and then `openProjectCreate()`.
+- `web/src/features/projects/NoProjectsState.tsx`: the local `useDisclosure` and `<ProjectModal>` are
+  gone; «Создать проект» calls `openProjectCreate()`, so the empty state and both sidebar instances
+  share one dialog.
+- `web/src/features/agenda/AgendaPage.test.tsx`: the three renders that mount `AgendaPage` / `Sidebar`
+  without `AppLayout` go through one local `renderPage` helper that adds the new provider (Deviation 1).
+- `docs/tasks/010-projects.md`: Decision 11 corrected: a closed Drawer unmounts its subtree; the
+  create dialog now lives outside it in `AppLayout`.
+- `docs/tasks/README.md`: 035 `todo` → `in-progress` → `review`.
+
+### Decisions
+
+1. **The provider and the host are two components.** The provider owns state and context; the host
+   renders the modal and must sit inside the provider. `AppLayout` puts the host between `<AppShell>`
+   and `<Drawer>`, which keeps "outside the Drawer" a visible property of the layout.
+2. **The hook throws outside the provider** (`project create dialog is missing: render the entry in
+   ProjectCreateDialogProvider`), like `useHeaderSlots` of 003. A silent no-op would turn a missing
+   provider into a dead «Создать проект» button.
+3. **The context value carries `opened` too.** The consumers read only the two actions; the host reads
+   `opened`. One state object, and the extra re-render of the sidebar on open/close is imperceptible;
+   a writer-only context would avoid it but splits one state into two for two consumers.
+4. **The navbar and the Drawer instances share the one dialog**, as "one dialog instance for every
+   create entry" requires. The old design mounted one modal per `ProjectNavList`.
+5. **`onNavigate?.()` stays first** in the click handler: the Drawer closes immediately, the dialog
+   opens in the same React batch, and neither depends on the other's timing.
+6. Internal names `ProjectCreateDialog.tsx`, `ProjectCreateDialogProvider`,
+   `ProjectCreateDialogHost`, `useProjectCreateDialog`, `openProjectCreate` and
+   `closeProjectCreate` are the ones the code uses; the task file left the file name a suggestion.
+7. **The host comment names the ticket** ("035") so a future dialog mounted inside the Drawer is
+   pointed back to this mechanism.
+
+### Audit of the remaining dialogs
+
+`<Drawer>` renders only `Sidebar`: `AgendaBadge`, `ThemeControl`, `TimeZoneHint`, the three plain
+links («Сроки», «Журнал времени», «Настройки»), «Выйти» and `ProjectNavList`; none of them mounts a
+dialog after this change. The ten other dialogs and confirmations are all outside the Drawer:
+
+| Dialog | Mounted by | Where |
+|---|---|---|
+| `TaskModal` | `TaskModalHost` | `AppShell.Main` |
+| `NewTaskModal` | `AppHeader` | `AppShell.Header` |
+| `MoveToProjectDialog` | `TaskModal`, `CardMenu` | Main |
+| `AttachmentLightbox` | `AttachmentsPanel` (Task modal) | Main |
+| `ProjectModal` (edit) | `ProjectMenu` | Board header |
+| `DeleteProjectModal` | `ProjectMenu` | Board header |
+| `DeleteColumnModal` | `ColumnMenu` | Board canvas |
+| final-flag confirmation | `confirmFinalChange` (`modals.openConfirmModal`) | Board canvas |
+| archive-all confirmation | `confirmArchiveAll` (`modals.openConfirmModal`) | Board canvas |
+| Task delete confirmation | `openDeleteTaskConfirm` (`modals.openConfirmModal`) | app root (`ModalsProvider`) |
+
+The create `ProjectModal` was the only dialog inside the Drawer subtree; this task moved it. No other
+dialog is mounted inside `Sidebar` or the Drawer.
+
+### Deviations from the task file
+
+1. **`web/src/features/agenda/AgendaPage.test.tsx` is one file beyond the Files table.** Its
+   `renderAgenda` helper and its two `Sidebar` renders mount the page without `AppLayout`, so the new
+   hook threw in two tests; all three now go through one local `renderPage` helper that wraps the
+   provider (test scaffolding for the placement the app always has). No test for the Drawer bug was
+   added: the task file puts that out of scope.
+2. **Step 1 was reproduced with the pinned Playwright Chromium, not Chrome DevTools device mode.**
+   A throwaway script outside the repo (not committed) drove `go tool task dev` at 390×844 with touch
+   emulation and at 1440×900: before the fix the mobile modal was gone 900 ms after the «Новый
+   проект» tap while the desktop one stayed open; after the fix the 19 checks of AC-1…AC-5 pass
+   (Verification). The Owner still runs the acceptance check the task file names.
+3. No screenshot is committed: none of AC-1…AC-5 is a visual criterion, and `40-project-new` stays
+   desktop-only per Out of scope.
+
+### Acceptance criteria and their oracles
+
+The task file names the Owner manual check as the oracle of AC-1…AC-5; that check is the acceptance
+proof. The worker's Chromium run is a pre-check of the same steps, not a substitute.
+
+| AC | Oracle | Evidence |
+|---|---|---|
+| AC-1 | Owner manual check at 390×844; 010 AC-11; brief §6.2, §9.6 | pre-check: the dialog survived the Drawer close, the name was typed, «Создать» opened `/projects/1`, the Drawer stayed closed |
+| AC-2 | Owner manual check; brief §9.1; 031 | pre-check: `Esc` closed the dialog, nothing stayed open, the next tap reopened it, «Отмена» closed it |
+| AC-3 | Owner manual check at 1440×900; 010 AC-11 | pre-check: the sidebar item opened the dialog, «Создать» opened the new Board, the sidebar listed both Projects |
+| AC-4 | Owner manual check at 390×844 and 1440×900; 010 AC-12 | pre-check: on a fresh Instance «Создать проект» opened the dialog at both widths and «Отмена» kept the empty state |
+| AC-5 | Owner manual check; 030 AC-10 | pre-check: «Журнал времени», «Сроки» and a Project item navigated and closed the Drawer |
+| AC-6 | `go tool task verify`; `git diff --stat` | verify exit 0; no generated file and no dependency file changed |
+| AC-7 | a reader of the diff | Decision 11 of [010-projects.md](010-projects.md) now names the Drawer unmount and the new placement |
+
+### Verification
+
+The build under test was `go tool task dev` of this branch (`task/035-mobile-project-dialog`, base
+`5544606`): Vite 8.3.4 on `:5173` and the air-built API (`version=dev`) on `:8080`, a fresh temporary
+data directory, Chromium of the pinned `@playwright/test` 1.64.0. The `go tool task verify` run below
+happened before this Report's last edit, so its `go build` line names `636f6a6-dirty`; the tested code
+is the one committed here.
+
+| # | Command or check | Result |
+|---|---|---|
+| 1 | pre-fix tree, 390×844 touch: burger → Drawer → «Новый проект» → wait 900 ms | dialog `false` — the bug is reproduced |
+| 2 | pre-fix tree, 1440×900: sidebar «Проект» → wait 900 ms | dialog `true` — the desktop path was healthy |
+| 3 | fixed tree, 390×844 touch: AC-4, AC-1, AC-2, AC-5 at every step | 13/13 PASS |
+| 4 | fixed tree, 1440×900: AC-4 (before any Project exists), then AC-3 | 6/6 PASS |
+| 5 | `go tool task verify` | exit 0 — `gen:check` clean, `golangci-lint` 0 issues, `biome ci` 188 files, `tsc -b`, `check:cyrillic`, all Go packages `ok`, web 61 files / 354 tests, `vite build`, `go build` (`-X main.version=636f6a6-dirty`) |
+| 6 | `git diff --stat` against `main` | 8 hand-written files: 5 code/test files (one of them new) and 3 task docs; no file under `internal/`, `web/src/api/gen` or `web/package*.json` |
+
+The Owner manual check (AC-1…AC-5) runs the task file's Verify line:
+
+```
+$env:MICROJIRA_PASSWORD='<pw>'; go tool task dev
+```
+
+Chrome DevTools device mode 390×844 with touch emulation: log in, burger → «Новый проект»; the
+Drawer closes and «Новый проект» stays; type a name, «Создать» opens its Board and the Drawer stays
+closed; repeat with `Esc`, «Отмена» and a second tap; on a fresh data directory the empty state
+«Создать проект» does the same. Then repeat the sidebar item and creation at 1440×900. AC-5: tap
+«Журнал времени», «Сроки» and a Project item in the Drawer.
+
+### Follow-ups
+
+- Below 48em the collapsed `AppShell.Navbar` stays mounted off-canvas, so two `ProjectNavList`
+  instances exist and the off-canvas «Проект» item stays keyboard-reachable. Recorded by the task
+  file, not fixed here.
+- The trap is structural: any dialog mounted inside `Sidebar` or the Drawer dies with the Drawer.
+  `ProjectCreateDialogHost` carries the comment that names 035 for the next reader.
+
+### Definition of Done
+
+- `go tool task verify` is green (the final code, exit 0).
+- AC-1…AC-5 are ready for the Owner manual check that the task file names as their oracle; the
+  worker's Chromium pre-check passed every step. AC-6 and AC-7 are proven by the commands and diff
+  above.
+- No generated file was hand-edited and `gen:check` is green; no dependency was added or changed.
+- No new UI text: `web/src/i18n/ru.ts` and the Cyrillic check are untouched.
+- The Report is written and the status is `review`; merging, rebasing and pushing stay with the Owner.

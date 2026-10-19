@@ -1,8 +1,7 @@
 import { Button, EmptyState } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
 import { FolderPlus, Plus } from 'lucide-react';
 import { t } from '../../i18n/t';
-import { ProjectModal } from './ProjectModal';
+import { useProjectCreateDialog } from './ProjectCreateDialog';
 
 /**
  * NoProjectsState is the P-2 empty state of an Instance without a Project
@@ -10,20 +9,17 @@ import { ProjectModal } from './ProjectModal';
  * title. 023 reuses it inside the Agenda page.
  */
 export function NoProjectsState() {
-  const [opened, { open, close }] = useDisclosure(false);
+  const { openProjectCreate } = useProjectCreateDialog();
 
   return (
-    <>
-      <EmptyState
-        pt={{ base: 96, sm: 236 }}
-        icon={<FolderPlus size={24} />}
-        title={t('projects.empty')}
-      >
-        <Button leftSection={<Plus size={16} />} onClick={open}>
-          {t('projects.createProject')}
-        </Button>
-      </EmptyState>
-      <ProjectModal opened={opened} onClose={close} />
-    </>
+    <EmptyState
+      pt={{ base: 96, sm: 236 }}
+      icon={<FolderPlus size={24} />}
+      title={t('projects.empty')}
+    >
+      <Button leftSection={<Plus size={16} />} onClick={openProjectCreate}>
+        {t('projects.createProject')}
+      </Button>
+    </EmptyState>
   );
 }

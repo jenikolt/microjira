@@ -47,7 +47,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 032 | [E2E smoke flows and design screenshots](032-e2e-screenshots.md) | 019, 022, 023, 026, 027, 028, 030, 031 | 2 | todo | `task e2e` proves the four cross-layer seams on the real binary; `task screenshots` writes one PNG per brief §13 frame variant. |
 | 033 | [Login throttle: no global lockout for the Owner](033-login-throttle-lockout.md) | 007 | 1 | todo | An IP that completed a login is never throttled; unknown IPs keep 5 per 15 min and the global 30 per 15 min. |
 | 034 | [VPS binary deploy and the SPA build-stamp guard](034-vps-binary-deploy.md) | 001, 005, 029, 031 | 1 | todo | `task build:linux` rebuilds the SPA before the cross-compile; a binary whose embedded SPA stamp differs from its version refuses to start; README VPS guide. |
-| 035 | [Mobile Drawer unmounts the create-Project dialog](035-mobile-project-dialog.md) | 010, 030 | 1 | todo | Below 48em the Drawer closes and unmounts the create `ProjectModal`; hoist the dialog out of the Drawer subtree. |
+| 035 | [Mobile Drawer unmounts the create-Project dialog](035-mobile-project-dialog.md) | 010, 030 | 1 | review | Below 48em the Drawer closes and unmounts the create `ProjectModal`; hoist the dialog out of the Drawer subtree. |
 
 ## Phases
 

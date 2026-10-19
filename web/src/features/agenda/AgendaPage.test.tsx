@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
+import type { ReactNode } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getGetAgendaQueryKey } from '../../api/gen/endpoints/agenda/agenda';
@@ -10,6 +11,7 @@ import type { Agenda, AgendaItem, Project, Settings, Task } from '../../api/gen/
 import { Sidebar } from '../../components/AppShell/Sidebar';
 import { server } from '../../test/msw/server';
 import { renderWithProviders } from '../../test/render';
+import { ProjectCreateDialogProvider } from '../projects/ProjectCreateDialog';
 import { OwnerTimeZoneProvider } from '../settings/ownerTimeZone';
 import { AgendaPage } from './AgendaPage';
 
@@ -339,14 +341,14 @@ function LocationProbe() {
 /** The QueryClients of the rendered pages; the teardown waits for them to idle. */
 const clients: QueryClient[] = [];
 
-/** renderAgenda renders `/` with the Owner time zone and the probe. */
-function renderAgenda() {
+/**
+ * renderPage renders a page inside the providers AppLayout owns: the Owner time
+ * zone and the create-Project dialog (035). It records the client for `settle`.
+ */
+function renderPage(page: ReactNode) {
   const rendered = renderWithProviders(
     <OwnerTimeZoneProvider>
-      <Routes>
-        <Route path="/" element={<AgendaPage />} />
-      </Routes>
-      <LocationProbe />
+      <ProjectCreateDialogProvider>{page}</ProjectCreateDialogProvider>
     </OwnerTimeZoneProvider>,
     { route: '/' },
   );
@@ -354,6 +356,18 @@ function renderAgenda() {
   clients.push(rendered.queryClient);
 
   return rendered;
+}
+
+/** renderAgenda renders `/` with the probe. */
+function renderAgenda() {
+  return renderPage(
+    <>
+      <Routes>
+        <Route path="/" element={<AgendaPage />} />
+      </Routes>
+      <LocationProbe />
+    </>,
+  );
 }
 
 /** The probe text: the path and the query string of the page. */
@@ -590,9 +604,7 @@ describe('AgendaBadge', () => {
     // and 0 renders nothing (P-8, brief 6.1).
     serve({ agenda: { ...emptyAgenda, overdueTotal: 3 } });
 
-    const shown = renderWithProviders(<Sidebar />, { route: '/' });
-
-    clients.push(shown.queryClient);
+    const shown = renderPage(<Sidebar />);
 
     const link = await screen.findByRole('link', { name: /Сроки/ });
 
@@ -606,9 +618,7 @@ describe('AgendaBadge', () => {
 
     serve({ agenda: { ...emptyAgenda, overdueTotal: 0 } });
 
-    const hidden = renderWithProviders(<Sidebar />, { route: '/' });
-
-    clients.push(hidden.queryClient);
+    const hidden = renderPage(<Sidebar />);
 
     await screen.findByRole('link', { name: 'Сроки' });
     await waitFor(() => {

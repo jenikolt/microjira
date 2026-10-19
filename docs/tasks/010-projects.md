@@ -384,9 +384,12 @@ Part D — dialogs, Board header, no-Projects state:
 10. `DeleteProjectModal` is a `Modal` with a controlled `TextInput`, not
     `modals.openConfirmModal`: the red button must follow the typed name (brief 9.7).
 11. «+ Проект» and every Project item call `onNavigate` before they act, so the mobile Drawer
-    closes (brief 6.2). The create modal lives in `ProjectNavList`, which both the navbar and the
-    Drawer render; only the open one mounts its modal (Mantine does not keep a closed Modal
-    mounted).
+    closes (brief 6.2). The create modal has one instance for the whole app: `ProjectCreateDialogProvider`
+    owns the state and `ProjectCreateDialogHost` renders it in `AppLayout`, outside the Drawer (035).
+    The first version of this decision kept the modal in `ProjectNavList` and assumed «only the open
+    one mounts its modal»; that missed that Mantine unmounts a closed `Drawer` with its whole
+    subtree, the `ProjectModal` and its state included, so below 48em the dialog flashed and
+    disappeared (035).
 12. The name input carries no `required`: frame `40-project-new` shows a plain «Название» label
     (no asterisk), and an asterisk would also change the accessible name. The empty-name rule of
     brief 9.1 stays a disabled action button.

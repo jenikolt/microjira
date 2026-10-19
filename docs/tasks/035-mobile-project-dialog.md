@@ -208,7 +208,8 @@ dialog is mounted inside `Sidebar` or the Drawer.
 ### Acceptance criteria and their oracles
 
 The task file names the Owner manual check as the oracle of AC-1…AC-5; that check is the acceptance
-proof. The worker's Chromium run is a pre-check of the same steps, not a substitute.
+proof. The worker's Chromium run is a pre-check of the same steps, not a substitute. The Owner ran
+the manual check on 2026-10-19 on the dev server and reported it successful, so AC-1…AC-5 are proven.
 
 | AC | Oracle | Evidence |
 |---|---|---|
@@ -237,7 +238,8 @@ is the one committed here.
 | 5 | `go tool task verify` | exit 0 — `gen:check` clean, `golangci-lint` 0 issues, `biome ci` 188 files, `tsc -b`, `check:cyrillic`, all Go packages `ok`, web 61 files / 354 tests, `vite build`, `go build` (`-X main.version=636f6a6-dirty`) |
 | 6 | `git diff --stat` against `main` | 8 hand-written files: 5 code/test files (one of them new) and 3 task docs; no file under `internal/`, `web/src/api/gen` or `web/package*.json` |
 
-The Owner manual check (AC-1…AC-5) runs the task file's Verify line:
+The Owner manual check (AC-1…AC-5) runs the task file's Verify line; the Owner ran it on 2026-10-19
+and reported it successful. For a repeat run:
 
 ```
 $env:MICROJIRA_PASSWORD='<pw>'; go tool task dev
@@ -260,9 +262,8 @@ closed; repeat with `Esc`, «Отмена» and a second tap; on a fresh data di
 ### Definition of Done
 
 - `go tool task verify` is green (the final code, exit 0).
-- AC-1…AC-5 are ready for the Owner manual check that the task file names as their oracle; the
-  worker's Chromium pre-check passed every step. AC-6 and AC-7 are proven by the commands and diff
-  above.
+- AC-1…AC-5 are proven by the Owner manual check of 2026-10-19; the worker's Chromium pre-check
+  passed every step. AC-6 and AC-7 are proven by the commands and diff above.
 - No generated file was hand-edited and `gen:check` is green; no dependency was added or changed.
 - No new UI text: `web/src/i18n/ru.ts` and the Cyrillic check are untouched.
 - The Report is written and the status is `review`; merging, rebasing and pushing stay with the Owner.

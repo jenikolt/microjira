@@ -43,6 +43,7 @@ Expect more than 15 hand-written files only if many pages set their own surface;
 | AC-3 | `70` (desktop, mobile), `71` Timesheet frames match. | frame PNGs; screenshots |
 | AC-4 | `80` (desktop / mobile × light / dark) and `81` Settings frames match. | frame PNGs; screenshots |
 | AC-5 | `90`, `91`, `92` match. | frame PNGs; screenshots |
+| Residual (037–040) | `30-board-column-delete`, `52-task-deadline-picker`, `58-task-move-project`, `59-task-new`: chevron-down Select, plain Switch thumb, dimmed placeholder. | frame PNGs; screenshots |
 | AC-6 | All page tests pass unchanged; `go tool task verify` is green. | `go tool task verify` |
 
 ## Verify
@@ -100,9 +101,29 @@ Frames that matched without a change: 10 (desktop, mobile, row hover), 12, 13, 6
 2. Seed dates are relative to 2026-10-22, so the shots show the week «19–25 окт.» and today's dates instead of the frames' 14 Oct data. «Последняя копия» shows the backup that the server made on its first start. The version is the build stamp. README deviations 11–13 apply (no window chrome, wallpaper and blur approximations). Screenshots are 1×.
 3. The Telegram `linked` state of frame 80 comes from a mocked `getTelegram` (no fake Bot API in this run).
 
+### Owner to decide
+
+The brief and the frames disagree in three places, and I picked a side in each. The AGENTS.md rule is to ask, so these are open questions:
+
+1. **Archive cells.** Brief 10.3 says date and Spent time are 120 px; frame 60 has 132 / 132 / 250. Now: the frame (Decision 2).
+2. **QR block.** Brief 10.5: a 160 px QR plus 8 px padding (about 177 px in total); frame 81: a 160 px square. Now: the brief (Decision 3).
+3. **Mobile Timesheet gaps.** Brief 10.4: 12 px; frame 70 mobile: 20 / 24 px. Now: the brief (Deviation 1).
+
 ### Follow-ups
 
-1. Brief 10.3: the Archive cell widths (132 / 132 / 250 per frame 60). Brief 10.4: the mobile gaps of frame 70, if the Owner wants the frame.
+1. Brief §15 should name the four Mantine 9.7.2 defaults this task overrides: the up-down Select chevron, the Switch thumb dot, the gray.5 placeholder and the 1.2 description line height.
+2. Brief 10.2 / 10.6 say "centered at one third of the height". The Agenda (before this task) and now Not found use the frame's fixed `pt` 250, which is one third only at a 900 px viewport.
+3. Brief §11 (Lists): the restored line under the last Archive row is an inline style per row. A `tr:last-of-type` rule in `global.css` would set it once.
+
+### Review (two axes, sub-agents, 2026-10-22)
+
+- **Fixed:**
+  - Screenshots of the earlier frames reached by the theme fixes: `042-screens/30-board-column-delete`, `52-task-deadline-picker`, `58-task-move-project`, `59-task-new` (desktop light). They show the chevron-down Selects and the plain Switch thumb.
+  - `ARCHIVE_COLUMN_WIDTHS` is `as const`.
+- **Logged:** the three brief-vs-frame questions above, and Follow-ups 1–3.
+- **Checked by the reviewer:**
+  - The theme `rightSection` keeps the clear button of a clearable Select and the error color. It fixes the chevron at 16 px for every Select size; all Selects are size `sm`.
+  - The measured positions agree with the frames within about 2 px.
 
 ### Acceptance criteria and oracles
 

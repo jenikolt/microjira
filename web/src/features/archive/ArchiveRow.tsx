@@ -28,7 +28,7 @@ export interface ArchiveRowProps {
 }
 
 /** The widths of the date, Spent time and actions cells of frame 60 (padding included). */
-export const ARCHIVE_COLUMN_WIDTHS = { completed: 132, spent: 132, actions: 250 };
+export const ARCHIVE_COLUMN_WIDTHS = { completed: 132, spent: 132, actions: 250 } as const;
 
 /** The restore action of a row: compact-sm, default, archive-restore 16 (10.3). */
 function RestoreButton({ onClick }: { onClick: () => void }) {

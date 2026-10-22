@@ -169,7 +169,7 @@ Worked interactively with the Owner's Pencil app open on `docs/design/design.pen
 | AC-4 | Pencil `GetVariables()` of `design.pen` on 2026-10-22 (below) equals brief §3.1–3.2 and README §2. The editor equals the disk: a JSON check of the file gave the same 63 top-level nodes, `primary` `#007AFF`/`#0A84FF`, `radius.xl` 14 and Card radius 10; `git hash-object docs/design/design.pen` = `4f73f98…` before and after the export. |
 | AC-5 | The Owner reads brief §2. |
 | AC-6 | Brief §16 against the «Motion / macOS glass» sheet (its texts read through `Get`). |
-| AC-7 | 60 files in `docs/design/screens/`: the README Files column gives 57 variants, all present, plus the 3 design-only sheets the folder held before (39 light and dark, 81 light); no extra, no missing. The Owner opens three PNGs (`20-board-work.desktop.dark.png` checked here: dark theme, glass sidebar, traffic lights as mockup chrome). |
+| AC-7 | 60 files in `docs/design/screens/`: the README Files column gives 57 variants, all present, plus the 3 design-only sheets the folder held before (39 light and dark, 81 light); no extra, no missing. The Owner opened `50-task-modal.desktop.light.png`, `94-mobile-drawer.mobile.light.png` and `80-settings.mobile.dark.png` on 2026-10-22: content matches the names. `20-board-work.desktop.dark.png` checked here: dark theme, glass sidebar, traffic lights as mockup chrome. |
 
 `GetVariables()` output (theme axis `mode`: light | dark):
 

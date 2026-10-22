@@ -136,3 +136,13 @@ The brief and the frames disagree in three places, and I picked a side in each. 
 | AC-4 | `80-settings.{desktop,mobile}.{light,dark}` (full page) and `81-settings-telegram-{not_configured,token_invalid,none,pending,blocked}`: section positions equal to the frame after the description fix; plain Switch thumbs, chevron-down Selects. QR: Decision 3. | frame PNGs; screenshots |
 | AC-5 | `90-not-found`, `91-banner-offline`, `92-banner-new-version` (desktop light). | frame PNGs; screenshots |
 | AC-6 | All page tests pass unchanged; only `theme.test.ts` gains the placeholder pin. 61 / 61 web test files, 356 tests; `go tool task verify` is green. | `go tool task verify` |
+
+### Owner decisions (2026-10-22)
+
+The Owner accepted every open point as is:
+
+1. Archive cells: frame 60 wins, 132 / 132 / 250 px (Decision 2).
+2. QR block: brief 10.5 wins, a 160 px QR plus 8 px padding (Decision 3).
+3. Mobile Timesheet: brief 10.4 wins, gaps 12 / 16 px (Deviation 1).
+4. The app-wide theme fixes: Select chevron-down, plain Switch thumb, dimmed placeholder, 11/16 input descriptions (Decision 4).
+5. `CONTENT_WIDTH = 1008` stays local in each list page (Decision 1), and Not found keeps the Agenda's fixed `pt` 250 (Follow-up 2).

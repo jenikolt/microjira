@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import indexHtml from '../../index.html?raw';
 import colorSchemeScript from '../../public/color-scheme.js?raw';
 import { ProjectColor } from '../api/gen/model';
+import { motionVariables } from './motion';
 import { projectColorVar } from './projectColor';
 import { cssVariablesResolver, theme } from './theme';
 
@@ -168,7 +169,8 @@ describe('app color variables', () => {
     const light = resolved.light as Record<string, string>;
     const dark = resolved.dark as Record<string, string>;
 
-    expect(resolved.variables).toEqual({});
+    // The scheme-independent variables are the motion timings (041).
+    expect(resolved.variables).toEqual(motionVariables);
     expect(light).toEqual(glassLight);
     expect(dark).toEqual(glassDark);
     expect(mjKeys(dark)).toEqual(mjKeys(light));

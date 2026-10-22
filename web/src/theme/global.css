@@ -153,3 +153,70 @@ body {
     font-size: rem(16px);
   }
 }
+
+/* Brief §16, 3 (041): a Menu or Popover pops from the corner of its anchor.
+   Mantine writes the final placement to `data-position`; the pop itself is the
+   theme transition (motion.ts). */
+.mj-pop {
+  transform-origin: top center;
+}
+
+.mj-pop:is([data-position="bottom-start"], [data-position="right-start"]) {
+  transform-origin: top left;
+}
+
+.mj-pop:is([data-position="bottom-end"], [data-position="left-start"]) {
+  transform-origin: top right;
+}
+
+.mj-pop[data-position="top"] {
+  transform-origin: bottom center;
+}
+
+.mj-pop:is([data-position="top-start"], [data-position="right-end"]) {
+  transform-origin: bottom left;
+}
+
+.mj-pop:is([data-position="top-end"], [data-position="left-end"]) {
+  transform-origin: bottom right;
+}
+
+.mj-pop[data-position="left"] {
+  transform-origin: center right;
+}
+
+.mj-pop[data-position="right"] {
+  transform-origin: center left;
+}
+
+/* Brief §16, 4 (041): a Chip or a Switch presses to .98 and springs back on
+   `spring.snappy`. The Switch keeps Mantine's color transitions. */
+.mj-chip {
+  transition: scale var(--mj-spring-snappy);
+}
+
+[data-mantine-color-scheme] .mantine-Switch-track {
+  transition:
+    scale var(--mj-spring-snappy),
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.mj-chip:not([data-disabled]):active,
+.mantine-Switch-input:not(:disabled) + .mantine-Switch-track:active {
+  scale: 0.98;
+}
+
+/* Brief §16 (041): under reduced motion nothing moves or scales. The overlays
+   crossfade through the reduced theme (main.tsx); the press of a button, Chip
+   or Switch stays still. */
+@media (prefers-reduced-motion: reduce) {
+  .mantine-active:active {
+    transform: none;
+  }
+
+  .mj-chip:not([data-disabled]):active,
+  .mantine-Switch-input:not(:disabled) + .mantine-Switch-track:active {
+    scale: none;
+  }
+}

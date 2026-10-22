@@ -14,6 +14,7 @@ import { getGetTaskQueryKey, useMoveTaskToProject } from '../../api/gen/endpoint
 import { getGetTimesheetQueryKey } from '../../api/gen/endpoints/timesheet/timesheet';
 import type { Task } from '../../api/gen/model';
 import { t } from '../../i18n/t';
+import { useModalPresence } from '../../theme/motion';
 import { defaultTargetColumnId, otherProjects } from './moveToProjectDefaults';
 
 export interface MoveToProjectDialogProps {
@@ -109,6 +110,9 @@ export function MoveToProjectDialog({
     },
   });
 
+  // Brief §16 (041): the dialog runs the Modal open and close paths; a done
+  // move leaves at once.
+  const presence = useModalPresence(onClose);
   const canMove = targetProjectId !== null && targetColumnId !== null && !move.isPending;
 
   function submit(): void {
@@ -123,7 +127,13 @@ export function MoveToProjectDialog({
   }
 
   return (
-    <Modal opened onClose={onClose} size="md" title={t('task.moveToProjectTitle')}>
+    <Modal
+      opened={presence.opened}
+      onClose={presence.close}
+      onExitTransitionEnd={presence.onExitTransitionEnd}
+      size="md"
+      title={t('task.moveToProjectTitle')}
+    >
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -151,7 +161,7 @@ export function MoveToProjectDialog({
           onChange={(value) => setTargetColumnId(value === null ? null : Number(value))}
         />
         <Group justify="flex-end" gap={8} mt={16}>
-          <Button variant="default" onClick={onClose}>
+          <Button variant="default" onClick={presence.close}>
             {t('common.cancel')}
           </Button>
           <Button type="submit" disabled={!canMove} loading={move.isPending}>

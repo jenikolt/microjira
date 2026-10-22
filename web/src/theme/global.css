@@ -19,7 +19,8 @@ body {
 
 /*
  * Brief §2: the one glass surface rule and the only place that writes backdrop-filter.
- * A surface sets --glass-fill, --glass-blur, --glass-shadow (and its own radius) from the §2 table.
+ * A surface sets --glass-fill, --glass-blur and --glass-shadow from the §2 table;
+ * its radius stays a Mantine radius prop.
  */
 .mj-glass {
   background-color: var(--glass-fill, var(--mj-card-bg));

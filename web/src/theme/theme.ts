@@ -7,7 +7,7 @@ import {
   type MantineTheme,
   rem,
 } from '@mantine/core';
-import type { ProjectColor } from '../api/gen/model/projectColor';
+import type { ProjectColor } from '../api/gen/model';
 
 const fontFamily = "'Inter Variable', -apple-system, 'Segoe UI', Roboto, sans-serif";
 

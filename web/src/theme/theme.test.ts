@@ -2,7 +2,7 @@ import { DEFAULT_THEME, mergeMantineTheme, rem } from '@mantine/core';
 import { describe, expect, it } from 'vitest';
 import indexHtml from '../../index.html?raw';
 import colorSchemeScript from '../../public/color-scheme.js?raw';
-import { ProjectColor } from '../api/gen/model/projectColor';
+import { ProjectColor } from '../api/gen/model';
 import { projectColorVar } from './projectColor';
 import { cssVariablesResolver, theme } from './theme';
 

@@ -212,3 +212,13 @@ Setup:
 | AC-3 | Context with `reducedMotion: 'reduce'`: Modal, Menu and the drop each run one `opacity 120ms linear` animation and no transform. Hover and press compute `translate: none`, `scale: none`. The drag copy has `transform: none` (no lift, no tilt) and follows the pointer. Frames: `reduced-1-modal-open-{0,60,120}ms`, `reduced-2-drag-move`, `reduced-2-drop-60ms`, `reduced-3-menu-pop-60ms`, `reduced-4-card-{hover,press}`. `motion.test.ts` pins the mapping (regression). | Motion sheet note; the Owner |
 | AC-4 | Modal open and Card drag ≥ 143 fps on the dev machine (headed, GPU); the trace summary is above. | the trace |
 | AC-5 | `dragDrop.test.tsx` and every 012 / 014 test pass unchanged, keyboard Space / arrows / Esc included. 62 / 62 web test files, 373 tests. `go tool task verify` is green. | `go tool task verify` |
+
+### Owner decisions (2026-10-22)
+
+The Owner accepted every open point as is:
+
+1. Decision 2: the springs use the sheet physics (stiffness `(2π / response)²`, damping `4π · ratio / response`), not the brief's `visualDuration` mapping.
+2. Deviation 2: the `spring.smooth` token wins over the drawn Modal keyframes at 80 and 160 ms (no overshoot).
+3. Deviation 1: the commit budget and the 7 files outside the Files table.
+4. Decisions 11–13: the 180 ms Mantine timer, the fixed 180 / 300 ms times on the spring curve, and no crossfade when sortable lists reorder under reduced motion.
+5. Deviations 3–5: the Tooltip origin after a flip, Select's instant dropdown, and the stock motion of Notifications and the Burger.

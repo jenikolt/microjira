@@ -10,6 +10,8 @@ import {
   mergeThemeOverrides,
   rem,
 } from '@mantine/core';
+import { ChevronDown } from 'lucide-react';
+import { createElement } from 'react';
 import type { ProjectColor } from '../api/gen/model';
 import { motionVariables, overlayTransitions } from './motion';
 
@@ -144,7 +146,13 @@ const baseTheme = createTheme({
     boardPadding: 16,
   },
   components: {
+    // 042: the description and the error are 11/16 (fontSizes xs / lineHeights xs,
+    // frame 80); Mantine's line height of 1.2 packs two lines 3 px tighter each.
     InputWrapper: {
+      styles: {
+        description: { lineHeight: 'var(--mantine-line-height-xs)' },
+        error: { lineHeight: 'var(--mantine-line-height-xs)' },
+      },
       vars: () => ({
         label: {},
         description: { '--input-description-size': 'var(--mantine-font-size-xs)' },
@@ -228,8 +236,15 @@ const baseTheme = createTheme({
     },
     // Select passes its own static selector to Combobox, so `Combobox` here
     // would never reach it; its dropdown is the theme Popover above.
+    // 042: the frames (30, 58, 59, 70, 71, 80) draw a Lucide chevron-down;
+    // Mantine 9's own chevron is an up-down pair. The section stays dimmed.
     Select: {
+      defaultProps: { rightSection: createElement(ChevronDown, { size: 16 }) },
       classNames: { option: 'mj-option' },
+    },
+    // 042: the frames (52, 80) draw a plain white thumb, no indicator dot.
+    Switch: {
+      defaultProps: { withThumbIndicator: false },
     },
     // Brief §3.2: the Progress track is translucent too (frames 50, 53); the
     // unchecked Switch track is a rule in global.css.
@@ -368,6 +383,8 @@ const appVariables: Record<Scheme, Record<string, string>> = {
     '--mantine-color-gray-light': '#7878801F',
     '--mantine-color-default-color': '#1D1D1F',
     '--mantine-color-default-hover': '#FFFFFFF2',
+    // 042: placeholders are dimmed in the frames (60, 61, 80), not gray.5.
+    '--mantine-color-placeholder': 'var(--mantine-color-dimmed)',
     // 040: default Buttons and disabled controls share the input glass (brief §3.2).
     '--mantine-color-default': 'var(--mj-input-bg)',
     '--mantine-color-default-border': 'var(--mj-input-border)',
@@ -417,6 +434,7 @@ const appVariables: Record<Scheme, Record<string, string>> = {
     '--mantine-color-gray-light': '#7878803D',
     '--mantine-color-default-color': '#F5F5F7',
     '--mantine-color-default-hover': '#FFFFFF1F',
+    '--mantine-color-placeholder': 'var(--mantine-color-dimmed)',
     '--mantine-color-default': 'var(--mj-input-bg)',
     '--mantine-color-default-border': 'var(--mj-input-border)',
     '--mantine-color-disabled': 'var(--mj-input-disabled-bg)',

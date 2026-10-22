@@ -80,6 +80,8 @@ export function TimesheetRow({ entry, tz }: TimesheetRowProps) {
         alignItems: isDesktop ? 'center' : 'stretch',
         justifyContent: isDesktop ? undefined : 'center',
         gap: isDesktop ? 12 : 2,
+        // Frame 70: the row content starts 10 px in, aligned with the day header.
+        padding: '0 4px 0 10px',
         background: hovered ? 'var(--mj-row-hover)' : undefined,
         borderBottom: '1px solid var(--mj-border)',
       }}

@@ -27,6 +27,9 @@ export interface ArchiveRowProps {
   onDelete: (item: ArchivedTask) => void;
 }
 
+/** The widths of the date, Spent time and actions cells of frame 60 (padding included). */
+export const ARCHIVE_COLUMN_WIDTHS = { completed: 132, spent: 132, actions: 250 } as const;
+
 /** The restore action of a row: compact-sm, default, archive-restore 16 (10.3). */
 function RestoreButton({ onClick }: { onClick: () => void }) {
   return (
@@ -80,7 +83,9 @@ export function ArchiveRow({ item, desktop, tz, onOpen, onRestore, onDelete }: A
         event.stopPropagation();
         onOpen(item);
       }}
-      style={{ minWidth: 0, textAlign: 'left' }}
+      // A block box: an inline-block in the Table cell sits on the baseline,
+      // 2 px above the date of the same row (frame 60).
+      style={{ display: 'block', maxWidth: '100%', minWidth: 0, textAlign: 'left' }}
     >
       <Text fz={13} lh="20px" fw={500} truncate>
         {item.title}
@@ -92,19 +97,25 @@ export function ArchiveRow({ item, desktop, tz, onOpen, onRestore, onDelete }: A
 
   if (desktop) {
     return (
-      <Table.Tr ref={ref} style={hoverStyle} onClick={() => onOpen(item)}>
+      // Mantine drops the line under the last row; frame 60 keeps it.
+      <Table.Tr
+        ref={ref}
+        h={40}
+        style={{ ...hoverStyle, borderBottom: '1px solid var(--mj-border)' }}
+        onClick={() => onOpen(item)}
+      >
         <Table.Td>{title}</Table.Td>
-        <Table.Td w={120}>
+        <Table.Td w={ARCHIVE_COLUMN_WIDTHS.completed}>
           <Text fz={13} lh="20px">
             {completed}
           </Text>
         </Table.Td>
-        <Table.Td w={120}>
+        <Table.Td w={ARCHIVE_COLUMN_WIDTHS.spent}>
           <Text fz={13} lh="20px">
             {spent}
           </Text>
         </Table.Td>
-        <Table.Td w={230}>
+        <Table.Td w={ARCHIVE_COLUMN_WIDTHS.actions}>
           <Group gap={8} justify="flex-end" wrap="nowrap" onClick={stop}>
             <RestoreButton onClick={() => onRestore(item)} />
             <DeleteButton onClick={() => onDelete(item)} />

@@ -48,6 +48,13 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 033 | [Login throttle: no global lockout for the Owner](033-login-throttle-lockout.md) | 007 | 1 | todo | An IP that completed a login is never throttled; unknown IPs keep 5 per 15 min and the global 30 per 15 min. |
 | 034 | [VPS binary deploy and the SPA build-stamp guard](034-vps-binary-deploy.md) | 001, 005, 029, 031 | 1 | todo | `task build:linux` rebuilds the SPA before the cross-compile; a binary whose embedded SPA stamp differs from its version refuses to start; README VPS guide. |
 | 035 | [Mobile Drawer unmounts the create-Project dialog](035-mobile-project-dialog.md) | 010, 030 | 1 | done | Below 48em the Drawer closes and unmounts the create `ProjectModal`; hoist the dialog out of the Drawer subtree. |
+| 036 | [Adopt the glass design (`design_experiment2.pen`) as the UI source](036-glass-design-adoption.md) | — | 2 | todo | Design source and R14 point to `design_experiment2.pen`; brief §2/§3/§6/§7 + Motion section and README tokens describe glass; `motion` in A-2; 60 PNGs re-exported. Worked with the Owner in a Pencil session, not by the autopilot. |
+| 037 | [Glass tokens, wallpaper and the login page](037-glass-tokens-login.md) | 036 | 1 | todo | Glass `--mj-*` tokens, Apple palettes, radius scale, wallpaper, shared glass class, one Project color helper; `/login` matches 01–03. |
+| 038 | [Glass app shell: floating sidebar, header, mobile header and Drawer](038-glass-app-shell.md) | 037 | 1 | todo | Floating glass sidebar, transparent header, glass mobile header and Drawer; no traffic lights. |
+| 039 | [Glass Board: Columns, Cards, filter chips, ghost column](039-glass-board.md) | 037 | 1 | todo | Glass Cards in every state, translucent Columns, pill chips; Board frames 20–27 and 39 match. |
+| 040 | [Glass overlays: Menus, Popovers, dialogs and the Task modal](040-glass-overlays.md) | 037 | 1 | todo | Theme-level glass for every Menu, Popover and Modal; frames 11, 28–33, 40–41, 50–59 match. |
+| 041 | [Motion: springs and transitions of the glass design](041-motion.md) | 036, 039, 040 | 1 | todo | `motion` springs for Modal, Drawer, Menu, hover/press and Card drag; reduced motion = 120 ms crossfade. |
+| 042 | [Glass pages: Agenda, Archive, Timesheet, Settings, Not found, banners](042-glass-pages.md) | 038, 039, 040 | 1 | todo | The remaining frames (10–13, 60–92) match; residual gaps of 037–040 closed. |
 
 ## Phases
 
@@ -59,3 +66,4 @@ The phases group the tasks by topic. The order of work comes from the Index and 
 - **Phase 3 — Telegram (024–026):** Bot linking, Reminders and Digest, Bot buttons.
 - **Phase 4 — Ops and quality (027–032):** Backups, seed, Docker, mobile Board, app resilience, E2E and screenshots.
 - **Phase 5 — Hardening after the first deployment (033–035):** the login throttle must not let a stranger lock the Owner out; a binary deploy must not ship a SPA from another version; the mobile Drawer must not unmount the create-Project dialog.
+- **Phase 6 — Glass redesign (036–042):** the Owner's «macOS glass» direction (`docs/design/design_experiment2.pen`, 2026-10-22) replaces the flat v1 look: documents first (036), then tokens (037), and in parallel the shell (038), the Board (039) and the overlays (040); motion (041) and the remaining pages (042) close it. Behavior, API, schema and copy do not change. 032 captures frames, so run it after 042 if its screenshots must show the glass look.

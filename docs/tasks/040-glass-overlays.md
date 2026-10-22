@@ -123,3 +123,9 @@ The blur costs about every second frame while typing here. Promoting the modal b
 | AC-3 | `50-task-modal.desktop.light/dark`, `.mobile.light/dark`, `51`, `53`, `54`, `55`; `52` (Popover glass, Switch on); `56` (lightbox). | frame PNGs; design reader spec (`mBa9F`, `MiK8X`, `Z0wyrr`) |
 | AC-4 | `rg "backdrop-filter" web/src` → only `web/src/theme/global.css`; `rg "shadow=\|boxShadow\|backdropFilter" web/src` (non-test) → no match. | `rg`; reviewer on a different model |
 | AC-5 | All 61 web test files pass, including the 015–022, 031 and 035 tests, unchanged except `theme.test.ts` (resolver pin); `go tool task verify` green. One unrelated flaky run, Follow-up 2. | `go tool task verify` |
+
+### Owner decisions (2026-10-22)
+
+1. Decision 3, the app-wide input, default / disabled Button, Switch and Progress glass: accepted as is.
+2. Typing under the blurred Task modal (48–51 fps headless): keep as is, no mitigation.
+3. Decision 5, brief over frame for the mobile Task modal radius, the Menu divider color and the conflict Alert title: keep as is.

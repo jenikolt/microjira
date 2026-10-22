@@ -29,8 +29,14 @@ import { useIsDesktop } from '../../lib/useIsDesktop';
 import { useOwnerTimeZone } from '../settings/ownerTimeZone';
 import { openDeleteTaskConfirm } from '../task/openDeleteTaskConfirm';
 import { useOpenTask } from '../task/useOpenTask';
-import { ArchiveRow } from './ArchiveRow';
+import { ARCHIVE_COLUMN_WIDTHS, ArchiveRow } from './ArchiveRow';
 import { invalidateArchiveViews, useRestoreTaskAction } from './useArchiveActions';
+
+/**
+ * The list column is 960 px wide inside the 24 px page padding of brief §10
+ * and design frame 60 (240 + 24 … 240 + 24 + 960 = 1224), as on the Agenda.
+ */
+const CONTENT_WIDTH = 1008;
 
 /** P-13: 50 rows per page. */
 const PAGE_SIZE = 50;
@@ -129,7 +135,7 @@ export function ArchivePage() {
           {t('projects.archive')}
         </PageTitle>
       </HeaderTitle>
-      <Box maw={960} p={{ base: 16, sm: 24 }}>
+      <Box maw={CONTENT_WIDTH} p={{ base: 16, sm: 24 }}>
         {search}
         {archive.isPending ? (
           <Stack gap={0} mt={16}>
@@ -146,25 +152,32 @@ export function ArchivePage() {
         ) : (
           <>
             {desktop ? (
-              <Table mt={16} verticalSpacing={0} horizontalSpacing={10}>
+              // Frame 60: 40 px header and rows, `--mj-border` lines, and the
+              // Title, date, Spent time and actions columns at 446 / 132 / 132 / 250.
+              <Table
+                mt={16}
+                verticalSpacing={0}
+                horizontalSpacing={10}
+                borderColor="var(--mj-border)"
+              >
                 <Table.Thead>
-                  <Table.Tr>
+                  <Table.Tr h={40}>
                     <Table.Th>
                       <Text fz={12} lh="18px" fw={500} c="dimmed">
                         {t('task.titleLabel')}
                       </Text>
                     </Table.Th>
-                    <Table.Th w={120}>
+                    <Table.Th w={ARCHIVE_COLUMN_WIDTHS.completed}>
                       <Text fz={12} lh="18px" fw={500} c="dimmed">
                         {t('task.completedAt')}
                       </Text>
                     </Table.Th>
-                    <Table.Th w={120}>
+                    <Table.Th w={ARCHIVE_COLUMN_WIDTHS.spent}>
                       <Text fz={12} lh="18px" fw={500} c="dimmed">
                         {t('time.spent')}
                       </Text>
                     </Table.Th>
-                    <Table.Th w={230} />
+                    <Table.Th w={ARCHIVE_COLUMN_WIDTHS.actions} />
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>

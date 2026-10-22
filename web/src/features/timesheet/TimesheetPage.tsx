@@ -14,6 +14,12 @@ import { ALL_PROJECTS, TimesheetToolbar } from './TimesheetToolbar';
 import { useTimesheetWeek } from './useTimesheetWeek';
 
 /**
+ * The list column is 960 px wide inside the 24 px page padding of brief §10
+ * and design frame 70 (240 + 24 … 240 + 24 + 960 = 1224), as on the Agenda.
+ */
+const CONTENT_WIDTH = 1008;
+
+/**
  * TimesheetPage is `/time` (P-9, brief 10.4): one ISO week Monday to Sunday in
  * the Owner time zone, the Time entries of every Project or of one, a group per
  * day that has entries, the week total, and the states of P-19 — loading, a
@@ -59,7 +65,7 @@ export function TimesheetPage() {
   );
 
   return (
-    <Box maw={960} p={{ base: 16, sm: 24 }}>
+    <Box maw={CONTENT_WIDTH} p={{ base: 16, sm: 24 }}>
       {toolbar}
       <TimesheetBody sheet={sheet.data} failed={failed} tz={tz} onRetry={sheet.refetch} />
     </Box>
@@ -114,7 +120,8 @@ function TimesheetBody({ sheet, failed, tz, onRetry }: TimesheetBodyProps) {
           {formatDuration(sheet.totalMinutes)}
         </Text>
       </Group>
-      <Stack gap={16} mt={12}>
+      {/* Frame 70: the first day group sits 16 px under the week total, as groups do. */}
+      <Stack gap={16} mt={16}>
         {sheet.days
           .filter((day) => day.entries.length > 0)
           .map((day) => (

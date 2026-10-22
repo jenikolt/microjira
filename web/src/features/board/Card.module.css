@@ -16,10 +16,31 @@
   cursor: pointer;
 }
 
-/* The lift and the bigger shadow of the hover are motion (brief §16, 041). */
 .card:hover {
   --glass-fill: var(--mj-card-hover);
   border-color: var(--mj-border-hover);
+}
+
+/* Brief §16, 4 (041), desktop pointer only: the hover lifts the Card 1 px with
+   a 24 px shadow, a press scales it to .98, and both spring back on
+   `spring.snappy`. Only `translate` and `scale` move (the fill and the shadow
+   switch); they compose with the `transform` of dnd-kit, which keeps its own
+   transitions. */
+@media (hover: hover) {
+  .card {
+    transition:
+      translate var(--mj-spring-snappy),
+      scale var(--mj-spring-snappy);
+  }
+
+  .card:not([data-dragging], [data-overlay]):hover {
+    --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px var(--mj-glass-shadow);
+    translate: 0 -1px;
+  }
+
+  .card:not([data-dragging], [data-overlay]):active {
+    scale: 0.98;
+  }
 }
 
 .card:focus-visible {
@@ -48,7 +69,50 @@
 }
 
 .card[data-overlay] {
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 16px 40px var(--mj-glass-shadow);
   border-color: var(--mantine-primary-color-filled);
+  /* Brief §16, 2 (041): the copy lifts on `spring.snappy` and tilts while it
+     follows the pointer; on the drop it settles back in 300 ms (motion.ts). */
+  animation: mj-card-lift var(--mj-spring-snappy) forwards;
+}
+
+:global([data-settling]) > .card[data-overlay] {
+  animation: mj-card-settle var(--mj-spring-smooth) forwards;
+  animation-duration: 300ms;
+}
+
+@keyframes mj-card-lift {
+  from {
+    transform: none;
+  }
+
+  to {
+    transform: scale(1.03) rotate(2deg);
+  }
+}
+
+@keyframes mj-card-settle {
+  from {
+    transform: scale(1.03) rotate(2deg);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+/* Brief §16: under reduced motion nothing lifts, tilts or scales; the drop is
+   a crossfade (motion.ts). */
+@media (prefers-reduced-motion: reduce) {
+  .card:not([data-dragging], [data-overlay]):is(:hover, :active) {
+    translate: none;
+    scale: none;
+  }
+
+  .card[data-overlay],
+  :global([data-settling]) > .card[data-overlay] {
+    animation: none;
+  }
 }
 
 .cardHead {

@@ -29,6 +29,7 @@ import type { Task } from '../../api/gen/model';
 import { t } from '../../i18n/t';
 import { formatMomentDate } from '../../lib/dates';
 import { useIsDesktop } from '../../lib/useIsDesktop';
+import { useModalPresence } from '../../theme/motion';
 import type { AppFrameSizes } from '../../theme/theme';
 import { ArchivedBanner } from '../archive/ArchivedBanner';
 import { useArchiveTaskAction, useRestoreTaskAction } from '../archive/useArchiveActions';
@@ -102,8 +103,12 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
   // Task that is not Archived; any other Task has no such item, and the server
   // answers 409 `task_not_completed` for it.
   const archivable = task.completedAt !== null && !archived;
+  // Brief §16 (041): a close by the Owner runs the close path first and leaves
+  // the Task (`onClose`) when it ends; delete and move leave at once.
+  const presence = useModalPresence(onClose);
+  const close = presence.close;
   // P-19: the one `Esc` rule of this modal; Mantine's own listener is off below.
-  useTaskModalEscape(true, onClose);
+  useTaskModalEscape(true, close);
   // A Task with nowhere to go leaves the item off (brief 9.1). An Archived Task
   // cannot be moved at all (P-14), so the item is hidden for it.
   const canMove =
@@ -211,7 +216,7 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
         </Menu.Dropdown>
       </Menu>
       <Tooltip label={t('common.close')}>
-        <ActionIcon aria-label={t('common.close')} onClick={onClose}>
+        <ActionIcon aria-label={t('common.close')} onClick={close}>
           <X size={16} />
         </ActionIcon>
       </Tooltip>
@@ -323,8 +328,9 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
 
   return (
     <Modal
-      opened
-      onClose={onClose}
+      opened={presence.opened}
+      onClose={close}
+      onExitTransitionEnd={presence.onExitTransitionEnd}
       size={taskModalWidth}
       radius={desktop ? 'xl' : 0}
       padding={0}

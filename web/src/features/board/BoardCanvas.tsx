@@ -15,6 +15,7 @@ import type { Board, Card as CardModel, Column as ColumnModel } from '../../api/
 import { useDndSensors } from '../../lib/dnd';
 import { useIsDesktop } from '../../lib/useIsDesktop';
 import { useIsMobile } from '../../lib/useIsMobile';
+import { dropAnimation, useReducedMotion } from '../../theme/motion';
 import { computeMove } from '../projects/reorder';
 import { AddColumn } from './AddColumn';
 import classes from './board.module.css';
@@ -48,6 +49,7 @@ export function BoardCanvas({
   const isDesktop = useIsDesktop();
   const isMobile = useIsMobile();
   const sensors = useDndSensors();
+  const reducedMotion = useReducedMotion();
   const handleColumnDragEnd = useColumnDrag(board);
   const { move } = useMoveCard(board.project.id);
   // The Board the canvas draws while a Card is in the air: the server answer
@@ -221,7 +223,8 @@ export function BoardCanvas({
             ))
           )}
         </SortableContext>
-        <DragOverlay>
+        {/* Brief §16, 2: the copy settles at its place on `spring.smooth`. */}
+        <DragOverlay dropAnimation={dropAnimation(reducedMotion)}>
           {activeCard === null ? null : (
             <Card
               card={activeCard}

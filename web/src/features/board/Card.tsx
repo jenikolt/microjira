@@ -6,6 +6,7 @@ import { BellOff, CircleCheck, ListChecks, Paperclip } from 'lucide-react';
 import { useCallback } from 'react';
 import type { Card as CardModel, Column as ColumnModel } from '../../api/gen/model';
 import { t } from '../../i18n/t';
+import { sortableTransition, useReducedMotion } from '../../theme/motion';
 import { useOpenTask } from '../task/useOpenTask';
 import { SpentEstimate } from '../time/SpentEstimateItem';
 import { spentEstimateView } from '../time/spentEstimate';
@@ -15,6 +16,12 @@ import { DeadlineChip } from './DeadlineChip';
 
 /** The id prefix of every sortable Card of the one Board `DndContext` (A-14.8). */
 export const CARD_ID_PREFIX = 'card-';
+
+/**
+ * The hover and press springs of Card.module.css (brief §16). The inline
+ * transition of dnd-kit replaces the stylesheet one, so it carries them too.
+ */
+const PRESS_TRANSITION = 'translate var(--mj-spring-snappy), scale var(--mj-spring-snappy)';
 
 /** The id prefix of the Card copy inside the `DragOverlay`; it is not a drop target. */
 export const CARD_OVERLAY_PREFIX = 'card-overlay-';
@@ -49,14 +56,24 @@ export function Card({ card, columns, columnCardIds, dragDisabled, overlay = fal
     card.attachmentCount > 0 ||
     hasTime ||
     card.muted;
-  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, isDragging } =
-    useSortable({
-      id: overlay ? `${CARD_OVERLAY_PREFIX}${card.id}` : `${CARD_ID_PREFIX}${card.id}`,
-      // The overlay copy carries its own type, so the collision rule of the
-      // Board ignores it while the Card is in the air.
-      data: { type: overlay ? 'card-overlay' : 'card', columnId: card.columnId },
-      disabled: overlay || dragDisabled,
-    });
+  const reducedMotion = useReducedMotion();
+  const {
+    setNodeRef,
+    setActivatorNodeRef,
+    attributes,
+    listeners,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
+    id: overlay ? `${CARD_OVERLAY_PREFIX}${card.id}` : `${CARD_ID_PREFIX}${card.id}`,
+    // The overlay copy carries its own type, so the collision rule of the
+    // Board ignores it while the Card is in the air.
+    data: { type: overlay ? 'card-overlay' : 'card', columnId: card.columnId },
+    disabled: overlay || dragDisabled,
+    // Brief §16: the sibling Cards slide on `ease.inOut`.
+    transition: sortableTransition(reducedMotion),
+  });
 
   const setRef = useCallback(
     (node: HTMLElement | null) => {
@@ -85,6 +102,7 @@ export function Card({ card, columns, columnCardIds, dragDisabled, overlay = fal
       style={{
         // The source Card keeps its place; the Card in the air moves instead.
         transform: CSS.Transform.toString(isDragging ? null : transform),
+        transition: transition === undefined ? undefined : `${transition}, ${PRESS_TRANSITION}`,
       }}
       {...(overlay ? {} : attributes)}
       {...(overlay ? {} : listeners)}

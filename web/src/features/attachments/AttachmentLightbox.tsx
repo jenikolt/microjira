@@ -1,6 +1,7 @@
 import { Modal, rem } from '@mantine/core';
 import type { Attachment } from '../../api/gen/model';
 import { t } from '../../i18n/t';
+import { useModalPresence } from '../../theme/motion';
 
 /** The props of the full-size Attachment modal of brief 8.4. */
 export interface AttachmentLightboxProps {
@@ -15,10 +16,14 @@ export interface AttachmentLightboxProps {
  * on the body background. A click on the thumbnail of the panel opens it.
  */
 export function AttachmentLightbox({ attachment, onClose }: AttachmentLightboxProps) {
+  // Brief §16 (041): the lightbox opens and closes on the Modal path.
+  const presence = useModalPresence(onClose);
+
   return (
     <Modal
-      opened
-      onClose={onClose}
+      opened={presence.opened}
+      onClose={presence.close}
+      onExitTransitionEnd={presence.onExitTransitionEnd}
       size="auto"
       centered
       title={attachment.fileName}

@@ -6,6 +6,7 @@ import { CircleCheck } from 'lucide-react';
 import { useState } from 'react';
 import type { Card as CardModel, Column as ColumnModel } from '../../api/gen/model';
 import { t } from '../../i18n/t';
+import { sortableTransition, useReducedMotion } from '../../theme/motion';
 import classes from './board.module.css';
 import { CARD_ID_PREFIX, Card } from './Card';
 import { ColumnMenu } from './ColumnMenu';
@@ -58,6 +59,7 @@ export function Column({
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(column.name);
   const [error, setError] = useState<string | null>(null);
+  const reducedMotion = useReducedMotion();
 
   const {
     attributes,
@@ -70,6 +72,8 @@ export function Column({
   } = useSortable({
     id: `column-${column.id}`,
     disabled: dragDisabled || renaming,
+    // Brief §16: a Column reorder slides on `ease.inOut`.
+    transition: sortableTransition(reducedMotion),
   });
 
   // The mobile Column of brief 7.6 is remounted per shown tab (`key`), so the

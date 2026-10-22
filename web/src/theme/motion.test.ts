@@ -1,5 +1,8 @@
+import type { DropAnimationFunctionArguments } from '@dnd-kit/core';
 import { describe, expect, it } from 'vitest';
 import {
+  DROP_SETTLE_MS,
+  dropAnimation,
   EASE_IN_OUT,
   EASE_OUT,
   FADE,
@@ -10,6 +13,7 @@ import {
   SNAPPY,
   SPRING_SMOOTH,
   SPRING_SNAPPY,
+  sortableTransition,
   springTiming,
 } from './motion';
 import { reducedMotionTheme, theme } from './theme';
@@ -30,6 +34,7 @@ describe('motion tokens', () => {
     expect(EASE_IN_OUT).toEqual({ duration: 240, easing: 'cubic-bezier(.4, 0, .2, 1)' });
     expect(FADE).toEqual({ duration: 120, easing: 'linear' });
     expect(MODAL_CLOSE_MS).toBe(180);
+    expect(DROP_SETTLE_MS).toBe(300);
   });
 
   it('turns spring.smooth into a linear() curve from 0 to 1 without overshoot', () => {
@@ -153,5 +158,41 @@ describe('the theme', () => {
     expect(reducedMotionTheme.components?.Tooltip?.defaultProps).toMatchObject({
       transitionProps: reduced.tooltip,
     });
+  });
+});
+
+describe('drag & drop motion', () => {
+  it('slides the siblings on ease.inOut, or not at all under reduced motion', () => {
+    expect(sortableTransition(false)).toEqual({
+      duration: 240,
+      easing: 'cubic-bezier(.4, 0, .2, 1)',
+    });
+    expect(sortableTransition(true)).toBeNull();
+  });
+
+  it('settles the drop on spring.smooth in 300 ms', () => {
+    expect(dropAnimation(false)).toMatchObject({ duration: 300, easing: SMOOTH.easing });
+  });
+
+  it('crossfades the drop in 120 ms under reduced motion, with no transform', () => {
+    const drop = dropAnimation(true);
+    const keyframes = drop.keyframes?.({} as Parameters<NonNullable<typeof drop.keyframes>>[0]);
+
+    expect(drop).toMatchObject({ duration: 120, easing: 'linear' });
+    expect(keyframes).toEqual([{ opacity: 1 }, { opacity: 0 }]);
+  });
+
+  it('marks the dropped copy as settling', () => {
+    const overlayNode = document.createElement('div');
+    const activeNode = document.createElement('div');
+    const drop = dropAnimation(false);
+
+    drop.sideEffects?.({
+      active: { node: activeNode },
+      dragOverlay: { node: overlayNode },
+    } as unknown as DropAnimationFunctionArguments);
+
+    expect(overlayNode.hasAttribute('data-settling')).toBe(true);
+    expect(activeNode.style.opacity).toBe('0');
   });
 });

@@ -105,3 +105,7 @@ Global DoD in AGENTS.md. Screenshots in `docs/tasks/038-screens/`.
 | AC-3 | `93-tz-hint.desktop.light.png` (browser zone Europe/Berlin): the hint above «Настройки», info 14 dimmed, 11/16 dimmed text, border above it. | frame PNG |
 | AC-4 | `20-board-work.desktop.dark.png`: dark panel `#2C2C2E99` with the dark edge and shadow, active «Работа» on `--mj-active`, transparent header with the dark bottom line (Board area is 039). | frame PNG |
 | AC-5 | `AppLayout.test.tsx` 6/6 and `MobileShell.test.tsx` 6/6 pass unchanged; `go tool task verify` green. | `go tool task verify` |
+
+### Owner decisions (2026-10-22)
+
+1. Decision 1, the desktop header inset of 8 px (frames 10, 20, 93 over brief §6.1 `height: 48`): keep as is.

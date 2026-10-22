@@ -27,7 +27,7 @@ git worktree created for that task. The worktree, its branch and its commits bel
    A design frame reaches you as a spec from the read-only `microjira-design-reader` agent. Launch it
    yourself with `subagent({ agent: "microjira-design-reader", task: "<frame id> and what you need" })`,
    give it the frame name (`<ID> <D|M> <light|dark>`) and work from the spec text it returns. Never
-   open `docs/design/design.pen` (R14). Never `read` a `*.png` — see the rule below. The `README.md`
+   open any `docs/design/*.pen`, `design.pen` included (R14). Never `read` a `*.png` — see the rule below. The `README.md`
    frame table is text and is yours to read.
 
 ## Rules

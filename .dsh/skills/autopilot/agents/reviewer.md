@@ -44,7 +44,7 @@ the Lead already ran `go tool task verify` in the lane's worktree, and the evide
 
 Under 25 tool calls, and answer inside 20 minutes. Read the task file once. Read a file with
 `git diff <base>...<branch> -- <path>` instead of whole-file reads. Do not read `node_modules`,
-`web/dist`, `package-lock.json`, `docs/design/design.pen`, or any `*.png` bytes. If an item cannot be
+`web/dist`, `package-lock.json`, any `docs/design/*.pen` (`design.pen` included), or any `*.png` bytes. If an item cannot be
 judged within the budget, say so in one line rather than guessing; an unjudged item is not by itself
 a blocker.
 

@@ -25,6 +25,6 @@
 *.sqlite binary
 *.sqlite3 binary
 
-# The Pencil source stays a text file so its diffs remain reviewable
+# The Pencil files stay text files so their diffs remain reviewable
 # (docs/design/README.md, docs/design/brief.md §14). The pen.dev CLI writes LF.
-docs/design/design.pen text eol=lf
+docs/design/*.pen text eol=lf

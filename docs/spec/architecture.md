@@ -55,6 +55,7 @@ Pin exactly these versions. Do not upgrade inside a task unless the task says so
 | Web | @tanstack/react-query | 5.104.2 |
 | Web | orval | 8.41.0 |
 | Web | @dnd-kit/core / @dnd-kit/sortable / @dnd-kit/utilities | 6.3.1 / 10.0.0 / 3.2.2 (stable line; `@dnd-kit/react` 0.5.0 was rejected: pre-1.0 with an open React 19 StrictMode bug, dnd-kit #2116) |
+| Web | motion | 13.5.1 (last release of the 13 line, 2026-10-02; peer `react ^18 \|\| ^19`; installed by task 041. Animates `transform` and `opacity` only, `backdrop-filter` stays static; use `LazyMotion` + `m`; brief §16 Motion) |
 | Web | dayjs | 1.11.23 |
 | Web | lucide-react | 1.55.0 |
 | Web | @fontsource-variable/inter | 5.3.0 |

@@ -287,7 +287,7 @@ No transcripts, no diffs, no repeated task summaries.
 - Never merge into `main`, never `git push`, never rebase a shared branch, never set `done`.
 - Never skip `go tool task verify`; the gate is the acceptance, not the worker's prose.
 - Never launch two writers for one task, and never a second writer inside a live lane's worktree.
-- Never let a worker open `docs/design/design.pen`, read `*.png` bytes, or skip the design stage: the
+- Never let a worker open any `docs/design/*.pen` (`design.pen` included), read `*.png` bytes, or skip the design stage: the
   worker gets a text spec, nothing else (R14).
 - Never start another writer while worktree ownership of a failed lane is unclear: inspect first.
 - Never widen task scope to make a gate pass. A scope problem is a report, not a fix.

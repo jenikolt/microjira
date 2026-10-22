@@ -58,7 +58,7 @@ function reviewBrief(lane, branch, impl) {
     // verdict. A measured pair on this project: open brief 79 tool calls / 30 min / timeout;
     // bounded brief 23-30 tool calls / 5-17 min / verdict. Keep this scope cap.
     "Budget: under 25 tool calls, and answer inside 20 minutes. Read the task file once.",
-    "Do NOT read node_modules, web/dist, package-lock.json, docs/design/design.pen, or any *.png bytes. Do not run tests, servers or builds.",
+    "Do NOT read node_modules, web/dist, package-lock.json, any docs/design/*.pen (design.pen included), or any *.png bytes. Do not run tests, servers or builds.",
     "Read a file with `git diff " + lane.base + "..." + branch + " -- <path>` instead of whole-file reads.",
     "Judge only these: every acceptance criterion is proven by a committed test (or, for a visual one, a screenshot named in the Report, and say if a screenshot looks inconsistent with the code); the tests would fail if the behaviour were wrong; generated code was regenerated, not hand-edited; UI text lives only in web/src/i18n/ru.ts (no Cyrillic elsewhere outside tests); the changed files stay inside the task's Files table plus the Report, its own README status cell and generated files; the Report records Decisions and deviations; CONTEXT.md terms are used and an _Avoid_ word is not standing in for its term.",
     "If an item cannot be judged within the budget, say so in one line rather than guessing; an unjudged item is not by itself a blocker.",

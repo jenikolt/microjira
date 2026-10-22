@@ -24,7 +24,7 @@ worktree, the branch, the base ref and the task file. Read this file first, then
    and every `P-n`, `A-n`, ADR, schema section, OpenAPI operation and design frame the task cites.
    A design frame reaches you as a text spec: your brief names the spec file (usually
    `.dsh/.state/design/<task>.md`, written by the design stage). Work from that spec. Never open
-   `docs/design/design.pen` (R14) and never read a `*.png` — this route cannot take image content
+   any `docs/design/*.pen`, `design.pen` included (R14), and never read a `*.png` — this route cannot take image content
    and the run would fail with all your work lost. `docs/design/README.md` and `brief.md` are text
    and are yours to read.
 

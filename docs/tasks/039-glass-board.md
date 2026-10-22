@@ -119,3 +119,8 @@ A 51-Card Column on «Ремонт» (50 quick-added Cards in a scratch Instance
 | AC-4 | `25-board-loading.desktop.light.png` (shells, `--mj-skeleton`), `26-board-error.desktop.light.png`, `27-board-quick-add.desktop.light.png`. | frame PNGs 25–27 |
 | AC-5 | Card states on the seeded «Дом» / «Работа» Boards. Default: «Записаться к стоматологу». Overdue: «Оплатить коммунальные услуги». Due today: «Созвон с подрядчиком» (20); «Починить кран на кухне» (Сегодня, 18:00) is Overdue in the screenshots taken after 18:00 MSK. Completed: «Заменить лампочку в коридоре». Overrun: «Обновить презентацию для клиента» (20). Muted: «Купить краску» (22). Hover with ⋯: «Купить продукты на неделю» (`card-hover.desktop.light/dark.png`). Keyboard focus: «Оплатить коммунальные услуги» (`card-focus.desktop.light.png`). Placeholder and dragged copy: «Купить продукты на неделю» (`card-drag.desktop.light/dark.png`). | frame `39-card-states` light and dark |
 | AC-6 | `Card.test.tsx` 10/10, `MobileBoard.test.tsx` 11/11; all 61 web test files pass unchanged; `go tool task verify` green. | `go tool task verify` |
+
+### Owner decisions (2026-10-22)
+
+1. Decision 5, the meta row gap of 8 px (brief §7.3 over frames 21 / 39 at 6): keep as is.
+2. Decision 3, the Card ⋯ without a layer of its own at rest (frame 39 draws a `--mj-card-bg` bubble): keep as is.

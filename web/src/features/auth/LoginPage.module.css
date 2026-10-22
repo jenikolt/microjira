@@ -1,0 +1,6 @@
+/* Brief §2 and §10.1: the login panel on the shared glass surface. */
+.panel {
+  --glass-fill: var(--mj-card-bg);
+  --glass-blur: 40px;
+  --glass-shadow: 0 24px 60px var(--mj-glass-shadow);
+}

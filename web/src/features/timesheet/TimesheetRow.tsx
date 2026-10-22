@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { TimesheetEntry } from '../../api/gen/model';
 import { formatDuration } from '../../lib/duration';
 import { useIsDesktop } from '../../lib/useIsDesktop';
+import { projectColorVar } from '../../theme/projectColor';
 import { useOpenTask } from '../task/useOpenTask';
 import {
   DeleteTimeEntryButton,
@@ -99,11 +100,7 @@ export function TimesheetRow({ entry, tz }: TimesheetRowProps) {
             {actions}
           </Group>
           <Group gap={6} wrap="nowrap" align="center" style={{ minWidth: 0 }}>
-            <ColorSwatch
-              size={8}
-              color={`var(--mantine-color-${entry.projectColor}-6)`}
-              withShadow={false}
-            />
+            <ColorSwatch size={8} color={projectColorVar(entry.projectColor)} withShadow={false} />
             <Text fz={11} lh="16px" c="dimmed" truncate>
               {entry.note === '' ? entry.projectName : `${entry.projectName} · ${entry.note}`}
             </Text>
@@ -118,11 +115,7 @@ export function TimesheetRow({ entry, tz }: TimesheetRowProps) {
 function ProjectCell({ entry, width }: { entry: TimesheetEntry; width: number }) {
   return (
     <Group gap={6} wrap="nowrap" w={width} style={{ flexShrink: 0 }}>
-      <ColorSwatch
-        size={8}
-        color={`var(--mantine-color-${entry.projectColor}-6)`}
-        withShadow={false}
-      />
+      <ColorSwatch size={8} color={projectColorVar(entry.projectColor)} withShadow={false} />
       <Text fz={12} lh="18px" c="dimmed" truncate>
         {entry.projectName}
       </Text>

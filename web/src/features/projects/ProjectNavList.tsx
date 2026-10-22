@@ -12,6 +12,7 @@ import { useListProjects } from '../../api/gen/endpoints/projects/projects';
 import type { Project } from '../../api/gen/model';
 import { t } from '../../i18n/t';
 import { useDndSensors } from '../../lib/dnd';
+import { projectColorVar } from '../../theme/projectColor';
 import { useProjectCreateDialog } from './ProjectCreateDialog';
 import { computeMove, useMoveProjectOptimistic } from './reorder';
 
@@ -134,11 +135,7 @@ function ProjectNavItem({ project, draggable, onNavigate }: ProjectNavItemProps)
       onClick={onNavigate}
       label={project.name}
       leftSection={
-        <ColorSwatch
-          size={8}
-          color={`var(--mantine-color-${project.color}-6)`}
-          withShadow={false}
-        />
+        <ColorSwatch size={8} color={projectColorVar(project.color)} withShadow={false} />
       }
       rightSection={
         project.overdueCount > 0 ? (

@@ -5,6 +5,7 @@ import type { Project } from '../../api/gen/model';
 import { t } from '../../i18n/t';
 import { formatWeekLabel, type IsoWeek, shiftWeek } from '../../lib/dates';
 import { useIsDesktop } from '../../lib/useIsDesktop';
+import { projectColorVar } from '../../theme/projectColor';
 
 /** The value of the Project filter while every Project is shown (P-9). */
 export const ALL_PROJECTS = 'all';
@@ -174,11 +175,7 @@ function ProjectOption({ option, projects }: { option: ComboboxItem; projects: P
   return (
     <Group gap={8} wrap="nowrap">
       {project === undefined ? null : (
-        <ColorSwatch
-          size={8}
-          color={`var(--mantine-color-${project.color}-6)`}
-          withShadow={false}
-        />
+        <ColorSwatch size={8} color={projectColorVar(project.color)} withShadow={false} />
       )}
       <span>{option.label}</span>
     </Group>

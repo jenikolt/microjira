@@ -25,6 +25,7 @@ import {
 } from '../../api/gen/endpoints/projects/projects';
 import type { Project, ProjectColor, ProjectPatch } from '../../api/gen/model';
 import { t } from '../../i18n/t';
+import { projectColorVar } from '../../theme/projectColor';
 
 /** The eight colors of P-2, in the order of the swatches (brief 9.6). */
 const projectColors: ProjectColor[] = [
@@ -200,7 +201,7 @@ function ProjectForm({ project, onClose }: ProjectFormProps) {
                   type="button"
                   size={24}
                   withShadow={false}
-                  color={`var(--mantine-color-${color}-6)`}
+                  color={projectColorVar(color)}
                   aria-label={t(`projects.colors.${color}`)}
                   aria-pressed={form.values.color === color}
                   onClick={() => form.setFieldValue('color', color)}

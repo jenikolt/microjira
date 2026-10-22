@@ -14,6 +14,7 @@ import { type CSSProperties, useState } from 'react';
 import type { AgendaItem } from '../../api/gen/model';
 import { t } from '../../i18n/t';
 import { useIsDesktop } from '../../lib/useIsDesktop';
+import { projectColorVar } from '../../theme/projectColor';
 import { DeadlineChip } from '../board/DeadlineChip';
 import { spentEstimateView } from '../time/spentEstimate';
 import { useRowActionsVisible } from '../time/TimeEntryRow';
@@ -146,11 +147,7 @@ export function AgendaRow({ item, onOpen, onDone }: AgendaRowProps) {
       </Group>
       <Group gap={6} wrap="nowrap" align="center" style={{ minWidth: 0 }}>
         <Group gap={8} wrap="nowrap" align="center" style={{ flexShrink: 0 }}>
-          <ColorSwatch
-            size={8}
-            color={`var(--mantine-color-${item.projectColor}-6)`}
-            withShadow={false}
-          />
+          <ColorSwatch size={8} color={projectColorVar(item.projectColor)} withShadow={false} />
           <Text fz={11} lh="16px" c="dimmed" truncate>
             {item.projectName}
           </Text>
@@ -175,11 +172,7 @@ export function AgendaRow({ item, onOpen, onDone }: AgendaRowProps) {
 function ProjectCell({ item, width }: { item: AgendaItem; width: number }) {
   return (
     <Group gap={8} wrap="nowrap" w={width} style={{ flexShrink: 0 }}>
-      <ColorSwatch
-        size={8}
-        color={`var(--mantine-color-${item.projectColor}-6)`}
-        withShadow={false}
-      />
+      <ColorSwatch size={8} color={projectColorVar(item.projectColor)} withShadow={false} />
       <Text fz={12} lh="18px" c="dimmed" truncate>
         {item.projectName}
       </Text>

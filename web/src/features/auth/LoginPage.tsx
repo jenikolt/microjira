@@ -6,6 +6,7 @@ import { errorMessage, retryAfterMinutes } from '../../api/errors';
 import { ApiError } from '../../api/fetcher';
 import { useLogin } from '../../api/gen/endpoints/auth/auth';
 import { t } from '../../i18n/t';
+import classes from './LoginPage.module.css';
 import { safeNext } from './next';
 
 /** The P-17 copy of a failed login; every other error uses the common map. */
@@ -48,8 +49,8 @@ export function LoginPage() {
   });
 
   return (
-    <Center mih="100dvh" px={16} bg="var(--mantine-color-body)">
-      <Paper withBorder w="100%" maw={360} radius="lg" p={24} bg="var(--mj-card-bg)">
+    <Center mih="100dvh" px={16}>
+      <Paper className={`mj-glass ${classes.panel}`} w="100%" maw={360} radius={16} p={24}>
         <form onSubmit={submit}>
           <Text fz="lg" lh="lg" fw={600} ta="center">
             {t('app.wordmark')}

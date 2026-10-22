@@ -1,5 +1,52 @@
 @import "@fontsource-variable/inter";
 
+/* Brief §2: the wallpaper approximates the 3×3 mesh of design.pen with one radial layer per mesh point. */
+body {
+  min-height: 100dvh;
+  background-color: var(--mj-wall-5);
+  background-image:
+    radial-gradient(at 0% 0%, var(--mj-wall-1) 0, transparent 60%),
+    radial-gradient(at 50% 0%, var(--mj-wall-2) 0, transparent 60%),
+    radial-gradient(at 100% 0%, var(--mj-wall-3) 0, transparent 60%),
+    radial-gradient(at 0% 50%, var(--mj-wall-4) 0, transparent 60%),
+    radial-gradient(at 42% 58%, var(--mj-wall-5) 0, transparent 60%),
+    radial-gradient(at 100% 50%, var(--mj-wall-6) 0, transparent 60%),
+    radial-gradient(at 0% 100%, var(--mj-wall-7) 0, transparent 60%),
+    radial-gradient(at 50% 100%, var(--mj-wall-8) 0, transparent 60%),
+    radial-gradient(at 100% 100%, var(--mj-wall-9) 0, transparent 60%);
+  background-attachment: fixed;
+}
+
+/*
+ * Brief §2: the one glass surface rule and the only place that writes backdrop-filter.
+ * A surface sets --glass-fill, --glass-blur, --glass-shadow (and its own radius) from the §2 table.
+ */
+.mj-glass {
+  background-color: var(--glass-fill, var(--mj-card-bg));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 16px)) saturate(180%);
+  backdrop-filter: blur(var(--glass-blur, 16px)) saturate(180%);
+  border: 1px solid var(--mj-glass-edge);
+  box-shadow: var(--glass-shadow, 0 8px 24px var(--mj-glass-shadow));
+}
+
+/* Without backdrop-filter the fill becomes opaque: same hue at alpha 1. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .mj-glass {
+    background-color: var(--mj-wall-5);
+    background-image: linear-gradient(
+      var(--glass-fill, var(--mj-card-bg)),
+      var(--glass-fill, var(--mj-card-bg))
+    );
+  }
+
+  @supports (color: rgb(from red r g b)) {
+    .mj-glass {
+      background-color: rgb(from var(--glass-fill, var(--mj-card-bg)) r g b);
+      background-image: none;
+    }
+  }
+}
+
 .mj-nav:not([data-active], [aria-current="page"]):hover {
   background: var(--mj-hover);
 }

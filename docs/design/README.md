@@ -118,7 +118,7 @@ Pencil variables of `design.pen` (`GetVariables()`, 2026-10-22) have one value p
 
 ## 3. Deviations from brief.md
 
-1. The Pencil source is `design.pen`, not `microjira.pen` (the Owner created the file under this name). Rename it if the brief name is required.
+1. None (resolved 2026-10-22: brief §14 now names `design.pen`, not `microjira.pen`).
 2. The Pencil Lucide set has no `clock`. The frames use `clock-3`; code keeps `Clock` (§5).
 3. Pencil has no dashed stroke. The ghost column and the drag placeholder have a solid 1 px border.
 4. The Pencil variables that brief §3.2 maps to Mantine variables or to new `--mj-*` names (`primary-hover`, `input-bg`, `dropdown-bg`, `overlay`, …) are listed in section 2 with their target. `dropdown-border`, `switch-border` and `window-stroke` have no code target.

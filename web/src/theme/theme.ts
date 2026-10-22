@@ -32,6 +32,16 @@ function palette(name: 'blue' | 'red' | 'orange' | 'green', shades: Record<numbe
   return colorsTuple(tuple);
 }
 
+/** Brief §2: the shadow of every glass overlay (Menu, Popover, Modal). */
+const OVERLAY_SHADOW = '0 24px 60px var(--mj-glass-shadow), 0 2px 6px rgba(0, 0, 0, 0.1)';
+
+/** Brief §2: the glass of the Menu, Popover and Combobox dropdowns. */
+const DROPDOWN_GLASS = {
+  '--glass-fill': 'var(--mj-dropdown-bg)',
+  '--glass-blur': '40px',
+  '--glass-shadow': OVERLAY_SHADOW,
+};
+
 export const theme = createTheme({
   fontFamily,
   headings: {
@@ -141,10 +151,52 @@ export const theme = createTheme({
         children: {},
       }),
     },
+    // Brief §2, §3.1, §8, §9 (040): every overlay is glass, set here only.
+    // Mantine's sticky Modal header paints the body color, a second layer on
+    // the translucent content, so it is transparent.
     Modal: {
+      defaultProps: { radius: 'xl' },
+      classNames: { content: 'mj-glass' },
       styles: {
+        content: {
+          '--glass-fill': 'var(--mantine-color-body)',
+          '--glass-blur': '40px',
+          '--glass-shadow': OVERLAY_SHADOW,
+        },
+        header: { backgroundColor: 'transparent' },
         title: { fontSize: rem(16), lineHeight: '24px', fontWeight: 600 },
+        overlay: { '--overlay-bg': 'var(--mj-overlay)' },
       },
+    },
+    Menu: {
+      defaultProps: { radius: 'lg' },
+      classNames: { dropdown: 'mj-glass' },
+      styles: {
+        dropdown: { ...DROPDOWN_GLASS, padding: 4 },
+        item: {
+          minHeight: rem(32),
+          padding: '0 10px',
+          borderRadius: 'var(--mantine-radius-sm)',
+          '--menu-item-hover': 'var(--mj-hover)',
+        },
+        label: { padding: '6px 10px' },
+        divider: { borderColor: 'var(--mj-border)' },
+      },
+    },
+    Popover: {
+      defaultProps: { radius: 'xl' },
+      classNames: { dropdown: 'mj-glass' },
+      styles: { dropdown: DROPDOWN_GLASS },
+    },
+    Combobox: {
+      defaultProps: { radius: 'xl' },
+      classNames: { dropdown: 'mj-glass', option: 'mj-option' },
+      styles: { dropdown: DROPDOWN_GLASS },
+    },
+    // Brief §3.2: the Progress track is translucent too (frames 50, 53); the
+    // unchecked Switch track is a rule in global.css.
+    Progress: {
+      styles: { root: { backgroundColor: 'var(--mj-progress-track)' } },
     },
     EmptyState: {
       vars: () => ({ root: { '--empty-state-indicator-size': rem(24) } }),
@@ -240,6 +292,11 @@ const appVariables: Record<Scheme, Record<string, string>> = {
     '--mantine-color-gray-light': '#7878801F',
     '--mantine-color-default-color': '#1D1D1F',
     '--mantine-color-default-hover': '#FFFFFFF2',
+    // 040: default Buttons and disabled controls share the input glass (brief §3.2).
+    '--mantine-color-default': 'var(--mj-input-bg)',
+    '--mantine-color-default-border': 'var(--mj-input-border)',
+    '--mantine-color-disabled': 'var(--mj-input-disabled-bg)',
+    '--mantine-color-disabled-color': 'var(--mantine-color-dimmed)',
     '--mj-sidebar-bg': '#F5F5F7A6',
     '--mj-column-bg': '#FFFFFF52',
     '--mj-card-bg': '#FFFFFFD9',
@@ -284,6 +341,10 @@ const appVariables: Record<Scheme, Record<string, string>> = {
     '--mantine-color-gray-light': '#7878803D',
     '--mantine-color-default-color': '#F5F5F7',
     '--mantine-color-default-hover': '#FFFFFF1F',
+    '--mantine-color-default': 'var(--mj-input-bg)',
+    '--mantine-color-default-border': 'var(--mj-input-border)',
+    '--mantine-color-disabled': 'var(--mj-input-disabled-bg)',
+    '--mantine-color-disabled-color': 'var(--mantine-color-dimmed)',
     '--mj-sidebar-bg': '#2C2C2E99',
     '--mj-column-bg': '#FFFFFF0D',
     '--mj-card-bg': '#3A3A3CB3',

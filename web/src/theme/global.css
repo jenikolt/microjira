@@ -66,6 +66,47 @@ body {
 
 .mj-rte-control:not([data-active], :hover) {
   color: var(--mantine-color-dimmed);
+  /* 040: Mantine paints idle controls white / dark.7, squares on the glass. */
+  background-color: transparent;
+}
+
+/* Frame 50 (040): the Description sits flat on the Task modal glass: no editor
+   border, no second body layer under the text, a borderless body-colored
+   toolbar band, and the text aligned with the Title. */
+.mantine-RichTextEditor-root {
+  border: 0;
+}
+
+.mantine-RichTextEditor-toolbar {
+  border-bottom: 0;
+  padding: 4px 0;
+}
+
+.mantine-RichTextEditor-content {
+  background-color: transparent;
+}
+
+.mantine-RichTextEditor-content .ProseMirror {
+  padding-inline: 0;
+}
+
+/* Brief §3.2 (040): input fields are translucent with the `--mj-input-border`
+   border; Mantine paints them white / dark.6 per scheme (0-3-0, earlier). The
+   error and focus borders keep Mantine's stronger rules. */
+[data-mantine-color-scheme] .m_6c018570[data-variant="default"] {
+  --input-bg: var(--mj-input-bg);
+  --input-bd: var(--mj-input-border);
+}
+
+/* Brief §3.2 (040): the unchecked Switch track is translucent. Mantine's checked
+   and disabled rules set the same variable at 0-3-0 and still win. */
+[data-mantine-color-scheme] .mantine-Switch-track {
+  --switch-bg: var(--mj-switch-track);
+}
+
+/* 040: the hovered Select option on the glass dropdown (Mantine: gray.0 / dark.7). */
+.mj-option:hover:not([data-combobox-selected], [data-combobox-disabled]) {
+  background-color: var(--mj-hover);
 }
 
 .mantine-RichTextEditor-content img {

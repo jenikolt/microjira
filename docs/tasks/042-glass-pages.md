@@ -114,6 +114,7 @@ The brief and the frames disagree in three places, and I picked a side in each. 
 1. Brief §15 should name the four Mantine 9.7.2 defaults this task overrides: the up-down Select chevron, the Switch thumb dot, the gray.5 placeholder and the 1.2 description line height.
 2. Brief 10.2 / 10.6 say "centered at one third of the height". The Agenda (before this task) and now Not found use the frame's fixed `pt` 250, which is one third only at a 900 px viewport.
 3. Brief §11 (Lists): the restored line under the last Archive row is an inline style per row. A `tr:last-of-type` rule in `global.css` would set it once.
+4. Under machine load, `verify` failed on timing flakes, and each file then passed alone or on the next run: `ColumnDialogs > final flag change` (040 follow-up 2), `MoveToProjectDialog > completed task defaults…`, `NewTaskModal > defaults and create` and `ProjectNavList > lists projects…`. These tests wait with the default 1 s timeout.
 
 ### Review (two axes, sub-agents, 2026-10-22)
 

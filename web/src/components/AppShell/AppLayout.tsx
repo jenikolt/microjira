@@ -7,10 +7,9 @@ import {
 } from '../../features/projects/ProjectCreateDialog';
 import { TaskModalHost } from '../../features/task/TaskModalHost';
 import { useIsMobile } from '../../lib/useIsMobile';
-import type { AppFrameSizes } from '../../theme/theme';
+import { type AppFrameSizes, MOBILE_HEADER_GLASS } from '../../theme/theme';
 import { AppBanners } from '../AppBanners';
 import { AppHeader } from './AppHeader';
-import classes from './AppShell.module.css';
 import { HeaderSlotsProvider } from './HeaderTitle';
 import { Sidebar } from './Sidebar';
 
@@ -30,14 +29,15 @@ export function AppLayout() {
       <HeaderSlotsProvider>
         <AppShell
           layout="alt"
-          // The desktop frames inset the header by the sidebar gap, so its row
-          // lines up with the top row of the floating panel (10, 20).
+          // The desktop frames 10 and 20 inset the header by the sidebar gap, so
+          // its row lines up with the top row of the floating panel.
           header={{ height: { base: headerHeight, sm: headerHeight + sidebarInset } }}
           navbar={{ width: sidebarWidth, breakpoint: 'sm', collapsed: { mobile: true } }}
           styles={{
             root: { '--app-shell-border-color': 'var(--mj-border)' },
+            // Mobile: glass whose 1 px bottom border replaces the glass edge.
             header: isMobile
-              ? { border: 0, borderBottom: '1px solid var(--mj-border)' }
+              ? { ...MOBILE_HEADER_GLASS, border: 0, borderBottom: '1px solid var(--mj-border)' }
               : { backgroundColor: 'transparent', paddingTop: sidebarInset },
             navbar: {
               backgroundColor: 'transparent',
@@ -46,7 +46,7 @@ export function AppLayout() {
             },
           }}
         >
-          <AppShell.Header className={isMobile ? `mj-glass ${classes.mobileHeader}` : undefined}>
+          <AppShell.Header className={isMobile ? 'mj-glass' : undefined}>
             <AppHeader drawerOpened={drawerOpened} onOpenDrawer={openDrawer} />
           </AppShell.Header>
           <AppShell.Navbar withBorder={false}>

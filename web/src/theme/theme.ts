@@ -23,6 +23,20 @@ declare module '@mantine/core' {
   interface MantineThemeOther extends AppFrameSizes {}
 }
 
+/** Brief §2 and §6: the glass of the desktop sidebar panel and the Drawer. */
+export const SIDEBAR_GLASS = {
+  '--glass-fill': 'var(--mj-sidebar-bg)',
+  '--glass-blur': '30px',
+  '--glass-shadow': '0 8px 24px var(--mj-glass-shadow)',
+};
+
+/** Brief §2 and 6.2: the glass of the mobile header (and the 030 search over it). */
+export const MOBILE_HEADER_GLASS = {
+  '--glass-fill': 'var(--mantine-color-body)',
+  '--glass-blur': '24px',
+  '--glass-shadow': 'none',
+};
+
 /** Brief §3.1: Mantine's default tuple with the Apple system colors at the shades Mantine reads. */
 function palette(name: 'blue' | 'red' | 'orange' | 'green', shades: Record<number, string>) {
   const tuple = [...DEFAULT_THEME.colors[name]];
@@ -177,11 +191,7 @@ export const theme = createTheme({
       defaultProps: { offset: 8, radius: 'xl' },
       classNames: { content: 'mj-glass' },
       styles: {
-        content: {
-          '--glass-fill': 'var(--mj-sidebar-bg)',
-          '--glass-blur': '30px',
-          '--glass-shadow': '0 8px 24px var(--mj-glass-shadow)',
-        },
+        content: SIDEBAR_GLASS,
         overlay: { '--overlay-bg': 'var(--mj-overlay)' },
       },
     },

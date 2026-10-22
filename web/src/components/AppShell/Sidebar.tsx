@@ -1,12 +1,13 @@
 import { Box, CloseButton, Flex, Group, NavLink, Stack, Text } from '@mantine/core';
 import { CalendarClock, LogOut, Settings, Timer } from 'lucide-react';
+import type { CSSProperties } from 'react';
 import { NavLink as RouterNavLink } from 'react-router';
 import { AgendaBadge } from '../../features/agenda/AgendaBadge';
 import { useLogoutAction } from '../../features/auth/session';
 import { ProjectNavList } from '../../features/projects/ProjectNavList';
 import { TimeZoneHint } from '../../features/settings/TimeZoneHint';
 import { t } from '../../i18n/t';
-import classes from './AppShell.module.css';
+import { SIDEBAR_GLASS } from '../../theme/theme';
 import { ThemeControl } from './ThemeControl';
 
 interface SidebarProps {
@@ -25,7 +26,12 @@ export function Sidebar({ inDrawer = false, onNavigate }: SidebarProps) {
     <Flex
       direction="column"
       h="100%"
-      className={inDrawer ? undefined : `mj-glass ${classes.panel}`}
+      className={inDrawer ? undefined : 'mj-glass'}
+      style={
+        inDrawer
+          ? undefined
+          : ({ ...SIDEBAR_GLASS, borderRadius: 'var(--mantine-radius-xl)' } as CSSProperties)
+      }
     >
       {/* Top row: 52 px on desktop; 48 px in the Drawer, where the theme
           control and the close button end it 8 px from the edge (frame 94). */}

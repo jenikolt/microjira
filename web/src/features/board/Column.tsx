@@ -175,7 +175,7 @@ export function Column({
           />
         ) : (
           // Mantine's Text rule loads after the module and resets size and weight.
-          <Text fw={600} className={classes.columnName}>
+          <Text fz="md" lh="md" fw={600} className={classes.columnName}>
             {column.name}
           </Text>
         )}

@@ -77,11 +77,10 @@
   gap: 6px;
 }
 
+/* Size, line height and weight of the name and the count are Mantine props on
+   the Text (Column.tsx): Mantine's Text rule loads after this module. */
 .columnName {
   min-width: 0;
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -93,8 +92,6 @@
 }
 
 .columnCount {
-  font-size: 12px;
-  line-height: 18px;
   font-variant-numeric: tabular-nums;
   color: var(--mantine-color-dimmed);
 }

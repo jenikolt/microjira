@@ -100,8 +100,8 @@ export function Card({ card, columns, columnCardIds, dragDisabled, overlay = fal
     >
       <div className={classes.cardHead}>
         {completed ? <CircleCheck className={classes.cardCheck} size={14} /> : null}
-        {/* Mantine's Text rule loads after the module and resets the weight. */}
-        <Text component="span" fw={500} className={classes.cardTitle}>
+        {/* Mantine's Text rule loads after the module and resets size and weight. */}
+        <Text component="span" fz="md" lh="md" fw={500} className={classes.cardTitle}>
           {card.title}
         </Text>
       </div>

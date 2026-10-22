@@ -36,7 +36,7 @@
    border (the lift, scale and tilt are 041). */
 .card[data-dragging] {
   --glass-fill: transparent;
-  --glass-blur: 0px;
+  --glass-filter: none;
   --glass-shadow: none;
   border-style: dashed;
   /* The frame 39 draws the placeholder in the hover border colour. */
@@ -64,11 +64,10 @@
   color: var(--mj-final);
 }
 
+/* Size, line height and weight are Mantine props on the Text (Card.tsx): Mantine's
+   Text rule loads after this module and would reset them. */
 .cardTitle {
   min-width: 0;
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 500;
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -82,9 +81,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  /* Frames 21 and 39 (039): 6 px between items; brief 7.3 says 8, which wraps
-     the four items of «Починить кран на кухне» that the frame keeps on one line. */
-  column-gap: 6px;
+  /* brief 7.3: 8 px; frames 21 and 39 draw 6 (Owner question in the 039 Report). */
+  column-gap: 8px;
   row-gap: 4px;
   font-size: 11px;
   line-height: 16px;

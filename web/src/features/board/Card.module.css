@@ -1,17 +1,24 @@
 /* The Card layout and states of brief 7.3 (A-14.10): the only custom box of the
    Card; every control inside it is a Mantine component. */
 
+/* brief §2 and 7.3: the Card is glass — fill, blur 16, edge and two shadows of
+   the shared `.mj-glass` surface. The states change the `--glass-*` values; a
+   state border wins over the glass edge by its 0-2-0 selector. */
 .card {
+  composes: mj-glass from global;
+  --glass-fill: var(--mj-card-bg);
+  --glass-blur: 16px;
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 6px 16px var(--mj-glass-shadow);
   position: relative;
   width: 100%;
   padding: 8px 10px;
-  background: var(--mj-card-bg);
-  border: 1px solid var(--mj-border);
-  border-radius: 6px;
+  border-radius: 10px;
   cursor: pointer;
 }
 
+/* The lift and the bigger shadow of the hover are motion (brief §16, 041). */
 .card:hover {
+  --glass-fill: var(--mj-card-hover);
   border-color: var(--mj-border-hover);
 }
 
@@ -24,9 +31,13 @@
   opacity: var(--mj-completed-opacity);
 }
 
-/* Drag & drop of brief 7.3: the place keeps a 1 px dashed border with no
-   content, the copy in the DragOverlay carries the primary border. */
+/* Drag & drop of brief 7.3: the place keeps a 1 px dashed border with no fill,
+   no glass and no content, the copy in the DragOverlay carries the primary
+   border (the lift, scale and tilt are 041). */
 .card[data-dragging] {
+  --glass-fill: transparent;
+  --glass-filter: none;
+  --glass-shadow: none;
   border-style: dashed;
   /* The frame 39 draws the placeholder in the hover border colour. */
   border-color: var(--mj-border-hover);
@@ -53,11 +64,10 @@
   color: var(--mj-final);
 }
 
+/* Size, line height and weight are Mantine props on the Text (Card.tsx): Mantine's
+   Text rule loads after this module and would reset them. */
 .cardTitle {
   min-width: 0;
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 500;
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -71,6 +81,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  /* brief 7.3: 8 px; frames 21 and 39 draw 6 (Owner question in the 039 Report). */
   column-gap: 8px;
   row-gap: 4px;
   font-size: 11px;
@@ -93,7 +104,7 @@
   gap: 4px;
   height: 18px;
   padding: 0 6px;
-  border-radius: 4px;
+  border-radius: 6px;
   font-size: 11px;
   line-height: 16px;
   font-weight: 500;
@@ -120,10 +131,10 @@
   right: 4px;
 }
 
+/* The subtle ⋯ draws no layer of its own on the glass Card: its `--ai-*` vars
+   come from the theme ActionIcon override (039). */
 .cardMenuButton {
   opacity: 0;
-  --ai-bg: var(--mj-card-bg);
-  --ai-hover: var(--mj-card-hover);
 }
 
 .card:hover .cardMenuButton,

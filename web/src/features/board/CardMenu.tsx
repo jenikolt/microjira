@@ -110,6 +110,9 @@ export function CardMenu({ card, columns, columnCardIds, onOpenTask }: CardMenuP
               className={classes.cardMenuButton}
               size="sm"
               aria-label={t('common.actions')}
+              // brief 7.3: on the Card the hover is `--mj-card-hover`; component
+              // vars beat the theme ActionIcon vars, a module class does not.
+              vars={() => ({ root: { '--ai-hover': 'var(--mj-card-hover)' } })}
             >
               <Ellipsis size={14} />
             </ActionIcon>

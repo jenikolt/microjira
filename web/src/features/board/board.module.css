@@ -41,6 +41,14 @@
   display: flex;
   gap: 12px;
   align-items: flex-start;
+  /* brief 7.1: a thin thumb, no track. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--mj-scroll-thumb) transparent;
+}
+
+/* Frame 25: without the toolbar the Column shells sit 16 px under the header. */
+.canvasLoading {
+  padding-top: 16px;
 }
 
 /* brief 7.5: no Card matches — the canvas holds the EmptyState alone, 220 px
@@ -57,8 +65,9 @@
   display: flex;
   flex-direction: column;
   padding: 0 6px 6px;
+  /* brief 7.2: translucent, no blur, no edge, no shadow. */
   background: var(--mj-column-bg);
-  border-radius: 8px;
+  border-radius: 12px;
 }
 
 .columnHeader {
@@ -69,11 +78,10 @@
   gap: 6px;
 }
 
+/* Size, line height and weight of the name and the count are Mantine props on
+   the Text (Column.tsx): Mantine's Text rule loads after this module. */
 .columnName {
   min-width: 0;
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -85,8 +93,6 @@
 }
 
 .columnCount {
-  font-size: 12px;
-  line-height: 18px;
   font-variant-numeric: tabular-nums;
   color: var(--mantine-color-dimmed);
 }
@@ -106,9 +112,16 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  /* 039: the scroll box would clip the Card focus ring (2 px, 2 px offset,
+     brief 7.3); a 4 px gutter that the margin takes back keeps the Cards in
+     place and the ring whole. */
+  padding: 4px;
+  margin: -4px;
 }
 
-.ghostColumn {
+/* 0-2-0: Mantine's UnstyledButton reset (border 0, inherited color, 13 px)
+   loads after this module and would erase the ghost look of brief 7.2. */
+.ghostColumn.ghostColumn {
   width: 300px;
   height: 40px;
   flex: none;
@@ -118,7 +131,7 @@
   padding-left: 12px;
   background: transparent;
   border: 1px dashed var(--mj-border);
-  border-radius: 8px;
+  border-radius: 12px;
   font-size: 13px;
   line-height: 20px;
   font-weight: 500;
@@ -143,24 +156,36 @@
   flex: 1;
   min-width: 0;
   min-height: 0;
+  /* Frame 21 M (039): the tab row and the Column header row run edge to edge,
+     out of the 16 px canvas padding; the Column takes the 16 px back. */
+  margin-inline: -16px;
   display: flex;
   flex-direction: column;
 }
 
-/* The tab row of brief 7.6: 40 px high, 16 px side padding, one row that
-   scrolls sideways (Tabs.List wraps by default, hence the nowrap of the Tabs
-   styles). */
+/* The tab row of brief 7.6: 40 px high, one row that scrolls sideways
+   (Tabs.List wraps by default, hence the nowrap of the Tabs styles). Frame 21 M
+   (039): the row runs edge to edge, 14 px tab padding, and one 1 px
+   `--mj-border` line under the whole row, the add-Column tab included. */
 .mobileTabs {
-  padding: 0 16px;
+  border-bottom: 1px solid var(--mj-border);
 }
 
 .mobileTabsContent {
   height: 40px;
 }
 
+/* The row line above replaces Mantine's list line, which ends with the list
+   (0-2-1 beats Mantine's 0-1-1). */
+.mobileBoard .mobileTabsList::before {
+  display: none;
+}
+
 /* The add-Column tab sits next to the tab list, in the `Scroller` content box,
    so it stays outside `role="tablist"` (brief 7.6). */
-.mobileTabAdd {
+/* 0-2-0: Mantine's UnstyledButton reset (inherited color, 13 px) loads after
+   this module. */
+.mobileTabAdd.mobileTabAdd {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -208,17 +233,18 @@
 }
 
 /* The mobile Column of brief 7.6: full width, no Column background and no
-   radius, no own scroll (the panel scrolls). The 16 px page padding sits on the
-   header row only, so the Card list keeps the full width of the frame. */
+   radius, no own scroll (the panel scrolls). Its 16 px side padding gives the
+   Cards and the quick add their place; the header row spans the full width. */
 .columnMobile {
   width: 100%;
-  padding: 0;
+  padding: 0 16px;
   background: none;
   border-radius: 0;
 }
 
 /* The mobile Column header of brief 7.6: 36 px, no count, 0 10 0 16 padding. */
 .columnHeaderMobile {
+  margin-inline: -16px;
   height: 36px;
   padding-left: 16px;
   padding-right: 10px;
@@ -227,6 +253,8 @@
 /* brief 7.6: full-width Cards, 6 px apart, no own scroll. */
 .cardListMobile {
   overflow-y: visible;
+  padding: 0;
+  margin: 0;
 }
 
 /* brief 6.2: the search field that opens over the header. The height and the
@@ -264,7 +292,7 @@
   gap: 6px;
   padding: 0 6px 6px;
   background: var(--mj-column-bg);
-  border-radius: 8px;
+  border-radius: 12px;
 }
 
 .skeletonHeader {

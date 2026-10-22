@@ -1,5 +1,6 @@
 import {
   type ActionIconProps,
+  type ChipProps,
   type CSSVariablesResolver,
   colorsTuple,
   createTheme,
@@ -137,6 +138,22 @@ export const theme = createTheme({
         error: { '--input-error-size': 'var(--mantine-font-size-xs)' },
         success: {},
       }),
+    },
+    // Brief §3.1 and 7.1: the outline filter Chip is a pill with no fill over
+    // the glass, unchecked border `--mj-input-border`; the rules are `mj-chip`
+    // in global.css. A filled Chip keeps Mantine's checked fill.
+    Chip: {
+      defaultProps: { radius: 'xl' },
+      classNames: (_theme: MantineTheme, props: ChipProps) => ({
+        label: props.variant === 'outline' ? 'mj-chip' : '',
+      }),
+      vars: () => ({ root: { '--chip-padding': rem(16) } }),
+    },
+    // Brief §3.1 and 3.2: radius sm and the translucent `--mj-skeleton` fill
+    // (rules `mj-skeleton` in global.css).
+    Skeleton: {
+      defaultProps: { radius: 'sm' },
+      classNames: { root: 'mj-skeleton' },
     },
     NavLink: {
       classNames: { root: 'mj-nav', section: 'mj-nav-section' },

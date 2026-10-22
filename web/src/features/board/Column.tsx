@@ -174,11 +174,14 @@ export function Column({
             onFocus={(event) => event.currentTarget.select()}
           />
         ) : (
-          <Text className={classes.columnName}>{column.name}</Text>
+          // Mantine's Text rule loads after the module and resets size and weight.
+          <Text fz="md" lh="md" fw={600} className={classes.columnName}>
+            {column.name}
+          </Text>
         )}
         {/* brief 7.6: on mobile the count lives on the Column's tab. */}
         {layout === 'mobile' ? null : (
-          <Text className={classes.columnCount}>
+          <Text fz="sm" lh="sm" className={classes.columnCount}>
             {filterCount === undefined
               ? column.taskCount
               : t('board.filter.countOf', { shown: filterCount.shown, total: filterCount.total })}

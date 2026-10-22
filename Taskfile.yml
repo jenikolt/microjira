@@ -118,7 +118,10 @@ tasks:
     desc: Run the Vite dev server on :5173
     dir: web
     cmds:
-      - npm run dev
+      # node, not `npm run dev`: on Windows npm.cmd is a batch file, and after
+      # Ctrl-C its cmd.exe stays on "Terminate batch job (Y/N)?" and reads the
+      # console together with the shell.
+      - node node_modules/vite/bin/vite.js
 
   verify:
     desc: The gate for every task (gen:check, lint, test, build)

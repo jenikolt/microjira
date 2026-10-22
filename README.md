@@ -30,11 +30,11 @@ Put the Owner password into the shell that runs the server. `dev:api` refuses to
 and the server needs it from task 007 on:
 
 ```powershell
-$env:MICJIRA_PASSWORD = "<password>"       # PowerShell
+$env:MICROJIRA_PASSWORD = "<password>"       # PowerShell
 ```
 
 ```sh
-export MICJIRA_PASSWORD=<password>          # Git Bash
+export MICROJIRA_PASSWORD=<password>          # Git Bash
 ```
 
 ### Dev mode
@@ -49,7 +49,7 @@ go tool task dev
   (`.air.toml`); the dev binary is written to `tmp/`.
 - `dev:web` — Vite on `:5173` with hot reload; it proxies `/api` to `:8080`.
 
-Open <http://localhost:5173>. Data lives in `./data` unless `MICJIRA_DATA_DIR` says otherwise.
+Open <http://localhost:5173>. Data lives in `./data` unless `MICROJIRA_DATA_DIR` says otherwise.
 In dev mode `http://localhost:8080` answers the API and a stub page only, because the dev binary
 has no SPA inside.
 
@@ -63,7 +63,7 @@ go tool task build
 (`bin\microjira.exe` on Windows). Node is not needed at run time.
 
 ```sh
-MICJIRA_PASSWORD=<password> ./bin/microjira
+MICROJIRA_PASSWORD=<password> ./bin/microjira
 ```
 
 Open <http://localhost:8080>: the same binary serves the SPA, its hashed assets and every

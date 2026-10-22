@@ -106,7 +106,7 @@ Global DoD in AGENTS.md. Screenshots of AC-2 committed in `docs/tasks/037-screen
 
 ### Follow-ups
 
-1. Owner decision: keep the red masked dots (stock) or set `--input-color` to the text color in the error state (a theme `Input` override; fits 040 or 042).
+1. Resolved by the Owner on 2026-10-22: the red masked dots stay (Mantine stock error state, Deviation 1).
 2. 038–040 should reuse `.mj-glass`; inputs and default buttons still use Mantine's opaque fill until `--mj-input-bg` / `--mj-input-border` are wired (040/042).
 
 ### Acceptance criteria and oracles
@@ -116,7 +116,13 @@ Global DoD in AGENTS.md. Screenshots of AC-2 committed in `docs/tasks/037-screen
 | AC-1 | Every `--mj-*` and Mantine value equals brief §3.2 / README §2 in light and dark; primary blue.6 `#007AFF` / blue.5 `#0A84FF`, text `#1D1D1F` / `#F5F5F7`, dimmed, anchor, body as in the table. Checked row by row by the spec reviewer on a different session; `theme.test.ts` is regression proof. | brief §3, README §2 |
 | AC-2 | `037-screens/01-login-default.desktop.light.png`, `01-login-default.mobile.light.png`, `02-login-error.desktop.light.png`, `03-login-throttled.desktop.light.png` vs the frame PNGs: wallpaper, panel size, radius, edge, shadow, wordmark, field, button match; deviations 1–3 above. | frame PNGs; the Owner |
 | AC-3 | All seven Project dot/swatch sites call `projectColorVar`; `rg "mantine-color-\$\{" web/src` has no match. | brief §3.2 dot table; `rg` |
-| AC-4 | `037-screens/ac4-no-backdrop-filter.mobile.light.png`: `backdrop-filter: none` set on the panel in Chromium; the panel stays `rgba(255,255,255,0.85)` and readable. The `@supports not` branch itself cannot be triggered in a current Chromium. | the Owner |
+| AC-4 | `037-screens/ac4-no-backdrop-filter.mobile.light.png`: `backdrop-filter: none` set on the panel in Chromium; the panel stays `rgba(255,255,255,0.85)` and readable. The `@supports not` branch itself cannot be triggered in a current Chromium. Accepted by the Owner on 2026-10-22, including that the `@supports not` branch is not exercised. | the Owner |
 | AC-5 | `go tool task verify` green (61 web test files / 356 tests, Go tests, lint, gen:check, build). | `go tool task verify` |
 
 Extra: `037-screens/01-login-default.mobile.dark.png` shows the dark scheme (no dark login frame exists; P-19 switching still works).
+
+### Owner decisions (2026-10-22)
+
+1. Deviation 1, red masked dots in 02 and 03: keep as is.
+2. AC-4: accepted as checked (panel readable without `backdrop-filter`; the `@supports not` branch stays unexercised).
+3. Decision 4, the blended outer fallback where relative color syntax is missing: keep as is.

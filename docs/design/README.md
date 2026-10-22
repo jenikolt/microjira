@@ -1,10 +1,10 @@
 # microjira — design hand-back
 
-Mockups of `brief.md` §13, drawn in Pencil from the brief, `product.md` and `seed.md`.
+Mockups of `brief.md` §13, drawn in Pencil from the brief, `product.md` and `seed.md`; since 2026-10-22 in the «macOS glass» look (brief §2).
 
-- Source: `design.pen` (Pencil; workers do not open it, R14).
-- Screens: `screens/<ID>.<desktop|mobile>.<light|dark>.png`, 2×, 60 files.
-- Canvas layout in `design.pen`: «Components / light» and «Components / dark» on top; below, one row per ID in §13 order; columns = D light, D dark, M light, M dark. Frame name = `<ID> <D|M> <light|dark>`.
+- Source: `design.pen`, the glass design (Pencil). `design_old.pen` is the flat v1 design, kept as history; `design_experiment2.pen` and `*.bak` are the Owner's working files. Workers open no `docs/design/*.pen` (R14); the design reader reads `design.pen`.
+- Screens: `screens/<ID>.<desktop|mobile>.<light|dark>.png`, 2×, 60 files, exported from `design.pen` on 2026-10-22.
+- Canvas layout in `design.pen`: «Components / light» and «Components / dark» on top, and «Motion / macOS glass» to the right of them (brief §16); below, one row per ID in §13 order; columns = D light, D dark, M light, M dark. Frame name = `<ID> <D|M> <light|dark>`.
 
 ## 1. Frames
 
@@ -58,51 +58,81 @@ Mockups of `brief.md` §13, drawn in Pencil from the brief, `product.md` and `se
 
 ## 2. Tokens
 
-Pencil variables have one value per theme axis `mode` (`light`, `dark`).
+Pencil variables of `design.pen` (`GetVariables()`, 2026-10-22) have one value per theme axis `mode` (`light`, `dark`). An 8-digit hex is `#RRGGBBAA`. Brief §3 says how code applies each one.
 
 | Pencil variable | createTheme key or --mj-* | Light | Dark |
 |---|---|---|---|
 | `fontFamily` | `fontFamily`, `headings.fontFamily` | Inter | Inter |
 | `fontSizes.xs/sm/md/lg/xl` | `fontSizes` | 11 / 12 / 13 / 15 / 18 | same |
-| `radius.xs/sm/md/lg/xl` | `radius` | 2 / 4 / 6 / 8 / 12 | same |
+| `radius.xs/sm/md/lg/xl` | `radius` | 4 / 6 / 8 / 10 / 14 | same |
 | `spacing.xs/sm/md/lg/xl` | `spacing` | 10 / 12 / 16 / 20 / 32 | same |
-| `--mantine-color-body` | Mantine | `#ffffff` | `#242424` |
-| `--mj-sidebar-bg` | `--mj-sidebar-bg` | `#f8f9fa` | `#1f1f1f` |
-| `--mj-column-bg` | `--mj-column-bg` | `#f8f9fa` | `#1f1f1f` |
-| `--mj-card-bg` | `--mj-card-bg` | `#ffffff` | `#2e2e2e` |
-| `--mj-border` | `--mj-border` | `#dee2e6` | `#424242` |
-| `--mj-border-hover` | `--mj-border-hover` | `#ced4da` | `#696969` |
-| `--mantine-color-text` | Mantine (`black`) | `#212529` | `#c9c9c9` |
-| `--mantine-color-dimmed` | Mantine | `#868e96` | `#828282` |
-| `--mantine-color-bright` | Mantine | `#212529` | `#ffffff` |
-| `--mj-hover` | `--mj-hover` | `#f1f3f5` | `#2e2e2e` |
-| `--mj-card-hover` | `--mj-card-hover` | `#f1f3f5` | `#3b3b3b` |
-| `--mj-active` | `--mj-active` | `#e9ecef` | `#3b3b3b` |
-| `--mj-row-hover` | `--mj-row-hover` | `#f8f9fa` | `#2e2e2e` |
-| `--mj-overdue` | `--mj-overdue` | `#fa5252` | `#ff6b6b` |
-| `--mj-overdue-bg` | `--mj-overdue-bg` | `#fff5f5` | `rgba(255,107,107,0.15)` |
-| `--mj-due-today` | `--mj-due-today` | `#fd7e14` | `#ff922b` |
-| `--mj-due-today-bg` | `--mj-due-today-bg` | `#fff4e6` | `rgba(255,146,43,0.15)` |
-| `--mj-chip-bg` | `--mj-chip-bg` | `#f1f3f5` | `#3b3b3b` |
-| `--mj-final` | `--mj-final` | `#40c057` | `#40c057` |
+| `--mantine-color-body` | Mantine | `#FFFFFFB8` | `#1C1C1EB3` |
+| `--mj-sidebar-bg` | `--mj-sidebar-bg` | `#F5F5F7A6` | `#2C2C2E99` |
+| `--mj-column-bg` | `--mj-column-bg` | `#FFFFFF52` | `#FFFFFF0D` |
+| `--mj-card-bg` | `--mj-card-bg` | `#FFFFFFD9` | `#3A3A3CB3` |
+| `--mj-border` | `--mj-border` | `#0000001A` | `#FFFFFF1A` |
+| `--mj-border-hover` | `--mj-border-hover` | `#00000029` | `#FFFFFF2E` |
+| `--mantine-color-text` | Mantine (`black`; dark via resolver) | `#1D1D1F` | `#F5F5F7` |
+| `--mantine-color-dimmed` | Mantine (resolver) | `#6E6E73` | `#98989D` |
+| `--mantine-color-bright` | Mantine (resolver) | `#000000` | `#FFFFFF` |
+| `--mj-hover` | `--mj-hover` | `#0000000A` | `#FFFFFF12` |
+| `--mj-card-hover` | `--mj-card-hover` | `#FFFFFFF2` | `#48484ACC` |
+| `--mj-active` | `--mj-active` | `#00000012` | `#FFFFFF1F` |
+| `--mj-row-hover` | `--mj-row-hover` | `#FFFFFF80` | `#FFFFFF0D` |
+| `--mj-overdue` | `--mj-overdue` | `#FF3B30` | `#FF453A` |
+| `--mj-overdue-bg` | `--mj-overdue-bg` | `#FF3B301A` | `#FF453A2E` |
+| `--mj-due-today` | `--mj-due-today` | `#FF9500` | `#FF9F0A` |
+| `--mj-due-today-bg` | `--mj-due-today-bg` | `#FF95001F` | `#FF9F0A2E` |
+| `--mj-chip-bg` | `--mj-chip-bg` | `#7878801F` | `#7878803D` |
+| `--mj-final` | `--mj-final` | `#34C759` | `#30D158` |
 | `--mj-completed-opacity` | `--mj-completed-opacity` | 0.6 | 0.6 |
-| `primary` | `primaryColor` + `primaryShade` | `#228be6` | `#339af0` |
-| `--mantine-color-anchor` | Mantine | `#228be6` | `#4dabf7` |
-| `badge-red` | Badge color red, filled | `#fa5252` | `#ff6b6b` |
-| `dot.<color>` | `--mantine-color-<color>-6` | blue `#228be6`, cyan `#15aabf`, teal `#12b886`, green `#40c057`, yellow `#fab005`, orange `#fd7e14`, red `#fa5252`, grape `#be4bdb` | same |
+| `primary` | `primaryColor` + `primaryShade` over the custom blue tuple | `#007AFF` | `#0A84FF` |
+| `primary-hover` | blue.7 (light); `--mantine-color-blue-filled-hover` (dark) | `#0066D6` | `#409CFF` |
+| `primary-light` | `--mantine-color-blue-light` | `#007AFF1F` | `#0A84FF33` |
+| `--mantine-color-anchor` | Mantine (blue.6 light, blue.4 dark) | `#007AFF` | `#409CFF` |
+| `badge-red` | Badge color red, filled (red tuple) | `#FF3B30` | `#FF453A` |
+| `--mantine-color-error` | Mantine (resolver) | `#FF3B30` | `#FF453A` |
+| `red-light` | `--mantine-color-red-light` | `#FF3B301A` | `#FF453A2E` |
+| `orange-light` | `--mantine-color-orange-light` | `#FF95001F` | `#FF9F0A2E` |
+| `orange-text` | `--mantine-color-orange-text` | `#C93400` | `#FF9F0A` |
+| `gray-light` | `--mantine-color-gray-light` | `#7878801F` | `#7878803D` |
+| `input-bg` | `--mj-input-bg` | `#FFFFFFCC` | `#FFFFFF14` |
+| `input-border` | `--mj-input-border` | `#0000001F` | `#FFFFFF1F` |
+| `input-disabled-bg` | `--mj-input-disabled-bg` | `#7878801A` | `#FFFFFF0A` |
+| `default-btn-text` | `--mantine-color-default-color` | `#1D1D1F` | `#F5F5F7` |
+| `default-btn-hover` | `--mantine-color-default-hover` | `#FFFFFFF2` | `#FFFFFF1F` |
+| `dropdown-bg` | `--mj-dropdown-bg` | `#F6F6F8CC` | `#2C2C2EC7` |
+| `dropdown-border` | not used by code (frames use `glass-edge`) | `#FFFFFFB3` | `#FFFFFF24` |
+| `switch-track` | `--mj-switch-track` | `#7878803D` | `#78788052` |
+| `switch-border` | not used (transparent) | `#00000000` | `#00000000` |
+| `skeleton` | `--mj-skeleton` | `#7878801F` | `#FFFFFF14` |
+| `progress-track` | `--mj-progress-track` | `#7878801F` | `#FFFFFF1A` |
+| `scroll-thumb` | `--mj-scroll-thumb` | `#00000033` | `#FFFFFF40` |
+| `overlay` | `--mj-overlay` | `#00000026` | `#00000066` |
+| `white` | `white` | `#ffffff` | `#ffffff` |
+| `glass-edge` | `--mj-glass-edge` | `#FFFFFFA6` | `#FFFFFF1F` |
+| `glass-shadow` | `--mj-glass-shadow` | `#1F26471F` | `#00000073` |
+| `window-stroke` | none: mockup window chrome (brief §2) | `#00000026` | `#FFFFFF26` |
+| `wall.1` … `wall.9` | `--mj-wall-1` … `--mj-wall-9` | `#E8EEF8`, `#EFEAF6`, `#F6ECF0`, `#E3EAF6`, `#ECE9F5`, `#F6EBE8`, `#E4EFF3`, `#EAE8F6`, `#F6F0E6` | `#15171E`, `#1A1720`, `#1D161C`, `#161A24`, `#1A1924`, `#1F181D`, `#151B20`, `#191722`, `#1C1719` |
+| `dot.<color>` | `--mj-dot-<color>` | blue `#007AFF`, cyan `#32ADE6`, teal `#30B0C7`, green `#34C759`, yellow `#FFCC00`, orange `#FF9500`, red `#FF3B30`, grape `#AF52DE` | blue `#0A84FF`, cyan `#64D2FF`, teal `#40CBE0`, green `#30D158`, yellow `#FFD60A`, orange `#FF9F0A`, red `#FF453A`, grape `#BF5AF2` |
 
 ## 3. Deviations from brief.md
 
 1. The Pencil source is `design.pen`, not `microjira.pen` (the Owner created the file under this name). Rename it if the brief name is required.
 2. The Pencil Lucide set has no `clock`. The frames use `clock-3`; code keeps `Clock` (§5).
 3. Pencil has no dashed stroke. The ghost column and the drag placeholder have a solid 1 px border.
-4. Extra Pencil variables model stock Mantine colors that §3 does not list: `primary-hover`, `primary-light`, `red-light`, `orange-light`, `orange-text`, `gray-light`, `--mantine-color-error`, `input-bg`, `input-border`, `input-disabled-bg`, `default-btn-text`, `default-btn-hover`, `dropdown-bg`, `dropdown-border`, `switch-track`, `switch-border`, `skeleton`, `progress-track`, `scroll-thumb`, `overlay`, `white`. Code uses the Mantine defaults, not these variables.
+4. The Pencil variables that brief §3.2 maps to Mantine variables or to new `--mj-*` names (`primary-hover`, `input-bg`, `dropdown-bg`, `overlay`, …) are listed in section 2 with their target. `dropdown-border`, `switch-border` and `window-stroke` have no code target.
 5. The Task modal (50–54, 56–58) is drawn at its maximum height of 804 px. The panes are clipped where the app would scroll them, so «Создана» in the right pane is below the fold. Frame 55 is 430 px high because the Archived Task content is short.
 6. The Card 3-line clamp is drawn as truncated text with «…».
 7. The QR block in 81 is a placeholder pattern, not a real encoding of the link.
 8. `Loader` xs is drawn as a 270° arc.
 9. The DatePicker in 52 shows weekend days in red, which is the stock Mantine style.
 10. 80 desktop is 1036 px high (the brief says about 1120): the frame height equals the content height.
+11. Window chrome (glass, 2026-10-22): every desktop frame has a 12 px outer radius and a 1 px `window-stroke` border, and the sidebar top row draws the macOS «traffic lights» with 84 px of left padding. All of it is mockup decoration: the app has no window chrome and no traffic lights (brief §2, Owner decision D3); the wordmark sits 16 px from the panel edge.
+12. Wallpaper: the frames fill with a Pencil 3×3 mesh gradient (inner point at 42 % / 58 %). CSS has no mesh gradient; brief §2 sets the radial-gradient approximation, so the app's wallpaper differs slightly from the PNGs.
+13. Blur: the PNGs show `background_blur` as Pencil renders it, and Pencil has no `saturate`. The app's `backdrop-filter: blur() saturate(180%)` looks only approximately the same; compare fills, edges, radii and shadows, not the exact blur.
+14. The mobile Drawer in 94 is the desktop sidebar panel: 232 px wide, floating 8 px from the edges, radius 14. The v1 brief had a 280 px edge-to-edge Drawer; brief §3.3 and §6.2 now follow the frame. The Owner may restore 280.
+15. The sidebar top row is 52 px high in the frames (v1: 48 px); brief §6.1 follows the frame.
 
 ## 4. Copy from brief §12.2
 

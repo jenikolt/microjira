@@ -18,7 +18,7 @@ Marks:
 1. `docs/spec/product.md` wins over this brief. Copy every «…» string verbatim. A string that product.md does not define appears on a frame only if section 12.2 lists it.
 2. `docs/spec/seed.md` is the only data on frames. Use names, never numeric ids. Reference `now` = Wednesday 2026-10-14 11:00 Europe/Moscow. The browser time zone equals the Owner time zone, except in frame 93.
 3. product.md also wins over the earlier decision list (round 2): routes follow P-19 (`/` is the Agenda, `/projects/:projectId` is the Board; there is no `/agenda` and no `/p/:id`); orange means **Due today** (P-7), not "within 24 h"; the Agenda row ⋯ menu has only «Готово» (P-8); the mobile Board shows one Column with scrollable Column tabs (P-19), not scroll-snap.
-4. The visual decisions of the Owner (2026-10-13: style, font, sizes, colors, icons) are folded into sections 2–5.
+4. The visual decisions of the Owner (2026-10-13: style, font, sizes, colors, icons) are folded into sections 2–5. The glass direction of 2026-10-22 (task 036) replaces the flat style, the colors and the radii in sections 2, 3, 6, 7, 9, 10 and adds section 16 (Motion); copy and behavior do not change, and sizes and layout change only where sections 3.3, 6.1 and 6.2 say (the floating sidebar and Drawer).
 5. Anything this brief does not set: Mantine 9.7.2 defaults.
 
 Conventions:
@@ -31,9 +31,27 @@ Conventions:
 
 ## 2. Style
 
-- Linear-like: compact, flat, minimal decoration.
-- 1 px borders. No shadows on Cards, Columns, sidebar or header. Overlays (Menu, Popover, Modal, Tooltip, notification) keep Mantine's default shadows.
-- Color shows state only: red = Overdue and overrun; orange = Due today; green = Final column and Completed check; blue (primary) = primary buttons, focus, checked controls; links are blue too (Mantine's anchor color, 3.2). Project colors appear only as 8 px dots and as the swatches of the Project modal.
+«macOS glass» (the Owner's direction of 2026-10-22, `design.pen`; the flat v1 look is history in `design_old.pen`). Compact like before; the surfaces are translucent glass over a wallpaper.
+
+- Glass surface = a translucent token fill + `backdrop-filter: blur(<n>px) saturate(180%)` (write `-webkit-backdrop-filter` too, Safari) + a 1 px border `--mj-glass-edge` (the inner edge) + a soft shadow in `--mj-glass-shadow`. The glass surfaces, with their fill, blur, radius and shadow:
+
+  | Surface | Fill | Blur | Radius | Shadow |
+  |---|---|---|---|---|
+  | Desktop sidebar (6.1) | `--mj-sidebar-bg` | 30 | 14 | `0 8px 24px var(--mj-glass-shadow)` |
+  | Mobile Drawer (6.2) | `--mj-sidebar-bg` | 30 | 14 | `0 8px 24px var(--mj-glass-shadow)` |
+  | Mobile header (6.2) | `--mantine-color-body` | 24 | 0, 1 px bottom border `--mj-border` instead of the edge | none |
+  | Card (7.3) | `--mj-card-bg` | 16 | 10 | `0 1px 2px rgba(0,0,0,0.06), 0 6px 16px var(--mj-glass-shadow)` |
+  | Menu dropdown (9.1) | `--mj-dropdown-bg` | 40 | 10 | `0 24px 60px var(--mj-glass-shadow), 0 2px 6px rgba(0,0,0,0.1)` |
+  | Popover (8.2), Select / Combobox dropdown | `--mj-dropdown-bg` | 40 | 14 | as the Menu |
+  | Modal, Task modal, Lightbox (8, 9) | `--mantine-color-body` | 40 | 14 | as the Menu |
+  | Login panel (10.1) | `--mj-card-bg` | 40 | 16 | `0 24px 60px var(--mj-glass-shadow)` |
+
+- Columns and list group header bars are a translucent fill (`--mj-column-bg`) without blur, edge or shadow. The desktop header is transparent with a 1 px bottom border (6.1). Inputs and default buttons are translucent too (`--mj-input-bg`, 3.2) but have no blur.
+- Wallpaper: `design.pen` draws a 3×3 mesh gradient of `wall.1`…`wall.9` behind the whole app (login included). CSS cannot draw a mesh gradient; code approximates it on `body`: `background-color: var(--mj-wall-5)` and nine `radial-gradient(at <x> <y>, var(--mj-wall-<n>) 0, transparent 60%)` layers at the mesh points (x, y in %: 1 = 0 0, 2 = 50 0, 3 = 100 0, 4 = 0 50, 5 = 42 58, 6 = 100 50, 7 = 0 100, 8 = 50 100, 9 = 100 100), `background-attachment: fixed`, `min-height: 100dvh`. The image layers paint over Mantine's translucent body color.
+- Fallback (**decision**): under `@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))` every glass surface uses its fill at alpha 1 (same hue, opaque). `backdrop-filter` needs no secure context, so plain HTTP on a LAN address works (ADR 0005).
+- Animate only `transform` and `opacity`; `backdrop-filter` stays static (section 16).
+- The window chrome of the desktop frames (12 px outer radius, `window-stroke` border, the macOS «traffic lights» in the sidebar top row) is mockup decoration. The app draws none of it: fake window controls on a web page mislead (Owner decision D3, 2026-10-22).
+- Color shows state only: red = Overdue and overrun; orange = Due today; green = Final column and Completed check; blue (primary) = primary buttons, focus, checked controls; links are blue too (Mantine's anchor color, 3.2). The colors are the Apple system colors (3.2). Project colors appear only as 8 px dots and as the swatches of the Project modal.
 - Density: body text 13 px; inputs and buttons 36 px high; list rows 40 px; sidebar items 32 px.
 - Two themes, light and dark, chosen with «Авто / Светлая / Тёмная» (P-19). Default «Авто» follows the OS.
 - No drag handles: the whole Card, Column header or sidebar item is the drag source (desktop only, A-14.8). Each drag source is also its own activator node (`setActivatorNodeRef`), so a key pressed on a child (the ⋯ button, its Menu items, the Column rename input) never starts a drag.
@@ -54,15 +72,15 @@ Only real Mantine 9.7.2 keys. Pencil variables use the same names (section 14).
 | Line heights | `lineHeights` | xs `'16px'`, sm `'18px'`, md `'20px'`, lg `'22px'`, xl `'26px'`; md is the body line height |
 | Weights | `fontWeights` | regular `'400'`, medium `'500'`, bold `'600'` (Mantine 9 default medium is 600; Button, Input label and Badge read these keys) |
 | Headings | `headings.fontWeight`, `headings.sizes` | weight `'600'`; h1 20 / `'28px'`; h2 16 / `'24px'`; h3 14 / `'20px'`; h4–h6 unused |
-| Radius scale | `radius` | xs 2, sm 4, md 6, lg 8, xl 12 |
-| Default radius | `defaultRadius` | `'md'` = 6 px (Mantine 9 default md is 8 px, so write the scale out) |
+| Radius scale | `radius` | xs 4, sm 6, md 8, lg 10, xl 14 (glass; v1 was 2/4/6/8/12) |
+| Default radius | `defaultRadius` | `'lg'` = 10 px: Buttons, inputs, ActionIcon, NavLink, Menu dropdown, quick add and the Card focus ring are 10 in the frames. Other radii of the frames: Menu item 6 (sm), Deadline chip 6 (sm), Skeleton 6 (sm), list group header bar 6 (sm), Card 10 (lg), Column and ghost column 12 (custom, not a scale step), filter Chip 14 (xl, a pill at 28 px), Popover, Modal, Task modal, Lightbox, sidebar and Drawer 14 (xl), login panel 16 (custom), Badge 9 (circle) |
 | Spacing | `spacing` | xs 10, sm 12, md 16, lg 20, xl 32 (Mantine defaults, written out) |
 | Breakpoints | `breakpoints` | Mantine defaults; `sm` = `'48em'` is the mobile switch (P-19) |
-| Primary | `primaryColor`, `primaryShade` | `'blue'`; `{ light: 6, dark: 5 }`: blue.6 `#228be6` light, blue.5 `#339af0` dark; hover = next shade (Mantine rule) |
-| Light text | `black` | `'#212529'` (Mantine uses `black` as the light `--mantine-color-text`) |
+| Primary | `primaryColor`, `primaryShade` | `'blue'`; `{ light: 6, dark: 5 }` (unchanged) over the custom `blue` tuple below: blue.6 `#007AFF` light, blue.5 `#0A84FF` dark. Filled hover: light = the next shade blue.7 `#0066D6` (Mantine rule; equals `primary-hover`); dark = `#409CFF` (`primary-hover`), set as `--mantine-color-blue-filled-hover` in the dark branch of `cssVariablesResolver`, because Mantine's next shade (blue.6) is the light primary |
+| Light text | `black` | `'#1D1D1F'` (Mantine uses `black` as the light `--mantine-color-text`) |
 | White | `white` | `'#ffffff'` |
-| Palettes | `colors` | Mantine defaults; no custom palettes |
-| Shadows | `shadows` | Mantine defaults; overlays only |
+| Palettes | `colors` | Custom 10-shade tuples for `blue`, `red`, `orange` and `green` (**decision**). Mantine reads shade 6 in light and shade 5 in dark for filled colors (red Badge, red Button, orange Alert icon) and shade 4 for the dark anchor. Those shades get the design values; the other shades keep Mantine's default values: blue 4 `#409CFF`, 5 `#0A84FF`, 6 `#007AFF`, 7 `#0066D6`; red 5 `#FF453A`, 6 `#FF3B30`; orange 5 `#FF9F0A`, 6 `#FF9500`; green 5 `#30D158`, 6 `#34C759`. Every other palette stays Mantine's default. The `-light` variant colors come from 3.2 (`primary-light`, `red-light`, `orange-light`, `gray-light`) |
+| Shadows | `shadows` | Mantine defaults stay for the components the frames do not restyle (notification, Tooltip); the glass surfaces of section 2 set their own shadows |
 | Layout numbers | `other` | section 3.3 |
 
 Component overrides (`components`). Every other component keeps Mantine defaults.
@@ -71,8 +89,10 @@ Component overrides (`components`). Every other component keeps Mantine defaults
 |---|---|---|
 | Inputs, `Button`, `Chip`, `Tabs`, `Menu` | none. Mantine's default size is already `sm`: inputs and buttons 36 px high (same on mobile), text = fontSizes.sm 12 px, Menu items 12 px, Menu labels 11 px | Owner's visual decision "component size sm" |
 | `InputWrapper` | `vars`: `--input-description-size` and `--input-error-size` = `var(--mantine-font-size-xs)` | Mantine computes sm − 2 px = 10 px; the brief wants 11 px |
-| `NavLink` | `styles`: root padding `6px 8px`, radius md; label 13 px (`md`), weight 500. `vars` for the active item: `--nl-bg` and `--nl-hover` = `var(--mj-active)`, `--nl-color` = `var(--mantine-color-text)`. The hover of other items is a CSS rule, not a variable, in Mantine: `classNames` `{ root: 'mj-nav', section: 'mj-nav-section' }` with two rules in `theme/global.css`: `.mj-nav:not([data-active], [aria-current='page']):hover { background: var(--mj-hover); }` (specificity 0-3-0: it beats Mantine's gray.0 hover and leaves the active item on `--nl-hover`; a plain `.mj-nav:hover` ties with Mantine's active-hover rule and wins by load order) and `.mj-nav-section[data-position='left'] { margin-inline-end: rem(8px); }` (an inline `styles.section` margin would also move the right-section Badge) | sidebar item 32 px high, icon gap 8 px; Mantine's label is 12 px, its active item is blue, its hover is gray.0 (invisible on the gray.0 sidebar), and its section margin is spacing.sm = 12 px |
-| `Modal` | `styles.title`: 16 px, line height 24 px, weight 600 | Mantine's title is 13 px / 400 |
+| `NavLink` | `styles`: root padding `6px 8px`, radius lg (10); label 13 px (`md`), weight 500. `vars` for the active item: `--nl-bg` and `--nl-hover` = `var(--mj-active)`, `--nl-color` = `var(--mantine-color-text)`. The hover of other items is a CSS rule, not a variable, in Mantine: `classNames` `{ root: 'mj-nav', section: 'mj-nav-section' }` with two rules in `theme/global.css`: `.mj-nav:not([data-active], [aria-current='page']):hover { background: var(--mj-hover); }` (specificity 0-3-0: it beats Mantine's gray.0 hover and leaves the active item on `--nl-hover`; a plain `.mj-nav:hover` ties with Mantine's active-hover rule and wins by load order) and `.mj-nav-section[data-position='left'] { margin-inline-end: rem(8px); }` (an inline `styles.section` margin would also move the right-section Badge) | sidebar item 32 px high, icon gap 8 px; Mantine's label is 12 px, its active item is blue, its hover is gray.0 (invisible on the gray.0 sidebar), and its section margin is spacing.sm = 12 px |
+| `Modal` | `styles.title`: 16 px, line height 24 px, weight 600; radius xl (14); the content is the glass surface of section 2 (fill `--mantine-color-body`, blur 40, edge, shadow); overlay `--mj-overlay`, no overlay blur | Mantine's title is 13 px / 400; glass (section 2) |
+| `Menu`, `Popover`, `Combobox` | dropdown: the glass surface of section 2 (fill `--mj-dropdown-bg`, blur 40, border `--mj-glass-edge`, shadow); radius lg (10) for Menu, xl (14) for Popover and Combobox; Menu item radius sm (6), 32 px high, padding 0 10, icon gap 10 | glass (section 2) |
+| `Chip` | radius xl (14, a pill), padding 0 16, unchecked border `--mj-input-border` | frames 20–24 |
 | `ActionIcon` | `defaultProps`: `variant: 'subtle'`; `vars` for subtle: `--ai-color: var(--mantine-color-dimmed)`, `--ai-hover: var(--mj-hover)`, `--ai-hover-color: var(--mantine-color-text)` | quiet icon buttons; Mantine's subtle gray hover is near-black in dark |
 | `EmptyState` | `vars`: root `--empty-state-indicator-size: rem(24)`. Everything else stock (size md): gap 10 px between icon, title and actions; title per section 4 | Mantine sizes the icon in CSS (`svg { width: 1em; height: 1em }` at font-size = indicator size), so a Lucide `size={24}` still renders at 48 px (md) |
 | `RichTextEditor` | `styles`: control `{ minWidth: rem(26), height: rem(26), '--control-icon-size': rem(16) }`, toolbar `{ columnGap: rem(8) }`. Dimmed icons through `classNames.control` = `mj-rte-control` with `.mj-rte-control:not([data-active], :hover) { color: var(--mantine-color-dimmed); }` in `theme/global.css`; an inline color would hide the hover color (bright) and the active color (primary light) | stock subtle: 32 px controls, 20 px icons, 12 px group gap (spacing.sm), icons gray.7 / dark.1 |
@@ -81,44 +101,79 @@ Mobile only (< 48em), **decision**: text inside inputs is 16 px (iOS Safari zoom
 
 ### 3.2 App colors (`cssVariablesResolver`, exported from `theme.ts`)
 
-Mantine's `MantineProvider` prop `cssVariablesResolver` adds the `--mj-*` variables per color scheme. The rows marked "Mantine" are defaults, listed so that Pencil has every value.
+Mantine's `MantineProvider` prop `cssVariablesResolver` adds the `--mj-*` variables per color scheme and overrides the Mantine variables marked "Mantine" (their Mantine defaults differ from the design). The values equal the Pencil variables of `design.pen` (README section 2). An 8-digit hex is `#RRGGBBAA`: most glass colors are translucent on purpose.
 
 | Variable | Used for | Light | Dark |
 |---|---|---|---|
-| `--mantine-color-body` (Mantine) | app and page background, header, Task modal left pane | `#ffffff` | dark.7 `#242424` |
-| `--mj-sidebar-bg` | sidebar, drawer, Task modal right pane | gray.0 `#f8f9fa` | dark.8 `#1f1f1f` |
-| `--mj-column-bg` | Column; Agenda and Timesheet group headers | gray.0 `#f8f9fa` | dark.8 `#1f1f1f` |
-| `--mj-card-bg` | Card, login panel | `#ffffff` | dark.6 `#2e2e2e` |
-| `--mj-border` | every 1 px border: sidebar, header, Card, rows, panels | gray.3 `#dee2e6` | dark.4 `#424242` |
-| `--mj-border-hover` | Card border on hover | gray.4 `#ced4da` | dark.3 `#696969` |
-| `--mantine-color-text` (Mantine, via `black`) | text | `#212529` | dark.0 `#c9c9c9` |
-| `--mantine-color-dimmed` (Mantine) | dimmed text and icons | gray.6 `#868e96` | dark.2 `#828282` |
-| `--mj-hover` | sidebar item hover, icon button hover | gray.1 `#f1f3f5` | dark.6 `#2e2e2e` |
-| `--mj-card-hover` | hover of icon buttons on a Card or inside a list row (`--ai-hover`), where `--mj-hover` equals the dark surface (`--mj-card-bg`, `--mj-row-hover`) | gray.1 `#f1f3f5` | dark.5 `#3b3b3b` |
-| `--mj-active` | active sidebar item | gray.2 `#e9ecef` | dark.5 `#3b3b3b` |
-| `--mj-row-hover` | list row hover (Agenda, Archive, Timesheet) | gray.0 `#f8f9fa` | dark.6 `#2e2e2e` |
-| `--mj-overdue` | Overdue chip text and icon; overrun Spent time; «Перерасход» | red.6 `#fa5252` | red.5 `#ff6b6b` |
-| `--mj-overdue-bg` | Overdue chip background | red.0 `#fff5f5` | `rgba(255, 107, 107, 0.15)` |
-| `--mj-due-today` | Due today chip text and icon | orange.6 `#fd7e14` | orange.5 `#ff922b` |
-| `--mj-due-today-bg` | Due today chip background | orange.0 `#fff4e6` | `rgba(255, 146, 43, 0.15)` |
-| `--mj-chip-bg` | default and Completed Deadline chip background | gray.1 `#f1f3f5` | dark.5 `#3b3b3b` |
-| `--mj-final` | Final column icon, Completed check, «Подключено» icon | green.6 `#40c057` | green.6 `#40c057` |
+| `--mantine-color-body` (Mantine) | Modal, Task modal, Lightbox and mobile header fill (glass, section 2); the page background is the wallpaper | `#FFFFFFB8` | `#1C1C1EB3` |
+| `--mj-sidebar-bg` | sidebar, Drawer, Task modal right pane | `#F5F5F7A6` | `#2C2C2E99` |
+| `--mj-column-bg` | Column; Agenda and Timesheet group header bars | `#FFFFFF52` | `#FFFFFF0D` |
+| `--mj-card-bg` | Card, login panel | `#FFFFFFD9` | `#3A3A3CB3` |
+| `--mj-border` | every 1 px divider: header bottom, sidebar bottom block, rows, mobile tabs, panels | `#0000001A` | `#FFFFFF1A` |
+| `--mj-border-hover` | Card border on hover; drag placeholder border | `#00000029` | `#FFFFFF2E` |
+| `--mantine-color-text` (Mantine; light via `black`) | text | `#1D1D1F` | `#F5F5F7` |
+| `--mantine-color-dimmed` (Mantine) | dimmed text and icons | `#6E6E73` | `#98989D` |
+| `--mantine-color-bright` (Mantine) | `EmptyState` title | `#000000` | `#FFFFFF` |
+| `--mj-hover` | sidebar item hover, icon button hover | `#0000000A` | `#FFFFFF12` |
+| `--mj-card-hover` | Card fill on hover (section 16); hover of icon buttons on a Card or inside a list row (`--ai-hover`) | `#FFFFFFF2` | `#48484ACC` |
+| `--mj-active` | active sidebar item | `#00000012` | `#FFFFFF1F` |
+| `--mj-row-hover` | list row hover (Agenda, Archive, Timesheet) | `#FFFFFF80` | `#FFFFFF0D` |
+| `--mj-overdue` | Overdue chip text and icon; overrun Spent time; «Перерасход» | `#FF3B30` | `#FF453A` |
+| `--mj-overdue-bg` | Overdue chip background | `#FF3B301A` | `#FF453A2E` |
+| `--mj-due-today` | Due today chip text and icon | `#FF9500` | `#FF9F0A` |
+| `--mj-due-today-bg` | Due today chip background | `#FF95001F` | `#FF9F0A2E` |
+| `--mj-chip-bg` | default and Completed Deadline chip background | `#7878801F` | `#7878803D` |
+| `--mj-final` | Final column icon, Completed check, «Подключено» icon | `#34C759` | `#30D158` |
 | `--mj-completed-opacity` | Completed Card | `0.6` | `0.6` |
-| primary (Mantine) | filled buttons, focus ring, checked Chip / Switch / Menu radio | blue.6 `#228be6` | blue.5 `#339af0` |
-| `--mantine-color-anchor` (Mantine) | links: Description links, `Anchor` | blue.6 `#228be6` | blue.4 `#4dabf7` (Mantine uses shade 4 in dark, not the primary shade) |
-| Overdue badge (Mantine `Badge color="red"` filled) | sidebar badges | red.6 `#fa5252` | red.5 `#ff6b6b` |
+| `--mj-glass-edge` (new) | the 1 px inner edge of every glass surface (section 2) | `#FFFFFFA6` | `#FFFFFF1F` |
+| `--mj-glass-shadow` (new) | the color of the glass shadows (section 2) | `#1F26471F` | `#00000073` |
+| `--mj-wall-1` … `--mj-wall-9` (new) | wallpaper (section 2), mesh points left to right, top to bottom | 1 `#E8EEF8`, 2 `#EFEAF6`, 3 `#F6ECF0`, 4 `#E3EAF6`, 5 `#ECE9F5`, 6 `#F6EBE8`, 7 `#E4EFF3`, 8 `#EAE8F6`, 9 `#F6F0E6` | 1 `#15171E`, 2 `#1A1720`, 3 `#1D161C`, 4 `#161A24`, 5 `#1A1924`, 6 `#1F181D`, 7 `#151B20`, 8 `#191722`, 9 `#1C1719` |
+| `--mj-dot-<color>` (new) | Project color dots and Project modal swatches (below) | see below | see below |
+| `--mj-dropdown-bg` (new) | Menu, Popover, Combobox dropdown fill | `#F6F6F8CC` | `#2C2C2EC7` |
+| `--mj-input-bg` (new) | input field and default Button fill | `#FFFFFFCC` | `#FFFFFF14` |
+| `--mj-input-border` (new) | input field, default Button and unchecked Chip border | `#0000001F` | `#FFFFFF1F` |
+| `--mj-input-disabled-bg` (new) | disabled input fill | `#7878801A` | `#FFFFFF0A` |
+| `--mj-overlay` (new) | Modal and Drawer overlay | `#00000026` | `#00000066` |
+| `--mj-switch-track` (new) | unchecked Switch track | `#7878803D` | `#78788052` |
+| `--mj-skeleton` (new) | Skeleton | `#7878801F` | `#FFFFFF14` |
+| `--mj-progress-track` (new) | Progress track | `#7878801F` | `#FFFFFF1A` |
+| `--mj-scroll-thumb` (new) | Board canvas scrollbar thumb | `#00000033` | `#FFFFFF40` |
+| primary (Mantine, 3.1 tuple) | filled buttons, focus ring, checked Chip / Switch / Menu radio, active mobile tab | `#007AFF` | `#0A84FF` |
+| `--mantine-color-blue-filled-hover` (Mantine) | filled primary hover (`primary-hover`) | `#0066D6` | `#409CFF` |
+| `--mantine-color-blue-light` (Mantine) | light variant background (`primary-light`) | `#007AFF1F` | `#0A84FF33` |
+| `--mantine-color-anchor` (Mantine) | links: Description links, `Anchor` | `#007AFF` | `#409CFF` |
+| `--mantine-color-error` (Mantine) | input error text and border | `#FF3B30` | `#FF453A` |
+| `--mantine-color-red-light` (Mantine) | offline banner, red light Alert (`red-light`) | `#FF3B301A` | `#FF453A2E` |
+| `--mantine-color-orange-light`, `--mantine-color-orange-text` (Mantine) | conflict Alert (`orange-light`, `orange-text`) | `#FF95001F`, `#C93400` | `#FF9F0A2E`, `#FF9F0A` |
+| `--mantine-color-gray-light` (Mantine) | archived Alert (`gray-light`) | `#7878801F` | `#7878803D` |
+| `--mantine-color-default-color`, `--mantine-color-default-hover` (Mantine) | default Button text and hover (`default-btn-text`, `default-btn-hover`) | `#1D1D1F`, `#FFFFFFF2` | `#F5F5F7`, `#FFFFFF1F` |
+| Overdue badge (Mantine `Badge color="red"` filled, 3.1 tuple) | sidebar badges | `#FF3B30` | `#FF453A` |
 
-Project color dot = `var(--mantine-color-<color>-6)` in both themes: blue `#228be6`, cyan `#15aabf`, teal `#12b886`, green `#40c057`, yellow `#fab005`, orange `#fd7e14`, red `#fa5252`, grape `#be4bdb`.
+Pencil also has `dropdown-border` (`#FFFFFFB3` / `#FFFFFF24`), `switch-border` (transparent), `white` (`#ffffff`) and `window-stroke` (`#00000026` / `#FFFFFF26`). The frames draw Menu and Popover borders with `glass-edge`, so code needs no `dropdown-border`; `window-stroke` is mockup chrome (section 2); `white` is Mantine's `white`.
 
-Do not use `c="red"` or `c="orange"` for state text: Mantine resolves `--mantine-color-<color>-text` to shade 4 in dark, not the shade 5 above. Use the `--mj-*` variables.
+Project color dot = `var(--mj-dot-<color>)`, Apple system colors with their own dark values (**decision**: the dots no longer read `--mantine-color-<color>-6`):
+
+| Color | Light | Dark |
+|---|---|---|
+| blue | `#007AFF` | `#0A84FF` |
+| cyan | `#32ADE6` | `#64D2FF` |
+| teal | `#30B0C7` | `#40CBE0` |
+| green | `#34C759` | `#30D158` |
+| yellow | `#FFCC00` | `#FFD60A` |
+| orange | `#FF9500` | `#FF9F0A` |
+| red | `#FF3B30` | `#FF453A` |
+| grape | `#AF52DE` | `#BF5AF2` |
+
+Do not use `c="red"` or `c="orange"` for state text: Mantine resolves `--mantine-color-<color>-text` to shade 4 in dark, not the values above. Use the `--mj-*` variables.
 
 ### 3.3 Layout numbers (`theme.other`)
 
 | Key | Value | Meaning |
 |---|---|---|
-| `sidebarWidth` | 240 | desktop sidebar (AppShell navbar) |
+| `sidebarWidth` | 240 | desktop sidebar (AppShell navbar width): the glass panel is 232 wide, 8 px from the top, left and bottom of the viewport, so the main area still starts at 240 |
+| `sidebarInset` | 8 | gap between the viewport edge and the floating sidebar or Drawer |
 | `headerHeight` | 48 | AppShell header, Task modal header |
-| `drawerWidth` | 280 | mobile drawer |
+| `drawerWidth` | 232 | mobile Drawer panel, floating 8 px from the top, left and bottom (frame 94; v1 was 280, see README deviations) |
 | `columnWidth` | 300 | Column |
 | `columnGap` | 12 | gap between Columns |
 | `cardGap` | 6 | gap between Cards |
@@ -144,7 +199,7 @@ Inter Variable everywhere. Sentence case everywhere (P-20); no uppercase transfo
 | Dialog title (Modal title), Settings section title (h2) | 16 / 24 | 600 | text |
 | Task modal block titles «Время», «Вложения» (h3) | 14 / 20 | 600 | text |
 | Wordmark «microjira» (sidebar, drawer, login) | 15 / 22 | 600 | text |
-| `EmptyState` title (Mantine size md, stock) | 15 / 1.3 (19.5) | 600 | `--mantine-color-bright`: `#212529` light, `#ffffff` dark |
+| `EmptyState` title (Mantine size md, stock) | 15 / 1.3 (19.5) | 600 | `--mantine-color-bright`: `#000000` light, `#FFFFFF` dark |
 | Body text, Description, list row Title | 13 / 20 | 400; list row Title 500 | text |
 | Card Title | 13 / 20, at most 3 lines | 500 | text |
 | Column name, Agenda group header, Timesheet day header | 13 / 20 | 600 | text |
@@ -205,33 +260,32 @@ Icons drawn inside Mantine components stay as shipped: Select chevron, `CloseBut
 ### 6.1 Desktop (≥ 48em)
 
 ```
-+--------------+----------------------------------------------------------------+
-| microjira    | Работа [...]            [Q Поиск      ] [+ Новая задача] [(*)] |  48 header
-|              +----------------------------------------------------------------+
-| [o] Сроки  3 | banner (only when shown)                                       |  36
-| [t] Журнал   +----------------------------------------------------------------+
-|     времени  | page content                                                   |
-|              |                                                                |
-| Проекты      |                                                                |
-|  * Дом     1 |                                                                |
-|  * Работа  1 |                                                                |
-|  * Ремонт  1 |                                                                |
-|  + Проект    |                                                                |
-|              |                                                                |
-+--------------+                                                                |
-| (i) Время... |  <- time-zone hint, only when shown                            |
-| [s] Настройки|                                                                |
-| [x] Выйти    |                                                                |
-+--------------+----------------------------------------------------------------+
-     240                              1200 at 1440
+  wallpaper (section 2) behind everything
+  .-------------.
+ ( microjira     ) Работа [...]            [Q Поиск      ] [+ Новая задача] [(*)]   48 header,
+ (               )-----------------------------------------------------------------  transparent,
+ ( [o] Сроки  3  ) banner (only when shown)                                          1 px bottom border
+ ( [t] Журнал    )-----------------------------------------------------------------
+ (     времени   ) page content
+ ( Проекты       )
+ (  * Дом     1  )
+ (  * Работа  1  )
+ (  * Ремонт  1  )
+ (  + Проект     )
+ (---------------)
+ ( (i) Время...  )  <- time-zone hint, only when shown
+ ( [s] Настройки )
+ ( [x] Выйти     )
+  '-------------'
+ 8 + 232 glass panel, 8 px from top, left, bottom   main area from x = 240, 1200 at 1440
 ```
 
 Mantine `AppShell` with `layout="alt"` (the sidebar spans the full height), `navbar={{ width: 240, breakpoint: 'sm', collapsed: { mobile: true } }}`, `header={{ height: 48 }}`.
 
-Sidebar (`AppShell.Navbar`): background `--mj-sidebar-bg`, 1 px border on the right.
+Sidebar (`AppShell.Navbar`, width 240): the navbar itself is transparent and borderless; inside it a floating glass panel (section 2) of 232 px, 8 px from the top, left and bottom of the viewport: fill `--mj-sidebar-bg`, blur 30, border `--mj-glass-edge`, radius 14, shadow `0 8px 24px var(--mj-glass-shadow)`. No right border.
 
-- Top row, 48 px: wordmark «microjira» (15/22, 600), 16 px from the left. No logo.
-- Items are `NavLink`s: 32 px high, 8 px inset from both sidebar edges, 2 px apart, radius 6, icon 16 + 8 px gap, label 13/20 500.
+- Top row, 52 px (frame value): wordmark «microjira» (15/22, 600), 16 px from the left of the panel. No logo. No traffic lights (section 2, D3): the frames reserve 84 px for them on the left; the app does not.
+- Items are `NavLink`s: 32 px high, 8 px inset from both panel edges, 2 px apart, radius 10, icon 16 + 8 px gap, label 13/20 500.
   - «Сроки» (calendar-clock), right: Badge with the total Overdue count, hidden when 0 (P-8). Seed: 3.
   - «Журнал времени» (timer).
 - 16 px gap, then the section label «Проекты» (**pending**): 11/16, 500, dimmed, 24 px high, 8 px inset.
@@ -244,7 +298,7 @@ Sidebar (`AppShell.Navbar`): background `--mj-sidebar-bg`, 1 px border on the ri
 - States: text color, dimmed icon; hover background `--mj-hover`; active background `--mj-active` with the icon in text color; Mantine focus ring. Active = «Сроки» on `/`; a Project on its Board and on its Archive; «Журнал времени» on `/time`; «Настройки» on `/settings`.
 - Badge: Mantine `Badge` size sm (18 px), variant filled, color red, `circle` for one digit.
 
-Header (`AppShell.Header`): background body, 1 px border at the bottom, padding 0 16, items centered vertically.
+Header (`AppShell.Header`): transparent (no fill, no blur; the wallpaper shows through), 1 px `--mj-border` at the bottom, padding 0 16, items centered vertically. It starts at x = 240, after the sidebar gutter.
 
 - Left: the page title (20/28, 600, one line, ellipsis):
   - `/`: «Сроки»;
@@ -282,18 +336,18 @@ Notifications (`notifications.show`): Mantine default position and width (bottom
 +--------------------------------------+
 ```
 
-- Header 48 px, padding 0 8:
+- Header 48 px, padding 0 8, glass (section 2): fill `--mantine-color-body`, blur 24, 1 px `--mj-border` at the bottom, no shadow:
   - left: Mantine `Burger` (size sm, aria-label «Меню», **pending**) opens the drawer;
   - the page title at 16/24, 600 (**decision**), one line, ellipsis; on the Board the Project ⋯ follows it;
   - right: Board only, a search ActionIcon (aria-label «Поиск») that opens a full-width search field over the header (TextInput with autofocus + x to close); «Новая задача» as a filled blue ActionIcon (plus, aria-label «Новая задача»);
   - the theme control moves into the drawer.
-- Drawer (Mantine `Drawer`, left, width 280, background `--mj-sidebar-bg`): the sidebar content of 6.1. Its top row holds the wordmark, the theme control and the drawer close button. A tap on an item navigates and closes the drawer. No drag & drop (A-14.8).
+- Drawer (Mantine `Drawer`, left): a floating glass panel like the desktop sidebar (frame 94): 232 wide, 8 px from the top, left and bottom, fill `--mj-sidebar-bg`, blur 30, border `--mj-glass-edge`, radius 14, shadow `0 8px 24px var(--mj-glass-shadow)`; overlay `--mj-overlay`. It holds the sidebar content of 6.1. Its top row holds the wordmark, the theme control and the drawer close button. A tap on an item navigates and closes the drawer. No drag & drop (A-14.8).
 - Page padding 16. Dialogs stay centered Modals with 16 px side margins. The Task modal is full-screen (section 8.3).
 - Board: section 7.6. Agenda, Archive and Timesheet rows become two lines (section 10).
 
 ## 7. Board, Column, Card
 
-The Board, Column and Card are the only custom layouts (CSS Modules, A-14.10). Everything inside them that is a control (ActionIcon, Menu, TextInput, Button, Tooltip) is Mantine.
+The Board, Column and Card are the only custom layouts (CSS Modules, A-14.10); their glass styling comes from the shared tokens and classes of sections 2 and 3. Everything inside them that is a control (ActionIcon, Menu, TextInput, Button, Tooltip) is Mantine.
 
 ### 7.1 Board page (desktop)
 
@@ -309,17 +363,17 @@ canvas      | +- Бэклог 2 --[...]+  +- Сделать 2 -[...]+  +- В р�
 
 - Toolbar: 44 px, padding 0 16. Filter chips (P-12) in a `Chip.Group` (single), Chip size sm (28 px), `variant="outline"`: «Просрочено», «Сегодня», «Неделя», «Без срока»; chips 8 px apart (`Group gap={8}`), also in the mobile chips row (7.6). The checked chip shows Mantine's check and the primary color. One chip at a time; the value lives in `?due=`. A click on the checked chip turns it off and removes `due` from the URL (**pending**; `Chip.Group` in single mode never clears itself, so each Chip gets an `onClick`).
 - While a search or a filter is active: 16 px after the chips, info 14 + «Сбросьте фильтр, чтобы перетаскивать задачи» (P-5), 12/18 dimmed.
-- Canvas: padding 4 16 16. Columns sit in one row, 12 px apart, aligned to the top. The canvas scrolls horizontally (native scrollbar; Pencil draws it as an 8 px bar at the canvas bottom, thumb gray.4 / dark.3, radius 4, no track) when the Columns do not fit; each Column's Card list scrolls vertically inside the Column, so a Column is at most as tall as the canvas.
+- Canvas: padding 4 16 16. Columns sit in one row, 12 px apart, aligned to the top. The canvas scrolls horizontally (native scrollbar; Pencil draws it as an 8 px bar at the canvas bottom, thumb `--mj-scroll-thumb`, radius 6, no track) when the Columns do not fit; each Column's Card list scrolls vertically inside the Column, so a Column is at most as tall as the canvas.
 
 ### 7.2 Column
 
-- Width 300, background `--mj-column-bg`, radius 8, no border, padding 0 6 6.
+- Width 300, background `--mj-column-bg` (translucent, no blur, no shadow), radius 12, no border, padding 0 6 6.
 - Header, 40 px, 6 px left padding: name (13/20, 600, one line, ellipsis) · 6 px · count (12/18 dimmed: «4»; while searching or filtering «1 из 4», P-3) · 6 px · Final icon (circle-check 14, `--mj-final`, Tooltip «Задачи в этой колонке считаются выполненными», P-3) · flexible gap · ⋯ ActionIcon (28 px, always visible). On desktop the header is the drag source for reordering Columns.
 - Card list: Cards 6 px apart.
-- Quick add (P-4), 6 px under the last Card: Button «+ Добавить задачу», variant subtle, color gray, size compact-sm (26 px), leftSection plus 14, full width, left-aligned, dimmed text, hover background `--mj-hover`: set `vars` `--button-color: var(--mantine-color-dimmed)` and `--button-hover: var(--mj-hover)` (stock subtle gray: text gray.9 / gray.0, hover gray.2 / `darken(gray.9, 0.3)`, a near-black hole on the dark.8 Column). Open state: a TextInput (size sm, placeholder «Название») takes the place of the button; Enter creates the Task and keeps the input open; Esc closes it.
+- Quick add (P-4), 6 px under the last Card: Button «+ Добавить задачу», variant subtle, color gray, size compact-sm (26 px), leftSection plus 14, full width, left-aligned, dimmed text, radius 10, padding 0 8, hover background `--mj-hover`: set `vars` `--button-color: var(--mantine-color-dimmed)` and `--button-hover: var(--mj-hover)` (stock subtle gray: text gray.9 / gray.0, hover gray.2 / `darken(gray.9, 0.3)`, a dark hole on the translucent Column). Open state: a TextInput (size sm, placeholder «Название») takes the place of the button; Enter creates the Task and keeps the input open; Esc closes it.
 - Empty Column: header and quick add only, no text (**decision**).
 - Rename (menu «Переименовать»): the name becomes a TextInput (size xs) inside the header; Enter or blur saves, Esc cancels. A name used by another Column of the Project (ignoring case, P-3) shows the TextInput error «Колонка с таким названием уже есть» and keeps the input open; an empty name is not saved (Enter does nothing; blur and Esc cancel). Drag & drop of that Column is off while the input is open (a mouse text selection would start a drag).
-- Ghost column «+ Колонка» (P-3), 12 px after the last Column: 300×40, 1 px dashed border, radius 8, transparent, plus 14 + «Колонка» (13/20, 500, dimmed), 12 px left padding; hover background `--mj-column-bg`. A click turns it into a TextInput (placeholder «Название»); Enter adds the Column at the end, Esc cancels; a duplicate or empty name behaves as in Rename. Hidden when the Project has 20 Columns (P-3 limit, **decision**).
+- Ghost column «+ Колонка» (P-3), 12 px after the last Column: 300×40, 1 px dashed `--mj-border`, radius 12, transparent, plus 14 + «Колонка» (13/20, 500, dimmed), 12 px left padding; hover background `--mj-column-bg`. A click turns it into a TextInput (placeholder «Название»); Enter adds the Column at the end, Esc cancels; a duplicate or empty name behaves as in Rename. Hidden when the Project has 20 Columns (P-3 limit, **decision**).
 
 ### 7.3 Card
 
@@ -328,14 +382,14 @@ canvas      | +- Бэклог 2 --[...]+  +- Сделать 2 -[...]+  +- В р�
 | (v) Заменить лампочку в коридоре   [...] |  (v) only when Completed; [...] on hover
 | [cal 12 окт.] [clk 10 мин / 15 мин]      |  meta row, 11/16, wraps
 +------------------------------------------+
-  288 = Column 300 - 2 x 6;  padding 8 10;  radius 6;  1 px border;  no shadow
+  288 = Column 300 - 2 x 6;  padding 8 10;  radius 10;  1 px glass edge;  two shadows;  blur 16
 ```
 
-- Background `--mj-card-bg`, 1 px border, radius 6, padding 8 10, width 288.
+- Glass (section 2): background `--mj-card-bg`, `backdrop-filter: blur(16px) saturate(180%)`, 1 px border `--mj-glass-edge`, radius 10, shadows `0 1px 2px rgba(0,0,0,0.06), 0 6px 16px var(--mj-glass-shadow)`; padding 8 10, width 288.
 - Title: 13/20, 500, text; at most 3 lines, then «…» (`line-clamp: 3`).
 - Completed (P-6): circle-check 14 (`--mj-final`) before the Title, aligned with its first line, 6 px gap.
 - Meta row: only when it has at least one item; 6 px under the Title; items in this fixed order (**decision**), 8 px apart, wrapping with 4 px between lines; 11/16; icons 12; dimmed unless stated.
-  1. Deadline chip (P-7): 18 px high, padding 0 6, radius 4; calendar 12 + text 11/16 500.
+  1. Deadline chip (P-7): 18 px high, padding 0 6, radius 6; calendar 12 + text 11/16 500.
      - Default: text color on `--mj-chip-bg`.
      - Overdue: `--mj-overdue` on `--mj-overdue-bg`.
      - Due today: `--mj-due-today` on `--mj-due-today-bg`.
@@ -347,9 +401,10 @@ canvas      | +- Бэклог 2 --[...]+  +- Сделать 2 -[...]+  +- В р�
   5. Muted (bell-off): icon only, Tooltip «Не напоминать» (P-4).
 - ⋯ ActionIcon, size sm (22 px, icon 14), 4 px from the top right corner, `vars` `--ai-bg: var(--mj-card-bg)` and `--ai-hover: var(--mj-card-hover)` (in dark `--mj-hover` equals the Card background). Desktop: shown on hover and while focus is inside the Card. Touch layouts: always shown, and the Title keeps 20 px right padding.
 - States:
-  - hover: border `--mj-border-hover`, pointer cursor;
-  - keyboard focus: Mantine focus ring (2 px primary, 2 px offset); Enter opens the Task modal; Space picks the Card up and drops it, arrows move it, Esc cancels (desktop, section 2 keyboard codes);
-  - drag (desktop, **decision**): the Card's place keeps a placeholder of the same height with a 1 px dashed border and no content; the moving copy is the Card with a 1 px primary border and no shadow;
+  - hover: border `--mj-border-hover`, fill `--mj-card-hover`, lifted 1 px (`translateY(-1px)`), outer shadow blur 24 (section 16), pointer cursor;
+  - keyboard focus: Mantine focus ring (2 px primary, 2 px offset, radius 10 like the Card); Enter opens the Task modal; Space picks the Card up and drops it, arrows move it, Esc cancels (desktop, section 2 keyboard codes);
+  - drag (desktop, **decision**): the Card's place keeps a placeholder of the same height with a 1 px dashed `--mj-border-hover` border, radius 10 and no content; the moving copy is the Card with a 1 px primary border, lifted per section 16 (scale 1.03, tilt 2°, shadow blur 40);
+  - press: scale 0.98 (section 16);
   - Completed: the whole Card at opacity 0.6, check icon, grey chip (P-6). An overrun Spent time / Estimate stays red under the opacity: P-9 has no exception for Completed Tasks (**decision**, 12.1 #5);
   - Overdue and Due today change only the chip.
 - A click opens the Task modal (P-15).
@@ -371,7 +426,7 @@ The Archive row shows only the Spent time (P-13), never the Estimate.
 
 - Search or filter active (P-12): non-matching Cards are hidden; Column counts read «1 из 4»; the hint of 7.1 shows; drag & drop is off; the Card ⋯ menu still works (P-5).
 - No Card matches on the whole Board: the canvas shows a centered `EmptyState` (search-x, «Ничего не найдено»); the toolbar stays.
-- Loading: a Skeleton (120×20) replaces the page title; the canvas shows three Column shells with a name Skeleton (96×12) and Card Skeletons (288×56, radius 6): 3, 2 and 1 of them. Header: no Project ⋯; search and «Новая задача» stay; the toolbar is hidden. Column shell: 300 px, `--mj-column-bg`, radius 8, padding 0 6 6, a 40 px header with only the name Skeleton; no count, no ⋯, no quick add, no ghost column.
+- Loading: a Skeleton (120×20) replaces the page title; the canvas shows three Column shells with a name Skeleton (96×12) and Card Skeletons (288×56, radius 6): 3, 2 and 1 of them. Header: no Project ⋯; search and «Новая задача» stay; the toolbar is hidden. Column shell: 300 px, `--mj-column-bg`, radius 12, padding 0 6 6, a 40 px header with only the name Skeleton; no count, no ⋯, no quick add, no ghost column.
 - Load error: no toolbar; the canvas shows a centered `EmptyState` (triangle-alert 24 dimmed, «Не удалось загрузить доску», Button «Повторить»: variant default, size sm, rotate-cw 16; both strings **pending**). Header: no title, no Project ⋯, no search; «Новая задача» and the theme control stay.
 - Drag & drop (desktop, A-14.8): Cards within and across Columns; Column headers. A failed move rolls back and shows a red notification (triangle-alert) «Не удалось переместить задачу» (P-5).
 
@@ -514,8 +569,8 @@ Attachment images (seed.md, Images): 1200×800 PNG, vertical gradient plus three
 
 ### 9.1 Rules
 
-- Menus: Mantine `Menu`, width 220, position bottom-end, item icons 16 dimmed (section 5), a red item = color red. Items that cannot act are disabled, not hidden, unless stated.
-- Confirm dialogs: `modals.openConfirmModal`, size sm (380). Form dialogs: `Modal`, size md (440). Title 16/24 600, body 13/20, padding 16. Body: text and fields 12 px apart; the footer 16 px under the last element. A required field left empty shows no error: the action button stays disabled until it is filled (**decision**).
+- Menus: Mantine `Menu`, width 220, position bottom-end, glass dropdown (section 2: `--mj-dropdown-bg`, blur 40, radius 10, padding 4), item icons 16 dimmed (section 5), a red item = color red. Items that cannot act are disabled, not hidden, unless stated.
+- Confirm dialogs: `modals.openConfirmModal`, size sm (380). Form dialogs: `Modal`, size md (440). Title 16/24 600, body 13/20, padding 16. Every Modal is glass (section 2): fill `--mantine-color-body`, blur 40, radius 14, edge and shadow; the overlay is `--mj-overlay` without blur. Body: text and fields 12 px apart; the footer 16 px under the last element. A required field left empty shows no error: the action button stays disabled until it is filled (**decision**).
 - Footer: buttons at the right, 8 px apart: «Отмена» (variant default, **pending**) first, then the action (filled; red when it deletes). `Ctrl+Enter` submits, `Esc` closes (P-19).
 - Russian counts agree as whole phrases (**pending**, 12.2): «1 задача станет выполненной», «Перенести 1 задачу в:».
 
@@ -603,11 +658,11 @@ Next to the Board title (desktop and mobile). Menu position bottom-start (except
 
 ## 10. Pages
 
-List pages (Agenda, Archive, Timesheet): content up to 960 px wide, left-aligned, padding 24 (mobile 16). Rows are 40 px with a 1 px border at the bottom and `--mj-row-hover` on hover; row markup in section 11 (Lists: no button wraps another button); icon buttons inside rows use `--ai-hover: var(--mj-card-hover)`. Group header bars are 32 px, background `--mj-column-bg`, radius 4, padding 0 10. Groups are 16 px apart; rows and sub-headers follow their header bar with no gap. A list-page `EmptyState` is centered horizontally in the content column; Agenda: centered at one third of the main area height (as 10.6); Archive and Timesheet: 64 px under the search field or the toolbar, which stay.
+List pages (Agenda, Archive, Timesheet): content up to 960 px wide, left-aligned, padding 24 (mobile 16). Rows are 40 px with a 1 px border at the bottom and `--mj-row-hover` on hover; row markup in section 11 (Lists: no button wraps another button); icon buttons inside rows use `--ai-hover: var(--mj-card-hover)`. Group header bars are 32 px, background `--mj-column-bg`, radius 6, padding 0 10. Groups are 16 px apart; rows and sub-headers follow their header bar with no gap. A list-page `EmptyState` is centered horizontally in the content column; Agenda: centered at one third of the main area height (as 10.6); Archive and Timesheet: 64 px under the search field or the toolbar, which stay.
 
 ### 10.1 Login `/login` (P-17)
 
-- No AppShell. Body background. A centered panel, 360 px wide: background `--mj-card-bg`, 1 px border, radius 8, padding 24. Inside: wordmark «microjira», centered; 16 px; `PasswordInput` with the label «Пароль», no placeholder (autofocus); 12 px; Button «Войти» (filled, full width).
+- No AppShell. The wallpaper (section 2). A centered glass panel, 360 px wide: background `--mj-card-bg`, blur 40, 1 px border `--mj-glass-edge`, radius 16, shadow `0 24px 60px var(--mj-glass-shadow)`, padding 24. Inside: wordmark «microjira», centered; 16 px; `PasswordInput` with the label «Пароль», no placeholder (autofocus); 12 px; Button «Войти» (filled, full width).
 - Errors show as the PasswordInput error (11/16): «Неверный пароль»; «Слишком много попыток. Повторите через 12 мин.» (N = `retryAfterSeconds` rounded up to minutes; the mockup uses 12). Frames 02 and 03 show the field filled with 8 masked dots and the error under it.
 - Mobile: the panel spans the width minus 16 px margins, centered vertically.
 
@@ -900,12 +955,12 @@ Build order in Pencil:
 2. Components, light and dark: sidebar item (default, hover, active, with badge); Badge; Button (filled, default, subtle; sizes sm, compact-sm, compact-xs); ActionIcon; TextInput, Select, PasswordInput (default, focus, error, disabled); Chip (checked, unchecked); Tabs; Switch; Menu (item, red item, disabled item, divider, label, checkbox item, radio item); Modal shell; Alert; EmptyState; Deadline chip (four states); Card (every state of 7.3); Column; ghost column; Skeleton; Progress (normal, overrun); Popover; DatePicker with presets; TimeInput; DatePickerInput; Breadcrumbs; RichTextEditor (toolbar; content: headings, table, checklist Checkbox, link, image); Table; Loader xs; Attachment thumbnail (AspectRatio 3/2 + Image + name + size); Drawer; Burger; Textarea; ColorSwatch; QR block 160 px.
 3. The frames of section 13, built only from those components, seed data and the values of this brief. Name a frame `<ID> <D|M> <light|dark>`.
 
-Rules: Mantine components look like stock Mantine with this theme; custom styling exists only on the Board, Column and Card. No string outside product.md and section 12.2. No data outside seed.md and this brief.
+Rules: glass styling on the surfaces of section 2 through shared tokens (3.2) and shared classes; Mantine component structure stays stock (no re-built components, no per-component inline colors). Custom layouts exist only on the Board, Column and Card. No string outside product.md and section 12.2. No data outside seed.md and this brief.
 
 Hand-back, committed to `docs/design/`:
 
 - `screens/<ID>.<desktop|mobile>.<light|dark>.png`, exported at 2× (for example `screens/20-board-work.desktop.dark.png`): one file per variant of section 13, 60 files.
-- `microjira.pen`: the Pencil source. Workers do not open it (R14).
+- `design.pen`: the Pencil source, the glass design since 2026-10-22 (`design_old.pen` keeps the flat v1 design as history). Workers open no `docs/design/*.pen` (R14).
 - `README.md` with four parts:
   1. Frame table `| ID | Files | Route + query | State | Components (Mantine / Board / Column / Card) | Icons |`, one row per ID of section 13 in the same order. The A-15 screenshot spec iterates these rows and captures only the variants in Files (12.3, Open), so Route + State must be reproducible as section 13 says; design-only rows say "design-only".
   2. Token table `| Pencil variable | createTheme key or --mj-* | Light | Dark |`, equal to section 3. On a conflict this brief wins.
@@ -916,7 +971,10 @@ Hand-back, committed to `docs/design/`:
 
 - Font: import `@fontsource-variable/inter` once in `theme/global.css`; its CSS family is `'Inter Variable'` and it includes the Cyrillic subsets. Set both `fontFamily` and `headings.fontFamily`.
 - Mantine 9 defaults differ from older docs: `defaultRadius` `'md'` with md = 8 px, `fontWeights.medium` = 600, `primaryShade` `{ light: 6, dark: 8 }`. Section 3.1 overrides all three.
-- `black` is the light text color. `primaryShade.dark = 5` makes every filled color shade 5 in dark, so the red Badge is red.5 there.
+- `black` is the light text color. `primaryShade.dark = 5` makes every filled color shade 5 in dark, so the red Badge is red.5 there: the custom tuples of 3.1 put `#FF453A` at red.5.
+- Mantine derives the filled hover from the next shade. In dark the next shade of blue.5 is blue.6 = the light primary, so `cssVariablesResolver` sets `--mantine-color-blue-filled-hover` for dark (3.1).
+- Mantine paints `body` with `--mantine-color-body`, which is translucent now: the wallpaper's `background-image` layers paint over it (section 2). `AppShell` navbar and header read `--mantine-color-body` and borders by default; 6.1 makes both transparent and borderless.
+- `backdrop-filter` needs `-webkit-backdrop-filter` beside it for Safari; it works without a secure context. A blurred element creates a stacking context and a containing block for fixed children: keep Mantine portals (`withinPortal`, the default) for Menus, Popovers and Modals, so a glass Card or sidebar never clips them.
 - `--mantine-color-<color>-text` resolves to shade 4 in dark: state text uses the `--mj-*` variables (3.2).
 - `InputWrapper` description and error are 10 px at size sm, the `NavLink` hover is gray.0 (the sidebar color), and the subtle gray `ActionIcon` hover in dark is `darken(gray.9, 0.3)`, almost black: the overrides of 3.1 fix all three.
 - Also checked: `EmptyState` sizes its icon in CSS (48 px at md); RichTextEditor subtle controls are 32 px with 20 px icons and a 12 px toolbar gap; `--mantine-color-anchor` is shade 4 in dark; the checklist style needs `getTaskListExtension`; the `NavLink` left-section gap is 12 px; @dnd-kit/core 6.3.1 `KeyboardSensor` starts on Space and Enter by default. Sections 2, 3.1, 3.2 and 11 handle each.
@@ -926,3 +984,47 @@ Hand-back, committed to `docs/design/`:
 - `@mantine/tiptap` ships its own Tabler-style toolbar icons and English `labels`: pass a Lucide component through each control's `icon` prop and Russian `labels` from `ru.ts` (12.2).
 - `EmptyState`, `Scroller`, `Menu.CheckboxItem`, `Menu.RadioItem`, `DatePicker` `presets` and `DatePickerInput` `valueFormatter` exist in 9.7.2.
 - lucide-react 1.55.0: `Trash2` is an alias of `Trash`; `Ellipsis`, `CircleCheck` and `TriangleAlert` are the canonical names; Lucide has no brand icons (no Telegram), so Telegram actions use `Send`.
+
+## 16. Motion
+
+From the «Motion / macOS glass» sheet of `design.pen`: «Smooth, physical, quiet». Springs for things you touch, a short ease-out for things that appear, no bounce on text. Library: `motion` (A-2); it animates `transform` and `opacity` only. `backdrop-filter` and blur never animate (60 fps on a page served from a NAS over the LAN).
+
+Tokens:
+
+| Token | Value | Used for |
+|---|---|---|
+| `spring.snappy` | spring, response 0.30 s, damping 0.86 | press, hover, Switch, Chip |
+| `spring.smooth` | spring, response 0.45 s, damping 1.0 (no overshoot) | Modal, Drawer, Task modal |
+| `ease.out` | 180 ms, `cubic-bezier(.2,.8,.2,1)` | Menu, Popover, Tooltip |
+| `ease.inOut` | 240 ms, `cubic-bezier(.4,0,.2,1)` | Column reorder, layout shifts |
+| `fade` | 120 ms, linear | overlay dim; every transform under reduced motion |
+
+"Response" and "damping" are the SwiftUI spring terms of the sheet: response = the period of the undamped spring, damping = the damping ratio. In `motion` they map to `{ type: 'spring', visualDuration: <response>, bounce: 1 - <damping> }` (**decision**, 041 checks it against the sheet).
+
+Sequences (times from the start):
+
+1. Modal opens (`spring.smooth`; the overlay fades on its own 120 ms `fade` track; close runs the same path in 180 ms):
+
+   | 0 ms | 80 ms | 160 ms | 240 ms |
+   |---|---|---|---|
+   | scale .96, y +12, opacity 0 | scale .98, opacity .6 | scale 1.005, blur 40 (static) | rest, scale 1 |
+
+2. Card drag (lift on `spring.snappy`, follow the pointer 1:1, settle on `spring.smooth`; sibling Cards slide with `ease.inOut`; the drag placeholder of 7.3 stays):
+
+   | 0 ms | 120 ms | drag | drop + 300 ms |
+   |---|---|---|---|
+   | rest | lift, scale 1.03 | tilt 2°, shadow blur 40 | settle, scale 1 |
+
+3. Menu pops (`ease.out` from the anchor corner; the items do not animate on their own):
+
+   | 0 ms | 60 ms | 120 ms | 180 ms |
+   |---|---|---|---|
+   | scale .92, opacity 0 | scale .97, opacity .7 | scale 1 | rest |
+
+4. Hover & press (`spring.snappy`; hover lifts 1 px and brightens the glass; press scales to .98):
+
+   | rest | hover | press | release |
+   |---|---|---|---|
+   | `--mj-card-bg`, y 0 | `--mj-card-hover`, y −1, shadow blur 24 | scale .98 | spring back |
+
+Reduced motion: under `prefers-reduced-motion: reduce` every transform becomes a 120 ms `fade` crossfade (opacity only); nothing scales, moves or tilts. Drag still follows the pointer: that is input, not animation.

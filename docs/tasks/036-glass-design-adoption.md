@@ -133,3 +133,87 @@ Global DoD in AGENTS.md. No code, no generated file; one dependency row added to
 - Pencil MCP reads the open editor, not the disk. Before you export, check that the editor has no unsaved changes (compare `git hash-object` before and after a save).
 - Do not Move nodes inside Pencil components: re-parenting wipes instance overrides, and there is no disk backup. This task reads only.
 - The Card drag sequence of the Motion sheet shows `tilt 2°` and `shadow 40`; the drag placeholder of brief §7.3 still holds; write both.
+
+## Report
+
+Worked interactively with the Owner's Pencil app open on `docs/design/design.pen` (Pencil MCP, read only; no `.pen` was edited).
+
+### What changed
+
+- Part A (`73341c7`): R14 forbids workers every `docs/design/*.pen` (`design.pen` included) in `AGENTS.md`, `.dsh/skills/autopilot/{SKILL.md,agents/worker.md,agents/reviewer.md}`, `.pi/agents/microjira-worker.md`, `.pi/workflows/task-lane.js`; `AGENTS.md` names `design_old.pen` as v1 history. `.gitattributes`: `docs/design/*.pen text eol=lf`. A-2: `motion` 13.5.1 with the usage rule (transform and opacity only, static `backdrop-filter`, `LazyMotion` + `m`).
+- Part B: `brief.md` §1 (precedence note), §2 (glass rules, surface table, wallpaper approximation, fallback, dropped window chrome and traffic lights), §3.1 (radius 4/6/8/10/14, `defaultRadius` `'lg'`, custom blue/red/orange/green tuples, dark filled hover, Modal/Menu/Popover/Combobox/Chip overrides), §3.2 (every glass color; new `--mj-glass-edge`, `--mj-glass-shadow`, `--mj-wall-1…9`, `--mj-dot-*`, `--mj-dropdown-bg`, input, overlay, switch, skeleton, progress and scroll variables; Mantine variable overrides), §3.3 (`sidebarInset`, `drawerWidth` 232), §4 (bright), §6.1 (floating sidebar, transparent header), §6.2 (glass mobile header and Drawer), §7.1–7.3 and §7.5 (radii, Card glass, hover, press, drag), §9.1, §10, §10.1 (glass login panel), §14 (rule, hand-back source), §15 (glass notes), new §16 Motion. `README.md`: source line, canvas layout (+ Motion sheet), token table (every Pencil variable), deviations 4 and 11–15. 60 PNGs re-exported at 2× from `design.pen` under their old names.
+
+### Decisions
+
+- Mantine colors: `primaryShade { light: 6, dark: 5 }` stays; the Apple values go into custom tuples (blue 4/5/6/7, red 5/6, orange 5/6, green 5/6). The dark filled hover `#409CFF` is set through `--mantine-color-blue-filled-hover`, because Mantine's next shade would be the light primary. Blue.4 = `#409CFF` also gives the dark anchor.
+- Pencil-only variables get code names: `--mj-dropdown-bg`, `--mj-input-bg`, `--mj-input-border`, `--mj-input-disabled-bg`, `--mj-overlay`, `--mj-switch-track`, `--mj-skeleton`, `--mj-progress-track`, `--mj-scroll-thumb`. The `*-light`, `orange-text`, `default-btn-*` and error values map onto the matching Mantine variables.
+- `defaultRadius` becomes `'lg'` (10): buttons, inputs, ActionIcon, NavItem and the Menu dropdown are 10 in the components.
+- Wallpaper: nine `radial-gradient` layers at the mesh points over `--mj-wall-5`, `background-attachment: fixed`.
+- Spring mapping for 041: response → `visualDuration`, damping → `bounce = 1 − damping` (marked **decision**; 041 checks it).
+- The fallback `@supports` covers `-webkit-backdrop-filter` too (Safari).
+
+### Deviations and questions for the Owner
+
+- Frame 94 draws the Drawer as the 232 px floating sidebar panel (v1: 280 px, edge to edge). The brief follows the frame (`drawerWidth` 232); README deviation 14 says the Owner may restore 280.
+- The sidebar top row is 52 px in the frames (v1: 48); the brief follows the frame (README deviation 15).
+- The Sidebar component still draws the traffic lights with 84 px of left padding: README deviation 11; the app drops them (D3).
+- AC-2: the self-test check "selector runs on the real repository" fails while 036 is `todo` or `in-progress`: 036 mentions `docs/design/` and has no frame, so the selector calls it a design task without a frame. It failed the same way on `main` before this task. With 036 at `review` the check passes (oracle below).
+
+### Oracles
+
+| AC | Oracle and result |
+|---|---|
+| AC-1 | `rg "\.pen" AGENTS.md .dsh .pi docs/design/README.md`: every worker and reviewer rule names `docs/design/*.pen`; the README names `design.pen` as the source and `design_old.pen` as v1 history. Reviewer on a different model: for the Owner. |
+| AC-2 | `node .dsh/skills/autopilot/self-test.mjs` after the Part B commit (036 at `review`). |
+| AC-3 | A-2 row `motion` 13.5.1; the Owner confirms the version before 041. |
+| AC-4 | Pencil `GetVariables()` of `design.pen` on 2026-10-22 (below) equals brief §3.1–3.2 and README §2. The editor equals the disk: a JSON check of the file gave the same 63 top-level nodes, `primary` `#007AFF`/`#0A84FF`, `radius.xl` 14 and Card radius 10; `git hash-object docs/design/design.pen` = `4f73f98…` before and after the export. |
+| AC-5 | The Owner reads brief §2. |
+| AC-6 | Brief §16 against the «Motion / macOS glass» sheet (its texts read through `Get`). |
+| AC-7 | 60 files in `docs/design/screens/`: the README Files column gives 57 variants, all present, plus the 3 design-only sheets the folder held before (39 light and dark, 81 light); no extra, no missing. The Owner opens three PNGs (`20-board-work.desktop.dark.png` checked here: dark theme, glass sidebar, traffic lights as mockup chrome). |
+
+`GetVariables()` output (theme axis `mode`: light | dark):
+
+```
+--mantine-color-body #FFFFFFB8 | #1C1C1EB3      --mj-sidebar-bg #F5F5F7A6 | #2C2C2E99
+--mj-column-bg #FFFFFF52 | #FFFFFF0D            --mj-card-bg #FFFFFFD9 | #3A3A3CB3
+--mj-border #0000001A | #FFFFFF1A               --mj-border-hover #00000029 | #FFFFFF2E
+--mantine-color-text #1D1D1F | #F5F5F7          --mantine-color-dimmed #6E6E73 | #98989D
+--mantine-color-bright #000000 | #FFFFFF        --mj-hover #0000000A | #FFFFFF12
+--mj-card-hover #FFFFFFF2 | #48484ACC           --mj-active #00000012 | #FFFFFF1F
+--mj-row-hover #FFFFFF80 | #FFFFFF0D            --mj-overdue #FF3B30 | #FF453A
+--mj-overdue-bg #FF3B301A | #FF453A2E           --mj-due-today #FF9500 | #FF9F0A
+--mj-due-today-bg #FF95001F | #FF9F0A2E         --mj-chip-bg #7878801F | #7878803D
+--mj-final #34C759 | #30D158                    --mj-completed-opacity 0.6
+primary #007AFF | #0A84FF                       primary-hover #0066D6 | #409CFF
+primary-light #007AFF1F | #0A84FF33             --mantine-color-anchor #007AFF | #409CFF
+badge-red #FF3B30 | #FF453A                     --mantine-color-error #FF3B30 | #FF453A
+red-light #FF3B301A | #FF453A2E                 orange-light #FF95001F | #FF9F0A2E
+orange-text #C93400 | #FF9F0A                   gray-light #7878801F | #7878803D
+input-bg #FFFFFFCC | #FFFFFF14                  input-border #0000001F | #FFFFFF1F
+input-disabled-bg #7878801A | #FFFFFF0A         default-btn-text #1D1D1F | #F5F5F7
+default-btn-hover #FFFFFFF2 | #FFFFFF1F         dropdown-bg #F6F6F8CC | #2C2C2EC7
+dropdown-border #FFFFFFB3 | #FFFFFF24           switch-track #7878803D | #78788052
+switch-border #00000000 | #00000000             skeleton #7878801F | #FFFFFF14
+progress-track #7878801F | #FFFFFF1A            scroll-thumb #00000033 | #FFFFFF40
+overlay #00000026 | #00000066                   white #ffffff | #ffffff
+dot.blue #007AFF | #0A84FF                      dot.cyan #32ADE6 | #64D2FF
+dot.teal #30B0C7 | #40CBE0                      dot.green #34C759 | #30D158
+dot.yellow #FFCC00 | #FFD60A                    dot.orange #FF9500 | #FF9F0A
+dot.red #FF3B30 | #FF453A                       dot.grape #AF52DE | #BF5AF2
+fontFamily Inter   fontSizes 11/12/13/15/18   radius 4/6/8/10/14   spacing 10/12/16/20/32
+glass-edge #FFFFFFA6 | #FFFFFF1F                glass-shadow #1F26471F | #00000073
+window-stroke #00000026 | #FFFFFF26
+wall.1 #E8EEF8 | #15171E   wall.2 #EFEAF6 | #1A1720   wall.3 #F6ECF0 | #1D161C
+wall.4 #E3EAF6 | #161A24   wall.5 #ECE9F5 | #1A1924   wall.6 #F6EBE8 | #1F181D
+wall.7 #E4EFF3 | #151B20   wall.8 #EAE8F6 | #191722   wall.9 #F6F0E6 | #1C1719
+```
+
+### Verify
+
+- `go tool task verify`: pass.
+- `git hash-object docs/design/design.pen docs/design/design_old.pen`: `4f73f98…` ≠ `f22f7d2…` (the v1 blob).
+- `ls docs/design/screens | wc -l`: 60.
+
+### Follow-ups
+
+- 037 builds the tokens of brief §3; 038 the shell (see the Drawer width question); 041 confirms the `motion` version and the spring mapping.

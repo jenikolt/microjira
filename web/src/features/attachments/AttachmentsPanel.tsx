@@ -83,7 +83,6 @@ function AttachmentTile({ attachment, readOnly, onDelete }: AttachmentTileProps)
           width={260}
           position="bottom-end"
           withArrow
-          shadow="md"
           opened={confirming}
           onChange={setConfirming}
         >

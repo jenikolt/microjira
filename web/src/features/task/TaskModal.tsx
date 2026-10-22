@@ -141,6 +141,7 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
     >
       <Breadcrumbs
         separator="/"
+        separatorMargin={4}
         style={{ flex: 1, minWidth: 0, flexWrap: 'nowrap', overflow: 'hidden' }}
       >
         <Text fz="sm" lh="sm" c="dimmed" truncate>
@@ -325,7 +326,7 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
       opened
       onClose={onClose}
       size={taskModalWidth}
-      radius={desktop ? 'md' : 0}
+      radius={desktop ? 'xl' : 0}
       padding={0}
       yOffset={48}
       fullScreen={!desktop}

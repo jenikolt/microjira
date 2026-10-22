@@ -23,6 +23,7 @@ A self-hosted personal task tracker between a todo list and Jira, for one **Owne
 - `docs/tasks/README.md` — the task index: order, dependencies, status. Committed acceptance screenshots sit in per-task folders `docs/tasks/NNN-screens/` (the early tasks committed theirs flat in `docs/tasks/`).
 - `.agents/skills/` + `skills-lock.json` — third-party skills vendored into the repo; the lockfile records the source and hash of each skill installed through it (`pen-design/` is vendored without a lock entry).
 - `.dsh/skills/autopilot/SKILL.md` — the task-list autopilot for DeepSeek Harness: the unattended form of "Working a task". `.dsh/README.md` maps the directory. The old pi runner keeps its own copy at `.pi/skills/autopilot/SKILL.md`.
+- `.dsh/skills/deploy-vps/` — the VPS update skill and `scripts/update-vps.sh`: gate, SPA + linux/amd64 build from one version string, pre-update backup, binary swap under systemd, health check and rollback. The host and credentials stay out of the repo (`.tmp/vps_access.txt` is gitignored).
 
 ## Project status
 

@@ -41,9 +41,27 @@ parallel lanes, not three tasks. Use a DSH session for autopilot work; read this
 | `skills/autopilot/agents/design-reader.md` | Read-only `design.pen` reader; turns frames into a text spec. |
 | `skills/autopilot/route.json` | Model routes per role. `null` inherits the main session route. |
 | `skills/autopilot/self-test.mjs` | Static + dry checks for this configuration (`node .dsh/skills/autopilot/self-test.mjs`). |
+| `skills/deploy-vps/SKILL.md` | The VPS update contract: gate, SPA + linux build, pre-update backup, binary swap under systemd, health check and rollback. |
+| `skills/deploy-vps/scripts/update-vps.sh` | The updater the skill runs (POSIX sh; Git Bash on Windows). |
 
 Runtime scratch: `.worktrees/<task>` (managed git worktrees) and `.dsh/.state/` (run state, design
 specs). Both are gitignored; branches outlive their worktree.
+
+## Deploy the VPS Instance
+
+The Instance on the Owner's VPS is a single binary under systemd, next to the Docker path of 029
+(034). `/deploy-vps` or "обнови приложение на сервере" loads `skills/deploy-vps/SKILL.md`; the work
+is one command from the repository root:
+
+```sh
+bash .dsh/skills/deploy-vps/scripts/update-vps.sh --dry-run   # checks and plan, no changes
+bash .dsh/skills/deploy-vps/scripts/update-vps.sh             # verify, build, backup, deploy
+```
+
+The host comes from `MICROJIRA_VPS_HOST` or the gitignored `.tmp/vps_access.txt`; SSH key auth is
+required. The script keeps the previous binary and data archives in
+`/root/microjira-deploy-<timestamp>-pre-<oldversion>/` and rolls back automatically when `/healthz`
+does not report the new version.
 
 ## Model routing
 

@@ -78,7 +78,13 @@ export function MobileBoard({ projectId, columns, filter, renderColumn }: Mobile
         }
       }}
       keepMounted={false}
-      styles={{ list: { flexWrap: 'nowrap' } }}
+      // brief 7.6 / frame 21 M: 0 14 tabs and a quiet hover; the row line is
+      // `mobileTabs`.
+      styles={{
+        root: { '--tab-hover-color': 'var(--mj-hover)' },
+        list: { flexWrap: 'nowrap' },
+        tab: { height: 40, padding: '0 14px' },
+      }}
     >
       <Scroller
         classNames={{ content: classes.mobileTabsContent }}
@@ -86,7 +92,7 @@ export function MobileBoard({ projectId, columns, filter, renderColumn }: Mobile
         startControlProps={HIDDEN_CONTROLS}
         endControlProps={HIDDEN_CONTROLS}
       >
-        <Tabs.List>
+        <Tabs.List className={classes.mobileTabsList}>
           {columns.map((column) => {
             const count =
               filter === null

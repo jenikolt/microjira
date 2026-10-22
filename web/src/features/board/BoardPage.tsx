@@ -131,7 +131,7 @@ export function BoardPage() {
         {/* The search field stays while the Board loads; the toolbar does not. */}
         {search}
         <div className={classes.page}>
-          <div className={classes.canvas}>
+          <div className={`${classes.canvas} ${classes.canvasLoading}`}>
             {SKELETON_COLUMNS.map((shell) => (
               <div key={shell.key} className={classes.skeletonColumn}>
                 <div className={classes.skeletonHeader}>

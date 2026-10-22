@@ -122,6 +122,19 @@ export const theme = createTheme({
         success: {},
       }),
     },
+    // Brief §3.1 and 7.1: a pill with no fill over the glass, unchecked border
+    // `--mj-input-border`; the fill and hover rules are `mj-chip` in global.css.
+    Chip: {
+      defaultProps: { radius: 'xl' },
+      classNames: { label: 'mj-chip' },
+      vars: () => ({ root: { '--chip-padding': rem(16) } }),
+    },
+    // Brief §3.1 and 3.2: radius sm and the translucent `--mj-skeleton` fill
+    // (rules `mj-skeleton` in global.css).
+    Skeleton: {
+      defaultProps: { radius: 'sm' },
+      classNames: { root: 'mj-skeleton' },
+    },
     NavLink: {
       classNames: { root: 'mj-nav', section: 'mj-nav-section' },
       styles: {

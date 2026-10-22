@@ -165,7 +165,7 @@ Worked interactively with the Owner's Pencil app open on `docs/design/design.pen
 |---|---|
 | AC-1 | `rg "\.pen" AGENTS.md .dsh .pi docs/design/README.md`: every worker and reviewer rule names `docs/design/*.pen`; the README names `design.pen` as the source and `design_old.pen` as v1 history. Reviewer on a different model: skipped by the Owner's decision of 2026-10-22. |
 | AC-2 | `node .dsh/skills/autopilot/self-test.mjs` after the Part B commit (036 at `review`). |
-| AC-3 | A-2 row `motion` 13.5.1; the Owner confirms the version before 041. |
+| AC-3 | A-2 row `motion` 13.5.1; the Owner confirmed 13.5.1 on 2026-10-22 (npm then: 14.6.0 released that day, the 14 line had 9 releases in 20 days). |
 | AC-4 | Pencil `GetVariables()` of `design.pen` on 2026-10-22 (below) equals brief §3.1–3.2 and README §2. The editor equals the disk: a JSON check of the file gave the same 63 top-level nodes, `primary` `#007AFF`/`#0A84FF`, `radius.xl` 14 and Card radius 10; `git hash-object docs/design/design.pen` = `4f73f98…` before and after the export. |
 | AC-5 | The Owner reads brief §2. |
 | AC-6 | Brief §16 against the «Motion / macOS glass» sheet (its texts read through `Get`). |
@@ -216,4 +216,4 @@ wall.7 #E4EFF3 | #151B20   wall.8 #EAE8F6 | #191722   wall.9 #F6F0E6 | #1C1719
 
 ### Follow-ups
 
-- 037 builds the tokens of brief §3; 038 the shell (see the Drawer width question); 041 confirms the `motion` version and the spring mapping.
+- 037 builds the tokens of brief §3; 038 the shell (see the Drawer width question); 041 checks the spring mapping; `motion` stays 13.5.1 (Owner, 2026-10-22).

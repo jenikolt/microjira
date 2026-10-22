@@ -15,6 +15,7 @@ const fontFamily = "'Inter Variable', -apple-system, 'Segoe UI', Roboto, sans-se
 export interface AppFrameSizes {
   headerHeight: number;
   sidebarWidth: number;
+  sidebarInset: number;
   drawerWidth: number;
 }
 
@@ -98,8 +99,9 @@ export const theme = createTheme({
   white: '#ffffff',
   other: {
     sidebarWidth: 240,
+    sidebarInset: 8,
     headerHeight: 48,
-    drawerWidth: 280,
+    drawerWidth: 232,
     columnWidth: 300,
     columnGap: 12,
     cardGap: 6,
@@ -167,6 +169,20 @@ export const theme = createTheme({
       styles: {
         control: { minWidth: rem(26), height: rem(26), '--control-icon-size': rem(16) },
         toolbar: { columnGap: rem(8) },
+      },
+    },
+    // Brief §6.2: the Drawer is the floating glass panel of the desktop sidebar
+    // (frame 94) over the `--mj-overlay` dim.
+    Drawer: {
+      defaultProps: { offset: 8, radius: 'xl' },
+      classNames: { content: 'mj-glass' },
+      styles: {
+        content: {
+          '--glass-fill': 'var(--mj-sidebar-bg)',
+          '--glass-blur': '30px',
+          '--glass-shadow': '0 8px 24px var(--mj-glass-shadow)',
+        },
+        overlay: { '--overlay-bg': 'var(--mj-overlay)' },
       },
     },
   },

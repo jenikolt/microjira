@@ -4,8 +4,9 @@
 .page {
   display: flex;
   flex-direction: column;
-  /* 031: the banners of brief 6.1 push the Board down by their own height. */
-  height: calc(100dvh - 48px - var(--mj-banner-height, 0px));
+  /* 031: the banners of brief 6.1 push the Board down by their own height;
+     038: the header is 48 px on mobile and 56 px (8 px inset) on desktop. */
+  height: calc(100dvh - var(--app-shell-header-height, 48px) - var(--mj-banner-height, 0px));
 }
 
 .toolbar {
@@ -231,6 +232,9 @@
 /* brief 6.2: the search field that opens over the header. The height and the
    z-index follow the app header, so the field covers it exactly. */
 .mobileSearch {
+  /* 038: the glass surface of the mobile header (brief §2, 6.2), so the field
+     covers it exactly; its bottom border replaces the glass edge. */
+  composes: mj-glass from global;
   position: fixed;
   top: 0;
   left: 0;
@@ -241,7 +245,14 @@
   align-items: center;
   gap: 8px;
   padding: 0 8px;
-  background: var(--mantine-color-body);
+  --glass-fill: var(--mantine-color-body);
+  --glass-blur: 24px;
+  --glass-shadow: none;
+}
+
+/* Specificity 0-2-0: `.mj-glass` loads later and would draw its edge on every side. */
+.mobileSearch.mobileSearch {
+  border: 0;
   border-bottom: 1px solid var(--mj-border);
 }
 

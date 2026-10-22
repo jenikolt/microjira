@@ -18,8 +18,8 @@ export function TimeZoneHint() {
   }
 
   return (
-    <Group gap={6} wrap="nowrap" align="flex-start" px={8} py={4}>
-      <Info size={14} />
+    <Group gap={8} wrap="nowrap" align="flex-start" px={8} pt={4} pb={6} c="dimmed">
+      <Info size={14} style={{ flex: 'none', marginTop: 1 }} />
       <Text fz={11} lh="16px" c="dimmed">
         {t('settings.timeZoneHint', { tz: ownerTimeZone })}
       </Text>

@@ -6,29 +6,50 @@ import {
   ProjectCreateDialogProvider,
 } from '../../features/projects/ProjectCreateDialog';
 import { TaskModalHost } from '../../features/task/TaskModalHost';
+import { useIsMobile } from '../../lib/useIsMobile';
 import type { AppFrameSizes } from '../../theme/theme';
 import { AppBanners } from '../AppBanners';
 import { AppHeader } from './AppHeader';
+import classes from './AppShell.module.css';
 import { HeaderSlotsProvider } from './HeaderTitle';
 import { Sidebar } from './Sidebar';
 
-/** The app frame of brief §6: AppShell on desktop, a Drawer on mobile. */
+/**
+ * The app frame of brief §6: AppShell on desktop, a Drawer on mobile. The
+ * navbar and the desktop header are transparent over the wallpaper; the glass
+ * is the sidebar panel inside the navbar, the mobile header and the Drawer.
+ */
 export function AppLayout() {
   const [drawerOpened, { open: openDrawer, close: closeDrawer }] = useDisclosure(false);
-  const { headerHeight, sidebarWidth, drawerWidth }: AppFrameSizes = useMantineTheme().other;
+  const isMobile = useIsMobile();
+  const { headerHeight, sidebarWidth, sidebarInset, drawerWidth }: AppFrameSizes =
+    useMantineTheme().other;
 
   return (
     <ProjectCreateDialogProvider>
       <HeaderSlotsProvider>
         <AppShell
           layout="alt"
-          header={{ height: headerHeight }}
+          // The desktop frames inset the header by the sidebar gap, so its row
+          // lines up with the top row of the floating panel (10, 20).
+          header={{ height: { base: headerHeight, sm: headerHeight + sidebarInset } }}
           navbar={{ width: sidebarWidth, breakpoint: 'sm', collapsed: { mobile: true } }}
+          styles={{
+            root: { '--app-shell-border-color': 'var(--mj-border)' },
+            header: isMobile
+              ? { border: 0, borderBottom: '1px solid var(--mj-border)' }
+              : { backgroundColor: 'transparent', paddingTop: sidebarInset },
+            navbar: {
+              backgroundColor: 'transparent',
+              padding: sidebarInset,
+              paddingInlineEnd: 0,
+            },
+          }}
         >
-          <AppShell.Header>
+          <AppShell.Header className={isMobile ? `mj-glass ${classes.mobileHeader}` : undefined}>
             <AppHeader drawerOpened={drawerOpened} onOpenDrawer={openDrawer} />
           </AppShell.Header>
-          <AppShell.Navbar bg="var(--mj-sidebar-bg)">
+          <AppShell.Navbar withBorder={false}>
             <Sidebar />
           </AppShell.Navbar>
           <AppShell.Main>
@@ -48,10 +69,7 @@ export function AppLayout() {
           size={drawerWidth}
           padding={0}
           withCloseButton={false}
-          styles={{
-            content: { backgroundColor: 'var(--mj-sidebar-bg)' },
-            body: { height: '100%' },
-          }}
+          styles={{ body: { height: '100%' } }}
         >
           <Sidebar inDrawer onNavigate={closeDrawer} />
         </Drawer>

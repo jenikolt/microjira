@@ -1,0 +1,20 @@
+/* The glass frame of brief §2 and §6. Mantine's own AppShell rules load after
+   these modules, so whatever competes with a Mantine property is set through
+   `styles` in AppLayout; this file holds what Mantine does not set. */
+
+/* brief 6.1: the floating sidebar panel, 232 wide inside the 240 px navbar slot. */
+.panel {
+  --glass-fill: var(--mj-sidebar-bg);
+  --glass-blur: 30px;
+  --glass-shadow: 0 8px 24px var(--mj-glass-shadow);
+  height: 100%;
+  border-radius: var(--mantine-radius-xl);
+}
+
+/* brief 6.2: the mobile header is glass with the body fill, blur 24, no shadow;
+   its 1 px bottom border replaces the glass edge (set inline in AppLayout). */
+.mobileHeader {
+  --glass-fill: var(--mantine-color-body);
+  --glass-blur: 24px;
+  --glass-shadow: none;
+}

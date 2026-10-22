@@ -6,6 +6,7 @@ import { useLogoutAction } from '../../features/auth/session';
 import { ProjectNavList } from '../../features/projects/ProjectNavList';
 import { TimeZoneHint } from '../../features/settings/TimeZoneHint';
 import { t } from '../../i18n/t';
+import classes from './AppShell.module.css';
 import { ThemeControl } from './ThemeControl';
 
 interface SidebarProps {
@@ -13,26 +14,42 @@ interface SidebarProps {
   onNavigate?: () => void;
 }
 
-/** The navigation of brief §6.1; the drawer of §6.2 reuses it. */
+/**
+ * The navigation of brief §6.1, on desktop inside the floating glass panel; the
+ * drawer of §6.2 reuses it, and there the Drawer itself is the panel.
+ */
 export function Sidebar({ inDrawer = false, onNavigate }: SidebarProps) {
   const { logout } = useLogoutAction();
 
   return (
-    <Flex direction="column" h="100%">
-      <Flex h={48} px={16} align="center" wrap="nowrap">
+    <Flex
+      direction="column"
+      h="100%"
+      className={inDrawer ? undefined : `mj-glass ${classes.panel}`}
+    >
+      {/* Top row: 52 px on desktop; 48 px in the Drawer, where the theme
+          control and the close button end it 8 px from the edge (frame 94). */}
+      <Flex
+        h={inDrawer ? 48 : 52}
+        pl={16}
+        pr={inDrawer ? 8 : 16}
+        align="center"
+        wrap="nowrap"
+        flex="none"
+      >
         <Text fz="lg" lh="lg" fw={600}>
           {t('app.wordmark')}
         </Text>
         {inDrawer ? (
           <Group gap={4} ml="auto" wrap="nowrap">
             <ThemeControl />
-            <CloseButton aria-label={t('common.close')} onClick={onNavigate} />
+            <CloseButton size={28} aria-label={t('common.close')} onClick={onNavigate} />
           </Group>
         ) : null}
       </Flex>
 
       <Box flex={1}>
-        <Stack gap={2} px={8} pt={8}>
+        <Stack gap={2} px={8}>
           <NavLink
             component={RouterNavLink}
             to="/"
@@ -53,7 +70,7 @@ export function Sidebar({ inDrawer = false, onNavigate }: SidebarProps) {
         </Stack>
       </Box>
 
-      <Box p={8} style={{ borderTop: '1px solid var(--mj-border)' }}>
+      <Stack gap={2} p={8} style={{ borderTop: '1px solid var(--mj-border)' }}>
         <TimeZoneHint />
         <NavLink
           component={RouterNavLink}
@@ -72,7 +89,7 @@ export function Sidebar({ inDrawer = false, onNavigate }: SidebarProps) {
           label={t('nav.logout')}
           leftSection={<LogOut size={16} />}
         />
-      </Box>
+      </Stack>
     </Flex>
   );
 }

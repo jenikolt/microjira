@@ -279,18 +279,18 @@ const baseTheme = createTheme({
  * reads them from here.
  */
 function motionTheme(reduced: boolean): MantineThemeOverride {
-  const motion = overlayTransitions(reduced);
-  const overlayProps = { transitionProps: motion.overlay };
+  const transitions = overlayTransitions(reduced);
+  const overlayProps = { transitionProps: transitions.overlay };
 
   return mergeThemeOverrides(
     baseTheme,
     createTheme({
       components: {
-        Modal: { defaultProps: { transitionProps: motion.modal, overlayProps } },
-        Drawer: { defaultProps: { transitionProps: motion.drawer, overlayProps } },
-        Menu: { defaultProps: { transitionProps: motion.pop } },
-        Popover: { defaultProps: { transitionProps: motion.pop } },
-        Tooltip: { defaultProps: { transitionProps: motion.tooltip } },
+        Modal: { defaultProps: { transitionProps: transitions.modal, overlayProps } },
+        Drawer: { defaultProps: { transitionProps: transitions.drawer, overlayProps } },
+        Menu: { defaultProps: { transitionProps: transitions.pop } },
+        Popover: { defaultProps: { transitionProps: transitions.pop } },
+        Tooltip: { defaultProps: { transitionProps: transitions.tooltip } },
       },
     }),
   );

@@ -1,4 +1,8 @@
-import { type DropAnimation, defaultDropAnimationSideEffects } from '@dnd-kit/core';
+import {
+  type ClientRect,
+  type DropAnimation,
+  defaultDropAnimationSideEffects,
+} from '@dnd-kit/core';
 import type { TransitionProps } from '@mantine/core';
 import { useMantineEnv } from '@mantine/core';
 import { useReducedMotion as useMantineReducedMotion } from '@mantine/hooks';
@@ -64,10 +68,10 @@ export const motionVariables: Record<string, string> = {
   '--mj-fade': `${FADE.duration}ms ${FADE.easing}`,
 };
 
-type Transition = Omit<TransitionProps, 'mounted' | 'children'>;
+type TransitionSettings = Omit<TransitionProps, 'mounted' | 'children'>;
 
 /** Reduced motion (brief §16): every transform becomes a 120 ms crossfade. */
-const CROSSFADE: Transition = {
+const CROSSFADE: TransitionSettings = {
   transition: 'fade',
   duration: FADE.duration,
   exitDuration: FADE.duration,
@@ -75,12 +79,12 @@ const CROSSFADE: Transition = {
 };
 
 /**
- * springIn is the transition of a surface that opens on `spring.smooth` from
+ * springFrom is the transition of a surface that opens on `spring.smooth` from
  * `from` and closes back to it on the same curve in 180 ms (brief §16, 1).
  * Mantine spreads the state styles after its own timing, so each state carries
  * its own duration and easing.
  */
-function springIn(from: string, withOpacity: boolean): Transition {
+function springFrom(from: string, withOpacity: boolean): TransitionSettings {
   return {
     transition: {
       in: {
@@ -97,25 +101,28 @@ function springIn(from: string, withOpacity: boolean): Transition {
       },
       transitionProperty: withOpacity ? 'transform, opacity' : 'transform',
     },
-    duration: SMOOTH.duration,
+    // The CSS timing is per state above; `duration` is only Mantine's timer,
+    // which also holds the scroll lock that long after a close.
+    duration: MODAL_CLOSE_MS,
     exitDuration: MODAL_CLOSE_MS,
   };
 }
 
 /** The Mantine transitions of the overlays, full or reduced. */
 export interface OverlayTransitions {
-  modal: Transition;
-  drawer: Transition;
+  modal: TransitionSettings;
+  drawer: TransitionSettings;
   /** The dim of a Modal or the Drawer: its own 120 ms `fade` track, both modes. */
-  overlay: Transition;
-  /** Menu and Popover (Select, DatePickerInput too); the origin is `.mj-pop` in global.css. */
-  pop: Transition;
+  overlay: TransitionSettings;
+  /** Menu and Popover (DatePickerInput too); the origin is `.mj-pop` in global.css. Select keeps
+   * Combobox's own instant dropdown. */
+  pop: TransitionSettings;
   /** Every Tooltip of the app sits above its target (Mantine's default), so it pops from below. */
-  tooltip: Transition;
+  tooltip: TransitionSettings;
 }
 
 /** popFrom is the `ease.out` pop of brief §16, 3. */
-function popFrom(origin?: string): Transition {
+function popFrom(origin?: string): TransitionSettings {
   return {
     transition: {
       in: { opacity: 1, transform: 'scale(1)' },
@@ -136,7 +143,7 @@ function popFrom(origin?: string): Transition {
  * (sequence 3), and under reduced motion each one crossfades instead.
  */
 export function overlayTransitions(reduced: boolean): OverlayTransitions {
-  const overlay: Transition = {
+  const overlay: TransitionSettings = {
     duration: FADE.duration,
     exitDuration: FADE.duration,
     timingFunction: FADE.easing,
@@ -147,9 +154,9 @@ export function overlayTransitions(reduced: boolean): OverlayTransitions {
   }
 
   return {
-    modal: springIn('translateY(12px) scale(.96)', true),
+    modal: springFrom('translateY(12px) scale(.96)', true),
     // The Drawer floats 8 px from the edge (brief §6.2) and casts a shadow.
-    drawer: springIn('translateX(calc(-100% - 32px))', false),
+    drawer: springFrom('translateX(calc(-100% - 32px))', false),
     overlay,
     pop: popFrom(),
     tooltip: popFrom('bottom center'),
@@ -200,6 +207,22 @@ export function dropAnimation(reduced: boolean): DropAnimationOptions {
       return hideSource(parameters);
     },
   };
+}
+
+/**
+ * unscaledRect is the measure of a dragged node for @dnd-kit: its layout box
+ * around the same center. The press of a Card scales it to .98 (brief §16, 4)
+ * and dnd-kit only undoes `transform`, so its own measure would size the drag
+ * copy from the pressed Card.
+ */
+export function unscaledRect(element: HTMLElement): ClientRect {
+  const rect = element.getBoundingClientRect();
+  const width = element.offsetWidth;
+  const height = element.offsetHeight;
+  const left = rect.left + (rect.width - width) / 2;
+  const top = rect.top + (rect.height - height) / 2;
+
+  return { left, top, width, height, right: left + width, bottom: top + height };
 }
 
 /**

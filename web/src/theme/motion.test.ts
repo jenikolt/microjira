@@ -1,5 +1,8 @@
 import type { DropAnimationFunctionArguments } from '@dnd-kit/core';
-import { describe, expect, it } from 'vitest';
+import { MantineProvider } from '@mantine/core';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import {
   DROP_SETTLE_MS,
   dropAnimation,
@@ -15,6 +18,8 @@ import {
   SPRING_SNAPPY,
   sortableTransition,
   springTiming,
+  unscaledRect,
+  useModalPresence,
 } from './motion';
 import { reducedMotionTheme, theme } from './theme';
 
@@ -74,7 +79,8 @@ describe('overlayTransitions', () => {
   it('opens a Modal on spring.smooth and closes it on the same path in 180 ms', () => {
     const { modal } = overlayTransitions(false);
 
-    expect(modal.duration).toBe(SMOOTH.duration);
+    // Mantine's timer (scroll lock) follows the close; the CSS timing is per state.
+    expect(modal.duration).toBe(180);
     expect(modal.exitDuration).toBe(180);
     expect(modal.transition).toEqual({
       in: {
@@ -194,5 +200,47 @@ describe('drag & drop motion', () => {
 
     expect(overlayNode.hasAttribute('data-settling')).toBe(true);
     expect(activeNode.style.opacity).toBe('0');
+  });
+});
+
+describe('useModalPresence', () => {
+  // Outside Mantine's test env: the path the app runs.
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(MantineProvider, null, children);
+
+  it('opens a frame after mount and leaves only when the close path ends', async () => {
+    const onClose = vi.fn();
+    const { result } = renderHook(() => useModalPresence(onClose), { wrapper });
+
+    expect(result.current.opened).toBe(false);
+    await waitFor(() => expect(result.current.opened).toBe(true));
+
+    act(() => result.current.close());
+
+    expect(result.current.opened).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+
+    result.current.onExitTransitionEnd?.();
+
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
+describe('unscaledRect', () => {
+  it('measures the layout box of a pressed Card around its center', () => {
+    const element = document.createElement('div');
+    Object.defineProperty(element, 'offsetWidth', { value: 300 });
+    Object.defineProperty(element, 'offsetHeight', { value: 60 });
+    element.getBoundingClientRect = () =>
+      ({ left: 103, top: 200.6, width: 294, height: 58.8 }) as DOMRect;
+
+    expect(unscaledRect(element)).toEqual({
+      left: 100,
+      top: 200,
+      width: 300,
+      height: 60,
+      right: 400,
+      bottom: 260,
+    });
   });
 });

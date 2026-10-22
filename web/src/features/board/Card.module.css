@@ -41,6 +41,11 @@
   .card:not([data-dragging], [data-overlay]):active {
     scale: 0.98;
   }
+
+  /* While a Card is in the air (BoardCanvas), the Cards under the pointer stay. */
+  :global([data-card-drag]) .card:not([data-overlay]):hover {
+    translate: none;
+  }
 }
 
 .card:focus-visible {

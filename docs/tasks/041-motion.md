@@ -104,7 +104,10 @@ Global DoD in AGENTS.md (dependency at the exact A-2 version). Recordings or scr
   - The `DragOverlay` copy lifts with `mj-card-lift` (scale 1.03, tilt 2°, shadow 40) on `spring.snappy`, and settles with `mj-card-settle` in 300 ms on `spring.smooth`.
   - `Card.tsx` and `Column.tsx`: the @dnd-kit sortable `transition` is `ease.inOut`.
   - `BoardCanvas.tsx`: `DragOverlay dropAnimation` = 300 ms on `spring.smooth`; it sets `data-settling`.
-- `TaskModal.tsx`, `AttachmentLightbox.tsx`: `useModalPresence` (Decision 5).
+- `TaskModal.tsx`, `AttachmentLightbox.tsx`, `ColumnDialogs.tsx` (`DeleteColumnModal`), `MoveToProjectDialog.tsx`: `useModalPresence` (Decision 5).
+- `BoardCanvas.tsx`, after the review:
+  - `measuring.draggable` = `unscaledRect` (Decision 10).
+  - `data-card-drag` on the canvas while a Card is in the air, so the Cards under the pointer do not lift.
 
 ### Decisions
 
@@ -128,8 +131,8 @@ Global DoD in AGENTS.md (dependency at the exact A-2 version). Recordings or scr
    - A `transform` transition on the Card would also animate how sibling Cards snap back after a drop: they would start at the new DOM place with the old offset, a visible jump.
    - dnd-kit's inline `transition` replaces the stylesheet one, so `Card.tsx` appends the two springs to it.
    - Both are transform properties, so the rule "transform and opacity only" holds.
-5. **`useModalPresence` (Task modal, lightbox).**
-   - Both modals are mounted already `opened`. A Mantine `Transition` that mounts open never runs, and the unmount on close skips the exit, so the theme default did not reach them (the Files table allows the change).
+5. **`useModalPresence` (Task modal, lightbox, Column delete, «Переместить в проект…»).**
+   - These four modals are mounted already `opened` (the review found the last two). A Mantine `Transition` that mounts open never runs, and the unmount on close skips the exit, so the theme default did not reach them (the Files table allows the change).
    - The hook mounts the modal closed and opens it one frame later, because Mantine's portal mounts after the first render.
    - A close by the Owner (×, `Esc`, a click outside) runs the 180 ms path, then calls `onClose` from `onExitTransitionEnd`. Delete and move still leave at once.
    - In Mantine's `env="test"` the hook opens and closes at once, because that env draws no transitions; so all existing tests pass unchanged.
@@ -137,12 +140,19 @@ Global DoD in AGENTS.md (dependency at the exact A-2 version). Recordings or scr
 7. **Menu and Popover close on `ease.out` in 180 ms**, the same as their open. The sheet draws only the open.
 8. **Tooltip** pops from `bottom center`: every Tooltip of the app keeps Mantine's default `top` position, and Mantine writes no `data-position` on a Tooltip.
 9. **Column reorder** uses `ease.inOut` too (`Column.tsx`, outside the Files table): the sheet assigns `ease.inOut` to "Column reorder".
+10. **The drag measure ignores the press.**
+    - dnd-kit measures the dragged node with `transform` undone, but not `scale`.
+    - So a Card that starts its drag while it springs to .98 would give a drag copy up to 2 % smaller.
+    - `unscaledRect` takes the layout box (`offsetWidth` / `offsetHeight`) around the same center.
+11. **The Modal `duration` is 180 ms**, the close time. The CSS timing is set per state, so Mantine's `duration` is only a timer. That timer also holds the scroll lock after a close: with 700 ms the page stayed locked for about 0.5 s after the dialog was gone (review).
+12. **Fixed times on the spring curve.** The sheet fixes two times: the close at 180 ms and the settle at "drop + 300 ms". Both play the `spring.smooth` curve compressed to that time, so the shape stays without overshoot. The physical spring itself rests at 700 ms.
+13. **Reduced motion in the sortable lists.** Sibling Cards and Columns take their new places at once, not with a crossfade. There is no crossfade for a reorder, and "nothing moves" is the rule the sheet note keeps.
 
 ### Deviations
 
 1. **Commit budget.**
    - About 680 hand-written lines (`motion.ts` 243, its test 198). Two commits: tokens + overlays, then Board + Report; each is near or below 500 lines.
-   - 5 files outside the Files table: `main.tsx`, `global.css`, `Column.tsx`, `AttachmentLightbox.tsx` and the `theme.test.ts` pin. AGENTS.md asks for a split proposal above 3.
+   - 7 files outside the Files table: `main.tsx`, `global.css`, `Column.tsx`, `AttachmentLightbox.tsx`, `ColumnDialogs.tsx`, `MoveToProjectDialog.tsx` and the `theme.test.ts` pin. AGENTS.md asks for a split proposal above 3.
    - I did not stop: each file is a few lines and needed for an AC (reduced theme, pop origin and press, Column reorder, lightbox open and close, resolver pin). **Owner to accept.**
 2. **Modal sequence times.** With `spring.smooth` = response 0.45 s, damping 1.0:
    - at 80 ms the modal is at 31 % of its path (scale .972, opacity .31; the sheet: .98 / .6);
@@ -150,7 +160,9 @@ Global DoD in AGENTS.md (dependency at the exact A-2 version). Recordings or scr
    - at 240 ms it is at 85 %, and it rests at 700 ms.
    
    The token wins over the drawn keyframes, because the two contradict each other (`041-screens/full-1-modal-open-*`). **Owner:** keep it, or ask for a stiffer token.
-3. Mantine Notifications and the Burger morph keep their stock motion under reduced motion. The sheet does not cover them, and new animations are Out of scope.
+3. A Tooltip that Mantine flips below its target still pops from `bottom center` (Decision 8).
+4. Select keeps Combobox's own instant dropdown: its `transitionProps` (duration 0) win over the theme Popover. No frame shows a Select pop.
+5. Mantine Notifications and the Burger morph keep their stock motion under reduced motion. The sheet does not cover them, and new animations are Out of scope.
 
 ### Performance (AC-4)
 
@@ -176,6 +188,21 @@ Setup:
 1. Brief §16: replace the `visualDuration` mapping line with the physics of Decision 2. Also, the sheet's Modal keyframes at 80 and 160 ms do not fit `spring.smooth` (Deviation 2).
 2. `NewTaskModal.test.tsx > defaults and create` failed once in a full-suite run under load. It passed in the next full run and 3/3 alone. This is the same class of timing flake as 040 follow-up 2.
 
+### Review (two axes, sub-agents, 2026-10-22)
+
+- **Fixed:**
+  - two dialogs mounted already open had no motion;
+  - the 700 ms scroll lock after a close;
+  - Cards lifted on hover during a drag;
+  - the drag copy was measured from the pressed Card;
+  - names: `TransitionSettings`, `springFrom`, `transitions` in `theme.ts`;
+  - the Select comment;
+  - a test for the production path of `useModalPresence` (it was covered only by the test-env branch).
+- **Logged, not changed:**
+  - the AGENTS.md "two documents disagree → ask" rule for the spring mapping and the Modal keyframes (Decision 2, Deviation 2);
+  - the commit budget (Deviation 1);
+  - the CSS constants that repeat `motion.ts` values (300 ms, `data-settling`, the press springs; each has a comment).
+
 ### Acceptance criteria and oracles
 
 | ID | Result | Oracle |
@@ -184,4 +211,4 @@ Setup:
 | AC-2 | Frames paused with the Web Animations API at the sheet times. Modal: `full-1-modal-open-{0,80,160,240}ms`, `-rest`; close `full-1-modal-close-{60,120}ms` (180 ms `linear(…)`). Card drag: `full-2-drag-lift-{0,120}ms` (the overlay transform at 120 ms = scale 1.029, rotate 2°), `full-2-drag-move` (the siblings slide, the place is dashed), `full-2-drop-{0,150,300}ms`. Menu pop: `full-3-menu-pop-{0,60,120,180}ms`, from the top-right corner for `bottom-end`. Hover and press: `full-4-card-{rest,hover,press}` (computed `translate: 0 -1px`, then `scale: .98`). | Motion sheet `vDLc2` (brief §16 text); the Owner |
 | AC-3 | Context with `reducedMotion: 'reduce'`: Modal, Menu and the drop each run one `opacity 120ms linear` animation and no transform. Hover and press compute `translate: none`, `scale: none`. The drag copy has `transform: none` (no lift, no tilt) and follows the pointer. Frames: `reduced-1-modal-open-{0,60,120}ms`, `reduced-2-drag-move`, `reduced-2-drop-60ms`, `reduced-3-menu-pop-60ms`, `reduced-4-card-{hover,press}`. `motion.test.ts` pins the mapping (regression). | Motion sheet note; the Owner |
 | AC-4 | Modal open and Card drag ≥ 143 fps on the dev machine (headed, GPU); the trace summary is above. | the trace |
-| AC-5 | `dragDrop.test.tsx` and every 012 / 014 test pass unchanged, keyboard Space / arrows / Esc included. 62 / 62 web test files, 371 tests. `go tool task verify` is green. | `go tool task verify` |
+| AC-5 | `dragDrop.test.tsx` and every 012 / 014 test pass unchanged, keyboard Space / arrows / Esc included. 62 / 62 web test files, 373 tests. `go tool task verify` is green. | `go tool task verify` |

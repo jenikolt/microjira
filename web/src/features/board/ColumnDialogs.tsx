@@ -3,6 +3,7 @@ import { modals } from '@mantine/modals';
 import { useState } from 'react';
 import type { Column as ColumnModel } from '../../api/gen/model';
 import { t } from '../../i18n/t';
+import { useModalPresence } from '../../theme/motion';
 import { finalChangeText, moveTasksText } from './columnText';
 import { useColumnMutations } from './useColumnMutations';
 
@@ -44,9 +45,17 @@ export function DeleteColumnModal({ column, columns, onClose }: DeleteColumnModa
   const others = columns.filter((item) => item.id !== column.id);
   const text = moveTasksText(column.taskCount + column.archivedCount);
   const [target, setTarget] = useState(String(others[0]?.id ?? ''));
+  // Brief §16 (041): the dialog runs the Modal open and close paths.
+  const presence = useModalPresence(onClose);
 
   return (
-    <Modal opened onClose={onClose} size="sm" title={t('board.column.deleteTitle')}>
+    <Modal
+      opened={presence.opened}
+      onClose={presence.close}
+      onExitTransitionEnd={presence.onExitTransitionEnd}
+      size="sm"
+      title={t('board.column.deleteTitle')}
+    >
       <Text fz={13} lh="20px">
         {text}
       </Text>
@@ -59,7 +68,7 @@ export function DeleteColumnModal({ column, columns, onClose }: DeleteColumnModa
         allowDeselect={false}
       />
       <Group justify="flex-end" gap={8} mt={16}>
-        <Button variant="default" onClick={onClose}>
+        <Button variant="default" onClick={presence.close}>
           {t('common.cancel')}
         </Button>
         <Button

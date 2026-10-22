@@ -15,7 +15,7 @@ import type { Board, Card as CardModel, Column as ColumnModel } from '../../api/
 import { useDndSensors } from '../../lib/dnd';
 import { useIsDesktop } from '../../lib/useIsDesktop';
 import { useIsMobile } from '../../lib/useIsMobile';
-import { dropAnimation, useReducedMotion } from '../../theme/motion';
+import { dropAnimation, unscaledRect, useReducedMotion } from '../../theme/motion';
 import { computeMove } from '../projects/reorder';
 import { AddColumn } from './AddColumn';
 import classes from './board.module.css';
@@ -171,9 +171,11 @@ export function BoardCanvas({
   }
 
   return (
-    <div className={classes.canvas}>
+    // `data-card-drag`: no Card lifts on hover while one is in the air (Card.module.css).
+    <div className={classes.canvas} data-card-drag={activeCardId === null ? undefined : ''}>
       <DndContext
         sensors={sensors}
+        measuring={{ draggable: { measure: unscaledRect } }}
         collisionDetection={collisionDetection}
         onDragStart={startDrag}
         onDragOver={previewDrag}

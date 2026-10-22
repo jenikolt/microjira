@@ -53,7 +53,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 038 | [Glass app shell: floating sidebar, header, mobile header and Drawer](038-glass-app-shell.md) | 037 | 1 | done | Floating glass sidebar, transparent header, glass mobile header and Drawer; no traffic lights. |
 | 039 | [Glass Board: Columns, Cards, filter chips, ghost column](039-glass-board.md) | 037 | 1 | done | Glass Cards in every state, translucent Columns, pill chips; Board frames 20–27 and 39 match. |
 | 040 | [Glass overlays: Menus, Popovers, dialogs and the Task modal](040-glass-overlays.md) | 037 | 1 | done | Theme-level glass for every Menu, Popover and Modal; frames 11, 28–33, 40–41, 50–59 match. |
-| 041 | [Motion: springs and transitions of the glass design](041-motion.md) | 036, 039, 040 | 1 | todo | `motion` springs for Modal, Drawer, Menu, hover/press and Card drag; reduced motion = 120 ms crossfade. |
+| 041 | [Motion: springs and transitions of the glass design](041-motion.md) | 036, 039, 040 | 1 | in-progress | `motion` springs for Modal, Drawer, Menu, hover/press and Card drag; reduced motion = 120 ms crossfade. |
 | 042 | [Glass pages: Agenda, Archive, Timesheet, Settings, Not found, banners](042-glass-pages.md) | 038, 039, 040 | 1 | todo | The remaining frames (10–13, 60–92) match; residual gaps of 037–040 closed. |
 
 ## Phases

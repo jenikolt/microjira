@@ -6,9 +6,12 @@ import {
   createTheme,
   DEFAULT_THEME,
   type MantineTheme,
+  type MantineThemeOverride,
+  mergeThemeOverrides,
   rem,
 } from '@mantine/core';
 import type { ProjectColor } from '../api/gen/model';
+import { motionVariables, overlayTransitions } from './motion';
 
 const fontFamily = "'Inter Variable', -apple-system, 'Segoe UI', Roboto, sans-serif";
 
@@ -58,7 +61,7 @@ const DROPDOWN_GLASS = {
   '--glass-shadow': OVERLAY_SHADOW,
 };
 
-export const theme = createTheme({
+const baseTheme = createTheme({
   fontFamily,
   headings: {
     fontFamily,
@@ -201,9 +204,11 @@ export const theme = createTheme({
         overlay: { '--overlay-bg': 'var(--mj-overlay)' },
       },
     },
+    // `mj-pop` (global.css) puts the transform origin of the pop (041) at the
+    // anchor corner of the placement.
     Menu: {
       defaultProps: { radius: 'lg' },
-      classNames: { dropdown: 'mj-glass' },
+      classNames: { dropdown: 'mj-glass mj-pop' },
       styles: {
         dropdown: { ...DROPDOWN_GLASS, padding: 4 },
         item: {
@@ -218,7 +223,7 @@ export const theme = createTheme({
     },
     Popover: {
       defaultProps: { radius: 'xl' },
-      classNames: { dropdown: 'mj-glass' },
+      classNames: { dropdown: 'mj-glass mj-pop' },
       styles: { dropdown: DROPDOWN_GLASS },
     },
     // Select passes its own static selector to Combobox, so `Combobox` here
@@ -266,6 +271,34 @@ export const theme = createTheme({
     },
   },
 });
+
+/**
+ * motionTheme adds the transitions of brief §16 (041) to the theme: full, or
+ * the 120 ms crossfades under `prefers-reduced-motion` (main.tsx picks one).
+ * Every Modal (the Task modal too), the Drawer, every Menu, Popover and Tooltip
+ * reads them from here.
+ */
+function motionTheme(reduced: boolean): MantineThemeOverride {
+  const motion = overlayTransitions(reduced);
+  const overlayProps = { transitionProps: motion.overlay };
+
+  return mergeThemeOverrides(
+    baseTheme,
+    createTheme({
+      components: {
+        Modal: { defaultProps: { transitionProps: motion.modal, overlayProps } },
+        Drawer: { defaultProps: { transitionProps: motion.drawer, overlayProps } },
+        Menu: { defaultProps: { transitionProps: motion.pop } },
+        Popover: { defaultProps: { transitionProps: motion.pop } },
+        Tooltip: { defaultProps: { transitionProps: motion.tooltip } },
+      },
+    }),
+  );
+}
+
+export const theme = motionTheme(false);
+
+export const reducedMotionTheme = motionTheme(true);
 
 type Scheme = 'light' | 'dark';
 
@@ -431,7 +464,7 @@ function schemeVariables(scheme: Scheme): Record<string, string> {
 }
 
 export const cssVariablesResolver: CSSVariablesResolver = () => ({
-  variables: {},
+  variables: motionVariables,
   light: schemeVariables('light'),
   dark: schemeVariables('dark'),
 });

@@ -131,8 +131,8 @@ Pencil variables of `design.pen` (`GetVariables()`, 2026-10-22) have one value p
 11. Window chrome (glass, 2026-10-22): every desktop frame has a 12 px outer radius and a 1 px `window-stroke` border, and the sidebar top row draws the macOS «traffic lights» with 84 px of left padding. All of it is mockup decoration: the app has no window chrome and no traffic lights (brief §2, Owner decision D3); the wordmark sits 16 px from the panel edge.
 12. Wallpaper: the frames fill with a Pencil 3×3 mesh gradient (inner point at 42 % / 58 %). CSS has no mesh gradient; brief §2 sets the radial-gradient approximation, so the app's wallpaper differs slightly from the PNGs.
 13. Blur: the PNGs show `background_blur` as Pencil renders it, and Pencil has no `saturate`. The app's `backdrop-filter: blur() saturate(180%)` looks only approximately the same; compare fills, edges, radii and shadows, not the exact blur.
-14. The mobile Drawer in 94 is the desktop sidebar panel: 232 px wide, floating 8 px from the edges, radius 14. The v1 brief had a 280 px edge-to-edge Drawer; brief §3.3 and §6.2 now follow the frame. The Owner may restore 280.
-15. The sidebar top row is 52 px high in the frames (v1: 48 px); brief §6.1 follows the frame.
+14. The mobile Drawer in 94 is the desktop sidebar panel: 232 px wide, floating 8 px from the edges, radius 14. The v1 brief had a 280 px edge-to-edge Drawer; brief §3.3 and §6.2 now follow the frame; the Owner confirmed 232 on 2026-10-22.
+15. The sidebar top row is 52 px high in the frames (v1: 48 px); brief §6.1 follows the frame; the Owner confirmed 52 on 2026-10-22.
 
 ## 4. Copy from brief §12.2
 

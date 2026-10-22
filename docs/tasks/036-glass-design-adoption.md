@@ -147,15 +147,15 @@ Worked interactively with the Owner's Pencil app open on `docs/design/design.pen
 
 - Mantine colors: `primaryShade { light: 6, dark: 5 }` stays; the Apple values go into custom tuples (blue 4/5/6/7, red 5/6, orange 5/6, green 5/6). The dark filled hover `#409CFF` is set through `--mantine-color-blue-filled-hover`, because Mantine's next shade would be the light primary. Blue.4 = `#409CFF` also gives the dark anchor.
 - Pencil-only variables get code names: `--mj-dropdown-bg`, `--mj-input-bg`, `--mj-input-border`, `--mj-input-disabled-bg`, `--mj-overlay`, `--mj-switch-track`, `--mj-skeleton`, `--mj-progress-track`, `--mj-scroll-thumb`. The `*-light`, `orange-text`, `default-btn-*` and error values map onto the matching Mantine variables.
-- `defaultRadius` becomes `'lg'` (10): buttons, inputs, ActionIcon, NavItem and the Menu dropdown are 10 in the components.
+- `defaultRadius` becomes `'lg'` (10): buttons, inputs, ActionIcon, NavItem and the Menu dropdown are 10 in the components. The Owner accepted it on 2026-10-22.
 - Wallpaper: nine `radial-gradient` layers at the mesh points over `--mj-wall-5`, `background-attachment: fixed`.
 - Spring mapping for 041: response → `visualDuration`, damping → `bounce = 1 − damping` (marked **decision**; 041 checks it).
 - The fallback `@supports` covers `-webkit-backdrop-filter` too (Safari).
 
 ### Deviations and questions for the Owner
 
-- Frame 94 draws the Drawer as the 232 px floating sidebar panel (v1: 280 px, edge to edge). The brief follows the frame (`drawerWidth` 232); README deviation 14 says the Owner may restore 280.
-- The sidebar top row is 52 px in the frames (v1: 48); the brief follows the frame (README deviation 15).
+- Frame 94 draws the Drawer as the 232 px floating sidebar panel (v1: 280 px, edge to edge). The brief follows the frame (`drawerWidth` 232). The Owner confirmed 232 on 2026-10-22 (README deviation 14).
+- The sidebar top row is 52 px in the frames (v1: 48); the brief follows the frame. The Owner confirmed 52 on 2026-10-22 (README deviation 15).
 - The Sidebar component still draws the traffic lights with 84 px of left padding: README deviation 11; the app drops them (D3).
 - AC-2: the self-test check "selector runs on the real repository" fails while 036 is `todo` or `in-progress`: 036 mentions `docs/design/` and has no frame, so the selector calls it a design task without a frame. It failed the same way on `main` before this task. With 036 at `review` the check passes (oracle below).
 
@@ -163,7 +163,7 @@ Worked interactively with the Owner's Pencil app open on `docs/design/design.pen
 
 | AC | Oracle and result |
 |---|---|
-| AC-1 | `rg "\.pen" AGENTS.md .dsh .pi docs/design/README.md`: every worker and reviewer rule names `docs/design/*.pen`; the README names `design.pen` as the source and `design_old.pen` as v1 history. Reviewer on a different model: for the Owner. |
+| AC-1 | `rg "\.pen" AGENTS.md .dsh .pi docs/design/README.md`: every worker and reviewer rule names `docs/design/*.pen`; the README names `design.pen` as the source and `design_old.pen` as v1 history. Reviewer on a different model: skipped by the Owner's decision of 2026-10-22. |
 | AC-2 | `node .dsh/skills/autopilot/self-test.mjs` after the Part B commit (036 at `review`). |
 | AC-3 | A-2 row `motion` 13.5.1; the Owner confirms the version before 041. |
 | AC-4 | Pencil `GetVariables()` of `design.pen` on 2026-10-22 (below) equals brief §3.1–3.2 and README §2. The editor equals the disk: a JSON check of the file gave the same 63 top-level nodes, `primary` `#007AFF`/`#0A84FF`, `radius.xl` 14 and Card radius 10; `git hash-object docs/design/design.pen` = `4f73f98…` before and after the export. |

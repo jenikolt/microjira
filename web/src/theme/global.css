@@ -70,9 +70,12 @@ body {
   background-color: transparent;
 }
 
-/* Frame 50 (040): the Description sits flat on the Task modal glass: no editor
-   border, no second body layer under the text, a borderless body-colored
-   toolbar band, and the text aligned with the Title. */
+/* Frame 50 (040): the Description editor (its one use is the Task modal) sits
+   flat on the glass: no editor border, no second body layer under the text, a
+   borderless body-colored toolbar band, and the text aligned with the Title.
+   Here and not in the theme `RichTextEditor` styles: the ProseMirror padding
+   needs a descendant selector, and the control rule must yield to the hover
+   and active states, which inline styles cannot. */
 .mantine-RichTextEditor-root {
   border: 0;
 }
@@ -93,7 +96,7 @@ body {
 /* Brief §3.2 (040): input fields are translucent with the `--mj-input-border`
    border; Mantine paints them white / dark.6 per scheme (0-3-0, earlier). The
    error and focus borders keep Mantine's stronger rules. */
-[data-mantine-color-scheme] .m_6c018570[data-variant="default"] {
+[data-mantine-color-scheme] .mantine-Input-wrapper[data-variant="default"] {
   --input-bg: var(--mj-input-bg);
   --input-bd: var(--mj-input-border);
 }

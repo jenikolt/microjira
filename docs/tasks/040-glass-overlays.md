@@ -64,14 +64,14 @@ Global DoD in AGENTS.md. Screenshots in `docs/tasks/040-screens/`.
 - `theme.ts`, component overrides; every overlay is glass through `.mj-glass` with brief §2 values:
   - `Modal`: radius xl; content fill `--mantine-color-body`, blur 40, shadow `0 24px 60px glass-shadow, 0 2px 6px rgba(0,0,0,.1)`. The sticky header is transparent, because Mantine paints it with the body color, a second layer. The overlay is `--mj-overlay` without blur. The title stays 16/24/600.
   - `Menu`: radius lg, `--mj-dropdown-bg` glass, padding 4. Items are 32 px high, padding 0 10, radius sm, with a `--mj-hover` hover (`--menu-item-hover`). Labels have padding 6 10. Dividers use `--mj-border`.
-  - `Popover` (Deadline popover, DatePickerInput, delete confirmations) and `Combobox` (Select dropdowns): radius xl, dropdown glass.
+  - `Popover` (Deadline popover, DatePickerInput, delete confirmations and the Select dropdown): radius xl, dropdown glass. `Select` gets the `mj-option` class for its hovered option. Select passes its own static selector to Combobox, so a theme `Combobox` entry never reaches it (code review); its dropdown is styled by the theme `Popover`.
   - `Progress`: the track is `--mj-progress-track`.
 - `theme.ts`, resolver, both schemes:
   - `--mantine-color-default` → `--mj-input-bg` and `--mantine-color-default-border` → `--mj-input-border`: default Buttons, «Срок», the presets.
   - `--mantine-color-disabled` → `--mj-input-disabled-bg` and `--mantine-color-disabled-color` → dimmed: disabled Buttons and inputs (frames 40, 41, 55, 59).
   - `theme.test.ts` pins the four new values.
 - `global.css`:
-  - Input fields get `--mj-input-bg` / `--mj-input-border`. Mantine's error and focus borders keep their stronger rules.
+  - Input fields get `--mj-input-bg` / `--mj-input-border` (selector `.mantine-Input-wrapper[data-variant="default"]`, Mantine's static class). Mantine's error and focus borders keep their stronger rules.
   - The unchecked Switch track is `--mj-switch-track`.
   - The hovered Select option is `--mj-hover`.
   - The Description editor sits flat on the modal glass, as in frame 50: no root border, no body layer under the text, a borderless toolbar band, text aligned with the Title, and transparent idle toolbar controls.
@@ -82,13 +82,14 @@ Global DoD in AGENTS.md. Screenshots in `docs/tasks/040-screens/`.
 
 1. **One place.** Every overlay surface (fill, blur, radius, shadow, overlay dim) is set in `theme/` only. `rg "backdrop-filter" web/src` lists only `theme/global.css`, and no component outside `theme/` sets an overlay background, shadow or blur (AC-4).
 2. **Inline `styles` where Mantine has no state rule on the same property; `global.css` where it does.** The Switch track first got an inline `--switch-bg`, which beat Mantine's checked rule: «Указать время» drew as off while on. The rule moved to `global.css` at 0-2-0, so the checked and disabled rules (0-3-0) still win. Inputs follow the same pattern, so error borders stay red.
-3. **Inputs, default and disabled Buttons, Switch and Progress are wired globally** (037 follow-up 2). Frames 40, 41, 50–59 draw them with the §3.2 tokens, and brief §3.2 assigns them app-wide. Settings and other pages pick them up too; 042 checks those.
-4. **The RichTextEditor rules use Mantine static class names in `global.css`** (the file already does this for the editor image), not the theme `RichTextEditor` entry. 038 adds the `Drawer` override directly after that entry, so the two branches would conflict.
+3. **Inputs, default and disabled Buttons, Switch and Progress are wired globally** (037 follow-up 2) — **Owner to accept**: this reaches beyond the overlays (Login, Settings, the Board quick add and search change too). Frames 40, 41, 50–59 draw them with the §3.2 tokens, and brief §3.2 assigns them app-wide, so one global wiring beats per-dialog overrides; 042 checks the pages.
+4. **The RichTextEditor rules use Mantine static class names in `global.css`** (the file already does this for the editor image), not the theme `RichTextEditor` entry: the ProseMirror padding needs a descendant selector, and the idle-control background must yield to Mantine's hover and active states, which inline theme `styles` cannot do.
 5. **Brief over frame:**
    - The mobile Task modal is full screen without radius (§8.3; the frame keeps radius 14).
    - Menu dividers use `--mj-border` (§3.2: "every 1 px divider"; frames use `dropdown-border`, which §3.2 says has no code target).
    - The conflict Alert keeps Mantine's light orange title (§3.2 maps `orange-text` to it; frame 54 draws the title in text color).
-6. Tooltip and notifications stay stock (brief §3.1 Shadows: "Mantine defaults stay … notification, Tooltip"). No frame shows either.
+6. **`AttachmentsPanel.tsx`** is outside the Files table; its delete Popover set its own `shadow`, which AC-4 forbids outside `theme/`.
+7. Tooltip and notifications stay stock (brief §3.1 Shadows: "Mantine defaults stay … notification, Tooltip"). No frame shows either.
 
 ### Deviations
 
@@ -118,7 +119,7 @@ The blur costs about every second frame while typing here. Promoting the modal b
 | ID | Result | Oracle |
 |---|---|---|
 | AC-1 | `040-screens/11-agenda-row-menu`, `28-board-column-menu`, `29-board-card-menu.desktop` (sub-menu open on «Переместить»), `29-board-card-menu.mobile` (inline Columns under `Menu.Label`), `33-board-project-menu`: glass dropdown, radius 10, padding 4, 32 px items, hover, red «Удалить», dividers. | frame PNGs; design reader spec (`J4c22`, `yD0ku`) |
-| AC-2 | Confirm `30`, `31`, `32`, `41`, `57`; form `40`, `58`, `59`: glass content radius 14 with edge and shadow, `--mj-overlay` dim, translucent inputs, default and disabled buttons. Extra: `select-dropdown.desktop.light/dark.png` (Combobox glass). | frame PNGs |
+| AC-2 | Confirm `30`, `31`, `32`, `41`, `57`; form `40`, `58`, `59`: glass content radius 14 with edge and shadow, `--mj-overlay` dim, translucent inputs, default and disabled buttons. Extra: `select-dropdown.desktop.light/dark.png` (Select dropdown glass, hovered option on `--mj-hover`). | frame PNGs |
 | AC-3 | `50-task-modal.desktop.light/dark`, `.mobile.light/dark`, `51`, `53`, `54`, `55`; `52` (Popover glass, Switch on); `56` (lightbox). | frame PNGs; design reader spec (`mBa9F`, `MiK8X`, `Z0wyrr`) |
 | AC-4 | `rg "backdrop-filter" web/src` → only `web/src/theme/global.css`; `rg "shadow=\|boxShadow\|backdropFilter" web/src` (non-test) → no match. | `rg`; reviewer on a different model |
 | AC-5 | All 61 web test files pass, including the 015–022, 031 and 035 tests, unchanged except `theme.test.ts` (resolver pin); `go tool task verify` green. One unrelated flaky run, Follow-up 2. | `go tool task verify` |

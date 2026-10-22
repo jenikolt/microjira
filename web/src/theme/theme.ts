@@ -35,7 +35,7 @@ function palette(name: 'blue' | 'red' | 'orange' | 'green', shades: Record<numbe
 /** Brief §2: the shadow of every glass overlay (Menu, Popover, Modal). */
 const OVERLAY_SHADOW = '0 24px 60px var(--mj-glass-shadow), 0 2px 6px rgba(0, 0, 0, 0.1)';
 
-/** Brief §2: the glass of the Menu, Popover and Combobox dropdowns. */
+/** Brief §2: the glass of the Menu and Popover dropdowns (the Popover also carries Select). */
 const DROPDOWN_GLASS = {
   '--glass-fill': 'var(--mj-dropdown-bg)',
   '--glass-blur': '40px',
@@ -188,10 +188,10 @@ export const theme = createTheme({
       classNames: { dropdown: 'mj-glass' },
       styles: { dropdown: DROPDOWN_GLASS },
     },
-    Combobox: {
-      defaultProps: { radius: 'xl' },
-      classNames: { dropdown: 'mj-glass', option: 'mj-option' },
-      styles: { dropdown: DROPDOWN_GLASS },
+    // Select passes its own static selector to Combobox, so `Combobox` here
+    // would never reach it; its dropdown is the theme Popover above.
+    Select: {
+      classNames: { option: 'mj-option' },
     },
     // Brief §3.2: the Progress track is translucent too (frames 50, 53); the
     // unchecked Switch track is a rule in global.css.

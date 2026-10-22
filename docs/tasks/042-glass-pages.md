@@ -2,11 +2,11 @@
 
 ## Context
 
-037–040 moved the tokens, the shell, the Board and the overlays to the glass design of `design_experiment2.pen`. The list pages and Settings inherit most of it through the tokens, but their own rows, group headers, panels and empty states still have the flat v1 surfaces (brief §10, rewritten by 036). This task compares each remaining frame with the app and closes the gaps.
+037–040 moved the tokens, the shell, the Board and the overlays to the glass design of `design.pen`. The list pages and Settings inherit most of it through the tokens, but their own rows, group headers, panels and empty states still have the flat v1 surfaces (brief §10, rewritten by 036). This task compares each remaining frame with the app and closes the gaps.
 
 ## Goal
 
-Every frame of the README table that is not covered by 037–041 matches the app; after this task the whole frame set of `design_experiment2.pen` is met.
+Every frame of the README table that is not covered by 037–041 matches the app; after this task the whole frame set of `design.pen` is met.
 
 ## Dependencies
 

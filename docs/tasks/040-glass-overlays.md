@@ -2,7 +2,7 @@
 
 ## Context
 
-In `design_experiment2.pen` every overlay is glass: Menu dropdowns (`dropdown-bg`, blur 40, shadow `0 24 60 glass-shadow` + a 2 px shadow, `glass-edge`, radius 10, padding 4, items radius 6), Popovers and the DatePicker, confirm and form Modals, the Task modal (body fill, blur 40, radius 14) and the lightbox, over the `overlay` dim. Brief §8–§9 (rewritten by 036) hold the values. Today these are stock Mantine overlays (brief v1 §2: "Overlays keep Mantine's default shadows").
+In `design.pen` every overlay is glass: Menu dropdowns (`dropdown-bg`, blur 40, shadow `0 24 60 glass-shadow` + a 2 px shadow, `glass-edge`, radius 10, padding 4, items radius 6), Popovers and the DatePicker, confirm and form Modals, the Task modal (body fill, blur 40, radius 14) and the lightbox, over the `overlay` dim. Brief §8–§9 (rewritten by 036) hold the values. Today these are stock Mantine overlays (brief v1 §2: "Overlays keep Mantine's default shadows").
 
 ## Goal
 

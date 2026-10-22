@@ -2,7 +2,7 @@
 
 ## Context
 
-Brief §7 (rewritten by 036) gives the glass Board of `design_experiment2.pen`: Columns are a translucent fill with radius 12 and no blur; Cards are glass (blur 16, two shadows, `glass-edge`, radius 10); the filter chips are pills (radius 14, `input-border`); the ghost column keeps a 1 px border with radius 12; Completed, Overdue and Due today states keep their rules (P-6, P-7) with the new colors. The Board code is in `web/src/features/board/` (`Card.module.css`, `board.module.css`, `Card.tsx`, `Column.tsx`, `AddColumn.tsx`, `QuickAdd.tsx`, `DeadlineChip.tsx`, `BoardFilterControls.tsx`).
+Brief §7 (rewritten by 036) gives the glass Board of `design.pen`: Columns are a translucent fill with radius 12 and no blur; Cards are glass (blur 16, two shadows, `glass-edge`, radius 10); the filter chips are pills (radius 14, `input-border`); the ghost column keeps a 1 px border with radius 12; Completed, Overdue and Due today states keep their rules (P-6, P-7) with the new colors. The Board code is in `web/src/features/board/` (`Card.module.css`, `board.module.css`, `Card.tsx`, `Column.tsx`, `AddColumn.tsx`, `QuickAdd.tsx`, `DeadlineChip.tsx`, `BoardFilterControls.tsx`).
 
 ## Goal
 

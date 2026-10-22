@@ -2,7 +2,7 @@
 
 ## Context
 
-Brief §6 (rewritten by 036) describes the glass shell of `design_experiment2.pen`: the desktop sidebar floats 8 px inside the window with radius 14, blur 30 and a shadow; the header is transparent with a 1 px bottom border; the mobile header and the Drawer are glass; the sidebar top row has no traffic lights (036 D3). 037 added the tokens and the shared glass class. The shell lives in `web/src/components/AppShell/` (`AppLayout`, `Sidebar`, `AppHeader`, `ThemeControl`) and `web/src/features/projects/ProjectNavList.tsx`.
+Brief §6 (rewritten by 036) describes the glass shell of `design.pen`: the desktop sidebar floats 8 px inside the window with radius 14, blur 30 and a shadow; the header is transparent with a 1 px bottom border; the mobile header and the Drawer are glass; the sidebar top row has no traffic lights (036 D3). 037 added the tokens and the shared glass class. The shell lives in `web/src/components/AppShell/` (`AppLayout`, `Sidebar`, `AppHeader`, `ThemeControl`) and `web/src/features/projects/ProjectNavList.tsx`.
 
 ## Goal
 

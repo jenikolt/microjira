@@ -2,7 +2,7 @@
 
 ## Context
 
-036 rewrote brief §2–§3 for the glass design of `docs/design/design_experiment2.pen`. The theme of 003 (`web/src/theme/theme.ts`: `createTheme` + `cssVariablesResolver`, `web/src/theme/global.css`) still carries the flat v1 values. Every screen reads its colors from these tokens, so this task changes the look of the whole app at once; the login page (frames 01–03) is the one screen that this task brings to the frame exactly, because it is only wallpaper + one glass panel.
+036 rewrote brief §2–§3 for the glass design of `docs/design/design.pen`. The theme of 003 (`web/src/theme/theme.ts`: `createTheme` + `cssVariablesResolver`, `web/src/theme/global.css`) still carries the flat v1 values. Every screen reads its colors from these tokens, so this task changes the look of the whole app at once; the login page (frames 01–03) is the one screen that this task brings to the frame exactly, because it is only wallpaper + one glass panel.
 
 Prefactor: the Project color expression `` `var(--mantine-color-${color}-6)` `` is written out in six components (`ProjectNavList`, `ProjectModal`, `AgendaRow`, `TimesheetRow`, `TimesheetToolbar`, …). The glass design gives each Project color its own light and dark value, so the expression moves into one helper first.
 

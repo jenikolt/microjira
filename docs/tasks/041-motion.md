@@ -2,7 +2,7 @@
 
 ## Context
 
-The «Motion / macOS glass» sheet of `design_experiment2.pen` and the Motion section of the brief (036) define five tokens and four sequences:
+The «Motion / macOS glass» sheet of `design.pen` and the Motion section of the brief (036) define five tokens and four sequences:
 
 | Token | Value | Used for |
 |---|---|---|

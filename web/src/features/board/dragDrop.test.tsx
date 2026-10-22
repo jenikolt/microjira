@@ -80,6 +80,28 @@ const movedBoard: Board = {
   ],
 };
 
+/** The fixture Board with a third Column «Готово» that holds no Card. */
+const boardWithEmpty: Board = {
+  ...board,
+  columns: [...board.columns, column(13, 'Готово', 2, 0)],
+};
+
+/** The Board after 105 left «В работе» for the empty «Готово» (P-5). */
+const movedToEmptyBoard: Board = {
+  project,
+  columns: [column(11, 'Сделать', 0, 2), column(12, 'В работе', 1, 0), column(13, 'Готово', 2, 1)],
+  cards: [
+    card(101, 11, 0, 'Оплатить коммунальные услуги'),
+    card(102, 11, 1, 'Купить продукты на неделю'),
+    card(105, 13, 0, 'Починить кран на кухне'),
+  ],
+};
+
+/** columnIds lists the Card ids of one Column of a preview, in order. */
+function columnIds(cards: Card[], columnId: number): number[] {
+  return cards.filter((item) => item.columnId === columnId).map((item) => item.id);
+}
+
 /** cardOf is one Card of the fixture Board; a missing one is a broken test. */
 function cardOf(id: number): Card {
   const found = board.cards.find((item) => item.id === id);
@@ -176,6 +198,29 @@ describe('previewOrder', () => {
 
     expect(last.filter((item) => item.columnId === 12).map((item) => item.id)).toEqual([105, 101]);
   });
+
+  it('keeps the only Card of a Column in place over its own Column', () => {
+    // At the start of a drag 105 hovers «В работе», which holds no other Card.
+    const preview = previewOrder(board.cards, 105, 12, 0, board.columns);
+
+    expect(preview.map((item) => item.id)).toEqual([101, 102, 105]);
+    expect(columnIds(preview, 12)).toEqual([105]);
+  });
+
+  it('puts the Card first into an empty Column and out of its source Column', () => {
+    const preview = previewOrder(boardWithEmpty.cards, 101, 13, 0, boardWithEmpty.columns);
+
+    expect(columnIds(preview, 11)).toEqual([102]);
+    expect(columnIds(preview, 12)).toEqual([105]);
+    expect(columnIds(preview, 13)).toEqual([101]);
+    // Every Card stays exactly once, in Board order.
+    expect(preview.map((item) => item.id)).toEqual([102, 105, 101]);
+
+    // An index past the end of an empty Column clamps to its first place.
+    const clamped = previewOrder(boardWithEmpty.cards, 101, 13, 3, boardWithEmpty.columns);
+
+    expect(columnIds(clamped, 13)).toEqual([101]);
+  });
 });
 
 describe('dropMove', () => {
@@ -211,6 +256,21 @@ describe('dropMove', () => {
     // The same Column and the same place send no request (P-5).
     expect(dropMove(board.cards, board.cards, 101, 11)).toBeNull();
     expect(dropMove(board.cards, board.cards, 999, 11)).toBeNull();
+  });
+
+  it('sends placement start for a drop into an empty Column', () => {
+    const preview = previewOrder(boardWithEmpty.cards, 101, 13, 0, boardWithEmpty.columns);
+
+    expect(dropMove(boardWithEmpty.cards, preview, 101, 13)).toEqual({
+      columnId: 13,
+      placement: 'start',
+    });
+  });
+
+  it('answers null when the only Card of a Column drops back in place', () => {
+    const preview = previewOrder(board.cards, 105, 12, 0, board.columns);
+
+    expect(dropMove(board.cards, preview, 105, 12)).toBeNull();
   });
 });
 
@@ -275,6 +335,62 @@ describe('BoardCanvas card drop', () => {
       ]);
     });
     expect(cardTitles('Сделать')).toEqual(['Купить продукты на неделю']);
+    expect(screen.queryByText('Не удалось переместить задачу')).toBeNull();
+  });
+
+  it('a keyboard drop of the only Card of a Column into an empty Column sends start', async () => {
+    const user = userEvent.setup({ delay: null });
+    const moves: { taskId: string; body: MoveTaskRequest }[] = [];
+    let served = boardWithEmpty;
+
+    mockMatchMedia((query) => query === '(min-width: 48em)');
+    stubBoardGeometry();
+    server.use(
+      http.get(boardPath, () => HttpResponse.json(served)),
+      http.post('/api/v1/tasks/:taskId/move', async ({ request, params }) => {
+        const body = (await request.json()) as MoveTaskRequest;
+        const taskId = Number(params.taskId);
+
+        moves.push({ taskId: String(taskId), body });
+        served = movedToEmptyBoard;
+
+        return HttpResponse.json(movedToEmptyBoard.cards.find((item) => item.id === taskId));
+      }),
+    );
+
+    renderRoute('/projects/1');
+
+    await screen.findByRole('heading', { level: 1 });
+
+    // Space picks up 105, the only Card of «В работе»: it stays in its Column.
+    cardNode('Починить кран на кухне').focus();
+    await user.keyboard(' ');
+
+    await waitFor(() => {
+      expect(document.querySelector(`.${cardClasses.card}[data-dragging]`)).not.toBeNull();
+    });
+    expect(cardTitles('В работе')).toEqual(['Починить кран на кухне']);
+
+    // ArrowRight moves it over the empty «Готово»: the canvas previews it there.
+    await user.keyboard('{ArrowRight}');
+
+    await waitFor(() => {
+      expect(cardTitles('Готово')).toEqual(['Починить кран на кухне']);
+    });
+    expect(cardTitles('В работе')).toEqual([]);
+
+    // Space drops it: the first place of an empty Column is `start` (P-5).
+    await user.keyboard(' ');
+
+    await waitFor(() => {
+      expect(moves).toEqual([{ taskId: '105', body: { columnId: 13, placement: 'start' } }]);
+    });
+
+    // The Card stays in «Готово» and no failure is shown (D4).
+    await waitFor(() => {
+      expect(cardTitles('Готово')).toEqual(['Починить кран на кухне']);
+    });
+    expect(cardTitles('В работе')).toEqual([]);
     expect(screen.queryByText('Не удалось переместить задачу')).toBeNull();
   });
 });

@@ -91,3 +91,34 @@ The global Definition of Done in AGENTS.md: `go tool task verify` green, every c
 - The fix is one line in `previewOrder`; do not refactor `BoardCanvas` around it.
 - The fixture Board of `dragDrop.test.tsx` already has a one-Card Column («В работе»: Card 105); add an empty Column to it, or a local fixture, for AC-2 and AC-3, and keep the existing assertions green.
 - Do not open any `docs/design/*.pen` (R14).
+
+## Report
+
+### What changed
+
+- `web/src/features/board/moveCard.ts` — `previewOrder` stores the target Column's Card array in the `Map` before the splice (`byColumn.set(columnId, list)`), so `flatten` keeps the moved Card when the target Column holds no other Card. The function comment names the two cases.
+- `web/src/features/board/dragDrop.test.tsx` — fixtures `boardWithEmpty` (adds the empty Column «Готово», id 13) and `movedToEmptyBoard`, helper `columnIds`, and five tests: two `previewOrder` (AC-1, AC-2), two `dropMove` (the Contract's `start` into an empty Column and `null` for the only Card dropped back in place), one keyboard drop through the real canvas (AC-3).
+- Red first: before the fix the four new `previewOrder`/`dropMove`/canvas tests failed (the canvas one at "no `[data-dragging]` node": the Card vanished on pick-up); after the fix all pass.
+
+### Decisions
+
+- AC-3 picks up Card 105, the only Card of «В работе», and drops it into the empty «Готово»: one canvas drop covers both reported cases (the first `onDragOver` over its own, then-empty, Column, and the hover over an empty Column).
+- AC-4 used a scratch database, not the Owner's `data/`: `microjira seed` into `tmp/data043` (git-ignored), then `MICROJIRA_DATA_DIR=tmp/data043 go tool task dev`. Board «Дом» (project 1); its «В работе» holds one Card (5 «Починить кран на кухне»); an empty Column «Отложено» (id 14) was added with `POST /projects/1/columns`.
+
+### Deviations
+
+None.
+
+### Follow-ups
+
+- None observed. Column drag & drop was not exercised beyond an accidental Column pick-up during AC-4, which moved nothing.
+
+### Oracles
+
+| ID | Proof | Oracle |
+|---|---|---|
+| AC-1 | `previewOrder` › "keeps the only Card of a Column in place over its own Column" | the Contract of this task; reviewer on a different model (spec review: matches the Contract) |
+| AC-2 | `previewOrder` › "puts the Card first into an empty Column and out of its source Column" (also the clamp of an index past the end to 0) | the Contract of this task; reviewer on a different model |
+| AC-3 | `BoardCanvas card drop` › "a keyboard drop of the only Card of a Column into an empty Column sends start": the Card shows in «Готово» before the drop, exactly one `POST /tasks/105/move` with `{ columnId: 13, placement: 'start' }`, no «Не удалось переместить задачу» | `api/openapi.yaml` `moveTask` (`MoveTaskRequest`, placement `start`); P-5 |
+| AC-4 | Headed Chromium (Playwright), mouse drag on `task dev`: `043-screens/01-only-card-lifted.png` — Card 5 lifted, copy under the pointer, dashed placeholder in «В работе»; `02-over-empty-column.png` — over «Отложено», placeholder there (the canvas auto-scrolled right, so the copy sits right of the Column under the pointer); the drop sent `{"columnId":14,"placement":"start"}` (200); `03-after-reload.png` — the Card stays in «Отложено» after a reload | frame 39 placeholder as described in `docs/design/README.md`/brief 7.3 (the `.pen` was not opened, R14); Owner |
+| AC-5 | `go tool task verify` green; `git diff --stat main`: only `moveCard.ts`, `dragDrop.test.tsx`, the task index and this file; no generated file, no `package.json`/lockfile change | `go tool task verify`; `git diff --stat` |

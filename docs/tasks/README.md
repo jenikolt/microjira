@@ -55,7 +55,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 040 | [Glass overlays: Menus, Popovers, dialogs and the Task modal](040-glass-overlays.md) | 037 | 1 | done | Theme-level glass for every Menu, Popover and Modal; frames 11, 28–33, 40–41, 50–59 match. |
 | 041 | [Motion: springs and transitions of the glass design](041-motion.md) | 036, 039, 040 | 1 | done | `motion` springs for Modal, Drawer, Menu, hover/press and Card drag; reduced motion = 120 ms crossfade. |
 | 042 | [Glass pages: Agenda, Archive, Timesheet, Settings, Not found, banners](042-glass-pages.md) | 038, 039, 040 | 1 | done | The remaining frames (10–13, 60–92) match; residual gaps of 037–040 closed. |
-| 043 | [A dragged Card vanishes when its target Column has no other Card](043-card-drag-empty-column.md) | 014, 039, 041 | 1 | todo | `previewOrder` keeps the Card when the target Column is empty: the only Card of a Column and a drag into an empty Column work again. |
+| 043 | [A dragged Card vanishes when its target Column has no other Card](043-card-drag-empty-column.md) | 014, 039, 041 | 1 | review | `previewOrder` keeps the Card when the target Column is empty: the only Card of a Column and a drag into an empty Column work again. |
 
 ## Phases
 

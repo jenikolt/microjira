@@ -165,6 +165,8 @@ export function dropTarget(order: number[], taskId: number, columnId: number): M
  * brief 7.3): the Card leaves its Column and enters `columnId` at `index`. Its
  * own `columnId` follows the move, because the canvas draws each Card under the
  * Column of its `columnId`; a stale one would leave the Card in its old Column.
+ * A target Column with no other Card gets its Card array here, or the Card
+ * would be lost: the only Card of a Column and a drag over an empty Column.
  */
 export function previewOrder(
   cards: Card[],
@@ -182,6 +184,7 @@ export function previewOrder(
   const byColumn = groupCards(cards.filter((card) => card.id !== cardId));
   const list = byColumn.get(columnId) ?? [];
 
+  byColumn.set(columnId, list);
   list.splice(Math.min(Math.max(index, 0), list.length), 0, { ...moved, columnId });
 
   return flatten(byColumn, columns);

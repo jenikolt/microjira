@@ -11,3 +11,5 @@ web/test-results/
 docs/design/screens/
 docs/tasks/*-screens/
 docs/tasks/*.png
+.claude/worktrees/
+.claude/state/

@@ -33,7 +33,7 @@ An Owner-named, ordered part of a Project's Board that holds Tasks. Every Task i
 _Avoid_: status, state, stage, lane, list
 
 **Final column**:
-A Column that the Owner marks as final. A Task in a Final column is Completed. A Project may have zero, one or several Final columns.
+A Column that the Owner marks as final. A Task in a Final column is Completed. A Project may have zero, one or several Final columns. (phase E) Each Final column is of kind completion (the default) or cancellation.
 _Avoid_: done status, closed state
 
 **Position**:
@@ -97,8 +97,60 @@ A Task that is not Completed and whose Deadline is later today in the Owner time
 _Avoid_: due soon, urgent
 
 **Archived**:
-A Completed Task that the Owner has removed from the Board without deleting it.
+A Completed Task removed from the Board without deleting it: by the Owner, or (phase A) by the Instance when the Task has not changed for the Owner-set number of days.
 _Avoid_: deleted, hidden, trashed
+
+### Planning
+
+Planned terms: product.md P-1 gives their phases.
+
+**Tag**:
+An Owner-named mark on Tasks and, through Day rules, on dates. Tasks and dates share one set of Tags.
+_Avoid_: label, category, context
+
+**Importance**:
+The Owner's rating of how much a Task matters: low, normal or high. It is set on the Task or inherited from its Tags.
+_Avoid_: priority, urgency
+
+**Pool column**:
+A Column whose Tasks the Owner offers for planning. A Column is never both a Pool column and a Final column.
+_Avoid_: inbox, backlog, queue
+
+**Plan date**:
+The local date on which the Owner intends to work on a Task. It is independent of the Deadline.
+_Avoid_: start date, do date, scheduled date
+
+**Day plan**:
+The Tasks from all Projects whose Plan date is one given date.
+_Avoid_: schedule, calendar, today view
+
+**Day rule**:
+An Owner-defined rule that gives one Tag to a set of dates: some weekdays, a date range, or both.
+_Avoid_: day mark, day tag, calendar event
+
+**Day capacity**:
+The time the Owner can give to Tasks on one date: the smallest own value of the Day rules that cover the date, else the Settings value.
+_Avoid_: workload, availability, hours
+
+**Slack**:
+The number of dates with a non-zero Day capacity, from today to the Deadline date, that remain after the Task's remaining work (Estimate − Spent time) is spread over their Day capacity; below 0 when they are too few. A Task without a Deadline has no Slack.
+_Avoid_: urgency, urgent, buffer, float
+
+**Plan draft**:
+The Tasks that the Instance proposes for the Day plan of one date. The Owner accepts or removes each of them; only an accepted Task gets the Plan date.
+_Avoid_: suggestion, auto-plan, schedule
+
+**Recurrence**:
+A rule on a Task that creates the next copy of the Task when the Task becomes Completed.
+_Avoid_: repeat, routine, recurring event
+
+**Cycle**:
+The Owner's record of period start dates and the periods predicted from it. Like a Day rule, it gives Tags to dates.
+_Avoid_: women's calendar, period tracker, health data
+
+**Conflict**:
+A Task whose Plan date no longer suits its Tags because the Cycle changed.
+_Avoid_: clash, violation
 
 ### Views
 
@@ -113,6 +165,10 @@ _Avoid_: trash, history
 **Timesheet**:
 The weekly view of all Time entries across Projects, grouped by day, with day and week totals.
 _Avoid_: report, time log, worklog
+
+**Statistics**:
+(phase E) The cross-project view of recent weeks: Spent time by Tag and by Project, Tasks Completed per week in a Final column of the kind completion, and how Spent time compares with Estimates.
+_Avoid_: report, dashboard, analytics
 
 ### Notifications
 
@@ -129,7 +185,7 @@ A Bot message about one Task, sent at a moment computed from its Deadline.
 _Avoid_: alert, ping, notification
 
 **Digest**:
-The daily Bot message that lists Overdue Tasks and Tasks due today and tomorrow.
+The daily Bot message that lists Overdue Tasks, Tasks due today and tomorrow, and (phase C1) today's Day plan.
 _Avoid_: summary, report, newsletter
 
 **Muted**:
@@ -137,7 +193,7 @@ Said of a Task that gets no Reminders. A Muted Task still appears in the Digest.
 _Avoid_: silenced, snoozed
 
 **Postpone**:
-To move a Task's Deadline to tomorrow from a Bot message, keeping its time of day.
+To move a Task's Deadline later from a Bot message or (phase R) the web app: to tomorrow, (phase R) to the next Monday, (phases R, T) to a week from today, or (phase T, Bot only) by one hour. A move to another date keeps the time of day.
 _Avoid_: snooze, defer, delay
 
 **Quiet hours**:

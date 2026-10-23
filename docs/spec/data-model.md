@@ -206,6 +206,263 @@ A row is inserted with status `sending` before the send call (at-most-once). A c
 
 No table. Automatic copies live in `<data dir>/backups/` as `microjira-YYYYMMDD-HHMM.db`; pre-migration copies as `pre-migrate-<from>-<to>-YYYYMMDD-HHMM.db`. `settings.last_backup_at` records the last automatic copy.
 
+## Planned changes (phases A–D)
+
+The schema of the planned phases A–D (product.md P-1). The v1 tables above do not change. Each phase that changes the schema adds one migration. The phase's first server task creates it, and the numbers follow the phase order ("Migration order"). Phase R has no migration.
+
+Rules for these migrations:
+
+- The SQL block of each subsection is byte-identical to its migration file below the `-- +goose Up` line. Oracle: `diff`, as task 011 did for the v1 tables.
+- Each migration subsection says "Status: planned (task NNN Part X)". The task that writes the migration replaces it with "Status: built (task NNN)". The two summary subsections at the end hold rows of several migrations; task 061 marks them built with the last one.
+- Physical column order: the v1 columns, then the added columns in migration order. `SELECT *` and the sqlc structs follow it.
+- `ALTER TABLE … ADD COLUMN … NOT NULL` has a non-NULL `DEFAULT`. A `REFERENCES` column defaults to NULL.
+- A column CHECK may name columns added earlier; SQLite checks it against the existing rows. A cross-column CHECK that needs columns of one ALTER goes into a new table instead.
+- Never rebuild `tasks`, `columns`, `projects` or `settings`. Foreign keys are on inside goose's transaction, so a `DROP TABLE` would cascade.
+- A comment stands on its own line above its ALTER.
+
+Planned conventions:
+
+- Link tables (`task_tags`, `tag_incompatibilities`) have no timestamps: they are relations, not records.
+- An ordered list of enum ids in the single `settings` row is a comma-separated `TEXT`, validated in Go (`reminder_buttons_*`).
+- `plan_draft_items.position` may have gaps: a removal leaves one, and the positions are never rewritten.
+
+`version` and `updated_at` of a Task for the new fields (the `tasks.version` rule above):
+
+- A change of Tags, Importance, Plan date or Recurrence through `updateTask` is a change of the Task's own fields: `version` + 1 and `updated_at` = now, once per request. The `task_tags` and `task_recurrences` rows are rewritten in the same transaction. Only Title and Description are guarded by `version` (A-7).
+- A single-purpose write bumps once: the Plan date write (`planTasks`, a Plan draft accept, the Bot «В план на сегодня»), a Bot action, auto-archive. A Bot action that edits fields writes through `UpdateTaskFields` and copies every other field from the row.
+- No bump: a Tag delete (the Tag leaves every Task), setting `recurrence_copied_at` (it rides with the completion move), the `month_day` capture, Conflict rows, Plan draft rows.
+- So `tasks.updated_at` stays "the last change of the Task" of P-13 (phase A).
+
+### 00009 auto_archive (phase A)
+
+Status: planned (task 051 Part A). File: `internal/db/migrations/00009_auto_archive.sql`.
+
+```sql
+-- «Архивировать выполненные задачи» (P-13): days without a change; 0 = «Никогда».
+ALTER TABLE settings ADD COLUMN auto_archive_days INTEGER NOT NULL DEFAULT 7 CHECK (auto_archive_days IN (0, 3, 7, 14, 30));
+-- Local date of the last auto-archive check; NULL = no check yet (the first check only records the date).
+ALTER TABLE settings ADD COLUMN last_auto_archive_date TEXT;
+```
+
+### 00010 tags (phase B)
+
+Status: planned (task 052 Part A). File: `internal/db/migrations/00010_tags.sql`.
+
+```sql
+CREATE TABLE tags (
+  id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+  name               TEXT    NOT NULL,
+  name_key           TEXT    NOT NULL UNIQUE,
+  default_importance TEXT    CHECK (default_importance IS NULL OR default_importance IN ('low', 'normal', 'high')), -- NULL = none
+  created_at         INTEGER NOT NULL,
+  updated_at         INTEGER NOT NULL
+);
+
+CREATE TABLE tag_incompatibilities (
+  tag_id              INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE, -- the Tag of a date
+  incompatible_tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE, -- a Task with this Tag does not suit such a date
+  PRIMARY KEY (tag_id, incompatible_tag_id),
+  CHECK (incompatible_tag_id <> tag_id)
+);
+CREATE INDEX tag_incompatibilities_incompatible ON tag_incompatibilities(incompatible_tag_id);
+
+CREATE TABLE task_tags (
+  task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  tag_id  INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+  PRIMARY KEY (task_id, tag_id)
+);
+CREATE INDEX task_tags_tag ON task_tags(tag_id);
+
+-- The Task's own Importance (P-23); NULL = «По тегам», inherited from its Tags.
+ALTER TABLE tasks ADD COLUMN importance TEXT CHECK (importance IS NULL OR importance IN ('low', 'normal', 'high'));
+```
+
+### 00011 day_plan (phase C1)
+
+Status: planned (task 053 Part A). File: `internal/db/migrations/00011_day_plan.sql`.
+
+```sql
+-- Pool column (P-3): at most one per Project (columns_pool), never a Final column (CHECK).
+ALTER TABLE columns ADD COLUMN is_pool INTEGER NOT NULL DEFAULT 0 CHECK (is_pool IN (0, 1) AND NOT (is_pool = 1 AND is_final = 1));
+CREATE UNIQUE INDEX columns_pool ON columns(project_id) WHERE is_pool = 1;
+
+-- Plan date (P-24): a local date; NULL = not planned. It never changes by itself.
+ALTER TABLE tasks ADD COLUMN plan_date TEXT;
+CREATE INDEX tasks_plan ON tasks(plan_date) WHERE plan_date IS NOT NULL;
+
+-- «Время на задачи в день» (P-24): the Day capacity setting in minutes, 1 мин to 24 ч.
+ALTER TABLE settings ADD COLUMN day_capacity_minutes INTEGER NOT NULL DEFAULT 240 CHECK (day_capacity_minutes BETWEEN 1 AND 1440);
+
+CREATE TABLE day_rules (
+  id               INTEGER PRIMARY KEY AUTOINCREMENT,
+  tag_id           INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE, -- deleting the Tag deletes the rule (P-23)
+  weekdays         INTEGER NOT NULL DEFAULT 0 CHECK (weekdays BETWEEN 0 AND 127), -- bit 0 = Monday … bit 6 = Sunday; 0 = none
+  start_date       TEXT,    -- local date; NULL = no date range
+  end_date         TEXT,    -- local date; NULL with a start_date = an open range
+  capacity_minutes INTEGER CHECK (capacity_minutes IS NULL OR capacity_minutes BETWEEN 0 AND 1440), -- «Своё время на задачи»; NULL = the setting
+  created_at       INTEGER NOT NULL,
+  updated_at       INTEGER NOT NULL,
+  CHECK (weekdays <> 0 OR start_date IS NOT NULL),
+  CHECK (end_date IS NULL OR (start_date IS NOT NULL AND end_date >= start_date))
+);
+CREATE INDEX day_rules_tag ON day_rules(tag_id);
+```
+
+The Pool CHECK sits on the added column and names `is_final`; together with `columns_pool` it gives both P-3 guarantees in the database. Weekday bitmask: bit (n − 1) for ISO weekday n (Monday = bit 0 = 1, Sunday = bit 6 = 64; Mon–Fri = 31, Sat–Sun = 96).
+
+### 00012 telegram_settings (phase T)
+
+Status: planned (task 055 Part A). File: `internal/db/migrations/00012_telegram_settings.sql`.
+
+```sql
+-- «Задачи из Telegram» (P-26.1): the Column quick capture writes to; NULL = the default, the Pool
+-- column of the first Project, else its first Column. A deleted Column falls back to the default.
+ALTER TABLE settings ADD COLUMN capture_column_id INTEGER REFERENCES columns(id) ON DELETE SET NULL;
+-- «Кнопки в напоминаниях» (P-26.3): button ids in order, comma-separated, at most 6; '' = no buttons.
+-- Ids: done, tomorrow, plus_hour, week, mute, plan_today, next_column, open. Defaults: the P-16.3 sets.
+ALTER TABLE settings ADD COLUMN reminder_buttons_before TEXT NOT NULL DEFAULT 'done,open';
+ALTER TABLE settings ADD COLUMN reminder_buttons_due TEXT NOT NULL DEFAULT 'done,tomorrow,open';
+-- Quick capture (P-26.1): Telegram message_id of the last message of the Linked chat that became a Task; a message
+-- with an id not above it is a redelivery and creates nothing. NULL = none yet; a new link clears it.
+ALTER TABLE telegram_link ADD COLUMN last_capture_message_id INTEGER;
+```
+
+The `telegram_link` column is created with the other phase T columns, so phase T has one migration. Task 056 Part A is its first user (`SetLastCaptureMessageID`; the link write of task 024 clears it).
+
+### 00013 recurrence (phase P)
+
+Status: planned (task 057 Part A). File: `internal/db/migrations/00013_recurrence.sql`.
+
+```sql
+CREATE TABLE task_recurrences (
+  task_id       INTEGER PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+  kind          TEXT    NOT NULL CHECK (kind IN ('daily', 'weekdays', 'monthly', 'after_completion')),
+  weekdays      INTEGER CHECK (weekdays IS NULL OR weekdays BETWEEN 1 AND 127),           -- «По дням недели»: bit 0 = Monday … bit 6 = Sunday
+  interval_days INTEGER CHECK (interval_days IS NULL OR interval_days BETWEEN 1 AND 365), -- «Через N дней после выполнения»
+  month_day     INTEGER CHECK (month_day IS NULL OR month_day BETWEEN 1 AND 31),         -- «Каждый месяц»: the day number every copy keeps; NULL until a Deadline gives it
+  created_at    INTEGER NOT NULL,
+  updated_at    INTEGER NOT NULL,
+  CHECK ((kind = 'weekdays') = (weekdays IS NOT NULL)),
+  CHECK ((kind = 'after_completion') = (interval_days IS NOT NULL)),
+  CHECK (month_day IS NULL OR kind = 'monthly')
+);
+
+-- When the Task made its one Recurrence copy (P-27); non-NULL = it never makes another.
+ALTER TABLE tasks ADD COLUMN recurrence_copied_at INTEGER;
+```
+
+The Recurrence lives in a 1:1 side table because its cross-column CHECKs need one CREATE TABLE (rules above). The marker lives on `tasks` because "one copy per Task, ever" (P-27) must survive clearing and setting the Recurrence again.
+
+Pending: the `interval_days` range 1–365 is F-1 (open decisions: `docs/spec/api-planned.md`, "Open decisions").
+
+### 00014 plan_drafts (phase C2)
+
+Status: planned (task 058 Part B). File: `internal/db/migrations/00014_plan_drafts.sql`.
+
+```sql
+CREATE TABLE plan_draft_items (
+  draft_date TEXT    NOT NULL, -- local date of the Plan draft (P-25); one draft per date
+  task_id    INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  position   INTEGER NOT NULL, -- draft order; gaps after a removal are allowed
+  placed     INTEGER NOT NULL CHECK (placed IN (0, 1)), -- 0 = larger than the whole Day capacity: listed, never accepted
+  created_at INTEGER NOT NULL, -- when the draft was built
+  PRIMARY KEY (draft_date, task_id)
+);
+
+-- Local date of the last morning Plan draft check at «Время дайджеста» (P-25); NULL = none yet.
+ALTER TABLE settings ADD COLUMN last_morning_draft_date TEXT;
+```
+
+A draft exists for a date while it has at least one row. The accept or remove that takes out the last `placed = 1` row deletes every row of that date. A draft built by the Owner with only `placed = 0` rows lives until it is rebuilt, its date passes, or its last row is removed (pending F-12, `docs/spec/api-planned.md`, "Open decisions"). The morning build inserts no rows when it places no Task.
+
+### 00015 final_kind (phase E)
+
+Status: planned (task 059 Part A). File: `internal/db/migrations/00015_final_kind.sql`.
+
+```sql
+-- The kind of a Final column (P-6): 'cancellation' only on a Final column; every other Column keeps 'completion'.
+ALTER TABLE columns ADD COLUMN final_kind TEXT NOT NULL DEFAULT 'completion' CHECK (final_kind IN ('completion', 'cancellation') AND (final_kind = 'completion' OR is_final = 1));
+```
+
+`UpdateColumn` writes `is_final` and `final_kind` in one statement: clearing the Final flag of a cancellation column also sets `final_kind = 'completion'`, and the CHECK passes. A Column that is not Final always holds `completion`, so a Column that becomes Final gets the kind completion (P-6).
+
+### 00016 cycle (phase D)
+
+Status: planned (task 061 Part B). File: `internal/db/migrations/00016_cycle.sql`.
+
+```sql
+-- The Cycle (P-29, ADR 0007). «Удалить все данные цикла» deletes every cycle_periods and plan_conflicts
+-- row and resets these columns to their defaults.
+ALTER TABLE settings ADD COLUMN cycle_enabled INTEGER NOT NULL DEFAULT 0 CHECK (cycle_enabled IN (0, 1));
+ALTER TABLE settings ADD COLUMN cycle_usual_length_days INTEGER NOT NULL DEFAULT 28 CHECK (cycle_usual_length_days BETWEEN 15 AND 99);
+ALTER TABLE settings ADD COLUMN cycle_usual_period_days INTEGER NOT NULL DEFAULT 5 CHECK (cycle_usual_period_days BETWEEN 1 AND 14);
+ALTER TABLE settings ADD COLUMN cycle_period_tag_id INTEGER REFERENCES tags(id) ON DELETE SET NULL;
+ALTER TABLE settings ADD COLUMN cycle_pre_tag_id INTEGER REFERENCES tags(id) ON DELETE SET NULL;
+ALTER TABLE settings ADD COLUMN cycle_pre_days INTEGER CHECK (cycle_pre_days IS NULL OR cycle_pre_days BETWEEN 1 AND 14);
+
+CREATE TABLE cycle_periods (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  start_date TEXT    NOT NULL UNIQUE, -- local date the period started
+  end_date   TEXT,                    -- local date of its last day; NULL = not recorded
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  CHECK (end_date IS NULL OR end_date >= start_date)
+);
+
+CREATE TABLE plan_conflicts (
+  task_id    INTEGER PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+  plan_date  TEXT    NOT NULL, -- the Plan date that stopped suiting the Task's Tags when the Cycle changed
+  created_at INTEGER NOT NULL
+);
+```
+
+No CHECK ties `cycle_pre_tag_id` to `cycle_pre_days`: a Tag delete sets the Tag NULL and must not fail on such a CHECK. The pre mapping is active only when both are set.
+
+Pending: the defaults 28 / 5 and the ranges 15–99, 1–14, 1–14 are F-2; what «Удалить все данные цикла» deletes (the comment at the top of the block) is F-4 (open decisions: `docs/spec/api-planned.md`, "Open decisions").
+
+### ON DELETE (planned)
+
+Status: planned (rows of migrations 00010–00016; task 061 marks it built).
+
+| Deleted | Effect |
+|---|---|
+| Tag | `task_tags` rows (CASCADE: the Tag leaves every Task, Archived ones too, no `version` bump), `tag_incompatibilities` rows on both sides (CASCADE), `day_rules` that give it (CASCADE), `settings.cycle_period_tag_id` / `cycle_pre_tag_id` (SET NULL) — P-23 delete rule complete |
+| Task | `task_tags`, `task_recurrences`, `plan_draft_items`, `plan_conflicts` (CASCADE), besides the v1 Time entries and Attachments |
+| Column | `settings.capture_column_id` (SET NULL → the default target, P-26.1); its Tasks move first (v1 rule) |
+| Project | cascades Columns and Tasks, hence everything above |
+| Recurrence cleared | the `task_recurrences` row; `recurrence_copied_at` stays |
+
+### Stored versus derived (planned)
+
+Status: planned (rows of migrations 00009–00016; task 061 marks it built).
+
+| Stored | Derived on read (never stored) |
+|---|---|
+| Tags, incompatibilities, Task Tags, Task Importance | effective Importance (P-23) |
+| Pool flag, Plan date, Day rules, Day capacity setting | date Tags, Day capacity of a date, binding set, suitability, warnings |
+| — | Slack (P-23, ADR 0006: never stored), capacity totals, `workMinutes`, Overdue |
+| Plan draft items: order and `placed`, per date (P-25 "one draft per date") | reason chips and Slack shown in the draft (recomputed; placement stays frozen) |
+| Recurrence rule, `month_day`, `recurrence_copied_at` | next Deadline (computed at completion) |
+| Final column kind | Statistics (aggregated per request) |
+| Cycle settings and periods | prediction, band, Cycle date Tags |
+| Conflicts (`plan_conflicts`): cause and Owner-driven end need storage | `suggestedDate`, `cancelColumnId`, which Conflicts have ended (evaluated on read and in writes) |
+| markers `last_auto_archive_date`, `last_morning_draft_date`, `telegram_link.last_capture_message_id` | — |
+
 ## Migration order
 
 Each table is created by the first task that needs it (`docs/tasks/README.md`). Migrations are numbered `00001`, `00002`, … in merge order; a task that finds its number taken renumbers its own file before review.
+
+Planned migrations (phases A–D, "Planned changes"):
+
+| # | File | Phase | Task Part | Adds |
+|---|---|---|---|---|
+| 00009 | `00009_auto_archive.sql` | A | 051 Part A | `settings.auto_archive_days`, `settings.last_auto_archive_date` |
+| 00010 | `00010_tags.sql` | B | 052 Part A | `tags`, `tag_incompatibilities`, `task_tags`, `tasks.importance` |
+| 00011 | `00011_day_plan.sql` | C1 | 053 Part A | `columns.is_pool` + `columns_pool`, `tasks.plan_date` + `tasks_plan`, `settings.day_capacity_minutes`, `day_rules` |
+| 00012 | `00012_telegram_settings.sql` | T | 055 Part A | `settings.capture_column_id`, `settings.reminder_buttons_before`, `settings.reminder_buttons_due`, `telegram_link.last_capture_message_id` (used from 056 Part A) |
+| 00013 | `00013_recurrence.sql` | P | 057 Part A | `task_recurrences`, `tasks.recurrence_copied_at` |
+| 00014 | `00014_plan_drafts.sql` | C2 | 058 Part B | `plan_draft_items`, `settings.last_morning_draft_date` |
+| 00015 | `00015_final_kind.sql` | E | 059 Part A | `columns.final_kind` |
+| 00016 | `00016_cycle.sql` | D | 061 Part B | `settings.cycle_*` (6 columns), `cycle_periods`, `plan_conflicts` |
+
+The server tasks of the phases chain through their dependencies in this order, so each migration gets the number listed here.

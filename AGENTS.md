@@ -17,6 +17,7 @@ A self-hosted personal task tracker between a todo list and Jira, for one **Owne
 - `docs/spec/architecture.md` — technical conventions `A-n`, pinned versions (A-2), repo layout (A-3), commands (A-4).
 - `docs/spec/data-model.md` — the schema; migrations copy its DDL verbatim.
 - `api/openapi.yaml` — the API contract (ADR 0004); generated code comes from it.
+- `docs/spec/api-planned.md` — the planned API of phases A–D as OpenAPI blocks per server task Part (051–062), the contract rules that keep the web build green, and the open decisions; a server task moves its blocks into `api/openapi.yaml` and implements them in the same commit.
 - `docs/spec/seed.md` — the demo dataset shared by `microjira seed`, tests and mockups.
 - `docs/design/` — `brief.md` (UI rules and tokens) and `README.md` (the frame table) for UI tasks. The repo keeps no PNG of the mockups: the design reader exports a frame to `.dsh/.state/design/` when it needs a picture. The Pencil source `design.pen` (the glass design) is read only by the read-only design reader (R14): `microjira-design-reader` in the pi setup, `agents/design-reader.md` under `.dsh/skills/autopilot/` in DeepSeek Harness; only a `/pencil-task` session edits it (044 rule 1). `design_old.pen` is the flat v1 design, kept as history; the other `.pen` files are the Owner's working files. R14 covers every `docs/design/*.pen`.
 - `docs/adr/` — decisions with trade-offs; read before changing anything they cover.

@@ -15,7 +15,8 @@ tasks:
   lint:
     desc: Run the linters
     cmds:
-      - go tool -modfile=tools/golangci-lint.mod golangci-lint run
+      # Parallel task worktrees share one machine-wide lint lock: wait for it instead of failing.
+      - go tool -modfile=tools/golangci-lint.mod golangci-lint run --allow-serial-runners
       - task: lint:web
 
   test:

@@ -177,7 +177,7 @@ The read filter (the P-25 candidate rule: neither Completed nor Archived, and a 
 
 - `parseCallbackData` accepts `v1:acceptplan:<YYYYMMDD>` whose 8 digits form a real date; anything else gets the empty answer of 026.
 - `TaskActions.AcceptPlanFromBot(ctx context.Context, date string) (ButtonOutcome, error)` on `*httpapi.Server`: `planstore.AcceptDraft(date)` in one transaction → `OutcomePlanAccepted` → line `LinePlanAccepted`, keyboard removed (the 026 edit).
-- The press when that draft has no placed Task left, or its date has passed (F-8 (a)): `planstore.AcceptDraft` answers "no draft" and writes nothing; `AcceptPlanFromBot` returns an outcome of its own (for example `OutcomePlanGone`), and the edit removes the keyboard and appends no line. The result line waits for the Owner's text (**pending**); a later change adds it.
+- The press when that draft has no placed Task left, or its date has passed (F-8 (a)): `planstore.AcceptDraft` answers "no draft" and writes nothing; `AcceptPlanFromBot` returns `OutcomePlanGone` → line `LinePlanGone`, keyboard removed (the 026 edit).
 - The access check, the answer first and the duplicate guard are 026's, unchanged.
 
 ### Strings (`internal/telegram/texts.go`)
@@ -188,6 +188,7 @@ The read filter (the P-25 candidate rule: neither Completed nor Archived, and a 
 | `ButtonAcceptPlan` | «Принять план» | P-16.2 (C2), P-16.4 (C2) |
 | `ButtonOpenPlan` | «Открыть план» | P-16.2 (C2) |
 | `LinePlanAccepted` | «✅ План принят» | P-16.4 (C2) |
+| `LinePlanGone` | «Черновик плана уже устарел» | P-16.4 (C2), F-8 (a) |
 | `CallbackAcceptPlan` | `v1:acceptplan:%s` (protocol, not copy) | A-11 |
 | `PlanURLFormat` | `%s/plan` (protocol, not copy) | P-16.2 (C2) |
 
@@ -230,7 +231,7 @@ Part C — morning, Digest, «Принять план»
 13. Create `internal/planstore/morning.go` with `EnsureMorningDraft` and `morning_test.go` with `TestEnsureMorningDraft`.
 14. In `internal/reminders/engine.go` keep `options.DB` in `Engine`, run rule 0 at the start of `Tick`, and give `sendDigest` the draft section (Contracts → Morning draft, Digest).
 15. In `internal/telegram/render.go` add `DigestData.PlanIsDraft` and `DraftDate`, the section title and the buttons; in `texts.go` add the strings.
-16. In `internal/telegram/service.go` add `OutcomePlanAccepted` and `AcceptPlanFromBot` to `TaskActions`; in `callbacks.go` parse `acceptplan`, call it and word `LinePlanAccepted`.
+16. In `internal/telegram/service.go` add `OutcomePlanAccepted`, `OutcomePlanGone` and `AcceptPlanFromBot` to `TaskActions`; in `callbacks.go` parse `acceptplan`, call it and word `LinePlanAccepted` or `LinePlanGone`.
 17. In `internal/httpapi/bot_actions.go` implement `AcceptPlanFromBot` over `planstore.AcceptDraft`.
 18. Tests: `TestMorningDraftDigest` (`engine_test.go`); `fakeActions.AcceptPlanFromBot` and `TestCallbackAcceptPlan` (`callbacks_test.go`); `TestAcceptPlanFromBot` (`bot_actions_test.go`).
 19. In `docs/spec/data-model.md` and `docs/spec/architecture.md`, replace every mark `(phase C2, planned: task 058)` with `(phase C2, built: task 058)` and every `Status: planned (task 058 …)` with `Status: built (task 058)`.
@@ -244,7 +245,7 @@ The reference now of seed.md is Wed 2026-10-14 11:00 Europe/Moscow (`2026-10-14T
 - AC-2 (B): on a database seeded at the reference now, `buildPlanDraft {date: "2026-10-15"}` → 200 with the five AC-1 items in that order, each `placed` true, with `reason` as in AC-1, `reasonDate` 2026-10-13 on «Записаться к стоматологу», `reasonTagId` = the id of «работа» on the last item, `overdue` true and `slackDays` 0 on «Оплатить коммунальные услуги», and `workMinutes` 30, 30, 30, 120, 30. `getDayPlan?date=2026-10-15` answers the same `draft`. A second build of that date replaces the first (no repeated rows). `{date: "2026-10-13"}` → 400 `out_of_range`; `{date: "2026-11-31"}` → 400 `invalid_format`. After `buildPlanDraft {date: "2026-10-14"}`, `getDayPlan` answers `draft.items` = [«Записаться к стоматологу»], placed. Oracle: seed.md "Plan draft (phase C2)", blocks C2/2–C2/5 of `api/openapi.yaml`. Proof: `internal/httpapi/plan_drafts_test.go` `TestPlanDraftBuild`.
 - AC-3 (B): on the D+1 draft, `acceptPlanDraftItem` of «Купить продукты на неделю» → 204, its `planDate` 2026-10-15 and `version` + 1, and it leaves the draft; the same call again → 404. `removePlanDraftItem` of «Настроить резервное копирование ноутбука» → 204 and the Task unchanged (`version` equal, `planDate` `null`). Once the last placed Task is accepted or removed, `getDayPlan.draft` is `null` and `acceptPlanDraft` of that date → 404. `acceptPlanDraft` on a fresh D+1 draft gives every placed Task `planDate` 2026-10-15 and the draft is gone. A draft row of 2026-10-13 written directly is never returned. With a Day rule that gives D+1 its own capacity 0: `buildPlanDraft` answers only items with `placed` false; a later `getDayPlan` still returns them in `draft`; `acceptPlanDraft` → 404 and nothing changes; removing one item keeps the rest; removing the last one makes `draft` `null` (F-12 (a)). Oracle: P-25 (accept, «Убрать», discard), P-24 «Не помещается в день — разбейте задачу», F-12. Proof: `internal/httpapi/plan_drafts_test.go` `TestPlanDraftItems`, `TestPlanDraftNotPlaced`; `internal/planstore/draft_test.go` `TestDraftStore`.
 - AC-4 (C): Owner zone Europe/Moscow, «Время дайджеста» 09:00, an empty Day plan for today and two Pool Tasks: `EnsureMorningDraft` at 08:59 local builds nothing; at 09:00:10 it builds today's draft and sets `last_morning_draft_date` to today; a second call the same day builds nothing; a draft row of yesterday is deleted; with one Task planned for today it builds none; when no candidate is placed it stores nothing. `Tick` builds the draft also with «Уведомления» off. The Digest of that day has «Предлагаю на сегодня» with the placed Titles in place of «План на сегодня», and the rows [«Принять план» `v1:acceptplan:<YYYYMMDD>`, «Открыть план» `<public URL>/plan`], [«Открыть «Сроки»» `<public URL>/`]; without a public URL only [«Принять план»]. Oracle: P-25 (morning), P-16.2 (C2), A-10. Proof: `internal/planstore/morning_test.go` `TestEnsureMorningDraft`, `internal/reminders/engine_test.go` `TestMorningDraftDigest`.
-- AC-5 (C): «Принять план» from user 777 in chat 555 on that Digest: every placed Task of today's draft gets `planDate` = today with `version` + 1, the draft is gone, and the message gets «✅ План принят» and no keyboard; the same press from chat 556 → one answer «Нет доступа», no change; `v1:acceptplan:20261340` → one answer without text, nothing else; a press of `v1:acceptplan:20261013` (a past draft date) → one answer, no Task changes, the keyboard is removed and no line is added. Oracle: P-16.4 (C2), A-11, F-8 (a). Proof: `internal/httpapi/bot_actions_test.go` `TestAcceptPlanFromBot`, `internal/telegram/callbacks_test.go` `TestCallbackAcceptPlan`.
+- AC-5 (C): «Принять план» from user 777 in chat 555 on that Digest: every placed Task of today's draft gets `planDate` = today with `version` + 1, the draft is gone, and the message gets «✅ План принят» and no keyboard; the same press from chat 556 → one answer «Нет доступа», no change; `v1:acceptplan:20261340` → one answer without text, nothing else; a press of `v1:acceptplan:20261013` (a past draft date) → one answer, no Task changes, and the message gets «Черновик плана уже устарел» and no keyboard. Oracle: P-16.4 (C2), A-11. Proof: `internal/httpapi/bot_actions_test.go` `TestAcceptPlanFromBot`, `internal/telegram/callbacks_test.go` `TestCallbackAcceptPlan`.
 
 ## Verify
 
@@ -288,7 +289,7 @@ Global DoD in AGENTS.md, plus:
 
 ## Notes for the worker
 
-- This task relies on F-12 and F-8 (docs/spec/api-planned.md, "Open decisions"). The Owner settled them on 2026-10-24 with the "Used now" options, as this file states them. The text of the F-8 result line is still **pending**: Part C sends no line for that press (Contracts, «Принять план»).
+- This task relies on F-12 and F-8 (docs/spec/api-planned.md, "Open decisions"). The Owner settled them on 2026-10-24 with the "Used now" options, as this file states them.
 - Never call `time.Now()` (A-9): `internal/planning` works on local date strings and takes "today" as a parameter; `planstore` computes `today` with `tz.LocalToday` and `overdue` as `deadline_at <= now`. Close every DB handle in `t.Cleanup` (Windows).
 - One query per list, never one per Task: the candidates and the items get their Tags from one query each.
 - sqlc: wrap any `EXISTS` in `CAST(… AS INTEGER)`; use distinct `sqlc.arg` names (`today`, `draft_date`) when one value feeds a nullable and a non-null column.

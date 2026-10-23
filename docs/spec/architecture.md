@@ -261,7 +261,7 @@ CLI (`cmd/microjira`): `serve` (default when no argument), `healthcheck` (GET `h
 - Linking (P-16.1): code = 24 random bytes base64url (32 chars); store only SHA-256 and expiry; `/start <code>` accepted only when `chat.type == "private"`.
 - `my_chat_member` with status `kicked` → state `blocked`; `member` → `linked` again. Any 403 on send → `blocked`.
 - Callbacks: `callback_data` = `v1:done:<taskId>` or `v1:postpone:<taskId>`. Always call `answerCallbackQuery` first (ignore its error if the query is too old), then apply, then edit the message (append the result line, remove the keyboard). Accept only `from.id == user_id` and `message.chat.id == chat_id`.
-- (phase T, planned: task 055) Callbacks grow to the table below. Every `callback_data` is `v1:<action>:<id>` with a positive base-10 id, at most 64 bytes. The press flow above stays: access check, `answerCallbackQuery` first, the duplicate guard, then the edit with the result line. Other outcomes stay «Задача удалена», «Уже выполнена», «В проекте нет финальной колонки», «Нет доступа». Every Bot action writes through the same transactional code as the API operation it mirrors. A press of «Принять план» when today's draft has no placed Task left or its date has passed removes the keyboard and adds no line until the Owner words that line (F-8 (a)); «Через 1 ч» when the Deadline has lost its time sets the Deadline to now + 1 h (F-9 (a)); both settled (`docs/spec/api-planned.md`, "Open decisions"). Status: planned (task 055 Part C).
+- (phase T, planned: task 055) Callbacks grow to the table below. Every `callback_data` is `v1:<action>:<id>` with a positive base-10 id, at most 64 bytes. The press flow above stays: access check, `answerCallbackQuery` first, the duplicate guard, then the edit with the result line. Other outcomes stay «Задача удалена», «Уже выполнена», «В проекте нет финальной колонки», «Нет доступа». Every Bot action writes through the same transactional code as the API operation it mirrors. A press of «Принять план» when today's draft has no placed Task left or its date has passed changes nothing and adds «Черновик плана уже устарел» (F-8 (a)); «Через 1 ч» when the Deadline has lost its time sets the Deadline to now + 1 h (F-9 (a)); both settled (`docs/spec/api-planned.md`, "Open decisions"). Status: planned (task 055 Part C).
 
 | Button | `callback_data` | Result line (P-16.4) |
 |---|---|---|
@@ -272,7 +272,7 @@ CLI (`cmd/microjira`): `serve` (default when no argument), `healthcheck` (GET `h
 | «Не напоминать» | `v1:mute:<taskId>` | «🔕 Напоминания выключены» |
 | «В план на сегодня» | `v1:plantoday:<taskId>` | «📅 Добавлено в план на сегодня» |
 | «В следующую колонку» | `v1:next:<taskId>` | the move line («➡️ Перемещено в колонку «На проверке»» with the target Column name); «✅ Выполнено» when the target is Final ((phase E, planned: task 059) only a Final column of the kind completion); «Задача уже в последней колонке» from the last Column |
-| «Принять план» ((phase C2, planned: task 058) Digest) | `v1:acceptplan:<YYYYMMDD>` (today's date) | «✅ План принят» |
+| «Принять план» ((phase C2, planned: task 058) Digest) | `v1:acceptplan:<YYYYMMDD>` (today's date) | «✅ План принят»; «Черновик плана уже устарел» when the draft has no placed Task left or its date has passed |
 | «Открыть» | URL `<public URL>/tasks/<id>` | — |
 | «Открыть план» ((phase C2, planned: task 058) Digest) | URL `<public URL>/plan` | — |
 

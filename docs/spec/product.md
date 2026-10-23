@@ -243,7 +243,7 @@ A rule marked "(phase X)" is planned and not built yet; X is its phase in P-1. U
   - «В план на сегодня»: sets the Plan date to today (P-24).
   - «В следующую колонку»: moves the Task to the end of the Column right of its own; a Final target makes it Completed (P-6). Hidden when the Task is in the last Column at send time.
 - (phase T) Result lines: a Postpone adds «➡️ Перенесено на <new Deadline>», the Deadline as in P-7 in lower case («➡️ Перенесено на сегодня, 19:00», «➡️ Перенесено на 21 окт.»); «Не напоминать» adds «🔕 Напоминания выключены»; «В план на сегодня» adds «📅 Добавлено в план на сегодня»; «В следующую колонку» adds «➡️ Перемещено в колонку «На проверке»», or «✅ Выполнено» when the target is Final; (phase E) «✅ Выполнено» only for a Final column of the kind completion, while a Final column of the kind cancellation gives the move line («➡️ Перемещено в колонку «Отменено»»). A press on a Task that is already in the last Column gives «Задача уже в последней колонке».
-- (phase C2) «Принять план» (Digest, P-16.2) accepts every placed Task of today's Plan draft (P-25) and adds «✅ План принят».
+- (phase C2) «Принять план» (Digest, P-16.2) accepts every placed Task of today's Plan draft (P-25) and adds «✅ План принят». When that draft has no placed Task left or its date has passed, the press changes nothing and adds «Черновик плана уже устарел».
 
 ### P-16.5 Delivery
 

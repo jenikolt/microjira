@@ -290,7 +290,7 @@ Global DoD in AGENTS.md, plus:
 
 ## Notes for the worker
 
-- This task relies on F-9 (docs/spec/api-planned.md, "Open decisions"). While its status there is pending, stop before Part C and ask (AGENTS.md, Ambiguity): write the questions file and set the status `blocked`.
+- This task relies on F-9 (docs/spec/api-planned.md, "Open decisions"). The Owner settled it on 2026-10-24 with the "Used now" option, as this file states it.
 - Never call `time.Now()` (A-9); one fake clock in tests; read the Owner zone with `s.ownerLocation` before `inTx`; "today" is the Owner's local date (`tz.LocalToday`), and `tz.DeadlineAt` gives every new `deadline_at`. Close every DB handle in `t.Cleanup` (Windows).
 - sqlc types an `EXISTS` as a boolean only through `CAST(… AS INTEGER)`; keep the trick for `has_next_column`. Use distinct `sqlc.arg` names when one value feeds a nullable and a non-null column.
 - `toAPISettings` must set the four new fields on every answer: they are "Always sent", and a nil slice is sent as `null`. `strings.Split("", ",")` returns `[""]`; map `''` to an empty list.

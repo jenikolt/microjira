@@ -269,8 +269,7 @@ Global DoD in AGENTS.md, plus:
 
 ## Notes for the worker
 
-- This task relies on F-1 (docs/spec/api-planned.md, "Open decisions"). While its status there is pending, stop before Part A and ask (AGENTS.md, Ambiguity): write the questions file and set the status `blocked`.
-- This task relies on F-10 (docs/spec/api-planned.md, "Open decisions"). While its status there is pending, stop before Part C and ask (AGENTS.md, Ambiguity): write the questions file and set the status `blocked`.
+- This task relies on F-1 and F-10 (docs/spec/api-planned.md, "Open decisions"). The Owner settled them on 2026-10-24 with the "Used now" options, as this file states them.
 - Never call `time.Now()` (A-9): read the Owner zone before the transaction, take every local date from `tz.LocalToday` or `time.UnixMilli(ms).In(loc)`, and keep `NextDeadlineDate` on date strings. Close every DB handle and file in `t.Cleanup` (Windows cannot delete open files).
 - sqlc: wrap any `EXISTS` in `CAST(… AS INTEGER)`; use distinct `sqlc.arg` names when one value feeds a nullable and a non-null column.
 - `taskView` and `toAPICard` must set `recurrence` and `hasRecurrence` on every answer: they are "Always sent"; `weekdays` is a non-nil slice (a nil slice is sent as `null`).

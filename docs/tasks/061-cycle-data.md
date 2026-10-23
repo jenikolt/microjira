@@ -216,9 +216,5 @@ Global DoD in AGENTS.md, plus:
 - VACUUM needs no other open transaction on its connection and cannot run inside `inTx`; run it after the commit on `s.db`. Do not use `VACUUM INTO` here: it writes a copy and leaves the freed pages in place.
 - Never log a Cycle date or a Tag of the mapping (ADR 0007): log only that the delete or the VACUUM failed.
 - The moved YAML is copied contract text: it does not count in the line budget of Part B (about 327 lines; each line shows twice in the diff, added to `api/openapi.yaml` and removed from `api-planned.md`). Its oracle is the byte-identical move.
-- This task relies on F-3 (docs/spec/api-planned.md, "Open decisions"). While its status there is pending, stop before Part A and ask (AGENTS.md, Ambiguity): write the questions file and set the status `blocked`.
-- This task relies on F-13 (docs/spec/api-planned.md, "Open decisions"). While its status there is pending, stop before Part A and ask (AGENTS.md, Ambiguity): write the questions file and set the status `blocked`.
-- This task relies on F-2 (docs/spec/api-planned.md, "Open decisions"). While its status there is pending, stop before Part B and ask (AGENTS.md, Ambiguity): write the questions file and set the status `blocked`.
-- This task relies on F-4 (docs/spec/api-planned.md, "Open decisions"). While its status there is pending, stop before Part B and ask (AGENTS.md, Ambiguity): write the questions file and set the status `blocked`.
-- This task relies on F-14 (docs/spec/api-planned.md, "Open decisions"). While its status there is pending, stop before Part B and ask (AGENTS.md, Ambiguity): write the questions file and set the status `blocked`.
+- This task relies on F-2, F-3, F-4, F-13 and F-14 (docs/spec/api-planned.md, "Open decisions"). The Owner settled them on 2026-10-24 with the "Used now" options, as this file states them.
 - Work the Parts in order, one commit each; do not ask before starting them.

@@ -353,7 +353,7 @@ ALTER TABLE tasks ADD COLUMN recurrence_copied_at INTEGER;
 
 The Recurrence lives in a 1:1 side table because its cross-column CHECKs need one CREATE TABLE (rules above). The marker lives on `tasks` because "one copy per Task, ever" (P-27) must survive clearing and setting the Recurrence again.
 
-Pending: the `interval_days` range 1–365 is F-1 (open decisions: `docs/spec/api-planned.md`, "Open decisions").
+The `interval_days` range 1–365 is F-1 (a), settled by the Owner (`docs/spec/api-planned.md`, "Open decisions").
 
 ### 00014 plan_drafts (phase C2)
 
@@ -373,7 +373,7 @@ CREATE TABLE plan_draft_items (
 ALTER TABLE settings ADD COLUMN last_morning_draft_date TEXT;
 ```
 
-A draft exists for a date while it has at least one row. The accept or remove that takes out the last `placed = 1` row deletes every row of that date. A draft built by the Owner with only `placed = 0` rows lives until it is rebuilt, its date passes, or its last row is removed (pending F-12, `docs/spec/api-planned.md`, "Open decisions"). The morning build inserts no rows when it places no Task.
+A draft exists for a date while it has at least one row. The accept or remove that takes out the last `placed = 1` row deletes every row of that date. A draft built by the Owner with only `placed = 0` rows lives until it is rebuilt, its date passes, or its last row is removed (F-12 (a), settled: `docs/spec/api-planned.md`, "Open decisions"). The morning build inserts no rows when it places no Task.
 
 ### 00015 final_kind (phase E)
 
@@ -418,7 +418,7 @@ CREATE TABLE plan_conflicts (
 
 No CHECK ties `cycle_pre_tag_id` to `cycle_pre_days`: a Tag delete sets the Tag NULL and must not fail on such a CHECK. The pre mapping is active only when both are set.
 
-Pending: the defaults 28 / 5 and the ranges 15–99, 1–14, 1–14 are F-2; what «Удалить все данные цикла» deletes (the comment at the top of the block) is F-4 (open decisions: `docs/spec/api-planned.md`, "Open decisions").
+The defaults 28 / 5 and the ranges 15–99, 1–14, 1–14 are F-2 (a); what «Удалить все данные цикла» deletes (the comment at the top of the block) is F-4 (a); the Owner settled both (`docs/spec/api-planned.md`, "Open decisions").
 
 ### ON DELETE (planned)
 

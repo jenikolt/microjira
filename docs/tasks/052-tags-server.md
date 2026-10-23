@@ -244,7 +244,7 @@ Global DoD in AGENTS.md, plus:
 
 ## Notes for the worker
 
-- This task relies on F-6 (docs/spec/api-planned.md, "Open decisions"). While its status there is pending, stop before Part A and ask (AGENTS.md, Ambiguity): write the questions file and set the status `blocked`.
+- This task relies on F-6 (docs/spec/api-planned.md, "Open decisions"). The Owner settled it on 2026-10-24 with the "Used now" option, as this file states it.
 - Wrap every count and flag of a query in `CAST(… AS INTEGER)`, so sqlc types it `int64` (`task_count`).
 - Use distinct `sqlc.arg` names for a nullable and a non-null column: one name used for both is typed as the nullable type for both.
 - `Task.tagIds`, `Task.importance`, `Task.effectiveImportance`, `Card.tagIds` and `Card.effectiveImportance` are "Always sent": the mappers must set each of them. A nil Go slice is sent as `null`, so build `tagIds` with `make([]int64, 0, n)`. They stay out of `required` until the contract close (docs/spec/api-planned.md, "Contract close").

@@ -203,5 +203,5 @@ Global DoD in AGENTS.md, plus:
 - `Column.finalKind` is always sent (`x-omitempty: false`): the one mapper `toAPIColumn` must set it on every path, and a Column that is not Final answers `null`, never an absent field.
 - `UpdateColumn` writes `is_final` and `final_kind` in one statement on purpose: two statements would break the 00015 CHECK in the middle (a cancellation column that stops being Final).
 - The moved YAML is copied contract text: it does not count in the line budget of Part A (about 36 lines; each line shows twice in the diff, added to `api/openapi.yaml` and removed from `api-planned.md`). Its oracle is the byte-identical move.
-- This task relies on F-10 (docs/spec/api-planned.md, "Open decisions"). While its status there is pending, stop before Part A and ask (AGENTS.md, Ambiguity): write the questions file and set the status `blocked`.
+- This task relies on F-10 (docs/spec/api-planned.md, "Open decisions"). The Owner settled it on 2026-10-24 with the "Used now" option, as this file states it.
 - Work the Parts in order, one commit each; do not ask before starting them.

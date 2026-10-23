@@ -1678,8 +1678,7 @@ Block C2/2 — paths — append at the end of `paths:`:
 ```
 
 The keep rule for a draft whose Tasks are all not placed, in the descriptions of `buildPlanDraft`,
-`acceptPlanDraft` and `removePlanDraftItem`, is option (a) of F-12, pending ("Open decisions"); option (b)
-removes those sentences.
+`acceptPlanDraft` and `removePlanDraftItem`, is option (a) of F-12 (settled, "Open decisions").
 
 Block C2/3 — schemas — append at the end of `components/schemas`:
 
@@ -2245,8 +2244,7 @@ Block D/2 — paths — append at the end of `paths:`:
 ```
 
 The `in_future` rule of `createCyclePeriod` and `updateCyclePeriod` (start and end today or earlier) is option
-(a) of F-14, pending ("Open decisions"); option (b) drops "and not after today (`in_future`)" from the end
-date only.
+(a) of F-14 (settled, "Open decisions").
 
 Block D/3 — parameters — append at the end of `components/parameters`:
 
@@ -2429,8 +2427,7 @@ Block D/4 — schemas — append at the end of `components/schemas`:
           $ref: '#/components/schemas/LocalDate'
 ```
 
-`CyclePrediction.periods` is option (b) of F-13, pending ("Open decisions"); option (a) reads "The 3
-predicted periods after the last recorded start, oldest first."
+`CyclePrediction.periods` is option (b) of F-13 (settled, "Open decisions").
 
 Block D/5 — props of `Tag` — append to its `properties`:
 
@@ -2626,9 +2623,11 @@ Verify: `go tool task gen:check`; `go tool task verify`.
 
 ## Open decisions
 
-Rules that product.md does not settle. Each has a recommendation, and the blocks above and the server tasks use it
-now ("Used now"), so one edit corrects them once the Owner decides. A server task that relies on a pending decision
-names it under "Notes for the worker" and stops before the Part that needs it (AGENTS.md, Ambiguity).
+Rules that product.md does not settle. Each row gives the options and the one that the blocks above and the server
+tasks use ("Used now"). On 2026-10-24 the Owner settled every row with its "Used now" option; F-8 keeps the text of
+its result line **pending**. A row added later stays pending until the Owner decides, and a server task that relies
+on a pending row names it under "Notes for the worker" and stops before the Part that needs it (AGENTS.md,
+Ambiguity).
 
 The Owner settles the pending decisions of a task before the autopilot reaches that task. A task that stops keeps its
 `task/NNN` branch, and `.dsh/skills/autopilot/next-task.mjs` counts an existing branch as a satisfied dependency
@@ -2638,21 +2637,21 @@ questions file before the next autopilot run.
 
 | # | Gap (phase) | Options | Used now | Status |
 |---|---|---|---|---|
-| F-1 | Range of N in «Через N дней после выполнения» (P) | (a) 1–365; (b) 1–99; (c) no upper limit | (a) 1–365: a yearly routine fits, the CHECK and the schema stay simple. Block P/1 (`Recurrence.intervalDays`). | pending |
-| F-2 | Defaults and ranges of «Обычная длина цикла», «Обычная длительность» and the N of «За N дней до начала → тег …» (D) | (a) length 28 (15–99), duration 5 (1–14), N 1–14; (b) other values | (a): 99 matches the "longer than 99 days are ignored" rule; 28 and 5 are the common defaults. Block D/4 (`CyclePatch`). | pending |
-| F-3 | The period length after 3 recorded cycles (D): P-29 gives only the cycle length rule | (a) median of the last 3–6 periods that have an end date, else the usual duration; (b) always the usual duration | (a), the same rule as the cycle length. | pending |
-| F-4 | What «Удалить все данные цикла» deletes (D) | (a) periods, Conflicts, usual values, mapping, and the switch goes off; (b) periods and Conflicts only | (a): every field of the section is Cycle data under ADR 0007; the Owner starts from zero. Block D/2 (`deleteCycleData`). | pending |
-| F-5 | Which Cycle changes record Conflicts (D): P-29 names "the prediction shifts or a start date is logged". Two more cases: the write that turns the Cycle off, and the move of the predicted periods as days pass with no logged start (F-13 (b): a new predicted period appears and no write happens) | (a) every Cycle write (periods, usual values, mapping, turning the switch on); (b) only period writes and usual values. For the move as days pass: (c) it records no Conflict; (d) a once-per-date check (for example in the Reminders `Tick`) records the Tasks that suited the day before | (a) and (c): a new mapping or turning the Cycle on changes date Tags the same way; the write that turns it off records none (P-29: while it is off the Cycle makes no Conflicts); only a write records a Conflict, and Day rule edits never do (planning decision Q33). Block D/2 (`updateCycle`), task 062. | pending |
-| F-6 | Does the Tag use count of the delete dialog include Archived Tasks (B)? seed.md avoids the case | (a) yes; (b) no | (a): the delete removes the Tag from Archived Tasks too, so the dialog must count them. Blocks B/2 (`listTags`) and B/4 (`Tag.taskCount`). | pending |
-| F-7 | Quick capture with more than 10 matching `#tags` (T) | (a) the first 10 attach, the rest stay in the Title; (b) none attach; (c) the message is refused | (a). | pending |
-| F-8 | «Принять план» pressed when today's draft has no placed Task left or its date has passed (C2): P-16.4 has only «✅ План принят» | (a) a new result line whose text the Owner words (**pending**); (b) answer with no line and leave the buttons | (a); until the Owner gives the text, task 058 removes the buttons and adds no line. | pending |
-| F-9 | «Через 1 ч» pressed when the Deadline has lost its time or was removed after the message was sent (T) | (a) the Deadline becomes now + 1 h (timed), result line «➡️ Перенесено на <new Deadline>»; (b) no change, an «Уже выполнена»-style answer with a new text | (a): it uses only existing copy. | pending |
-| F-10 | Does a move into a Final column of the kind cancellation create the Recurrence copy (P, E)? The letter of P-6 (E) + P-27 says yes | (a) yes: cancelling one occurrence keeps the series; (b) no: cancelling ends the series | (a), the letter; the Owner clears the Recurrence to end a series. | pending |
+| F-1 | Range of N in «Через N дней после выполнения» (P) | (a) 1–365; (b) 1–99; (c) no upper limit | (a) 1–365: a yearly routine fits, the CHECK and the schema stay simple. Block P/1 (`Recurrence.intervalDays`). | settled: the Owner, 2026-10-24 |
+| F-2 | Defaults and ranges of «Обычная длина цикла», «Обычная длительность» and the N of «За N дней до начала → тег …» (D) | (a) length 28 (15–99), duration 5 (1–14), N 1–14; (b) other values | (a): 99 matches the "longer than 99 days are ignored" rule; 28 and 5 are the common defaults. Block D/4 (`CyclePatch`). | settled: the Owner, 2026-10-24 |
+| F-3 | The period length after 3 recorded cycles (D): P-29 gives only the cycle length rule | (a) once 3 cycles are recorded, the median of the last 3–6 periods that have an end date (at least 3), else the usual duration; (b) always the usual duration | (a), the same rule as the cycle length. Task 061. | settled: the Owner, 2026-10-24 |
+| F-4 | What «Удалить все данные цикла» deletes (D) | (a) periods, Conflicts, usual values, mapping, and the switch goes off; (b) periods and Conflicts only | (a): every field of the section is Cycle data under ADR 0007; the Owner starts from zero. Block D/2 (`deleteCycleData`). | settled: the Owner, 2026-10-24 |
+| F-5 | Which Cycle changes record Conflicts (D): P-29 names "the prediction shifts or a start date is logged". Two more cases: the write that turns the Cycle off, and the move of the predicted periods as days pass with no logged start (F-13 (b): a new predicted period appears and no write happens) | (a) every Cycle write (periods, usual values, mapping, turning the switch on); (b) only period writes and usual values. For the move as days pass: (c) it records no Conflict; (d) a once-per-date check (for example in the Reminders `Tick`) records the Tasks that suited the day before | (a) and (c): a new mapping or turning the Cycle on changes date Tags the same way; the write that turns it off records none (P-29: while it is off the Cycle makes no Conflicts); only a write records a Conflict, and Day rule edits never do (planning decision Q33). Block D/2 (`updateCycle`), task 062. | settled: the Owner, 2026-10-24 |
+| F-6 | Does the Tag use count of the delete dialog include Archived Tasks (B)? seed.md avoids the case | (a) yes; (b) no | (a): the delete removes the Tag from Archived Tasks too, so the dialog must count them. Blocks B/2 (`listTags`) and B/4 (`Tag.taskCount`). | settled: the Owner, 2026-10-24 |
+| F-7 | Quick capture with more than 10 matching `#tags` (T) | (a) the first 10 attach, the rest stay in the Title; (b) none attach; (c) the message is refused | (a). Task 056. | settled: the Owner, 2026-10-24 |
+| F-8 | «Принять план» pressed when today's draft has no placed Task left or its date has passed (C2): P-16.4 has only «✅ План принят» | (a) a new result line whose text the Owner words (**pending**); (b) answer with no line and leave the buttons | (a); until the Owner gives the text, task 058 removes the buttons and adds no line. | settled: the Owner, 2026-10-24; the text of the line is still **pending** |
+| F-9 | «Через 1 ч» pressed when the Deadline has lost its time or was removed after the message was sent (T) | (a) the Deadline becomes now + 1 h (timed), result line «➡️ Перенесено на <new Deadline>»; (b) no change, an «Уже выполнена»-style answer with a new text | (a): it uses only existing copy. Task 055. | settled: the Owner, 2026-10-24 |
+| F-10 | Does a move into a Final column of the kind cancellation create the Recurrence copy (P, E)? The letter of P-6 (E) + P-27 says yes | (a) yes: cancelling one occurrence keeps the series; (b) no: cancelling ends the series | (a), the letter; the Owner clears the Recurrence to end a series. Tasks 057, 059. | settled: the Owner, 2026-10-24 |
 | F-11 | Task 051 depends on 032–034 because P-1 says the phases come after them | (a) keep; (b) drop, so server work can start while 032 waits for its screenshots | (a) unless the Owner wants (b). | settled: P-1 says the phases come after 032–034; the Owner may drop the dependency |
-| F-12 | An Owner-built Plan draft that places no Task (capacity 0, a full day, every candidate larger than the day) (C2). P-25 discards a draft "once no placed Task is left in it (each accepted or removed)" and P-24 says the draft lists a too-large Task with «Не помещается в день — разбейте задачу» | (a) keep it with its not-placed items until it is rebuilt, its date passes or its last item is removed; the "no placed Task left" discard applies to the accept or remove of the last placed item; the morning build still keeps no such draft; (b) do not keep it: the not-placed list is only in the `buildPlanDraft` answer and is gone on the next read | (a): the Owner sees why nothing was proposed and can «Убрать» the items; the parenthesis of P-25 ties the discard to the Owner handling items. Task 058 and block C2/2 (`buildPlanDraft`, `acceptPlanDraft`, `removePlanDraftItem`) use (a). | pending |
-| F-13 | Which 3 cycles are predicted when the last recorded start is long ago (D). P-29 says only "predicts 3 cycles ahead" | (a) the 3 cycles after the last recorded start (k = 1..3), which can all lie before today after a gap in logging: no future date gets Cycle Tags and the move action of a Conflict finds no date; (b) keep stepping k until 3 predicted periods end today or later | (b): "ahead" reads as ahead of today, and the Conflict action needs a range that is not in the past. A period counts while its last day is today or later, so a predicted period under way today still gives today its Tags (a stricter "start on or after today" would drop it). Task 061 (the prediction) and `CyclePrediction.periods` in block D/4 use (b). | pending |
-| F-14 | May a recorded period's end date lie in the future (D)? P-29 says only "each with an optional end date" | (a) no: start and end are today or earlier (`in_future`); a running period has no end yet and covers the period length of the prediction (`periodDays`: the usual duration until 3 cycles are recorded); (b) a future end date is allowed (the start stays today or earlier) | (a): logging, not planning; the end is added when the period ends. Task 061 and block D/2 (`createCyclePeriod`, `updateCyclePeriod`) use (a). | pending |
+| F-12 | An Owner-built Plan draft that places no Task (capacity 0, a full day, every candidate larger than the day) (C2). P-25 discards a draft "once no placed Task is left in it (each accepted or removed)" and P-24 says the draft lists a too-large Task with «Не помещается в день — разбейте задачу» | (a) keep it with its not-placed items until it is rebuilt, its date passes or its last item is removed; the "no placed Task left" discard applies to the accept or remove of the last placed item; the morning build still keeps no such draft; (b) do not keep it: the not-placed list is only in the `buildPlanDraft` answer and is gone on the next read | (a): the Owner sees why nothing was proposed and can «Убрать» the items; the parenthesis of P-25 ties the discard to the Owner handling items. Task 058 and block C2/2 (`buildPlanDraft`, `acceptPlanDraft`, `removePlanDraftItem`) use (a). | settled: the Owner, 2026-10-24 |
+| F-13 | Which 3 cycles are predicted when the last recorded start is long ago (D). P-29 says only "predicts 3 cycles ahead" | (a) the 3 cycles after the last recorded start (k = 1..3), which can all lie before today after a gap in logging: no future date gets Cycle Tags and the move action of a Conflict finds no date; (b) keep stepping k until 3 predicted periods end today or later | (b): "ahead" reads as ahead of today, and the Conflict action needs a range that is not in the past. A period counts while its last day is today or later, so a predicted period under way today still gives today its Tags (a stricter "start on or after today" would drop it). Task 061 (the prediction) and `CyclePrediction.periods` in block D/4 use (b). | settled: the Owner, 2026-10-24 |
+| F-14 | May a recorded period's end date lie in the future (D)? P-29 says only "each with an optional end date" | (a) no: start and end are today or earlier (`in_future`); a running period has no end yet and covers the period length of the prediction (`periodDays`: the usual duration until 3 cycles are recorded); (b) a future end date is allowed (the start stays today or earlier) | (a): logging, not planning; the end is added when the period ends. Task 061 and block D/2 (`createCyclePeriod`, `updateCyclePeriod`) use (a). | settled: the Owner, 2026-10-24 |
 | F-15 | How the "Always sent" fields of contract rule 3 become `required` | (a) one contract-only change, the contract close, after 062 and the last web task of phase D; no web task edits the spec or a generated tree; (b) each phase's web task moves its fields, and each next server task depends on that web task (a strict server–web–server chain) | (a): with (b) as first written, a web branch and the next server branch both edit `api/openapi.yaml` and the embedded spec in `apigen.gen.go` (`embedded-spec: true`) and conflict for certain; (b) without the extra dependency is that conflict, with it the chain loses all parallel lanes. Contract rule 3 and "Contract close" use (a). | settled: planning decision Q41 (additive contract; the contract close) |
 
-Server tasks and the pending decisions they rely on: 052 F-6; 055 F-9; 056 F-7; 057 F-1, F-10; 058 F-8, F-12; 059 F-10;
+Server tasks and the decisions they rely on (all settled): 052 F-6; 055 F-9; 056 F-7; 057 F-1, F-10; 058 F-8, F-12; 059 F-10;
 061 F-2, F-3, F-4, F-13, F-14; 062 F-5, F-13. Tasks 051, 053, 054 and 060 rely on none.

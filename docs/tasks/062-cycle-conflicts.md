@@ -266,6 +266,5 @@ Global DoD in AGENTS.md, plus:
 - Part B is near the file budget (14 hand-written files with the two contract files); keep the planstore functions small and test the rules mainly in `internal/planstore/conflicts_test.go`. The Digest line is Part C for that reason.
 - The completion bodies change only by one `DeletePlanConflict` call each; the existing move, complete, Column and Recurrence tests pass unchanged.
 - The moved YAML is copied contract text: it does not count in the line budget (about 14 lines in Part A and 83 in Part B; each line shows twice in the diff, added to `api/openapi.yaml` and removed from `api-planned.md`). Its oracle is the byte-identical move.
-- This task relies on F-13 (docs/spec/api-planned.md, "Open decisions"). While its status there is pending, stop before Part A and ask (AGENTS.md, Ambiguity): write the questions file and set the status `blocked`.
-- This task relies on F-5 (docs/spec/api-planned.md, "Open decisions"). While its status there is pending, stop before Part B and ask (AGENTS.md, Ambiguity): write the questions file and set the status `blocked`.
+- This task relies on F-5 and F-13 (docs/spec/api-planned.md, "Open decisions"). The Owner settled them on 2026-10-24 with the "Used now" options, as this file states them.
 - Work the Parts in order, one commit each; do not ask before starting them.

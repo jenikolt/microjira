@@ -208,7 +208,7 @@ Global DoD in AGENTS.md, plus:
 
 ## Notes for the worker
 
-- This task relies on F-7 (docs/spec/api-planned.md, "Open decisions"). While its status there is pending, stop before Part A and ask (AGENTS.md, Ambiguity): write the questions file and set the status `blocked`.
+- This task relies on F-7 (docs/spec/api-planned.md, "Open decisions"). The Owner settled it on 2026-10-24 with the "Used now" option, as this file states it.
 - Never call `time.Now()` (A-9); one fake clock in tests; the Owner zone and "today" come from `tz.LoadOwnerLocation` and `tz.LocalToday`. Close every DB handle in `t.Cleanup` (Windows).
 - The guard read and the write of `CaptureFromBot` are one transaction (`BEGIN IMMEDIATE`, A-6), so two deliveries of one update cannot both pass it. The 026 duplicate guard stays in memory; it covers presses, not messages.
 - go-telegram/bot: `Message.ID` is `int`; pass it as `int64`. A photo with a caption has an empty `Text`.

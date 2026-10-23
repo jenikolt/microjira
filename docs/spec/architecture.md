@@ -13,7 +13,7 @@ Source of truth for technical decisions. Product behavior: `docs/spec/product.md
  │  ├─ /api/v1/*  generated strict server (oapi-codegen) → handlers → store  │
  │  ├─ /healthz                                                               │
  │  └─ /*         embedded SPA (index.html fallback)                          │
- │ scheduler (30 s tick): Reminders, Digest, daily backup                     │
+ │ background loops (A-6): Reminders + Digest (30 s), backup, session cleanup │
  │ telegram poller: /start linking, button callbacks                          │
  │ store: sqlc queries + database/sql → SQLite (modernc, WAL)                 │
  └──────────────────────────────┬─────────────────────────────────────────────┘

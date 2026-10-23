@@ -29,7 +29,7 @@ The kanban view of one Project: its Columns from left to right, each with its Ta
 _Avoid_: kanban, sprint board
 
 **Column**:
-An Owner-named, ordered stage on a Project's Board. Every Task is in exactly one Column.
+An Owner-named, ordered part of a Project's Board that holds Tasks. Every Task is in exactly one Column.
 _Avoid_: status, state, stage, lane, list
 
 **Final column**:
@@ -97,7 +97,7 @@ A Task that is not Completed and whose Deadline is later today in the Owner time
 _Avoid_: due soon, urgent
 
 **Archived**:
-A Completed Task that the Owner has hidden from the Board without deleting it.
+A Completed Task that the Owner has removed from the Board without deleting it.
 _Avoid_: deleted, hidden, trashed
 
 ### Views

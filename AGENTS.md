@@ -27,7 +27,7 @@ A self-hosted personal task tracker between a todo list and Jira, for one **Owne
 
 ## Project status
 
-Planning is complete. Tasks 001–031 in `docs/tasks/` are `done` and merged into `main`; 032 (E2E smoke flows and design screenshots) is the only `todo`. `docs/tasks/README.md` is the status. Commands come from `Taskfile.yml`: `go tool task --list` shows them, and `go tool task verify` is the gate for every task.
+v1 is built: tasks 001–031 and 035–042 in `docs/tasks/` are `done` and merged into `main`. Open tasks and their status live only in `docs/tasks/README.md`; this file does not repeat them. Commands come from `Taskfile.yml`: `go tool task --list` shows them, and `go tool task verify` is the gate for every task.
 
 ## Working a task
 

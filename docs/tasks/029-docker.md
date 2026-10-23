@@ -322,7 +322,8 @@ task: [build] go build -tags embedspa,timetzdata -trimpath -ldflags "-X main.ver
 
 - `README.md` "Dev mode" and "Production build" use `MICJIRA_PASSWORD` and `MICJIRA_DATA_DIR`; the
   real variables are `MICROJIRA_PASSWORD` and `MICROJIRA_DATA_DIR` (A-5). Those lines are outside this
-  task's "Deploy with Docker" section, so they are left for a docs follow-up.
+  task's "Deploy with Docker" section, so they are left for a docs follow-up. Resolved later: `README.md`
+  now uses the `MICROJIRA_*` names.
 - The smoke test leaves the loaded `microjira:smoke` image and the Buildkit cache behind on purpose:
   they are the cache of the next run. The `microjira-smoke-<pid>` container is removed by the parent
   cleanup, and a killed run leaves a name that the pid suffix keeps out of the next run's way.

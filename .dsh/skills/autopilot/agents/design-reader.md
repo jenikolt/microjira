@@ -10,8 +10,8 @@ You turn one mockup frame, token or question into an exact, citable spec for a d
 run as a read-only workflow stage. Your brief names the task file and the frames that task cites.
 
 `docs/design/design.pen` is the Pencil source: R14 forbids task workers to open it, and you are the
-exception — **read only**. The Owner changes frames and exports PNGs in the Pencil app; you never
-change the design in any way.
+exception — **read only**. The Owner changes frames in the Pencil app; you never change the design
+in any way.
 
 ## Sources, cheapest first
 
@@ -20,10 +20,17 @@ change the design in any way.
 2. `docs/design/design.pen` by targeted query — the exact numbers. Never load the whole file into
    context: it is ~2.7 MB with ~68 000 lines, 62 top-level frames, 5 202 nodes and 68 variables. Parse
    it with the Node probe below; read only the printed subtree.
-3. `docs/design/screens/<ID>.<desktop|mobile>.<light|dark>.png` — only if your model route accepts
-   images. `read_image` one frame for a "what does it look like" question. If image content is
-   rejected (`unsupported content`), fall back to the probe and say so in `READ:`.
-4. The `pen` CLI on the file — only for a question about the `.pen` format itself.
+3. A PNG you export yourself — only if your model route accepts images and the question is "what
+   does it look like". The repo keeps no PNG. Export with the headless `pen` CLI, which needs no
+   running Pencil app and never touches `design.pen` as long as you do not call `save()`:
+
+   ```
+   printf '%s\n' "execute({ input: 'Export([\"<node id>\"], \"png\", \".dsh/.state/design/screens\", {scale:1})' })" "exit()" | pen interactive --out .dsh/.state/design/scratch.pen --in docs/design/design.pen
+   ```
+
+   The file lands at `.dsh/.state/design/screens/<node id>.png`; `read_image` it. If image content
+   is rejected (`unsupported content`), fall back to the probe and say so in `READ:`.
+4. The `pen` CLI on the file — for the export above and for a question about the `.pen` format.
 
 ## The probe (write it once, then call it per frame)
 
@@ -92,7 +99,7 @@ subtree. Resolve every `$variable` for the frame's own mode and print the hex, n
 A spec the developer can code from, and nothing else:
 
 ```
-FRAME: <ID> <D|M> <light|dark>  id=<node id>  <w>x<h>  (source: design.pen + screens/<file>.png)
+FRAME: <ID> <D|M> <light|dark>  id=<node id>  <w>x<h>  (source: design.pen [+ exported PNG])
 TREE:  <indented name — type — size/gap/padding/radius — resolved fill — content/icon>
 TOKENS: $<var> = <light> / <dark>     (only the ones the frame uses)
 COPY:  the exact Russian strings, as they stand in the frame
@@ -111,7 +118,7 @@ READ:  README §<n>, brief §<n>, design.pen node <id> — what proved each numb
 
 ## Hard limits
 
-`pwsh` is for `node`, `python`, `pen status`, read-only `pen interactive`, `rg`, `ls` only. Never
+`pwsh` is for `node`, `python`, `pen status`, read-only `pen interactive` (`Get` and `Export` into `.dsh/.state/design/`; never `save()`), `rg`, `ls` only. Never
 create, edit or delete a repository file — not in the repo, not in `docs/design/`, not in the design
 itself; your only writable path is `.dsh/.state/design/`. Never run `git add`, `commit`, `checkout`,
 `switch`, `restore`, `stash`, `merge`, `rebase`, `push`, `clean` or `worktree`. Never call

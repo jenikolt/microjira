@@ -8,3 +8,6 @@ web/dist/
 web/e2e/__screens__/
 web/test-results/
 *.db*
+docs/design/screens/
+docs/tasks/*-screens/
+docs/tasks/*.png

@@ -3,7 +3,7 @@
 Mockups of `brief.md` §13, drawn in Pencil from the brief, `product.md` and `seed.md`; since 2026-10-22 in the «macOS glass» look (brief §2).
 
 - Source: `design.pen`, the glass design (Pencil). `design_old.pen` is the flat v1 design, kept as history; `design_experiment2.pen` and `*.bak` are the Owner's working files. Workers open no `docs/design/*.pen` (R14); the design reader reads `design.pen`.
-- Screens: `screens/<ID>.<desktop|mobile>.<light|dark>.png`, 2×, 60 files, exported from `design.pen` on 2026-10-22.
+- Screens: the repo keeps no PNG (Owner decision, 2026-10-23); `design.pen` is the only design artifact. A PNG of a frame is exported on demand into a git-ignored folder (the design reader uses `.dsh/.state/design/`). The Files column of §1 lists the variants a frame has (the A-15 screenshot spec captures exactly these), not committed files.
 - Canvas layout in `design.pen`: «Components / light» and «Components / dark» on top, and «Motion / macOS glass» to the right of them (brief §16); below, one row per ID in §13 order; columns = D light, D dark, M light, M dark. Frame name = `<ID> <D|M> <light|dark>`.
 
 ## 1. Frames

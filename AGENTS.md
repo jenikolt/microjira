@@ -18,9 +18,9 @@ A self-hosted personal task tracker between a todo list and Jira, for one **Owne
 - `docs/spec/data-model.md` — the schema; migrations copy its DDL verbatim.
 - `api/openapi.yaml` — the API contract (ADR 0004); generated code comes from it.
 - `docs/spec/seed.md` — the demo dataset shared by `microjira seed`, tests and mockups.
-- `docs/design/` — `brief.md` (UI rules and tokens), `README.md` + `screens/*.png` (mockups from the Pencil session) for UI tasks. The Pencil source `design.pen` (the glass design) is read only by the read-only design reader (R14): `microjira-design-reader` in the pi setup, `agents/design-reader.md` under `.dsh/skills/autopilot/` in DeepSeek Harness. `design_old.pen` is the flat v1 design, kept as history; the other `.pen` files are the Owner's working files. R14 covers every `docs/design/*.pen`.
+- `docs/design/` — `brief.md` (UI rules and tokens) and `README.md` (the frame table) for UI tasks. The repo keeps no PNG of the mockups: the design reader exports a frame to `.dsh/.state/design/` when it needs a picture. The Pencil source `design.pen` (the glass design) is read only by the read-only design reader (R14): `microjira-design-reader` in the pi setup, `agents/design-reader.md` under `.dsh/skills/autopilot/` in DeepSeek Harness. `design_old.pen` is the flat v1 design, kept as history; the other `.pen` files are the Owner's working files. R14 covers every `docs/design/*.pen`.
 - `docs/adr/` — decisions with trade-offs; read before changing anything they cover.
-- `docs/tasks/README.md` — the task index: order, dependencies, status. Committed acceptance screenshots sit in per-task folders `docs/tasks/NNN-screens/` (the early tasks committed theirs flat in `docs/tasks/`).
+- `docs/tasks/README.md` — the task index: order, dependencies, status. Acceptance screenshots go to the git-ignored per-task folder `docs/tasks/NNN-screens/` and are never committed.
 - `.agents/skills/` + `skills-lock.json` — third-party skills vendored into the repo; the lockfile records the source and hash of each skill installed through it (`pen-design/` is vendored without a lock entry).
 - `.dsh/skills/autopilot/SKILL.md` — the task-list autopilot for DeepSeek Harness: the unattended form of "Working a task". `.dsh/README.md` maps the directory. The old pi runner keeps its own copy at `.pi/skills/autopilot/SKILL.md`.
 - `.dsh/skills/deploy-vps/` — the VPS update skill and `scripts/update-vps.sh`: gate, SPA + linux/amd64 build from one version string, pre-update backup, binary swap under systemd, health check and rollback. The host and credentials stay out of the repo (`.tmp/vps_access.txt` is gitignored).
@@ -52,7 +52,7 @@ Runner rule: **DeepSeek Harness is the primary autopilot; the pi loop under `.pi
 - `go tool task verify` passes (from task 001 on).
 - Every acceptance criterion is proven by an oracle independent of the implementation session: the generated validator and `api/openapi.yaml`, the schema of `docs/spec/data-model.md`, the derived values of `docs/spec/seed.md`, a design frame, the reviewer on a different model, or the Owner. The Report names the oracle of every criterion.
 - A test written together with the code is regression proof, not acceptance proof. Write it where it pins behavior, an edge case or a data mapping; it never stands in for the oracle.
-- A visual criterion is proven by a screenshot named in the Report — committed with the task, unless the task file says its screenshots stay git-ignored (032: `web/e2e/__screens__/`).
+- A visual criterion is proven by a screenshot named in the Report. Screenshots stay git-ignored (`docs/tasks/NNN-screens/`; 032: `web/e2e/__screens__/`): they live in the task's checkout until the Owner's review, and `design.pen` stays the lasting reference.
 - Generated code is regenerated, not hand-edited (`internal/apigen`, `internal/db/store/*.sql.go`, `web/src/api/gen`).
 - UI text lives only in `web/src/i18n/ru.ts`.
 - Dependencies match architecture A-2 or the task file, at the exact pinned version.

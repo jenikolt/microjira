@@ -40,7 +40,7 @@ type Deps struct {
 
 // Server implements the generated strict server. It holds the sqlc queries, the
 // one database handle (one transaction per multi-row change, A-6), the clock and
-// the services; each feature task adds its file next to stubs.go.
+// the services; each feature task adds its own file to this package.
 type Server struct {
 	q        *store.Queries
 	db       *sql.DB

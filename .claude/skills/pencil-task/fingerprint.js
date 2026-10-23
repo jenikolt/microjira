@@ -1,0 +1,1 @@
+let k=0,h=0;const s=x=>{for(const ch of x)h=(h*31+ch.charCodeAt(0))|0};Get(n=>{k++;const {children,...r}=n;s(JSON.stringify(Object.keys(r).sort().map(q=>[q,r[q]])));return undefined});const v=JSON.stringify(GetVariables());s(v);Print("fingerprint",k,h,v.length)

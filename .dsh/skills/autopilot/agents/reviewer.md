@@ -28,8 +28,9 @@ the Lead already ran `go tool task verify` in the lane's worktree, and the evide
 
 1. In scope implemented, Out of scope untouched.
 2. Every acceptance criterion and every Verify command in the task file is proven by a committed test
-   (or a screenshot named in the Report for a visual criterion; check that the named file exists with
-   `git ls-tree -r --name-only <branch>`, never by reading image bytes).
+   (or a screenshot named in the Report for a visual criterion; screenshots are git-ignored, so check
+   that the named file exists with `ls` in the task's worktree `.worktrees/<task>/`, never by reading
+   image bytes).
 3. Tests are meaningful: they fail when the behaviour is wrong, not just when a symbol is missing.
 4. Generated code was regenerated, not hand-edited. UI text lives only in `web/src/i18n/ru.ts`.
 5. Dependency versions equal A-2 exactly.

@@ -4,11 +4,23 @@ Source of truth for product behavior. Terms in **bold** are defined in `CONTEXT.
 
 Each section has an ID (`P-n`). Task files cite these IDs.
 
+A rule marked "(phase X)" is planned and not built yet; X is its phase in P-1. Unmarked rules describe v1 as built. A planned string marked **pending** is new copy that the Owner has not approved yet; brief §12.2 lists it.
+
 ## P-1 Scope
 
 - One **Owner** per **Instance** (ADR 0001). No registration, sharing, roles, comments or change history.
 - In v1: **Projects**, **Boards** with Owner-defined **Columns**, **Tasks** with **Description**, **Attachments**, **Deadline**, **Estimate**, **Time entries**; Board search and filters; **Agenda**; **Archive**; **Timesheet**; moving a Task to another Project; Telegram **Reminders** and **Digest** with buttons; password login; backups.
-- Later (not v1): labels, priority, recurring Tasks, calendar view, a start/stop timer, bot commands, PWA, CSV export, other UI languages.
+- Planned (phases A–D), built in this order after tasks 032–034:
+  - phase A: auto-archive of Completed Tasks (P-13);
+  - phase R: **Postpone** from the web app (P-7);
+  - phase B: **Tags** and **Importance** (P-23);
+  - phase C1: the manual **Day plan** with **Pool columns**, **Day rules**, **Day capacity** and **Slack** (P-24);
+  - phase T: Telegram quick capture, `/today` and the Reminder button setting (P-26);
+  - phase P: **Recurrence** (P-27);
+  - phase C2: the **Plan draft** (P-25);
+  - phase E: **Statistics** and the kind of a Final column (P-28, P-6);
+  - phase D: the **Cycle** and **Conflicts** (P-29).
+- Later (not planned yet): time slots inside a day (time blocking), a calendar (month) view, Tag colors, Telegram photos as Attachments, a drip CSV import of Cycle data, a start/stop timer, CSV export, a Time entry from the Timesheet, a weekly Bot summary, global search (Ctrl+K), a «start by» Reminder, bot commands other than `/today`, PWA, other UI languages.
 - UI language: Russian only. All UI strings come from one dictionary.
 
 ## P-2 Projects
@@ -30,14 +42,18 @@ Each section has an ID (`P-n`). Task files cite these IDs.
   - a ghost column «+ Колонка» after the last Column;
   - drag & drop of a Column header reorders Columns (desktop).
 - A Final column shows a check icon in its header with the tooltip «Задачи в этой колонке считаются выполненными».
+- (phase C1) **Pool column**: a Column flag, set with the header ⋯ menu checkbox item «Пул для плана». A Project has at most one Pool column; setting the flag on a Column takes it off the other one. A new Project has none. A Column is never a Pool column and a Final column at once: in a Pool column's menu «Финальная колонка» is disabled, in a Final column's menu «Пул для плана» is disabled. A Pool column shows the `inbox` icon in its header with the tooltip «Задачи из этой колонки предлагаются для плана».
+- (phase E) The header ⋯ menu of a Final column also holds its kind (P-6).
 - The header shows the Task count (non-Archived Tasks). With an active filter: «3 из 12».
 - Delete: if the Column holds any Task (Archived ones count), a dialog «Удалить колонку?» asks for a target Column («Перенести 1 задачу в:» / «Перенести 2 задачи в:» / «Перенести 5 задач в:»). Tasks move to the end of the target in their current order; Completed state is recomputed (P-6). An empty Column is deleted at once, with no dialog.
 
 ## P-4 Tasks
 
 - Fields: **Title** (1–200 characters, one line, trimmed), **Description** (Markdown, ≤ 100 000 characters), **Deadline** (optional, P-7), **Estimate** (optional, P-9), Muted flag (default off), Column, Position, created and updated timestamps, `completedAt`, `archivedAt`.
+- (phases B, C1, P) More fields: **Plan date** (optional, P-24), **Importance** (optional, P-23), **Tags** (at most 10, P-23), **Recurrence** (optional, P-27).
 - Derived for display: **Spent time**, Checklist progress (checked / total **Checklist items** in the Description), Attachment count.
 - A **Muted** Task's Card shows a bell-off icon with the tooltip «Не напоминать».
+- (phases B, P) Tag chips and the Importance icon on the Card: P-23; the Recurrence icon: P-27.
 - New Tasks go to the end of the target Column.
 - Create:
   - Quick add: «+ Добавить задачу» at the bottom of each Column opens an inline Title input. Enter creates the Task and keeps the input open for the next one. Esc closes it.
@@ -49,6 +65,7 @@ Each section has an ID (`P-n`). Task files cite these IDs.
 
 - Order is manual. Drag & drop moves a Card within a Column and between Columns of one Board (desktop only).
 - Every Card has a ⋯ menu: «Открыть», «Переместить» → list of the Project's Columns (Task goes to the end), «Выше» / «Ниже» within its Column, «Переместить в проект…» (P-14), «В архив» (P-13, Completed only), «Удалить» (P-4 confirm). This menu is the keyboard and mobile alternative to drag & drop.
+- (phase R) The Card ⋯ menu also holds «Перенести срок» (P-7). (phase C1) It also holds «В план…» (P-24).
 - While a search or filter is active (P-12), drag & drop is off and a hint says «Сбросьте фильтр, чтобы перетаскивать задачи».
 - A failed move rolls the Card back and shows an error notification.
 
@@ -59,6 +76,8 @@ Each section has an ID (`P-n`). Task files cite these IDs.
 - Setting the Final flag on a Column: every Task in it gets `completedAt` = now. Confirm dialog «Финальная колонка»: «1 задача станет выполненной» / «2 задачи станут выполненными» / «5 задач станут выполненными»; buttons «Подтвердить», «Отмена».
 - Removing the Final flag: every Task in it loses `completedAt`; Archived ones lose `archivedAt` and return to the Board. Confirm dialog: «5 задач перестанут быть выполненными» plus «, из них 2 вернутся из архива» when some are Archived (one/few/many forms as in brief §12.2).
 - A Final flag change on a Column without Tasks applies at once, with no dialog.
+- (phase E) Every Final column has a kind: completion or cancellation. A Column that becomes Final gets the kind completion (the default). The header ⋯ menu of a Final column shows the radio items «Выполнено» / «Отменено». Both kinds make a Task Completed: no Reminders, «В архив» and auto-archive work alike. Only the kind completion counts in Statistics (P-28).
+- (phase E) «Готово» (P-8, P-16.4) moves the Task to the leftmost Final column of the kind completion; a Project whose Final columns are all of the kind cancellation counts as having no Final column for «Готово». Moving a Completed Task to another Project (P-14) prefers the first Final column of the kind completion.
 - A Completed Task gets no Reminders, is never Overdue, and is not in the Agenda.
 - A Completed Card is dimmed (opacity 0.6), shows a check icon, and its Deadline chip is grey. An overrun (P-9) stays red.
 
@@ -73,6 +92,7 @@ Each section has an ID (`P-n`). Task files cite these IDs.
 - Display: «Сегодня», «Завтра», «Вчера», otherwise «20 окт.» (plus the year if it differs from the current one); with a time: «Сегодня, 14:30», «20 окт., 14:30».
 - Colors: Overdue = red; **Due today** = orange; other = default; Completed = grey.
 - A Deadline in the past is accepted; the Task is Overdue at once.
+- (phase R) **Postpone** from the web app: the menu item «Перенести срок» with the submenu «На завтра», «На понедельник», «Через неделю», in the Card ⋯ menu (P-5), the Agenda row ⋯ menu (P-8) and the Task modal ⋯ menu (P-15). Shown only for a Task that has a Deadline and is not Completed. The targets are those of the presets above: tomorrow, the next Monday (as «Понедельник»), today + 7 days (as «Через неделю»). The time of day is kept.
 
 ## P-8 Agenda («Сроки»)
 
@@ -83,6 +103,7 @@ Each section has an ID (`P-n`). Task files cite these IDs.
   - «Скоро»: Deadline date from tomorrow to today + 7 days; grouped by date with sub-headers («Завтра», «Пн, 19 окт.»); timed before date-only, then by time.
   - Ties: Project name, then Title.
 - Row: Project color dot and name, Title, Column name, Deadline, Spent time / Estimate (same display and overrun color as the Card, P-9). Click opens the Task modal. Row ⋯ menu: «Готово» (moves the Task to the leftmost Final column, at the end, as P-16.4; hidden when the Project has no Final column).
+- (phase R) The row ⋯ menu also holds «Перенести срок» (P-7).
 - Empty state: «Ближайших сроков нет».
 
 ## P-9 Estimate, Time entries and Spent time
@@ -134,6 +155,7 @@ Each section has an ID (`P-n`). Task files cite these IDs.
 - A search field «Поиск» (shortcut `/`) and filter chips: «Просрочено», «Сегодня», «Неделя» (Deadline within the next 7 days), «Без срока». One chip at a time; a click on the checked chip clears it.
 - Search matches Title and Description, ignoring case; «ё» equals «е». Search runs on the server; filters run on the client.
 - Search and filter state live in the URL (`?q=…&due=overdue|today|week|none`).
+- (phase B) A Tag filter: one Tag at a time, combinable with one due chip; a Task matches when it has that Tag. URL `?tag=<id>`. Search does not match Tag names. The Agenda has no Tag filter.
 - Non-matching Cards are hidden; Column headers show «3 из 12». Archived Tasks are never shown on the Board.
 - Empty result: «Ничего не найдено».
 
@@ -147,6 +169,10 @@ Each section has an ID (`P-n`). Task files cite these IDs.
 - An Archived Task opens in the Task modal read-only, with a banner «Задача в архиве» and the buttons «Восстановить» and «Удалить».
 - Restore puts the Task at the end of its Column (always a Final column, P-6).
 - Empty state: «В архиве пусто».
+- (phase A) Auto-archive: Settings section «Архив» (P-18), field «Архивировать выполненные задачи» with the values «Никогда», «Через 3 дня», «Через 7 дней» (default), «Через 14 дней», «Через 30 дней». Help text: «Выполненная задача уходит в архив, если её не меняли столько дней. Проверка — в полночь.»
+- (phase A) At local midnight (Owner time zone) every Completed Task that is not Archived becomes Archived when its last change was before 00:00 of the local date N days before today (N = 7: a Task changed on 8 Oct is archived at the midnight that starts 16 Oct). The count starts at the last change of the Task: any field edit, a move (Final → Final included), Restore. Time entries do not reset it. «Никогда» turns auto-archive off. «В архив» and «Архивировать все» stay.
+- (phase A) Auto-archive changes the Task like «В архив»: it raises the version number (P-15) and the updated time.
+- (phase A) The first midnight after the upgrade archives every older unchanged Completed Task; Restore brings any of them back.
 
 ## P-14 Moving a Task to another Project
 
@@ -154,15 +180,18 @@ Each section has an ID (`P-n`). Task files cite these IDs.
 - Default Column: the first Column; if the Task is Completed, the first Final column of the target Project when it has one.
 - The Task goes to the end of the target Column. Completed state follows P-6 (Final → Final keeps `completedAt`).
 - Time entries and Attachments move with the Task.
+- (phase B) The Tags stay with the Task. (phase C1) The Plan date stays.
 - Archived Tasks cannot be moved; the action is hidden for them.
 
 ## P-15 Task modal
 
 - Opens over the current page; URL gets `?task=<id>`. The link `/tasks/<id>` resolves the Project and opens the Board with the modal. Browser Back closes the modal.
 - Layout (desktop): header with breadcrumb «Проект / Колонка», ⋯ menu («Переместить в проект…», «В архив», «Удалить») and close button. Left (≈65%): Title (inline edit), Description editor. Right sidebar (≈35%): «Колонка» (Select), «Срок», «Не напоминать» (switch), «Время» block (P-9), «Вложения» panel (P-11), «Создана», «Выполнена» dates.
+- (phases B, C1, P) More property rows: «План» (P-24), «Теги» and «Важность» (P-23), «Повтор» (P-27); their place: brief §8.1. (phase R) The ⋯ menu also holds «Перенести срок» (P-7).
 - Mobile: full-screen, one column in the order Title, properties, Description, Время, Вложения.
 - Autosave: each field saves on change (text fields on blur and Enter; Description 1 s after the last keystroke and on close). Indicator: «Сохранение…» / «Сохранено» / «Не сохранено» (with retry).
-- Conflicts: every Task has a version number. A save with an old version gets a conflict; the modal shows «Задача изменена в другом окне» with «Загрузить новую версию» and «Перезаписать».
+- Version conflicts: every Task has a version number. A save with an old version gets a version conflict (`version_conflict`); the modal shows «Задача изменена в другом окне» with «Загрузить новую версию» and «Перезаписать».
+- (phase A) A save on a Task that became Archived meanwhile is not applied: notification «Задача ушла в архив. Изменения не сохранены.»; the modal switches to the read-only Archived view (P-13). This check comes before the version check: a stale save on an Archived Task always gets this notification.
 - Refetch on window focus must not replace text the Owner is editing.
 - Not found: «Задача не найдена» (modal does not open; notification).
 
@@ -178,8 +207,11 @@ Each section has an ID (`P-n`). Task files cite these IDs.
 
 ### P-16.2 What is sent
 
-- Global switch «Уведомления» (default on). When off, nothing is sent.
-- **Digest**: daily at «Время дайджеста» (default 09:00), at most once per local date, skipped when empty. Sections «Просрочено», «Сегодня», «Завтра»; sorting as in P-8; at most 15 Tasks per section, then «и ещё N». Button: «Открыть «Сроки»» (URL `<public URL>/`).
+- Global switch «Уведомления» (default on). When off, nothing is sent; (phase T) the replies of P-26 are still sent.
+- **Digest**: daily at «Время дайджеста» (default 09:00), at most once per local date, skipped when every section is empty; (phases C1, C2, D) «План на сегодня», «Предлагаю на сегодня» and the Conflict line count as sections. Sections «Просрочено», «Сегодня», «Завтра»; sorting as in P-8; at most 15 Tasks per section, then «и ещё N». Button: «Открыть «Сроки»» (URL `<public URL>/`).
+  - (phase C1) After «Завтра», the section «План на сегодня»: the Titles of today's Day plan that are not Completed, in Day plan order (P-24); at most 15, then «и ещё N».
+  - (phase C2) When the Instance built today's Plan draft (P-25), the section «Предлагаю на сегодня» lists the Titles of the draft's placed Tasks in its place, with the same cut, and the Digest gets the buttons «Принять план» (P-16.4) and «Открыть план» (URL `<public URL>/plan`).
+  - (phase D) When a Conflict exists (P-29), the line «В плане есть конфликты». The Digest says nothing else about the Cycle.
 - **Reminders** for Deadlines with a time only:
   - «before»: at Deadline − lead time. Setting «Напоминать до срока»: «Нет», «15 мин», «1 ч» (default), «3 ч», «1 день».
   - «due»: at the Deadline.
@@ -196,6 +228,7 @@ Each section has an ID (`P-n`). Task files cite these IDs.
 - before: «⏰ Через 1 ч срок: <b>Title</b>» / «Проект · Колонка» / «Срок: сегодня, 18:00». Buttons: «Готово», «Открыть».
 - due: «⚠️ Срок наступил: <b>Title</b>» / «Проект · Колонка». Buttons: «Готово», «На завтра», «Открыть».
 - «Открыть» opens `<public URL>/tasks/<id>`.
+- (phase T) The buttons of each Reminder kind come from the setting «Кнопки в напоминаниях» (P-26.3); the sets above are its defaults.
 
 ### P-16.4 Buttons
 
@@ -203,6 +236,14 @@ Each section has an ID (`P-n`). Task files cite these IDs.
 - «На завтра» (**Postpone**): sets the Deadline to tomorrow (Owner time zone), keeping the time of day.
 - After a press the Bot answers the button and edits its message: adds a line («✅ Выполнено», «➡️ Перенесено на завтра, 18:00») and removes the buttons.
 - Presses are accepted only from the Linked chat. Other outcomes: «Задача удалена», «Уже выполнена», «В проекте нет финальной колонки», «Нет доступа».
+- (phase T) More buttons (P-26.3):
+  - «Через 1 ч» (**Postpone**): moves a timed Deadline one hour later. New Reminders follow the new Deadline (P-16.5).
+  - «Через неделю» (**Postpone**): sets the Deadline date to today + 7 days (as the P-7 preset), keeping the time of day.
+  - «Не напоминать»: makes the Task **Muted**.
+  - «В план на сегодня»: sets the Plan date to today (P-24).
+  - «В следующую колонку»: moves the Task to the end of the Column right of its own; a Final target makes it Completed (P-6). Hidden when the Task is in the last Column at send time.
+- (phase T) Result lines: a Postpone adds «➡️ Перенесено на <new Deadline>», the Deadline as in P-7 in lower case («➡️ Перенесено на сегодня, 19:00», «➡️ Перенесено на 21 окт.»); «Не напоминать» adds «🔕 Напоминания выключены»; «В план на сегодня» adds «📅 Добавлено в план на сегодня»; «В следующую колонку» adds «➡️ Перемещено в колонку «На проверке»», or «✅ Выполнено» when the target is Final; (phase E) «✅ Выполнено» only for a Final column of the kind completion, while a Final column of the kind cancellation gives the move line («➡️ Перемещено в колонку «Отменено»»). A press on a Task that is already in the last Column gives «Задача уже в последней колонке».
+- (phase C2) «Принять план» (Digest, P-16.2) accepts every placed Task of today's Plan draft (P-25) and adds «✅ План принят».
 
 ### P-16.5 Delivery
 
@@ -225,20 +266,25 @@ Stored in the database and edited here:
 
 - «Часовой пояс» (searchable Select of IANA names).
 - «Адрес приложения» (public URL; prefilled from the browser address on first login). Help text: «Этот адрес открывается из Telegram. Телефон должен иметь доступ к нему (LAN или VPN).»
-- Telegram block (P-16.1).
+- Telegram block (P-16.1). (phase T) It also holds «Задачи из Telegram» (P-26.1) and «Кнопки в напоминаниях» (P-26.3).
 - «Уведомления»: switch; «Время дайджеста»; «Напоминать до срока»; «Тихие часы» switch with from/to.
+- (phase B) «Теги»: the Tag list (P-23).
+- (phase A) «Архив»: auto-archive (P-13).
+- (phase D) «Цикл» (P-29).
 - «Резервные копии»: date of the last automatic copy; «Скачать архив».
 - «Безопасность»: «Выйти на всех устройствах».
 - «О программе»: version.
+
+(phase C1) «Время на задачи в день» is stored with the settings but edited in the «Правила дней» modal (P-24).
 
 The password and the bot token are environment variables only and are never shown.
 
 ## P-19 Layout and navigation
 
 - Board load error: «Не удалось загрузить доску» with «Повторить».
-- Desktop: left sidebar (Agenda, «Журнал времени», section «Проекты» with the Projects and «+ Проект», then «Настройки», «Выйти» at the bottom) and a header (page title, search on the Board, «Новая задача», theme toggle «Авто / Светлая / Тёмная»).
+- Desktop: left sidebar (Agenda, «План» (phase C1), «Журнал времени», «Статистика» (phase E), section «Проекты» with the Projects and «+ Проект», then «Настройки», «Выйти» at the bottom) and a header (page title, search on the Board, «Новая задача», theme toggle «Авто / Светлая / Тёмная»).
 - Mobile (< 48em): the sidebar becomes a drawer behind a burger button. The Board shows one Column at a time with scrollable Column tabs; Cards move through the ⋯ menu only. The Task modal is full-screen.
-- Routes: `/` (Agenda), `/projects/:projectId` (Board), `/projects/:projectId/archive`, `/time`, `/settings`, `/login`, `/tasks/:taskId` (redirect), anything else = «Страница не найдена».
+- Routes: `/` (Agenda), `/projects/:projectId` (Board), `/projects/:projectId/archive`, `/plan` (Day plan, phase C1), `/time`, `/stats` (Statistics, phase E), `/settings`, `/login`, `/tasks/:taskId` (redirect), anything else = «Страница не найдена».
 - Shortcuts (ignored in inputs and in the editor; work in both keyboard layouts): `/` search, `N` new Task, `Esc` close modal, `Ctrl+Enter` submit the focused form.
 - Network loss: banner «Нет связи с сервером», unsaved edits are kept. New server version: banner «Доступна новая версия» with «Обновить».
 
@@ -247,6 +293,8 @@ The password and the bot token are environment variables only and are never show
 - Impersonal style: «Создать задачу», «Задач пока нет». No «ты» or «вы» in labels.
 - Sentence case for buttons and headings. 24-hour time. Dates as in P-7.
 - Glossary labels: Срок (Deadline), Оценка (Estimate), Запись времени (Time entry), Затрачено (Spent time), Выполнена (Completed), Просрочена (Overdue), В архиве (Archived), Финальная колонка (Final column), Вложение (Attachment), Описание (Description), Сроки (Agenda), Журнал времени (Timesheet), Архив (Archive).
+- Glossary labels of the planned terms: Перенести срок (Postpone, phase R); Тег (Tag), Важность (Importance) (phase B); Пул для плана (Pool column), План (Day plan; also the Plan date row), Правило дня (Day rule), Время на задачи в день (Day capacity), Запас (Slack) (phase C1); Повтор (Recurrence, phase P); Статистика (Statistics, phase E); Цикл (Cycle), Конфликт (Conflict) (phase D).
+- Owner exceptions (planning session 2026-10-23): the Digest section «Предлагаю на сегодня» (phase C2) uses the first person; «Не сделано» (phases C1, C2) marks a past Plan date of a Task that is not Completed.
 - Russian plurals use one/few/many forms: «1 задача», «2 задачи», «5 задач».
 
 ## P-21 Backups
@@ -261,3 +309,124 @@ The password and the bot token are environment variables only and are never show
 - `microjira seed` fills an empty database with one fixed Russian dataset. It refuses to run when any Project exists.
 - Dates are relative to the moment of seeding, so the Agenda always shows every group.
 - The design mockups use exactly this content (`docs/design/brief.md`).
+- (phase A) The auto-archive default «Через 7 дней» stays at 7 days or more: the seed's Completed Tasks last changed 48–144 h before seeding and must stay on the Board.
+- (phases B, C1) The demo Tags, Pool columns, Day rules and Plan dates are in `docs/spec/seed.md`.
+- (phase E) The seed Final column «Отменено» has the kind cancellation.
+- (phase D) The seed has no Cycle data.
+
+## P-23 Tags and Importance
+
+Planned (phase B).
+
+- **Tags** are global: one set for all Projects, used on Tasks and by Day rules (P-24). Tags have no color: color stays with states and Project dots.
+- Tag fields: name (1–40 characters, trimmed, unique ignoring case); default Importance (none, low, normal or high); incompatible Tags («Несовместим с тегами»).
+- A Task has at most 10 Tags.
+- (phase C1) Which dates suit a Task (a date gets Tags from Day rules, P-24, and, phase D, from the Cycle, P-29):
+  - binding: a Tag that at least one Day rule or, (phase D) while «Учитывать цикл» is on, the Cycle mapping uses binds its Tasks. Such a Task suits only dates that carry at least one of its binding Tags. A Tag that no Day rule uses and that no active Cycle mapping uses binds nothing. A Task without Tags suits every date;
+  - incompatible: a date that carries Tag X does not suit a Task that has any Tag of X's incompatible list. The direction is Tag of the date → Tags of the Task.
+- (phase C1) Tags never block planning by hand; P-24 lists the warnings.
+- **Importance** of a Task: «По тегам» (the default: inherit), «Низкая», «Обычная», «Высокая». Effective Importance = the Task value when set, else the highest default Importance of its Tags, else normal.
+- Board order never depends on Importance. Importance is the only rating stored on a Task; Slack (P-24) is derived, never stored.
+- Card: up to 3 Tag chips in a neutral color, then «+N»; a high effective Importance shows one icon (brief §7.3).
+- Task modal (P-15): row «Теги», an input with suggestions, where Enter on a new name creates the Tag; row «Важность», a segmented control with the four values above.
+- Board Tag filter and search: P-12. Moving a Task to another Project: P-14.
+- Settings section «Теги» (P-18): the Tag list; a Tag opens its edit dialog (name, default Importance, incompatible Tags). Delete asks «Тег используется в 6 задачах и 1 правиле дня. Удалить?» (one/few/many forms: «1 задаче», «2 задачах», «5 задачах»; (phase C1) «1 правиле дня», «2 правилах дня», «5 правилах дня»; a part with 0 is dropped). (phase D) A Tag that the Cycle mapping uses adds the last part «настройках цикла»: «Тег используется в 6 задачах, 1 правиле дня и настройках цикла. Удалить?», «Тег используется в настройках цикла. Удалить?». A Tag that no Task, no Day rule and no Cycle mapping uses is deleted at once, with no dialog. Deleting a Tag removes it from Tasks and from incompatible lists, (phase C1) deletes the Day rules that give it and (phase D) clears it from the Cycle mapping (P-29).
+
+## P-24 Day plan (ADR 0006)
+
+Planned (phase C1).
+
+- **Plan date**: an optional local date of a Task (Owner time zone); empty = not planned. Day granularity, no time slots (P-1 Later). The Task stays in its Column; the Plan date is independent of the Deadline.
+- **Pool column**: P-3. The Plan page offers its Tasks for planning.
+- **Day rule**: one Tag (P-23) + a set of weekdays and/or a date range (the end is optional: an open range) + an optional own Day capacity. One date is a range of one day. Weekdays or a start date is required. With both, the rule covers the chosen weekdays inside the range. A date carries the Tags of every Day rule that covers it.
+- **Day capacity**: the setting «Время на задачи в день» (default 4 ч; a duration as in P-9, from 1 мин to 24 ч). A Day rule may set its own value («Своё время на задачи»), from 0 to 24 ч; 0 means no time for Tasks on that date. For example 2 ч on weekends or 0 on vacation. When rules with their own value cover a date, the smallest of those values applies; otherwise the setting applies.
+- **Slack** of a Task: take the dates from today to the Deadline date, both included, whose Day capacity is above 0. Spend the remaining work (Estimate − Spent time, not below 0) over them day by day, up to each date's Day capacity. Slack = the number of dates left. When the dates are not enough, Slack is negative: the missing days at the setting value, rounded up. A Task without a Deadline has no Slack; a Task without an Estimate has remaining work 0. An Overdue Task has no dates left: its Slack is 0 when no work remains, else below 0.
+- Slack shows only on the Day plan and the Plan draft (P-25): «Запас 3 д»; below 0: «Не успеть к сроку». An Overdue Task shows «Просрочена» (P-20) in place of its Slack; the order rules (P-24, P-25) still use its Slack value.
+- The capacity total of a date sums the remaining work of its Day plan Tasks that are not Completed. A Task without an Estimate counts as 30 min and shows «без оценки». Over capacity shows «6 ч из 4 ч» and blocks nothing.
+- A Task whose remaining work exceeds the date's Day capacity: the Plan draft skips it with «Не помещается в день — разбейте задачу» (P-25); planning by hand allows it and shows the same text as a warning.
+- Page «План», route `/plan` (P-19), one date at a time:
+  - day switcher «‹ Сегодня ›»: «‹» and «›» step one day; the label shows the date as in P-7 («Сегодня», «Завтра», «20 окт.»);
+  - day header: the date's Tags and the capacity bar «2 ч 30 мин из 4 ч» (capacity total / Day capacity);
+  - button «Правила дней»: a modal with «Время на задачи в день», the Day rule list and an add/edit dialog: Tag, weekday chips «Пн», «Вт», «Ср», «Чт», «Пт», «Сб», «Вс», an optional date range, an optional «Своё время на задачи»;
+  - group «Не сделано раньше (N)», only on today: the Tasks from any Column that are not Completed and have a Plan date before today. Each row has «На сегодня» (sets the Plan date to today) and «Убрать из плана» (clears it);
+  - group «План (N)»: the Tasks whose Plan date is the shown date; order: effective Importance (high first), then Deadline (none last), then Title. Completed Tasks stay in their date's plan, dimmed;
+  - button «Добавить из пула»: a dialog with the not Completed Tasks of every Pool column that have no Plan date, a search field, multi-select and «Добавить», which sets the shown date as their Plan date. Disabled on a past date;
+  - a row click opens the Task modal (P-15).
+- Other ways to plan: the Task modal row «План», a date picker with the presets «Сегодня», «Завтра», «Понедельник», «Убрать» and past dates disabled; the Card ⋯ menu item «В план…», which opens the same picker.
+- Planning by hand is never blocked. The Task's row in the Day plan shows a warning when the date does not suit it: «Не подходит по тегам: дача» (a binding Tag of the Task that the date lacks, P-23), «Несовместимо с тегом дня: нет сил» (a Tag of the date whose incompatible list holds a Tag of the Task), «План позже срока» (the Plan date is after the Deadline date). A Completed Task shows no warning. Over capacity shows in the day header.
+- Lifecycle: the Plan date never changes by itself. Completion keeps it; moving to another Project keeps it (P-14); leaving a Pool column keeps it. The Bot «На завтра» changes only the Deadline. Archived Tasks are in no Day plan. Any Task can be planned by hand, in any Column; a Plan date set by hand is today or later.
+- Digest section «План на сегодня»: P-16.2. The Agenda stays as in P-8.
+- Mobile: the same page in one column, without drag & drop.
+
+## P-25 Plan draft (ADR 0006)
+
+Planned (phase C2).
+
+- The Instance proposes a **Plan draft** for one date, today or later.
+- Candidates: Tasks that are neither Completed nor Archived and either have a Plan date before today (any Column) or are in a Pool column and have no Plan date (as «Добавить из пула», P-24). So a Task planned for today or later is never a candidate. Tasks that do not suit the date by Tags (P-23) are left out.
+- Order: (1) a Plan date before today; (2) Slack 0 or below, lowest first; (3) effective Importance, high first; (4) Slack, lowest first, no Deadline last; (5) created first.
+- Fill: the Tasks already in the date's Day plan use their part of the Day capacity first. Then each candidate, in order, is placed when its remaining work (30 min without an Estimate) fits in the capacity left. A Task larger than the whole Day capacity is listed with the P-24 text and not placed.
+- Each Task of the draft shows at most one reason chip, the first that applies: «Не сделано 21 окт.» (a Plan date before today; the chip shows that date in the day-month form of P-7, with the year only when it is not the current one, never «Вчера»); the Slack when it is 0 or below (P-24); «Высокая важность»; «Тег дня: дача» (a binding Tag of the Task that the date carries); else the Slack («Запас 1 д») when the Task has a Deadline; otherwise no chip.
+- Plan page button «Предложить план» (today or a later date) builds the draft. The draft block has «Принять всё» and, per Task, «Принять» and «Убрать». Accept sets the Plan date; «Убрать» takes the Task out of the draft and leaves it as it is. «Принять всё» and «Принять план» (P-16.4) accept every placed Task; a Task that is not placed is never accepted. The Instance never moves an accepted Task.
+- Morning: at «Время дайджеста», when today's Day plan is empty, the Instance builds today's draft; the Digest shows it (P-16.2).
+- One draft per date: a new draft replaces the old one. A draft is discarded once no placed Task is left in it (each accepted or removed) or its date has passed.
+
+## P-26 Telegram: quick capture, `/today`, Reminder buttons
+
+Planned (phase T). Messages from other chats keep the P-16.1 rules. Replies to quick capture and `/today` are answers: they are sent even while «Уведомления» is off (P-16.2).
+
+### P-26.1 Quick capture
+
+- A plain text message from the Linked chat creates a Task. A message that starts with `/` is a command, not a Task; commands other than `/start` and `/today` are ignored.
+- The first line, trimmed and cut to 200 characters, becomes the Title; the other lines become the Description.
+- A `#word` in the first line that matches an existing Tag name (ignoring case) attaches that Tag and is removed from the Title. An unknown `#word` stays in the text. When the Title would be empty, the first line stays as typed. A `#word` ends at a space, so a Tag whose name has a space cannot be attached this way.
+- Target: the setting «Задачи из Telegram» in the Telegram section (P-18), a Project and a Column. Default: the Pool column of the first Project (sidebar order), else its first Column. When the chosen Column no longer exists, the default applies. The Task goes to the end of the Column. With no Project, no Task is created and the Bot replies «Сначала создайте проект в microjira».
+- Reply: «✅ Создана: <b>Title</b>» / «Проект · Колонка», with the buttons «Открыть» and «В план на сегодня» (P-16.4).
+- Telegram photos are not imported (P-1 Later).
+
+### P-26.2 `/today`
+
+- `/today` from the Linked chat replies with two lists: «План на сегодня» (as the Digest section, P-16.2) and «Сегодня срок» (the Due today Tasks, as the Digest section «Сегодня»). At most 15 Titles per list, then «и ещё N». With both lists empty: «На сегодня ничего нет».
+
+### P-26.3 Reminder buttons
+
+- Setting «Кнопки в напоминаниях» in the Telegram section (P-18): for each Reminder kind, «До срока» (before) and «Срок наступил» (due), the Owner picks and orders up to 6 buttons, shown 2 per row, from: «Готово», «На завтра», «Через 1 ч», «Через неделю», «Не напоминать», «В план на сегодня», «В следующую колонку», «Открыть». The defaults are the P-16.3 sets. No button moves a Task to a chosen Column.
+- What each button does and the line it adds: P-16.4.
+
+## P-27 Recurrence
+
+Planned (phase P).
+
+- Task modal row «Повтор» (P-15). The Card of a Task with a **Recurrence** shows the `repeat` icon.
+- Rules: «Каждый день»; «По дням недели» (the weekday chips of P-24); «Каждый месяц» (the same day number; a month without that day uses its last day); «Через N дней после выполнения» (one/few/many forms: «Через 1 день после выполнения», «Через 2 дня после выполнения», «Через 5 дней после выполнения»).
+- The copy is created when the Task becomes Completed. One copy per Task, ever: leaving the Final column and completing again creates no second copy.
+- Next Deadline: a calendar rule takes the next matching date after the previous Deadline date, and keeps going while that date is before today. «Каждый месяц» keeps one day number: the day of the Deadline when the Recurrence is set (or of the first Deadline set after it), carried by every copy. A shorter month uses its last day, and the next month goes back to that day number (31 Jan → 28 Feb → 31 Mar). «Через N дней после выполнения» gives the completion date + N days. The time of day is kept. No Deadline → the copy has none.
+- The copy carries the Title, the Description (every Checklist item unchecked), the Attachments (files copied; the image links in the Description point at the copies), the Tags, Importance, Estimate, Muted and the Recurrence. It does not carry the Time entries or the Plan date.
+- The copy goes to the end of the Project's Pool column, else of its first Column.
+
+## P-28 Statistics
+
+Planned (phase E).
+
+- Page «Статистика», route `/stats` (P-19).
+- Period: «4 недели», «8 недель» (default), «12 недель»; ISO weeks (Monday–Sunday) in the Owner time zone, the current week included.
+- A Task counts as Completed here only in a Final column of the kind completion (P-6). Archived Tasks count in every block.
+- Blocks:
+  - «Время по тегам»: Spent time per week (by Time entry date) as stacked bars: the 6 Tags with the most Spent time in the period, «Другое» and «Без тегов». The toggle «По проектам» shows Projects in place of Tags. A Task with several Tags counts in full for each of them; the page says so;
+  - «Выполнено за неделю»: Tasks Completed per week;
+  - «Точность оценок»: per month, the median of Spent time / Estimate over the Completed Tasks that have an Estimate, with the number of those Tasks;
+  - «Выполнено после срока»: per week, the share of the Completed Tasks with a Deadline that became Completed after it.
+- No streaks, no single productivity score, no better or worse wording.
+
+## P-29 Cycle (ADR 0007)
+
+Planned (phase D).
+
+- Settings section «Цикл» (P-18), off by default: switch «Учитывать цикл». While it is off, the Cycle gives no Tags and makes no Conflicts.
+- Data: period start dates, each with an optional end date. The fields «Обычная длина цикла» and «Обычная длительность» are used until at least 3 cycles are recorded. A cycle is recorded once the next start date is logged, so 3 cycles need 4 start dates.
+- Prediction: the cycle length is the median of the last 3–6 cycle lengths; cycles longer than 99 days are ignored. A predicted start date has a band of ±1 day when the standard deviation is below 1.5 days, else ±2 days. The band gives no Tags: only the predicted days themselves carry the Cycle Tags. The Instance predicts 3 cycles ahead.
+- Tag mapping, chosen by the Owner: «Дни менструации → тег …» and, optional, «За N дней до начала → тег …» (one/few/many forms: «За 1 день до начала → тег …», «За 2 дня до начала → тег …», «За 5 дней до начала → тег …»). Recorded and predicted dates carry these Tags like Day rules (P-24). The Day plan header marks predicted Tags «≈».
+- **Conflicts**: when the prediction shifts or a start date is logged, Tasks that are not Completed, have a Plan date today or later (accepted Plan draft dates included) and no longer suit their Tags (P-23) are Conflicts. The Plan page lists them in the block «Конфликты (N)» with the actions «Перенести на 23 окт.» (sets the Plan date to the nearest date from today on that suits the Task; the Deadline does not change; the date as in P-7, in lower case: «Перенести на завтра», «Перенести на 23 окт.»; it looks no further than the last predicted date and is hidden when no date there suits), «Вернуть в пул» (clears the Plan date) and «Отменить» (moves the Task to the end of the leftmost Final column of the kind cancellation; hidden when the Project has none). A Conflict ends when the Owner takes one of its actions or changes the Task's Plan date or Tags, when the Task suits its date again, or when its Plan date passes. Nothing happens automatically.
+- Privacy: Telegram never shows Cycle data or Cycle Tags; the Digest may say only «В плане есть конфликты» (P-16.2). The data lives in the database and in backups; README says so and recommends HTTPS or a VPN. No encryption at rest.
+- «Удалить все данные цикла», after a confirm, deletes the Cycle data from the database at once. The automatic daily copies (P-21) keep it until they rotate out, up to 7 days; pre-migration copies and downloaded archives keep it until they are deleted (ADR 0007).
+- The seed has no Cycle data (P-22).

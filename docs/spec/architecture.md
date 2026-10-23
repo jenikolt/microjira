@@ -2,6 +2,8 @@
 
 Source of truth for technical decisions. Product behavior: `docs/spec/product.md`. Schema: `docs/spec/data-model.md`. API: `api/openapi.yaml`. Each section has an ID (`A-n`) that task files cite.
 
+Planned conventions of phases A–D (product.md P-1) stand next to the v1 rules they extend. Each one starts with "(phase X, planned: task NNN)"; a block of several lines or a table also carries "Status: planned (task NNN Part X)". The named task builds the convention and writes "built" in place of "planned" in both marks ("(phase X, built: task NNN)", "Status: built (task NNN)"). The planned API is `docs/spec/api-planned.md`; the planned schema is data-model.md "Planned changes (phases A–D)".
+
 ## A-1 Overview
 
 ```
@@ -13,7 +15,7 @@ Source of truth for technical decisions. Product behavior: `docs/spec/product.md
  │  ├─ /api/v1/*  generated strict server (oapi-codegen) → handlers → store  │
  │  ├─ /healthz                                                               │
  │  └─ /*         embedded SPA (index.html fallback)                          │
- │ scheduler (30 s tick): Reminders, Digest, daily backup                     │
+ │ background loops (A-6): Reminders + Digest (30 s), backup, session cleanup │
  │ telegram poller: /start linking, button callbacks                          │
  │ store: sqlc queries + database/sql → SQLite (modernc, WAL)                 │
  └──────────────────────────────┬─────────────────────────────────────────────┘
@@ -131,6 +133,14 @@ Rules:
 - `web/embed.go` has `//go:build embedspa` and `//go:embed all:dist`; `web/embed_stub.go` has `//go:build !embedspa` and exposes an empty FS. Production builds use `-tags embedspa,timetzdata`. Plain `go build ./...` and `go test ./...` work on a fresh clone without building the SPA.
 - `.gitattributes`: `* text=auto eol=lf` plus binary rules for images. This machine has `core.autocrlf=true`.
 
+Planned packages and import rules (phases A–D):
+
+- (phase A, planned: task 051) `internal/planning/` — pure planning rules: no database, no clock, no I/O. "Now" and "today" are parameters, and dates are local `YYYY-MM-DD` strings; only the auto-archive cutoff takes a `*time.Location`, because it returns a moment. It holds the auto-archive cutoff (phase A); effective Importance (B); dates, Day rules → date Tags and Day capacity, suitability by binding and incompatible Tags, remaining work, Slack and the Day plan order (C1); the Recurrence next Deadline (P); the Plan draft candidates, order, fill and reasons (C2); the Statistics aggregation (E); the Cycle prediction, the Cycle date Tags and the Conflict check (D). Task 051 creates the package; each phase's task adds its own files.
+- (phase A, planned: task 051) `internal/autoarchive/` — the midnight auto-archive loop (A-6).
+- (phase C1, planned: task 054) `internal/planstore/` — planning over the store. It imports `internal/db/store`, `internal/planning` and `internal/tz`, never `internal/apigen`. It loads the planning inputs (settings, Tags, Day rules, in phase D the Cycle) and the Day plan rows; in phase C2 it builds, reads, accepts and discards Plan drafts and builds the morning draft; in phase D it detects and ends Conflicts. `internal/httpapi` and `internal/reminders` (and through `httpapi` the Bot) share it, so the Day plan order, the morning draft and the Conflict line have one loader and no second copy of the queries.
+- (phase T, planned: task 055) `internal/telegram` still never imports `internal/httpapi`: a new Bot action is a method of `telegram.TaskActions`, implemented on `*httpapi.Server` as in task 026.
+- (phase T, planned: task 056) `/today` reads its lists through `telegram.TodaySource`, and the capture and `/today` replies read Quiet hours through `telegram.QuietSource`. `*reminders.Engine` implements both (it owns the Digest selection and the Quiet hours rule); `internal/app` wires them.
+
 ## A-4 Commands
 
 All commands run from the repo root through go-task: `go tool task <name>`. They work the same in PowerShell, Git Bash and Linux (Task uses its own shell interpreter). `make` is not used.
@@ -184,6 +194,8 @@ CLI (`cmd/microjira`): `serve` (default when no argument), `healthcheck` (GET `h
 - Startup sequence: check that the data dir is writable (else exit 1 with a message that names the process UID and the compose `user:` fix) → take an exclusive lock on `.lock` (second process exits 1) → warn if the data dir is on NFS/CIFS → open DB → if the DB version > newest embedded migration: exit 1 «database is newer than this binary» → if migrations are pending: `VACUUM INTO backups/pre-migrate-<from>-<to>-<ts>.db` (keep 3), then migrate → ensure the settings row → password fingerprint check (A-8) → start scheduler and Telegram poller → listen.
 - Shutdown on SIGINT/SIGTERM: stop accepting, drain up to 8 s, stop poller and scheduler, close DB.
 - "Scheduler" means the background loops, not one shared type: each service owns its loop (`auth` session cleanup, daily; `reminders` engine, every 30 s; `backup` daily copy). `internal/app` starts each with the serve context and waits for all of them to return before the DB closes.
+- (phase A, planned: task 051) `autoarchive` loop: every 30 s, also once at start, started and stopped by `internal/app` with the other loops; errors are logged, never fatal. It archives at the first tick of each local date: the local date in `settings.last_auto_archive_date` makes the check run once per date, also after downtime (the cutoff depends only on today). The first tick after the upgrade finds no date, records today and archives nothing, so the first archive runs at the next local midnight (P-13). One transaction archives the Tasks and records the date. A change of the setting applies at the next midnight. Algorithm and queries: task 051.
+- (phase C2, planned: task 058) The Reminders `Tick` builds the morning Plan draft first, before it checks «Уведомления» and the Linked chat (A-10, rule 0).
 - Every multi-row change (moves, Final flag changes, Column delete, time zone change) runs in one transaction.
 
 ## A-7 HTTP API conventions
@@ -201,6 +213,13 @@ CLI (`cmd/microjira`): `serve` (default when no argument), `healthcheck` (GET `h
 - Error codes: `validation_failed`, `unauthorized`, `invalid_password`, `too_many_attempts`, `not_found`, `version_conflict`, `anchor_not_found`, `name_taken`, `too_many_columns`, `last_column`, `column_not_empty`, `column_not_final`, `task_archived`, `task_not_completed`, `no_final_column`, `too_many_attachments`, `unsupported_media_type`, `payload_too_large`, `image_too_large`, `telegram_not_configured`, `telegram_not_linked`, `telegram_error`, `not_implemented` (501, only for operations whose task is not done yet), `internal`. Field codes: `required`, `too_long`, `invalid_format`, `out_of_range`, `in_future`, `duplicate`.
 - Unknown `/api/*` paths return a JSON 404 Problem. Other GET paths that match no file return `index.html`.
 - Caching: `index.html` `Cache-Control: no-cache`; hashed assets `public, max-age=31536000, immutable`; Attachments `private, max-age=31536000, immutable`; API responses `no-store`.
+- (phases A–D, planned: task 051) Contract evolution. The planned API is `docs/spec/api-planned.md`: OpenAPI blocks per server task Part (051–062). A server task moves its Part's blocks into `api/openapi.yaml` (each moved block leaves its heading and one line "Moved into `api/openapi.yaml` by task NNN Part X."), runs `go tool task gen` and implements the blocks in the same commit. The full rules and their reasons are in `api-planned.md`, "Contract rules". Status: planned (task 051 Part A). In short:
+  - New operations, schemas and tags are free. A new request field is optional; a PATCH field that can be cleared carries `x-go-type: nullable.Nullable[T]`, like the four above.
+  - A property added to a schema that exists before the task is not listed in `required`, because web tests build these schemas as typed literals. It carries `x-omitempty: false` (and `x-go-type-skip-optional-pointer: true` when it is not nullable), so it is always sent and its Go type is already final. Its description says "Always sent; optional in the schema until the contract close lists it in `required`." The contract close (`api-planned.md`, "Contract close") lists these properties after the last web task of phase D. A brand-new schema lists every property in `required`.
+  - No web task edits `api/openapi.yaml`, `internal/apigen/`, `internal/db/store/` or `web/src/api/gen/`: the server task of the phase has generated the client. Web code reads a planned property as optional (`?? []`, `?? null`) until the contract close.
+  - A `$ref` with extensions is wrapped in `allOf` (OpenAPI 3.0 ignores the siblings of `$ref`).
+  - No new `ErrorCode` or `FieldCode` value in phases A–D: the client maps every code to a `ru.ts` string, so a new code is new UI copy. Mapping: a duplicate name → 409 `name_taken`; an unknown id in a body or a path → 404 `not_found`; an Archived Task → 409 `task_archived`; a repeated value in a list → 400 `duplicate`; a date before today → 400 `out_of_range`; a date after today → 400 `in_future`; a Column that would be both Pool and Final, and a field of the wrong kind → 400 `invalid_format`; no Final column of the kind completion → 409 `no_final_column`.
+  - No Cyrillic in `api/openapi.yaml`: its descriptions reach `web/src/api/gen`.
 
 ## A-8 Security
 
@@ -229,6 +248,11 @@ CLI (`cmd/microjira`): `serve` (default when no argument), `healthcheck` (GET `h
 - Sending: insert the `reminder_log` row (`sending`) first, then send, then set `sent` + `message_id`, or `failed` after 5 attempts. One sender goroutine; ≥ 1.1 s between sends; on 429 wait `retry_after`.
 - Quiet hours: send with `disable_notification: true` when local time is inside the window (the window may cross midnight).
 - Before sending, re-read the Task: if it became Completed, Archived, Muted or deleted, mark the row `skipped`.
+- (phase C2, planned: task 058) Rule 0 of the loop: before it checks «Уведомления» and the Linked chat, each `Tick` reads the Owner time zone and today and, once per local date (`settings.last_morning_draft_date`) at or after `digest_time`, builds today's Plan draft when today's Day plan is empty (P-25, "Morning"). It also runs while «Уведомления» is off or no chat is Linked (P-25 has no Bot condition). The morning build keeps no draft without a placed Task. An error is logged and the `Tick` goes on.
+- (phase C1, planned: task 054) Digest section «План на сегодня» after «Завтра»: the Titles of today's Day plan (Plan date today, not Completed, not Archived; Muted included) in Day plan order, read through `internal/planstore`; at most 15 lines, then «и ещё N»; the 4096 cut lowers all sections together. The section counts for the skip rule: the Digest is skipped (only `last_digest_date` is written) when every section is empty (P-16.2).
+- (phase C2, planned: task 058) When today's Day plan is empty and today's Plan draft has a placed Task, the section «Предлагаю на сегодня» stands in place of «План на сегодня»: the draft's placed Tasks in draft order, with the same cut. The Digest then has the buttons «Принять план» (callback, A-11) and «Открыть план» (URL `<public URL>/plan`), 2 per row in the order «Принять план», «Открыть план», «Открыть «Сроки»»; without a public URL only «Принять план».
+- (phase D, planned: task 062) The last paragraph of the Digest is the line «В плане есть конфликты» when at least one Conflict is active. It counts as a section for the skip rule. The Digest says nothing else about the Cycle (ADR 0007).
+- (phase T, planned: task 055) Reminder keyboard: the buttons of the `before` and `due` Reminders come from «Кнопки в напоминаниях» (`settings.reminder_buttons_before`, `settings.reminder_buttons_due`: ordered, comma-separated button ids; an unknown id is skipped and logged), in rows of 2 (A-11). A button hidden at send time leaves no hole. The planner queries read `has_next_column` (a Column right of the Task's own exists), so «В следующую колонку» is hidden in the last Column, as «Готово» is without a Final column (P-16.4).
 
 ## A-11 Telegram
 
@@ -237,9 +261,29 @@ CLI (`cmd/microjira`): `serve` (default when no argument), `healthcheck` (GET `h
 - Linking (P-16.1): code = 24 random bytes base64url (32 chars); store only SHA-256 and expiry; `/start <code>` accepted only when `chat.type == "private"`.
 - `my_chat_member` with status `kicked` → state `blocked`; `member` → `linked` again. Any 403 on send → `blocked`.
 - Callbacks: `callback_data` = `v1:done:<taskId>` or `v1:postpone:<taskId>`. Always call `answerCallbackQuery` first (ignore its error if the query is too old), then apply, then edit the message (append the result line, remove the keyboard). Accept only `from.id == user_id` and `message.chat.id == chat_id`.
+- (phase T, planned: task 055) Callbacks grow to the table below. Every `callback_data` is `v1:<action>:<id>` with a positive base-10 id, at most 64 bytes. The press flow above stays: access check, `answerCallbackQuery` first, the duplicate guard, then the edit with the result line. Other outcomes stay «Задача удалена», «Уже выполнена», «В проекте нет финальной колонки», «Нет доступа». Every Bot action writes through the same transactional code as the API operation it mirrors. Open decisions F-8 (a press of «Принять план» when today's draft has no placed Task left or its date has passed) and F-9 («Через 1 ч» when the Deadline has lost its time) are pending (`docs/spec/api-planned.md`, "Open decisions"). Status: planned (task 055 Part C).
+
+| Button | `callback_data` | Result line (P-16.4) |
+|---|---|---|
+| «Готово» | `v1:done:<taskId>` (v1) | «✅ Выполнено» |
+| «На завтра» | `v1:postpone:<taskId>` (v1) | «➡️ Перенесено на <new Deadline>», the Deadline as in P-7 in lower case |
+| «Через 1 ч» | `v1:hour:<taskId>` | «➡️ Перенесено на <new Deadline>» |
+| «Через неделю» | `v1:week:<taskId>` | «➡️ Перенесено на <new Deadline>» |
+| «Не напоминать» | `v1:mute:<taskId>` | «🔕 Напоминания выключены» |
+| «В план на сегодня» | `v1:plantoday:<taskId>` | «📅 Добавлено в план на сегодня» |
+| «В следующую колонку» | `v1:next:<taskId>` | the move line («➡️ Перемещено в колонку «На проверке»» with the target Column name); «✅ Выполнено» when the target is Final ((phase E, planned: task 059) only a Final column of the kind completion); «Задача уже в последней колонке» from the last Column |
+| «Принять план» ((phase C2, planned: task 058) Digest) | `v1:acceptplan:<YYYYMMDD>` (today's date) | «✅ План принят» |
+| «Открыть» | URL `<public URL>/tasks/<id>` | — |
+| «Открыть план» ((phase C2, planned: task 058) Digest) | URL `<public URL>/plan` | — |
+
 - Messages: `parse_mode: HTML`; escape `<`, `>`, `&` in all user text; link previews disabled; keep ≤ 4096 characters (Digest cuts sections with «и ещё N»).
 - URL buttons use `<public URL>/tasks/<id>` or `<public URL>/`. If the public URL is not set, send no URL buttons. If Telegram answers 400 for the URL button, resend once without URL buttons and with the link in the text.
+- (phase T, planned: task 055) Keyboards: every message builds its buttons in rows of 2, in its own order (P-26.3). A button carries callback data or a URL, never both. The 400 fallback above drops only the URL buttons: the callback buttons stay, re-flowed 2 per row, and the links go into the text (P-16.5).
 - Outgoing HTTP uses a client with `Proxy: http.ProxyFromEnvironment`; `MICROJIRA_TELEGRAM_API_URL` maps to the library's server URL option.
+- (phase T, planned: task 056) Quick capture (P-26.1): a text message from the Linked chat (private chat, `from.id == user_id`, `chat.id == chat_id`) that does not start with `/` creates a Task at the end of the capture target: the Column of «Задачи из Telegram», else the Pool column of the first Project (sidebar order), else its first Column. One resolver also answers the target fields of Settings. `/start` keeps the linking rule, `/today` (also `/today@<bot>`) answers as below, other commands are ignored. Duplicate guard: one transaction reads `telegram_link.last_capture_message_id`; when the message id is not above it, nothing is written and nothing is sent; else it creates the Task and stores the id. It stores the id also when there is no Project («Сначала создайте проект в microjira»), so a redelivered update gets no second answer, even after a restart. Open decision F-7 (more than 10 matching `#tags`) is pending (`docs/spec/api-planned.md`, "Open decisions").
+- (phase T, planned: task 056) `/today` (P-26.2): the reply has «План на сегодня» (as the Digest section) and «Сегодня срок» (as the Digest section «Сегодня»), each at most 15 lines, then «и ещё N»; with both empty: «На сегодня ничего нет». It reads through `telegram.TodaySource` on `*reminders.Engine`, so `/today` and the Digest share one selection.
+- (phase T, planned: task 056) The capture and `/today` replies are answers: they ignore «Уведомления» (P-26), but inside Quiet hours they are sent silent like every Bot message (P-16.2), through `telegram.QuietSource` on `*reminders.Engine`. When the Quiet hours check fails, the error is logged and the reply is sent with sound. Callback answers and message edits are not new messages; they do not change.
+- (phase T, planned: task 056) Bot messages never show Tags or Cycle data: no message of P-16 or P-26 shows a Tag (quick capture takes a matched `#word` out of the Title), and ADR 0007 keeps Cycle data and the Tags the Cycle gives to dates out of Telegram. About the Cycle the Digest says only «В плане есть конфликты» (A-10).
 
 ## A-12 Attachments (server)
 
@@ -254,6 +298,8 @@ CLI (`cmd/microjira`): `serve` (default when no argument), `healthcheck` (GET `h
 - `RemoveAttachmentImages(md, id) string`: removes every image `![...](/api/v1/attachments/<id>)` (optional title) and the line if it becomes empty.
 - `SearchText(title, desc) string`: first drop Markdown backslash escapes (a `\` before an ASCII punctuation character, which the editor writes for `_`, `*` and others) and decode the entities `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&#39;`; then lower-case (`strings.ToLower`) and `ё`→`е`.
 - Search query: lower-case and `ё`→`е` (no unescaping), escape `%`, `_` and `\`, then `search_text LIKE '%' || ? || '%' ESCAPE '\'`.
+- (phase P, planned: task 057) `UncheckAll(md) string`: rewrites `[x]` and `[X]` of the checklist pattern above to `[ ]` outside fenced code blocks, so a Recurrence copy has every Checklist item unchecked (P-27).
+- (phase P, planned: task 057) `ReplaceAttachmentIDs(md, map[int64]int64) string`: rewrites the target of every `![…](/api/v1/attachments/<old>)` to the new id, so the image links of a Recurrence copy point at the copied Attachments (P-27).
 
 ## A-14 Frontend
 
@@ -278,6 +324,7 @@ CLI (`cmd/microjira`): `serve` (default when no argument), `healthcheck` (GET `h
 - Go: stdlib `testing` + `httptest` through the real router; a real SQLite file in `t.TempDir()` with real migrations (no DB mocks); fake `clock.Clock`; a fake Telegram client interface; `go-cmp` for diffs. Close every DB, file and server in `t.Cleanup` (Windows cannot delete open files).
 - Web: Vitest 5 + jsdom + Testing Library; `test/setup.ts` follows Mantine's Vitest guide (jest-dom, matchMedia, ResizeObserver, getComputedStyle, scrollIntoView mocks); `test/render.tsx` wraps in `MantineProvider env="test"` + `ModalsProvider` + `<Notifications />` + a fresh `QueryClient` (`retry: false`) + `MemoryRouter`; network mocked with MSW 3.
 - Purpose: the suite is a regression net, not an acceptance oracle (AGENTS.md, Definition of Done). Acceptance proof comes from artifacts written before the code: `api/openapi.yaml` and its generated validator, the schema of `docs/spec/data-model.md` (real migrations and CHECK), the derived values of `docs/spec/seed.md`, the design frames, and the reviewer on a different model (or the Owner). A test written with the code pins a decision; it does not prove that the decision matches the spec. Where a response is checked, one helper validates the response body against the embedded spec (kin-openapi), not hand-written field asserts.
+- (phase C1, planned: task 054) Planning rules are tested in `internal/planning`, which needs no database and no clock, with inputs transcribed from seed.md "Planning data" and the expected values of seed.md "Expected derived values"; the seed tests prove the same values end to end through the API. Each later phase's task adds its rules the same way. The seed values are the oracle; the tests are regression proof.
 - e2e: Playwright 1.64, Chromium only, against the built binary on a fresh temp data dir after `microjira seed`; the server clock is real, seed dates are relative. Budget: one flow per seam that no lower layer reaches — the embedded SPA, the session cookie, drag & drop with real pointer events, a pasted image upload, a deep link. At most 6 smoke flows. No e2e for validation, error codes, sorting, permissions, edge cases or layout; the Go tests or the component tests prove them. A flow that fails twice in a row is deleted or made deterministic, never retried green. `e2e` stays out of `verify`, and the suite stays under 5 minutes.
 - Screenshots: captures, not assertions. `e2e/screenshots.spec.ts` captures each frame listed in `docs/design/README.md`, only in the variants its Files column lists (viewport 1440×900 or 390×844, light or dark), and skips design-only rows; output goes to `web/e2e/__screens__/` (git-ignored). Dark variants run with Playwright `colorScheme: 'dark'` and the app theme on «Авто». Before the Settings frame, set the public URL through `updateSettings`; «Последняя копия» shows «нет» on a fresh Instance, an expected difference from the mockup. Frames that show a hover state (for example the Agenda row ⋯ of frame 11) hover the element before the capture. No pixel diff in v1.
 

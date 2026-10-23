@@ -453,5 +453,6 @@ it is not caused by this task; a rerun passes.
   goroutine until the request context ends (client disconnect). A-6's `WriteTimeout` is lifted for this
   route by design; a per-write progress deadline would be the next step if a stuck client ever matters.
 - 029 (Docker) must document the container form of `microjira backup --out`; the README points to it.
-- `TestStubReturns501` should be deleted once 021–023 are done and `stubs.go` is empty.
+- `TestStubReturns501` should be deleted once 021–023 are done and `stubs.go` is empty. Resolved later:
+  both are deleted (`internal/httpapi/pipeline_test.go:40`).
 

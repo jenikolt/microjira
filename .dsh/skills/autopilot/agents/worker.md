@@ -38,7 +38,8 @@ worktree, the branch, the base ref and the task file. Read this file first, then
   green at the end of every Part, and every Part is one commit using the message the task file names
   plus `[task-NNN part X]`. Tasks without Parts end in one commit with `[task-NNN]`.
 - Every acceptance criterion is proven by an automated test. A visual criterion is proven by a
-  screenshot named in the Report. No criterion is satisfied by prose alone.
+  screenshot named in the Report, saved under the git-ignored `docs/tasks/NNN-screens/` and never
+  committed. No criterion is satisfied by prose alone.
 - Generated code is regenerated, never hand-edited: `internal/apigen`, `internal/db/store/*.sql.go`,
   `web/src/api/gen`. UI text lives only in `web/src/i18n/ru.ts`.
 - Dependencies match architecture A-2 at the exact pinned version. Do not upgrade anything.

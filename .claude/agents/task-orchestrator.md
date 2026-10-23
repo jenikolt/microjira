@@ -121,8 +121,7 @@ Every lane walks the stages below in order; a recovered lane starts at its `next
    - no block (the executor died or answered something else): park the lane as `infra`.
 3. **Gate.** Run `test-runner` with `Task`, `Worktree`, `Branch`, `Base` and `Commands`: every line in the code blocks of the task file's `## Verify` section that starts with `go tool task` and ends on its own, in order of first appearance, with `go tool task verify` last. A line that starts a server (`go tool task dev`) or sets `$env:` is a manual check; the Report covers it.
    - `GATE: pass` and `BRANCH` equal to the lane's branch: on to the review.
-   - `GATE: fail` with FAILED at step `lint` and a TAIL that says `parallel golangci-lint is running`: another lane held the machine-wide lint lock. Run the gate again, up to 3 times; this is no repair.
-   - `GATE: fail` otherwise: on to the repair.
+   - `GATE: fail`: on to the repair.
    - `GATE: infra`, `GATE: timeout`, a wrong `BRANCH` or no `GATE` line: park the lane as `infra`. A timed-out command may still run in the worktree, so no writer starts there.
 4. **Review.** Run a fresh `task-reviewer` with `Task`, `Branch`, `Base`, `Merges`, `Worktree`, `Executors` (from the ledger), `Design spec` (the lane's `designSpec`), `Gate` (the test-runner block, verbatim) and `Executor answer` (the last executor's final block, verbatim; `none (recovered lane)` when this run has none). `VERDICT: OK` accepts the lane; `VERDICT: BLOCKED` sends it to the repair; an answer without a `VERDICT` line parks it as `infra`.
 5. **Repair, once per lane.** With `repairs` at 0, set it to 1 and run `task-executor-complex` with the implement brief, `Attempt: 2` and `Findings`: the gate's CLEAN, FAILED, FAILURES and TAIL lines, or the review findings. Read its final block as in stage 2; on `STATUS: review`, run the gate and a fresh review again. A lane that fails after its repair is parked as `gate` or `review`.

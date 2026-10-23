@@ -787,7 +787,7 @@ Packages: only A-2 (`@mantine/core`, `hooks`, `dates`, `notifications`, `modals`
 | Banners | `Alert` | variant light; radius 0 for app banners | P-13, P-15, P-19 | 015, 021, 031 |
 | Dialogs | `Modal` size md (440); `modals.openConfirmModal` size sm (380) | 9.1 | P-2 to P-14 | 010, 012, 014, 021, 022 |
 | Project color | `ColorSwatch` ×8 | Mantine `CheckIcon` inside the selected one | P-2 | 010 |
-| Project dot | `ColorSwatch` size 8, `withShadow={false}`, color `var(--mantine-color-<color>-6)` | sidebar items, Agenda and Timesheet rows, Timesheet Project Select options; 6.1, 10.2, 10.4 | P-2 | 010, 019, 023 |
+| Project dot | `ColorSwatch` size 8, `withShadow={false}`, color `var(--mj-dot-<color>)` (§3.2) | sidebar items, Agenda and Timesheet rows, Timesheet Project Select options; 6.1, 10.2, 10.4 | P-2 | 010, 019, 023 |
 | Lists | `Table` (Archive); rows of `Group`, a div (Agenda, Timesheet) | 10.2–10.4. Agenda: the Title is an `UnstyledButton` whose `::after` covers the row (stretched link; the row has `position: relative`); ⋯ sits above it (`position: relative; z-index: 1`). Timesheet: only the Title is an `UnstyledButton`; pencil and trash are its siblings. Archive: the Title cell holds an `UnstyledButton`, so the keyboard can open the row. A `<button>` row around the ⋯, pencil or trash buttons is invalid HTML (React logs a DOM-nesting error). The `::after` and row hover rules live in `theme/global.css` | P-8, P-9, P-13 | 019, 021, 023 |
 | Group header bar | `Group` `h={32}` `px={10}` `bg="var(--mj-column-bg)"` `bdrs="sm"` (4 px), `justify="space-between"` | Agenda groups, Timesheet days; 10 | P-8, P-9 | 019, 023 |
 | Empty states | `EmptyState` (Mantine 9) | `icon`, `title`, actions | P-8, P-9, P-12, P-13, P-19 | various |

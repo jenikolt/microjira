@@ -47,7 +47,7 @@ The frames of phase C1 in brief §13 exist or show their phase changes, and the 
 | Part | Steps | Acceptance criteria | Hand-written files |
 |---|---|---|---|
 | A — Plan page | 1–3 | AC-1–AC-4 | 3 (+ `design.pen`) |
-| B — Board and Task modal | 4–6 | AC-5–AC-8 | 3 (+ `design.pen`) |
+| B — Board and Task modal | 4–6 | AC-5–AC-8 | 4 (+ `design.pen`) |
 
 Commits: `docs(design): Day plan page frames [task-047 part A]`, `docs(design): Pool columns and planning from the Board [task-047 part B]`.
 

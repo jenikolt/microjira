@@ -40,10 +40,10 @@ The frames of phase D in brief §13 exist, the Owner approved them, and the whol
 1. Start check (044 rule 2). Read brief 9.21, 10.5 «Цикл» and the frame 85 data, 10.7 (Conflicts block and data), 12.1 #23 and #28, §13 rows 19, 80, 85; product.md P-29; ADR 0007.
 2. Draw 19 from the Day plan parts and the orange-light header bar of 044.
 3. Draw 85 in the 81 frame format, then the «Цикл» row with the switch off on 80 in four variants.
-4. Review (rule 10), rule 11.
-5. Closing check, canvas: list the root frames with `Get` and compare with the Variants column of brief §13: every variant exists once, with its `<ID> <D|M> <light|dark>` name, and no root frame has `placeholder: true`.
-6. Closing check, documents: README §1 has one row per §13 ID in §13 order; brief has no **pending** next to a phase mark, except the values the Owner kept open (list them in the Report); the brief §13 bullet "(phases A–D) Pencil order" says the order is done by tasks 044–050.
-7. Report, commit, status `review`.
+4. Closing check, canvas: list the root frames with `Get` and compare with the Variants column of brief §13: every variant exists once, with its `<ID> <D|M> <light|dark>` name, and no root frame has `placeholder: true`. Fix every gap now, so the review covers the fixes.
+5. Review (rule 10), rule 11.
+6. Closing check, documents: README §1 has one row per §13 ID in §13 order; brief has no **pending** next to a phase mark, except the values the Owner kept open (list them in the Report); the 12.2 sentence «Every string below is **pending**» reads as approved or names what stays open; the brief §13 bullet "(phases A–D) Pencil order" says the order is done by tasks 044–050.
+7. Report, status `review`, commit `docs(design): Cycle and Conflicts frames, closing check [task-050]`.
 
 ## Acceptance criteria
 
@@ -53,7 +53,7 @@ The frames of phase D in brief §13 exist, the Owner approved them, and the whol
 | AC-2 | 85 shows the «Цикл» section on with the frame 85 data; 80 shows «Цикл» off in all four variants. | brief 10.5; the Owner |
 | AC-3 | Every variant of brief §13 is a root frame with its name; none is a placeholder. | the root frame list in the Report vs brief §13 |
 | AC-4 | README §1 has a row for every §13 ID, in §13 order. | `rg -c` of the IDs in README §1 vs brief §13 |
-| AC-5 | No **pending** mark next to a phase mark is left in brief.md, except those the Report lists as kept open by the Owner. | the Verify `rg` line, phase-marked lines only (the historical marks of brief §1 stay); the Owner |
+| AC-5 | No **pending** mark next to a phase mark is left in brief.md, except those the Report lists as kept open by the Owner. | the Verify `awk` line prints only the lines that define the mark (brief §1 and the 12.1 and 12.2 intros) and the lines the Report lists; the Owner |
 | AC-6 | The saved `design.pen` exports frame 19 headless. | Verify commands |
 
 ## Verify
@@ -62,7 +62,7 @@ The frames of phase D in brief §13 exist, the Owner approved them, and the whol
 go tool task verify
 git hash-object docs/design/design.pen
 printf '%s\n' "execute({ input: 'Export([\"<19 node id>\"], \"png\", \".dsh/.state/design/050\", {scale:1})' })" "exit()" | pen interactive --out .dsh/.state/design/050/scratch.pen --in docs/design/design.pen
-rg -n "pending" docs/design/brief.md | rg "phase"
+awk '/^#/{h=$0} /\*\*pending\*\*/ && (/phase/ || h ~ /phase/) {print NR": "$0}' docs/design/brief.md
 ```
 
 ## Definition of Done

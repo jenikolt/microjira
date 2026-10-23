@@ -43,7 +43,7 @@ The frames of phases T and P in brief §13 exist or show their phase changes, an
 | Part | Steps | Acceptance criteria | Hand-written files |
 |---|---|---|---|
 | A — phase T | 1–3 | AC-1, AC-2, AC-5 | 3 (+ `design.pen`) |
-| B — phase P | 4–6 | AC-3–AC-5 | 3 (+ `design.pen`) |
+| B — phase P | 4–6 | AC-3–AC-5 | 4 (+ `design.pen`) |
 
 Commits: `docs(design): Telegram capture and Reminder button settings [task-048 part A]`, `docs(design): Recurrence frames [task-048 part B]`.
 

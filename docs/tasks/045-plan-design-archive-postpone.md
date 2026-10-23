@@ -43,7 +43,7 @@ The frames of phases A and R in brief §13 exist or show their phase changes, an
 | Part | Steps | Acceptance criteria | Hand-written files |
 |---|---|---|---|
 | A — phase A | 1–3 | AC-1, AC-2, AC-5 | 3 (+ `design.pen`) |
-| B — phase R | 4–6 | AC-3–AC-5 | 3 (+ `design.pen`) |
+| B — phase R | 4–6 | AC-3–AC-5 | 4 (+ `design.pen`) |
 
 Commits: `docs(design): auto-archive frames [task-045 part A]`, `docs(design): Postpone from the web frames [task-045 part B]`.
 

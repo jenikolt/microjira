@@ -44,7 +44,7 @@ The frames of phases C2 and E in brief §13 exist or show their phase changes, a
 | Part | Steps | Acceptance criteria | Hand-written files |
 |---|---|---|---|
 | A — phase C2 | 1–3 | AC-1, AC-2 | 4 (+ `design.pen`) |
-| B — phase E | 4–6 | AC-3–AC-6 | 3 (+ `design.pen`) |
+| B — phase E | 4–6 | AC-3–AC-6 | 4 (+ `design.pen`) |
 
 Commits: `docs(design): Plan draft frame [task-049 part A]`, `docs(design): Statistics frames and Final column kinds [task-049 part B]`.
 
@@ -75,6 +75,8 @@ go tool task verify
 git hash-object docs/design/design.pen
 printf '%s\n' "execute({ input: 'Export([\"<72 D light node id>\"], \"png\", \".dsh/.state/design/049\", {scale:1})' })" "exit()" | pen interactive --out .dsh/.state/design/049/scratch.pen --in docs/design/design.pen
 ```
+
+Part A exports the 16 D light node instead of 72: 72 is drawn only in Part B.
 
 ## Definition of Done
 

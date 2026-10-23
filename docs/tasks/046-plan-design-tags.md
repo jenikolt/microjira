@@ -46,7 +46,7 @@ The frames of phase B in brief §13 exist or show their phase changes, and the O
 | Part | Steps | Acceptance criteria | Hand-written files |
 |---|---|---|---|
 | A — Board | 1–3 | AC-1–AC-3 | 3 (+ `design.pen`) |
-| B — Task modal and Settings | 4–6 | AC-4–AC-7 | 3 (+ `design.pen`) |
+| B — Task modal and Settings | 4–6 | AC-4–AC-7 | 4 (+ `design.pen`) |
 
 Commits: `docs(design): Tags and Importance on the Board [task-046 part A]`, `docs(design): Tags in the Task modal and Settings [task-046 part B]`.
 

@@ -17,7 +17,7 @@ The Files column lists the variants a frame has: the registry registers only the
 | 02-login-error | desktop.light | `/login` | a wrong password | Paper, PasswordInput (error), Button | eye |
 | 03-login-throttled | desktop.light | `/login` | 6th wrong password within 15 min | Paper, PasswordInput (error), Button | eye |
 | 10-agenda-default | desktop.light, mobile.light | `/` | seed | AppShell, NavLink, Badge, Burger (mobile), list rows, DeadlineChip | calendar-clock, timer, plus, settings, log-out, sun-moon, calendar, clock, ellipsis, menu |
-| 11-agenda-row-menu | desktop.light | `/` | ⋯ of «Купить краску» open | AppShell, list rows, Menu | ellipsis, circle-check |
+| 11-agenda-row-menu | desktop.light | `/` | ⋯ of «Купить краску» open; (phase R) «Перенести срок» after «Готово», sub-menu closed | AppShell, list rows, Menu, Menu.Sub | ellipsis, circle-check, calendar-chevrons-right, chevron-right |
 | 12-agenda-empty | desktop.light | `/` | «Готово» on every Agenda row (own Instance) | AppShell, EmptyState | calendar-check |
 | 13-agenda-no-projects | desktop.light | `/` | fresh Instance, no seed | AppShell, EmptyState, Button (disabled «Новая задача») | folder-plus, plus |
 | 20-board-work | desktop.light, desktop.dark | `/projects/<Работа>` | seed | AppShell, TextInput, Chip, ActionIcon / Board, Column, Card, ghost column | search, plus, ellipsis, circle-check, calendar, clock, paperclip |
@@ -29,11 +29,12 @@ The Files column lists the variants a frame has: the registry registers only the
 | 26-board-error | desktop.light | `/projects/<Работа>` | `getBoard` answers 500 | EmptyState, Button | triangle-alert, rotate-cw |
 | 27-board-quick-add | desktop.light | `/projects/<Дом>` | «+ Добавить задачу» of «Сделать» clicked | TextInput (focus) / Column | — |
 | 28-board-column-menu | desktop.light | `/projects/<Дом>` | ⋯ of «Готово» | Menu (CheckboxItem, divider) / Column | pencil, check, arrow-left, arrow-right, archive, trash-2 |
-| 29-board-card-menu | desktop.light, mobile.light | `/projects/<Работа>` | ⋯ of «Написать ТЗ на лендинг», «Переместить» hovered; mobile: tab «Сделать 2» selected first | Menu, Menu.Sub (desktop), Menu.Label (mobile), Tabs / Card | maximize-2, arrow-right-left, arrow-up, arrow-down, folder-input, trash-2, chevron-right |
+| 29-board-card-menu | desktop.light, mobile.light | `/projects/<Работа>` | ⋯ of «Написать ТЗ на лендинг», «Переместить» hovered; mobile: tab «Сделать 2» selected first; (phase R) «Перенести срок» after «Открыть» (mobile: label and three inline items) | Menu, Menu.Sub (desktop), Menu.Label (mobile), Tabs / Card | maximize-2, calendar-chevrons-right, arrow-right-left, arrow-up, arrow-down, folder-input, trash-2, chevron-right |
 | 30-board-column-delete | desktop.light | `/projects/<Дом>` | «Удалить» on «Сделать» | Modal (confirm), Select, Button | x, chevron-down |
 | 31-board-final-confirm | desktop.light | `/projects/<Дом>` | «Финальная колонка» unchecked on «Готово» | Modal (confirm), Button | x |
 | 32-board-archive-all | desktop.light | `/projects/<Дом>` | «Архивировать все» on «Готово» | Modal (confirm), Button | x |
 | 33-board-project-menu | desktop.light | `/projects/<Дом>` | Project ⋯ in the header | Menu | pencil, archive, trash-2 |
+| 35-card-postpone | desktop.light | `/projects/<Дом>` | (phase R) ⋯ of «Оплатить коммунальные услуги», «Перенести срок» hovered | Menu, Menu.Sub / Card | maximize-2, calendar-chevrons-right, arrow-right-left, arrow-up, arrow-down, folder-input, trash-2, chevron-right |
 | 39-card-states | design-only | design-only sheet | — | Card in every state of §7.3 | circle-check, calendar, clock, list-checks, paperclip, bell-off, ellipsis |
 | 40-project-new | desktop.light | `/` | «+ Проект» clicked | Modal md, TextInput, Textarea, ColorSwatch, Button | check, x |
 | 41-project-delete | desktop.light | `/projects/<Ремонт>` | Project ⋯ → «Удалить проект» | Modal (confirm), TextInput, Button (disabled) | x |

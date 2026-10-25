@@ -19,10 +19,23 @@ const openModalMenu: PlayStep = {
 const lampTask = '{task:Заменить лампочку в коридоре}';
 
 /**
- * The Task modal frames of brief §13 (rows 48, 50–59): task 064 Part A, and
- * (phase A) 48 of task 045.
+ * The Task modal frames of brief §13 (rows 45, 48, 50–59): task 064 Part A,
+ * (phase A) 48 of task 045, (phase B) 45 and 50 of task 046.
  */
 export const taskModalFrames: FrameDef[] = [
+  {
+    // Phase B (brief 8.8): the «Теги» input of «Написать ТЗ на лендинг» with
+    // «д» typed; the suggestions are the Tags not attached yet.
+    id: '45-task-tags',
+    variants: ['D/L'],
+    url: landingUrl,
+    instance: 'seed',
+    phases: ['B'],
+    play: [
+      { action: 'click', target: { role: 'combobox', name: 'Теги' } },
+      { action: 'type', target: { role: 'combobox', name: 'Теги' }, text: 'д' },
+    ],
+  },
   {
     // Phase A (brief 8.9): the modal loads the seed Task; the one save of the
     // play steps meets the 409 `task_archived` that the `task-archived`
@@ -61,6 +74,7 @@ export const taskModalFrames: FrameDef[] = [
     variants: ['D/L', 'D/D', 'M/L', 'M/D'],
     url: landingUrl,
     instance: 'seed',
+    phases: ['B'],
   },
   {
     id: '51-task-modal-checklist',

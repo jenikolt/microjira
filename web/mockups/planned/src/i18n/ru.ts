@@ -7,8 +7,40 @@ import { ru as productRu } from '@product/i18n/ru';
  */
 export const ru = {
   ...productRu,
+  board: {
+    ...productRu.board,
+    filter: {
+      ...productRu.board.filter,
+      // Phase B (P-12, brief 7.1, 12.2).
+      allTags: 'Все теги',
+      tagFilter: 'Фильтр по тегу',
+    },
+  },
+  card: {
+    ...productRu.card,
+    // Phase B (P-23, brief 7.3): the Importance icon and the «+N» Tag chip.
+    highImportance: 'Высокая важность',
+    moreTags: '+{n}',
+  },
   settings: {
     ...productRu.settings,
+    // Phase B (P-23, brief 9.19, 9.20, 10.5, 12.2).
+    tags: {
+      title: 'Теги',
+      empty: 'Тегов пока нет',
+      defaultImportance: 'Важность по умолчанию',
+      incompatible: 'Несовместим с тегами',
+      detail: '{label}: {value}',
+      detailSeparator: ' · ',
+      editTitle: 'Редактировать тег',
+      nameTaken: 'Тег с таким названием уже есть',
+      deleteText: 'Тег используется в {parts}. Удалить?',
+      partsAnd: ' и ',
+      partsComma: ', ',
+      deleteTasks: ['{n} задаче', '{n} задачах', '{n} задачах'],
+      // Phase C1 (P-23): the Day rule part of the same text.
+      deleteDayRules: ['{n} правиле дня', '{n} правилах дня', '{n} правилах дня'],
+    },
     // Phase A (P-13, P-18, brief 10.5).
     archive: {
       title: 'Архив',
@@ -26,6 +58,15 @@ export const ru = {
     ...productRu.task,
     // Phase A (P-15, brief 8.9).
     archivedMeanwhile: 'Задача ушла в архив. Изменения не сохранены.',
+    // Phase B (P-23, brief 8.1, 8.8, 12.2).
+    importance: 'Важность',
+    importanceInherit: 'По тегам',
+    importanceLow: 'Низкая',
+    importanceNormal: 'Обычная',
+    importanceHigh: 'Высокая',
+    tags: 'Теги',
+    addTag: 'Добавить тег',
+    tooManyTags: 'Не больше 10 тегов',
   },
   // Phase R (P-7, brief 9.15); «Через неделю» is `deadline.inWeek`.
   postpone: {

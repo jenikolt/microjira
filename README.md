@@ -73,36 +73,115 @@ Run `go tool task verify` (lint, tests, build) before every commit.
 
 ### Макеты
 
-The design frames of `docs/design/brief.md` §13 are pages of the mockup app in `web/mockups/`
-(ADR 0008): the real pages of the app on the demo data of `docs/spec/seed.md`, at the fixed
-moment Wed 2026-10-14 11:00 Europe/Moscow, with no server and no database.
+The mockup app in `web/mockups/` (ADR 0008) holds the design frames of `docs/design/brief.md`
+§13. A frame is a real page of the product (`web/src`) rendered on the demo data of
+`docs/spec/seed.md`, at the fixed moment Wed 2026-10-14 11:00 Europe/Moscow, with no server and no
+database. Nothing you do in a frame is saved: a reload starts it again.
+
+#### Open the gallery
 
 ```sh
 go tool task mockups          # the gallery on http://localhost:5174
 ```
 
-The gallery shows one row per frame in brief §13 order and four columns: desktop light, desktop
-dark, mobile light, mobile dark. An empty cell means the frame has no such variant. The filter
-takes an ID prefix (`2`, `21-board`) or a phase letter (`C1`); the slider sets the zoom. Click a
-frame to open it live at full size; the arrows (or the ← and → keys) go to the previous and the
-next frame. Nothing you do in a frame is saved: a reload starts it again.
+The port is fixed (`strictPort`): if 5174 is busy, the command fails. The gallery shows one row
+per frame in brief §13 order and four columns: desktop light, desktop dark, mobile light, mobile
+dark (desktop 1440×900, mobile 390×844). An empty cell (—) means the frame has no such variant.
+Frames load when they scroll into view. The filter takes an ID prefix (`2`, `21-board`) or a
+phase letter (`C1`); the slider sets the zoom (10–60%). Filter and zoom stay in the browser
+(`localStorage`).
+
+#### View one frame
+
+- Click a cell to open the viewer (`#/view/<ID>/<variant>`): the live frame in an iframe of its
+  variant size. Here you can click, type and hover as in the real app.
+- The viewer bar has the previous and the next frame variant (also the ← and → keys), a link back
+  to the gallery and `open alone`, which opens the frame page in a new tab.
+- The variant is part of the URL (`d-light`, `d-dark`, `m-light`, `m-dark`); the viewer bar steps through
+  the variants in gallery order.
+- The frame page is `frame.html?frame=<ID>&variant=<slug>`, for example
+  `http://localhost:5174/frame.html?frame=20-board-work&variant=d-dark`. Parameters:
+  - `frame`: a frame ID of the registry; an unknown ID shows `Unknown frame "<ID>"`.
+  - `variant`: `d-light`, `d-dark`, `m-light` or `m-dark`; default: the first variant of the frame.
+    It sets the color scheme only. The device size comes from the window or iframe, so open the
+    page in a window of 390 px width to see the mobile layout.
+  - `play=0`: skip the play steps of the frame (clicks and hovers that reach its state, such as
+    an open menu). `mockups:shots` uses it and runs the steps itself.
+
+#### Frames, fixtures and recorded data
+
+```text
+fixtures/requests.json --(mockups:fixtures: real Go router + seed)--> fixtures/recorded/<seed|fresh>/
+frames/*.ts (FrameDef: id, variants, url, instance, overrides, play) --> frame.html --> web/src routes
+```
+
+- The frame page replaces the network: every `/api/v1/...` read is answered from
+  `web/mockups/fixtures/recorded/<instance>/`. The instance is `seed` (the demo dataset) or
+  `fresh` (an empty Instance). A write is a no-op; a request with no
+  recording logs a console warning with the prefix `[mockups]`.
+- `fixtures/requests.json` lists the recorded requests. To add one, add an entry
+  (`instance`, `method`, `path`; `{project:Работа}`, `{task:…}`, `{column:Дом/Сделать}` and
+  `{attachment:…}` stand for ids) and run:
+
+```sh
+go tool task mockups:fixtures # rewrites web/mockups/fixtures/recorded/ from the server code
+```
+
+  Run it after a change of the API or of the demo data, and commit the result. The output is
+  deterministic: a second run changes nothing.
+- The frame page runs the product routes of `web/src/router.tsx` in a memory router, so the URL
+  bar of the browser does not change when you navigate inside a frame.
+
+#### Add a frame
+
+1. Add a `FrameDef` to a list in `web/mockups/src/frames/` and put the list into `frames` in
+   `registry.ts` in brief §13 order (`registry.test.ts` checks the order against the frame table
+   of `docs/design/README.md`):
+   - `id`: the frozen brief §13 ID, for example `20-board-work`;
+   - `variants`: any of `D/L`, `D/D`, `M/L`, `M/D`;
+   - `url`: the product route; `<Работа>` stands for the id of the Project (Task, Attachment,
+     Column) of that name, as in `/projects/<Работа>`;
+   - `instance`: `seed` or `fresh`; optional `timeZone` (default `Europe/Moscow`), `phases` (for
+     the gallery filter), `overrides` (a status, delay or another recording for one request, for
+     example an error or a loading state) and `play` (steps `click`, `hover`, `type` on a target
+     found by `role` and `name`, `text`, `label` or `css`).
+2. If the frame needs an answer that is not recorded yet, add the request to
+   `fixtures/requests.json` and run `go tool task mockups:fixtures`.
+3. Open the gallery and check the cell, then run `mockups:shots`.
+
+A planned feature that the product does not have yet is an override: a file at
+`web/mockups/planned/src/<path>` replaces `web/src/<path>` in the mockup build only (the product
+build never sees it). Inside the override, `@product/<path>` imports the original module, so the
+override can re-export it and add the planned UI. An override must export every name of the
+module it replaces; `web/mockups/src/planned.test.ts` checks it.
+
+#### Static build
 
 ```sh
 go tool task mockups:build    # the static gallery in web/mockups/dist/
 ```
 
-`web/mockups/dist/` is a plain folder of files. Any static web server can serve it from any path,
-over plain HTTP on a LAN address too; open `index.html`.
+`web/mockups/dist/` is a plain folder of files with relative URLs. Any static web server can
+serve it from any path, over plain HTTP on a LAN address too (ADR 0005); open `index.html`.
+For the dev gallery on the LAN, Vite listens on `localhost` only by default; use the static
+build for other devices.
+
+#### Screenshots
 
 ```sh
-go tool task mockups:shots    # one PNG per frame variant
+go tool task mockups:shots    # build, then one PNG per frame variant
 ```
 
-The screenshots go to `web/mockups/__screens__/`, named `<ID> <D|M> <light|dark>.png`. The folder
-is git-ignored; the repo keeps no PNG.
+It builds the app, serves it on a free port from 5175, opens every registered variant in
+Chromium at its viewport, color scheme and time zone, runs the play steps and writes
+`web/mockups/__screens__/<ID> <D|M> <light|dark>.png`. The folder is emptied on each run and is
+git-ignored; the repo keeps no PNG. The run fails (exit 1) on a `[mockups]` warning or a page
+error.
 
-`go tool task mockups:fixtures` rewrites the demo answers in `web/mockups/fixtures/recorded/` from
-the server code; run it after a change of the API or of the demo data.
+#### Known quirk
+
+On the first page load after a fresh `go tool task mockups`, Vite can answer 504 "Outdated
+Optimize Dep" once while it pre-bundles. The page reloads by itself, or reload it; the static build does not have this.
 
 ## Deploy with Docker
 

@@ -78,6 +78,27 @@ export const ru = {
   },
   settings: {
     ...productRu.settings,
+    telegram: {
+      ...productRu.settings.telegram,
+      // Phase T (P-26.1, P-26.3, brief 10.5, 12.2).
+      capture: 'Задачи из Telegram',
+      reminderButtons: 'Кнопки в напоминаниях',
+      reminderButtonsHelp: 'До 6 кнопок, по две в ряд',
+      before: 'До срока',
+      due: 'Срок наступил',
+      addButton: 'Добавить кнопку',
+      // The P-26.3 buttons, by their `ReminderButton` value (api-planned.md T/1).
+      button: {
+        done: 'Готово',
+        tomorrow: 'На завтра',
+        plus_hour: 'Через 1 ч',
+        week: 'Через неделю',
+        mute: 'Не напоминать',
+        plan_today: 'В план на сегодня',
+        next_column: 'В следующую колонку',
+        open: 'Открыть',
+      },
+    },
     // Phase B (P-23, brief 9.19, 9.20, 10.5, 12.2).
     tags: {
       title: 'Теги',

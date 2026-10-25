@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/write-version.mjs",
     "test": "vitest run",
     "lint": "biome ci .",
     "typecheck": "tsc -b",

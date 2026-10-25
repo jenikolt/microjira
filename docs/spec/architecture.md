@@ -151,7 +151,8 @@ All commands run from the repo root through go-task: `go tool task <name>`. They
 | `gen` | oapi-codegen, sqlc generate, orval |
 | `gen:check` | snapshot the generated dirs (`internal/apigen`, `internal/db/store`, `web/src/api/gen`) into a temporary git index, run `gen`, fail if `gen` changed, added or removed a file there; works before the commit |
 | `dev` | runs `dev:api` (air: rebuild + restart Go on :8080) and `dev:web` (Vite on :5173, proxy `/api` → :8080, `changeOrigin: false`) in parallel |
-| `build` | `npm run build` in web, then `go build -tags embedspa,timetzdata -trimpath -ldflags "-X main.version=<git describe>" -o bin/microjira{{exeExt}} ./cmd/microjira` (`{{exeExt}}` is `.exe` on Windows) |
+| `build` | `npm run build` in web with `VITE_APP_VERSION=<git describe>` (`vite build`, then `scripts/write-version.mjs` writes the stamp `web/dist/version.txt`), then `go build -tags embedspa,timetzdata -trimpath -ldflags "-X main.version=<git describe>" -o bin/microjira{{exeExt}} ./cmd/microjira` (`{{exeExt}}` is `.exe` on Windows) |
+| `build:linux` | rebuild the SPA, then cross-compile the binary for linux/<LINUX_ARCH, amd64 by default> with the same `VERSION`; the VPS binary deploy. `CGO_ENABLED=0 GOOS=linux GOARCH={{.LINUX_ARCH}}`, output `bin/microjira-linux-{{.LINUX_ARCH}}`; `go tool task build:linux LINUX_ARCH=arm64` for an arm64 host. Not part of `verify` |
 | `lint` | `go tool -modfile=tools/golangci-lint.mod golangci-lint run`; `npx biome ci .` in web; `npx tsc -b` in web; Cyrillic check (A-14.9) |
 | `test` | `test:go` (`go test ./...`) and `test:web` (`npx vitest run`) |
 | `test:go:one` | `go test {{.PKG}} -run '{{.RUN}}' -count=1` via `PKG` and `RUN` variables; `RUN` is quoted, so `RUN='TestA\|TestB'` works |
@@ -333,6 +334,7 @@ CLI (`cmd/microjira`): `serve` (default when no argument), `healthcheck` (GET `h
 - Dockerfile stages: `web` (`node:24.21.0-bookworm-slim`: `npm ci`, `npm run build`) → `build` (`golang:1.27.2-trixie`, `--platform=$BUILDPLATFORM`, `CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -tags embedspa,timetzdata -trimpath`) → runtime `gcr.io/distroless/static-debian13:nonroot`, `EXPOSE 8080`, `VOLUME /data`, `ENV MICROJIRA_DATA_DIR=/data`, `HEALTHCHECK CMD ["/microjira","healthcheck"]`, `ENTRYPOINT ["/microjira"]`.
 - `compose.example.yaml`: one service, port 8080, volume `./data:/data`, env vars, a commented `user: "1026:100"` example for NAS UIDs.
 - Platforms: `linux/amd64`, `linux/arm64`.
+- Build stamp (034): the SPA build (`npm run build`) writes `web/dist/version.txt` with `VITE_APP_VERSION` and fails when the variable is missing or blank; `web/embed.go` embeds it (`web.SPAVersion`). `microjira serve` refuses to start when an embedded SPA has no stamp or a stamp other than `main.version`: one ERROR line names both versions and `go tool task build`, the process exits 1, and the data directory is not opened. A stub build (no `-tags embedspa`) has no SPA and no check. A stale `web/dist` is therefore a failed start, not a banner that never clears. The stamp is served at `/version.txt` like any SPA file (`Cache-Control: no-cache`). `build`, `build:linux` and the Dockerfile's `web` stage (`VITE_APP_VERSION=$VERSION npm run build`, the same `VERSION` in the `build` stage) all pass one version to both.
 
 ## A-17 Logging
 

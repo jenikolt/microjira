@@ -8,10 +8,12 @@ package web
 import (
 	"embed"
 	"io/fs"
+	"strings"
 )
 
-// dist holds the Vite output: index.html, color-scheme.js and the hashed files
-// under assets/. `all:` also keeps names that start with `.` or `_`.
+// dist holds the Vite output: index.html, color-scheme.js, the hashed files
+// under assets/ and the build stamp version.txt (034). `all:` also keeps names
+// that start with `.` or `_`.
 //
 //go:embed all:dist
 var dist embed.FS
@@ -27,4 +29,17 @@ func DistFS() fs.FS {
 	}
 
 	return sub
+}
+
+// SPAVersion returns the build stamp of the embedded SPA (dist/version.txt,
+// written by `npm run build` from VITE_APP_VERSION) and true: this binary
+// embeds a SPA. A missing stamp returns "" and true, because an embedded SPA
+// without a stamp is a build error, not "no SPA" (A-16).
+func SPAVersion() (string, bool) {
+	b, err := fs.ReadFile(dist, "dist/version.txt")
+	if err != nil {
+		return "", true
+	}
+
+	return strings.TrimSpace(string(b)), true
 }

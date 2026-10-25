@@ -182,6 +182,127 @@ refuses a database written by a newer one.
 `go tool task docker` builds the image for linux/amd64 and linux/arm64 from the native builder
 stages, so the arm64 image needs no emulation.
 
+## Deploy on a VPS without Docker
+
+One `microjira` binary runs as a service on a Linux host. It holds the SPA, so the host needs no Go,
+no Node and no web server. The example below uses systemd; on another service manager keep the same
+user, environment and command.
+
+### Build
+
+On the development machine (Go and Node, see "Development"):
+
+```sh
+go tool task build:linux
+```
+
+`build:linux` rebuilds the SPA and then cross-compiles `bin/microjira-linux-amd64` with the same
+version string. For an arm64 host run `go tool task build:linux LINUX_ARCH=arm64`; the file is then
+`bin/microjira-linux-arm64`. Copy the file to the host, for example with
+`scp bin/microjira-linux-amd64 <host>:/tmp/microjira`.
+
+### Install
+
+On the host, as root:
+
+```sh
+useradd --system --home-dir /var/lib/microjira --shell /usr/sbin/nologin microjira
+install -d -o microjira -g microjira -m 0750 /var/lib/microjira
+install -m 0755 /tmp/microjira /usr/local/bin/microjira
+install -m 0600 /dev/null /etc/microjira.env
+```
+
+The data directory belongs to the user that runs the service: the writable-data-dir check stops the
+start with a message that names the UID otherwise. Keep it on a local disk, not on NFS or SMB (see
+"Data directory").
+
+Put the variables of "Environment variables" into `/etc/microjira.env`, one `NAME=value` per line.
+The password is the only required one:
+
+```sh
+MICROJIRA_PASSWORD=<password>
+# MICROJIRA_TELEGRAM_TOKEN=<token>
+```
+
+`/etc/systemd/system/microjira.service`:
+
+```ini
+[Unit]
+Description=microjira
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=microjira
+Group=microjira
+EnvironmentFile=/etc/microjira.env
+Environment=MICROJIRA_DATA_DIR=/var/lib/microjira
+Environment=MICROJIRA_LISTEN_ADDR=0.0.0.0:8080
+ExecStart=/usr/local/bin/microjira serve
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```sh
+systemctl daemon-reload
+systemctl enable --now microjira
+curl http://127.0.0.1:8080/healthz
+```
+
+`/healthz` answers `{"status":"ok","version":"…"}`. Open `http://<host>:8080`. Run the CLI as the
+service user, for example
+`sudo -u microjira MICROJIRA_DATA_DIR=/var/lib/microjira microjira backup --out /var/lib/microjira/backup.tar`.
+
+### Update
+
+On the development machine:
+
+```sh
+git pull
+go tool task build:linux
+scp bin/microjira-linux-amd64 <host>:/tmp/microjira
+```
+
+On the host, keep the previous binary next to the new one:
+
+```sh
+systemctl stop microjira
+cp /usr/local/bin/microjira /usr/local/bin/microjira.prev
+install -m 0755 /tmp/microjira /usr/local/bin/microjira
+systemctl start microjira
+curl http://127.0.0.1:8080/healthz
+```
+
+`/healthz` shows the new version. Pending migrations run at start, after a `pre-migrate-*.db` copy in
+`/var/lib/microjira/backups/`.
+
+### Roll back
+
+```sh
+systemctl stop microjira
+cp /usr/local/bin/microjira.prev /usr/local/bin/microjira
+systemctl start microjira
+curl http://127.0.0.1:8080/healthz
+```
+
+An older binary refuses a database that a newer one has migrated. When the update ran a migration,
+restore its `pre-migrate-*.db` copy before the start, as in "Restore an automatic copy"; changes made
+after the update are then lost.
+
+### Version check
+
+`serve` refuses to start when the SPA inside the binary has no build stamp or a stamp other than the
+binary version, and logs one line such as
+
+```
+level=ERROR msg="build version mismatch" error="embedded SPA version \"de0a2b9\" does not match binary version \"a61ea07\": run go tool task build"
+```
+
+Such a binary was built without rebuilding the SPA first (a plain `go build -tags embedspa` over an
+old `web/dist`). `go tool task build:linux` is the fix. `journalctl -u microjira` shows the line.
+
 ## Backup and restore
 
 The Instance makes two kinds of backup (P-21).

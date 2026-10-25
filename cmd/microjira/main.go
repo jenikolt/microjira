@@ -12,6 +12,7 @@ import (
 
 	"microjira/internal/app"
 	"microjira/internal/config"
+	"microjira/web"
 )
 
 // version is the build stamp; `task build` sets it with -ldflags -X main.version.
@@ -65,6 +66,16 @@ func runServe(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 	}
 
 	logger := app.NewLogger(stdout, cfg)
+
+	// 034, A-16: a binary whose embedded SPA comes from another build stops
+	// here, before the data directory opens. A stub build embeds no SPA.
+	if spaVersion, embedded := web.SPAVersion(); embedded {
+		if err := app.CheckBuildVersion(version, spaVersion); err != nil {
+			logger.Error("build version mismatch", "error", err)
+
+			return 1
+		}
+	}
 
 	if err := app.Serve(ctx, cfg, logger, version); err != nil {
 		logger.Error("server failed", "error", err)

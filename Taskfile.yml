@@ -3,6 +3,8 @@ version: '3'
 vars:
   VERSION:
     sh: git describe --tags --always --dirty
+  # 034: the target architecture of build:linux; `go tool task build:linux LINUX_ARCH=arm64`.
+  LINUX_ARCH: amd64
 
 tasks:
   setup:
@@ -66,6 +68,16 @@ tasks:
     cmds:
       - task: build:web
       - go build -tags embedspa,timetzdata -trimpath -ldflags "-X main.version={{.VERSION}}" -o bin/microjira{{exeExt}} ./cmd/microjira
+
+  build:linux:
+    desc: Build bin/microjira-linux-<LINUX_ARCH> for the VPS binary deploy (amd64 by default)
+    env:
+      CGO_ENABLED: '0'
+      GOOS: linux
+      GOARCH: '{{.LINUX_ARCH}}'
+    cmds:
+      - task: build:web
+      - go build -tags embedspa,timetzdata -trimpath -ldflags "-X main.version={{.VERSION}}" -o bin/microjira-linux-{{.LINUX_ARCH}} ./cmd/microjira
 
   setup:web:
     desc: Install the web dependencies

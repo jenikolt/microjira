@@ -14,6 +14,12 @@ func DistFS() fs.FS {
 	return emptyFS{}
 }
 
+// SPAVersion returns "" and false: a default build (task dev, go test) embeds
+// no SPA, so it has no build stamp to check.
+func SPAVersion() (string, bool) {
+	return "", false
+}
+
 // emptyFS is the FS of a binary without the SPA. Every Open reports
 // fs.ErrNotExist, which is what fs.ReadFile of internal/spa expects.
 type emptyFS struct{}

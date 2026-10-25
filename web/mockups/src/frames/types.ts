@@ -1,3 +1,5 @@
+import type { ComponentType } from 'react';
+
 /**
  * The frame registry types of the mockup app (task 044, ADR 0008). One entry is
  * one brief §13 frame ID with its variants; the frame page renders it and the
@@ -88,6 +90,13 @@ export interface FrameDef {
    */
   url: string;
   instance: Instance;
+  /**
+   * A design-only sheet (brief §13 «design-only»): its own element, loaded on
+   * demand, which the frame page renders inside the providers of the product
+   * and a memory router at `url`, instead of the product routes. The import
+   * stays lazy, so the Node screenshot script reads the registry without it.
+   */
+  element?: () => Promise<{ default: ComponentType }>;
   /** The browser time zone of the frame; default `Europe/Moscow`. */
   timeZone?: string;
   overrides?: RequestOverride[];

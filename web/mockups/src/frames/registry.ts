@@ -1,4 +1,5 @@
 import { agendaFrames } from './agenda.ts';
+import { boardFrames } from './board.ts';
 import { loginFrames } from './login.ts';
 import { pilotFrames } from './pilot.ts';
 import { shellFrames } from './shell.ts';
@@ -14,6 +15,7 @@ export const frames: FrameDef[] = [
   ...pilotFrames,
   ...loginFrames,
   ...agendaFrames,
+  ...boardFrames,
   ...shellFrames,
 ].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 

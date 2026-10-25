@@ -3,7 +3,7 @@ import { DatesProvider } from '@mantine/dates';
 import { ModalsProvider } from '@mantine/modals';
 import { Notifications } from '@mantine/notifications';
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { type ReactNode, StrictMode } from 'react';
+import { type ComponentType, type ReactNode, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { setUnauthorizedHandler } from '../../../src/api/fetcher';
@@ -94,21 +94,26 @@ export interface RenderFrameOptions {
   steps: PlayStep[];
   /** Runs once after the first render has settled, before the play steps. */
   afterRender?: () => void;
+  /** The element of a design-only sheet; it replaces the product routes. */
+  element?: ComponentType;
 }
 
 /**
- * renderFrame renders the product routes of `web/src/router.tsx` in a memory
- * router at the frame route, inside the providers of `web/src/main.tsx` with a
- * fresh QueryClient.
+ * renderFrame renders the product routes of `web/src/router.tsx` (or the
+ * element of a design-only sheet) in a memory router at the frame route,
+ * inside the providers of `web/src/main.tsx` with a fresh QueryClient.
  */
-export function renderFrame({ url, steps, afterRender }: RenderFrameOptions): void {
+export function renderFrame({ url, steps, afterRender, element: Sheet }: RenderFrameOptions): void {
   const container = document.getElementById('root');
 
   if (container === null) {
     throw new Error('#root is missing in frame.html');
   }
 
-  const router = createMemoryRouter(routes, { initialEntries: [url] });
+  const router = createMemoryRouter(
+    Sheet === undefined ? routes : [{ path: '*', element: <Sheet /> }],
+    { initialEntries: [url] },
+  );
   const queryClient = createQueryClient();
 
   setUnauthorizedHandler(() => redirectToLogin(router));

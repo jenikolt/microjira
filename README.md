@@ -153,6 +153,8 @@ go tool task mockups:fixtures # rewrites web/mockups/fixtures/recorded/ from the
      state), `network: 'offline'` (the network goes off after the first render) and `play`
      (steps `click`, `hover`, `type` on a target found by `role` and `name`, `text`, `label` or
      `css`).
+   - a design-only sheet (such as `39-card-states`) sets `element`, a lazy import of its own
+     component, which the frame page renders with the product providers instead of the routes.
 2. If the frame needs an answer that is not recorded yet, add the request to
    `fixtures/requests.json` and run `go tool task mockups:fixtures`.
 3. Open the gallery and check the cell, then run `mockups:shots`.

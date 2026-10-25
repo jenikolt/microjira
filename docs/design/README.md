@@ -3,7 +3,7 @@
 Mockups of `brief.md` §13 in the «macOS glass» look (brief §2). Since 2026-10-25 (ADR 0008) they are pages of the mockup app `web/mockups/`: the real product pages on fixtures recorded from `seed.md`, at the seed `now`. Brief §14 says how a design session works and what it hands back.
 
 - Source: the mockup app. A frame is an entry in the registry `web/mockups/src/frames/`; a planned feature (phases A–D) is a planned override under `web/mockups/planned/`; the answers come from `web/mockups/fixtures/` (root `README.md`, section «Макеты»).
-- History (ADR 0008): `design.pen` is the glass design drawn in Pencil until 2026-10-22; `design_old.pen` is the flat v1 design; `design_experiment2.pen` and `*.bak` are the Owner's working files. No session opens any `docs/design/*.pen` (R14, an archive rule).
+- Archive (ADR 0008): `design.pen`, `design_old.pen`, `design_experiment2.pen` and `*.bak`. No session opens any `docs/design/*.pen` (R14, an archive rule).
 - Screens: the repo keeps no PNG (Owner decision, 2026-10-23). `go tool task mockups:shots` writes one PNG per registered frame variant into the git-ignored `web/mockups/__screens__/`.
 - Gallery: `go tool task mockups`, one row per ID in §13 order; columns = D light, D dark, M light, M dark. Frame name = `<ID> <D|M> <light|dark>`.
 
@@ -61,7 +61,7 @@ The Files column lists the variants a frame has: the registry registers only the
 
 ## 2. Tokens
 
-The theme reference: every token of `web/src/theme` with its light and dark value. The Name column keeps the variable names of the archived `design.pen` (`GetVariables()`, 2026-10-22; ADR 0008) as short names for the tokens. An 8-digit hex is `#RRGGBBAA`. Brief §3 says how code applies each one; on a conflict brief §3 wins.
+The theme reference: every token of `web/src/theme` with its light and dark value. The Name column holds short names of the tokens. An 8-digit hex is `#RRGGBBAA`. Brief §3 says how code applies each one; on a conflict brief §3 wins.
 
 | Name | createTheme key or --mj-* | Light | Dark |
 |---|---|---|---|

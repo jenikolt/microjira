@@ -112,3 +112,22 @@ The global Definition of Done in AGENTS.md: `go tool task verify` green, every c
 - The trusted set is shared per process; on a NAT or a shared address a successful login makes that whole address trusted. That is accepted the same way A-8 already trusts `client.IP` behind `MICROJIRA_TRUSTED_PROXIES`; record it in the Report.
 - Keep the `login failed` log line byte-for-byte: a fail2ban jail on the deployment matches `login failed ip=<HOST>` (033 is in the repository; the jail is not).
 - If the Owner prefers the cheaper option (raise `throttleGlobalLimit`), stop and write `033-login-throttle-lockout.questions.md` with both options (AGENTS.md, Ambiguity: task scope).
+
+## Report
+
+Changed: `Throttle` gained a trusted set (`Trust`, cap `throttleTrustedIPs = 256`, least recently trusted evicted, re-trust refreshes), exemptions in `Blocked` and `Fail`; `Login` trusts `client.IP` after a correct password; A-8 updated. The `login failed ip=` line is untouched.
+
+Decisions
+- `Trust` removes the address's per-IP failures only; its entries already in the global list stay (they age out), as the Behavior section says. AC-5 is therefore pinned through eviction: after eviction, 4 earlier failures plus 1 do not block.
+- Threat model: an address becomes trusted only by a successful login, so an attacker needs the password first, and with it is past the throttle anyway.
+- Accepted: behind NAT or a shared address one successful login trusts the whole address, the same way A-8 already trusts `client.IP` from `MICROJIRA_TRUSTED_PROXIES`.
+- Size: routine; no harness change needed (existing `testOption` suffices).
+
+Deviations: none.
+
+Oracles
+- AC-1: `TestLoginTrustedIPSurvivesGlobalLockout` (`internal/httpapi/auth_test.go`); A-8; reviewer on a different model.
+- AC-2, AC-3, AC-4, AC-5: `internal/auth/throttle_test.go` (`TestThrottleTrusted`); A-8. The 007 tests in `auth_test.go` still pass.
+- AC-6: reviewer reads the diff (`internal/httpapi/auth.go` log call unchanged).
+- AC-7: `go tool task gen:check`; `git diff --stat` shows no API, generated or web file.
+- AC-8: reviewer compares A-8 with the diff.

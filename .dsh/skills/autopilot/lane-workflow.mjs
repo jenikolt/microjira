@@ -3,10 +3,10 @@
 // The Lead passes this file's text as the `script` argument and one object as `args`:
 //   stage:  "implement" | "repair" | "review"
 //   repo:   absolute repository root (informational; children start there)
-//   roleDir: directory holding worker.md / reviewer.md / design-reader.md
-//   route:  { worker: {provider,model}|null, reviewer: {...}|null, designReader: {...}|null }
+//   roleDir: directory holding worker.md / reviewer.md
+//   route:  { worker: {provider,model}|null, reviewer: {...}|null }
 //   lanes:  implement/repair: { task, branch, worktree, base, merges, parts, deps,
-//                              design, frames, attempt, findings }
+//                              frames, attempt, findings }
 //           review:           { task, branch, worktree, base, gate: {exitCode, clean, tail},
 //                              implSummary }
 //
@@ -24,7 +24,7 @@ if (!["implement", "repair", "review"].includes(stage)) {
   throw new Error("autopilot workflow: unknown stage " + stage);
 }
 
-for (const key of ["worker", "designReader", "reviewer"]) {
+for (const key of ["worker", "reviewer"]) {
   const value = route[key];
   if (value === undefined || value === null) continue;
   if (typeof value !== "object" || !value.provider || !value.model) {
@@ -34,13 +34,6 @@ for (const key of ["worker", "designReader", "reviewer"]) {
 if (stage === "review" && !(route.reviewer && route.reviewer.provider && route.reviewer.model)) {
   // A missing reviewer route must stop, not silently inherit the main session route.
   throw new Error("autopilot workflow: route.reviewer is required for the review stage");
-}
-
-// Children may change their working directory into a worktree whose branch predates the
-// `.dsh/` configuration, so every path that must exist regardless of the branch is absolute.
-function designSpec(lane) {
-  const base = repo ? repo + "/" : "";
-  return base + ".dsh/.state/design/" + lane.task + ".md";
 }
 
 function routeOf(which) {
@@ -74,8 +67,6 @@ function workerBrief(lane) {
   const lines = [
     "Read `" + roleDir + "/worker.md` in full and follow it literally.",
     laneBasics(lane),
-    "Design spec (read it first when it exists; otherwise record the gap in the Report): " +
-      designSpec(lane),
   ];
   if ((lane.merges || []).length) {
     lines.push("Merges before any edit, in this order: " + lane.merges.join(", ") + ".");
@@ -87,8 +78,11 @@ function workerBrief(lane) {
     );
     if (lane.findings) lines.push("Findings to address (from the review):\n" + lane.findings);
   }
-  if (lane.design && (lane.frames || []).length) {
-    lines.push("Frames the task cites: " + lane.frames.join(", ") + ".");
+  if ((lane.frames || []).length) {
+    lines.push(
+      "Frames the task cites: " + lane.frames.join(", ") + ". Read each as text in the worktree: its entry in " +
+        "web/mockups/src/frames/ and the planned overrides under web/mockups/planned/ (AGENTS.md step 3).",
+    );
   }
   lines.push(
     "The Lead repeats `go tool task verify` in this worktree after you finish; the gate is the acceptance.",
@@ -96,18 +90,6 @@ function workerBrief(lane) {
     "End with the BRANCH/COMMITS/FILES/VERIFY/REPORT/STATUS/OPEN block from the role file.",
   );
   return lines.join("\n");
-}
-
-function designBrief(lane) {
-  return [
-    "Read `" + roleDir + "/design-reader.md` in full and follow it.",
-    "Task file: docs/tasks/" + lane.task + ".md",
-    "Frames the task cites: " + ((lane.frames || []).join(", ") || "(none found — verify from the task file)") + ".",
-    "Read the task file and docs/design/README.md, then produce one combined spec for every frame and",
-    "state the task needs. Write it to " + designSpec(lane) + " and return the same text.",
-    "If the task cites no frame at all, answer NO_DESIGN_FRAMES and write nothing.",
-    "Never modify repository files. Your only writable path is .dsh/.state/design/ (absolute path above).",
-  ].join("\n");
 }
 
 function reviewBrief(lane) {
@@ -166,26 +148,15 @@ if (stage === "review") {
 }
 
 phase(stage === "repair" ? "repair" : "implement");
-const results = await pipeline(
-  lanes,
-  async (_previous, lane) => {
-    // A repair already has its spec; a first implement (or a crash resume) always gets one.
-    if (stage === "repair" || lane.findings || !lane.design) return null;
-    log("design " + lane.task + ": " + ((lane.frames || []).join(", ") || "no frames"));
-    return await agent(designBrief(lane), {
-      label: "design " + lane.task,
-      phase: "design",
-      ...routeOf("designReader"),
-    });
-  },
-  async (_spec, lane) => {
+const results = await parallel(
+  lanes.map((lane) => async () => {
     log("implement " + lane.task + " on " + lane.branch);
     return await agent(workerBrief(lane), {
       label: "implement " + lane.task,
       phase: stage === "repair" ? "repair" : "implement",
       ...routeOf("worker"),
     });
-  },
+  }),
 );
 
 return { stage, lanes: lanes.map((lane, index) => normalize(lane, results[index])) };

@@ -15,6 +15,11 @@
 // own index still says `todo`/`in-progress` is `resumable`: a crashed or interrupted run that must
 // be finished instead of silently waiting for a merge.
 //
+// An Owner task (its `## Dependencies` section names `/design-mockup-task` or says that the
+// task-orchestrator or the autopilot does not run it: 065, 045–050) is worked with the Owner in a
+// Claude Code session. It is listed under `owner` and never enters `eligible`, `resumable` or the
+// wave.
+//
 // Usage: node .dsh/skills/autopilot/next-task.mjs [--lanes K] [--limit N]
 //   --lanes K  plan a wave of up to K file-disjoint lanes (default 1)
 //   --limit N  cap the eligible list printed (default: all)
@@ -101,7 +106,7 @@ function filesOf(text) {
 
 // Frame ids look like `50-task-modal`. Only ids that appear in the design frame table are real
 // frames: task files also mention things like `39-card-states-drag` or `81-telegram-not-configured`
-// that are not frames, and the design stage must not chase them.
+// that are not frames. The worker reads each frame as text from the mockup app (ADR 0008).
 const designReadmePath = join(root, "docs", "design", "README.md");
 const knownFrames = new Set(
   existsSync(designReadmePath)
@@ -119,6 +124,30 @@ function framesOf(text) {
     if (knownFrames.has(match[1])) frames.add(match[1]);
   }
   return [...frames];
+}
+
+function sectionOf(text, name) {
+  const lines = [];
+  let inside = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^##\s+/.test(line)) {
+      if (inside) break;
+      inside = line.replace(/^##\s+/, "").trim() === name;
+      continue;
+    }
+    if (inside) lines.push(line);
+  }
+  return lines.join("\n");
+}
+
+// Why a task is an Owner task, or null. A Files table that names an archived `docs/design/*.pen`
+// file (R14) is held back the same way.
+function ownerOf(text, files) {
+  const deps = sectionOf(text, "Dependencies");
+  if (/\/design-mockup-task\b/.test(deps)) return "worked with the Owner: /design-mockup-task";
+  if (/task-orchestrator|autopilot/.test(deps)) return "worked with the Owner: its Dependencies exclude the runners";
+  if (files.some((file) => /^docs\/design\/.*\.pen$/.test(file))) return "names an archived docs/design/*.pen file (R14)";
+  return null;
 }
 
 function readTaskText(taskFile) {
@@ -170,15 +199,15 @@ for (const [number, row] of mainStatus) {
   const branch = branchOf.get(number) || null;
   const text = readTaskText(row.task + ".md");
   const branchStatus = branch ? statusOnBranch(branch, number) : null;
-  const frames = framesOf(text);
+  const files = filesOf(text);
   tasks.set(number, {
     ...row,
     mainStatus: row.status,
     status: branchStatus || row.status,
     branch,
-    files: filesOf(text),
-    frames,
-    design: frames.length > 0 || /docs\/design\//.test(text),
+    files,
+    frames: framesOf(text),
+    owner: ownerOf(text, files),
   });
 }
 
@@ -208,7 +237,6 @@ function laneOf(task) {
     base,
     merges,
     files: task.files,
-    design: task.design,
     frames: task.frames,
     status: task.status,
   };
@@ -218,12 +246,23 @@ const eligible = [];
 const resumable = [];
 const waiting = [];
 const produced = [];
+const owner = [];
 
 for (const task of tasks.values()) {
   const missing = task.deps.filter((dep) => !satisfiedBy(dep));
   const hasBranch = Boolean(task.branch);
 
   if (task.mainStatus === "done") continue; // merged by the Owner, not work for this run
+  if (task.owner) {
+    owner.push({
+      number: task.number,
+      task: task.task,
+      status: task.status,
+      why: task.owner,
+      waitingOn: missing.map((dep) => tasks.get(dep)?.task || dep),
+    });
+    continue;
+  }
   if (task.status === "review") {
     if (hasBranch) produced.push({ ...laneOf(task), status: "review" });
     continue;
@@ -347,6 +386,7 @@ console.log(
       resumable,
       produced,
       waiting,
+      owner,
       blocked: [...tasks.values()]
         .filter((task) => task.status === "blocked")
         .map((task) => ({ number: task.number, task: task.task, questions: `docs/tasks/${task.task}.questions.md` })),
@@ -359,6 +399,7 @@ console.log(
         resumable: resumable.length,
         produced: produced.length,
         waiting: waiting.length,
+        owner: owner.length,
         wave: wave.length,
       },
     },

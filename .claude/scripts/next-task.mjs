@@ -9,6 +9,7 @@
 //   - git branches task/NNN-* and git worktrees
 //   - the `## Files` table of each task file: hand-written files, to keep parallel lanes disjoint
 //   - the orchestrator ledger .claude/state/orchestrator.json: lanes started by the orchestrator
+//   - the `## Dependencies` section of each task file: Owner tasks, which the orchestrator never runs
 //
 // A dependency is satisfied when it is `done` on `main`, or when its branch says `review` and the
 // ledger holds no parked or unfinished lane for it. A blocked, parked or unfinished dependency
@@ -69,7 +70,7 @@ const LEDGER_PATH = join(root, ".claude", "state", "orchestrator.json");
 const GENERATED_PREFIXES = ["internal/apigen/", "internal/db/store/", "web/src/api/gen/"];
 // Several lanes may add keys to these files at once; they never force lanes apart.
 const SOFT_SHARED = new Set(["web/src/i18n/ru.ts"]);
-const IN_FLIGHT = new Set(["design", "implement", "gate", "review", "repair"]);
+const IN_FLIGHT = new Set(["implement", "gate", "review", "repair"]);
 
 const isGenerated = (path) => GENERATED_PREFIXES.some((prefix) => path.startsWith(prefix));
 // A path-shaped token has a separator or a file extension; this drops backticked symbols such as
@@ -98,13 +99,46 @@ function filesOf(text) {
 
 // Only ids from the frame table of docs/design/README.md are frames; task files also mention
 // state names such as `39-card-states-drag` that are not. A task that builds no UI (no
-// `web/src/` path in its Files table) needs no design spec, even when it lists frames: 032 names
-// every frame as a screenshot target.
+// `web/src/` path in its Files table) gets no frames, even when it lists them: 032 names every
+// frame as a screenshot target. Each frame comes with the registry file of the mockup app that
+// holds its entry (ADR 0008), or null when the registry has none yet.
 const knownFrames = new Set([...onMain("docs/design/README.md").matchAll(/^\|\s*(\d{2}-[a-z][a-z0-9-]*)\s*\|/gm)].map((m) => m[1]));
+const registryOf = new Map();
+for (const line of git(["grep", "-n", "-E", "id: '[0-9]{2}-", MAIN, "--", "web/mockups/src/frames"]).split(/\r?\n/)) {
+  const hit = /^[^:]+:([^:]+):\d+:.*id: '(\d{2}-[a-z][a-z0-9-]*)'/.exec(line);
+  if (hit && !registryOf.has(hit[2])) registryOf.set(hit[2], hit[1]);
+}
 const framesOf = (text, files) =>
   files.some((file) => file.startsWith("web/src/"))
-    ? [...new Set([...text.matchAll(/\b(\d{2}-[a-z][a-z0-9-]*)\b/g)].map((m) => m[1]))].filter((id) => knownFrames.has(id))
+    ? [...new Set([...text.matchAll(/\b(\d{2}-[a-z][a-z0-9-]*)\b/g)].map((m) => m[1]))]
+        .filter((id) => knownFrames.has(id))
+        .map((id) => ({ id, registry: registryOf.get(id) || null }))
     : [];
+
+// An Owner task is worked with the Owner in the session, never by the orchestrator: its
+// `## Dependencies` section names the `/design-mockup-task` skill or says that the
+// task-orchestrator does not run it (065, 045–050). A task whose Files table names an archived
+// `docs/design/*.pen` file (R14) is held back the same way.
+function sectionOf(text, name) {
+  const lines = [];
+  let inside = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^##\s+/.test(line)) {
+      if (inside) break;
+      inside = line.replace(/^##\s+/, "").trim() === name;
+      continue;
+    }
+    if (inside) lines.push(line);
+  }
+  return lines.join("\n");
+}
+function ownerOf(text, files) {
+  const deps = sectionOf(text, "Dependencies");
+  if (/\/design-mockup-task\b/.test(deps)) return "worked with the Owner: /design-mockup-task";
+  if (/task-orchestrator/.test(deps)) return "worked with the Owner: its Dependencies exclude the task-orchestrator";
+  if (files.some((file) => /^docs\/design\/.*\.pen$/.test(file))) return "names an archived docs/design/*.pen file (R14)";
+  return null;
+}
 
 function parseIndex(text) {
   const rows = new Map();
@@ -164,7 +198,9 @@ const ledger = {};
 for (const [task, entry] of Object.entries(ledgerRaw)) {
   if (task === "__invalid") continue;
   const wt = worktrees.find((w) => w.managed && w.rel === `${WORKTREE_DIR}/${task}`);
-  if (wt) ledger[task] = entry;
+  // A ledger written before ADR 0008 may hold the retired stage `design`: that lane never reached
+  // its executor, so it resumes at implement.
+  if (wt) ledger[task] = entry?.stage === "design" ? { ...entry, stage: "implement" } : entry;
 }
 
 const mainIndex = parseIndex(mainReadme);
@@ -187,7 +223,7 @@ for (const [number, row] of mainIndex) {
     branch,
     files,
     frames: framesOf(text, files),
-    pencil: files.some((file) => /^docs\/design\/.*\.pen$/.test(file)),
+    owner: ownerOf(text, files),
     ledger: ledger[row.task] || null,
   });
 }
@@ -244,27 +280,28 @@ function laneOf(task, resume) {
   };
 }
 
-const out = { recovered: [], resumable: [], eligible: [], produced: [], waiting: [], blocked: [], parked: [], pencil: [], held: [], keptForReview: [] };
+const out = { recovered: [], resumable: [], eligible: [], produced: [], waiting: [], blocked: [], parked: [], owner: [], held: [], keptForReview: [] };
 
 for (const task of tasks.values()) {
   if (task.mainStatus === "done") continue;
   const entry = task.ledger;
   const foreign = task.branch && worktreeOfBranch.get(task.branch);
-  if (task.pencil) {
-    out.pencil.push({ number: task.number, task: task.task, why: "edits a docs/design/*.pen file: /pencil-task" });
-    continue;
-  }
   if (entry?.stage === "parked") {
     out.parked.push({ number: task.number, task: task.task, reason: entry.reason, worktree: `${WORKTREE_DIR}/${task.task}` });
     continue;
   }
+  // The Owner works an Owner task in the session: it is listed with its dependencies, never
+  // offered for a wave, recovered or resumed.
+  if (task.owner) {
+    const missing = task.deps.map(satisfiedBy).filter((s) => !s.ref).map((s) => s.why);
+    out.owner.push({ number: task.number, task: task.task, status: task.status, why: task.owner, ...(missing.length ? { waitingOn: missing } : {}) });
+    continue;
+  }
   if (entry && IN_FLIGHT.has(entry.stage)) {
-    const spec = entry.designSpec && entry.designSpec !== "none" ? entry.designSpec : null;
     // A branch that says `blocked` holds a questions file the Owner has not answered: park it.
     let next = "implement";
     if (task.status === "blocked") next = "park";
     else if (task.status === "review") next = "gate";
-    else if (entry.stage === "design" || (task.frames.length && spec && !existsSync(spec))) next = "design";
     out.recovered.push({ ...laneOf(task, true), next, ledgerStage: entry.stage, ...(next === "park" ? { questions: `docs/tasks/${task.task}.questions.md` } : {}) });
     continue;
   }

@@ -35,11 +35,10 @@ Do not ask which number is which: the first bare integer is the count, `lanes=N`
 | You (Lead) | Selects tasks, prepares worktrees, runs the gate, launches workflow stages, reports, continues. You never write product code. |
 | Worker | One task file, one worktree, one branch, tests, Report, commit. Workflow child, role in `agents/worker.md`. |
 | Reviewer | Fresh read-only review of the branch against the task file and the Definition of Done. Workflow child on the route in `route.json`, role in `agents/reviewer.md`. |
-| Design reader | Read-only frame spec for a UI task. A sibling workflow stage, role in `agents/design-reader.md`. |
 | Owner | Merges branches into `main`, rebases, pushes, sets `done`, answers blocking questions. |
 
-A workflow child is at the delegation-depth cap and **cannot spawn subagents**, so the design reader
-is its own workflow stage, never a worker subagent. One workflow call per stage per wave.
+A workflow child is at the delegation-depth cap and **cannot spawn subagents**. One workflow call per
+stage per wave. A worker reads the frames of a UI task as text from the mockup app (ADR 0008).
 
 ## Files this skill owns
 
@@ -50,7 +49,6 @@ is its own workflow stage, never a worker subagent. One workflow call per stage 
 | `.dsh/skills/autopilot/route.json` | Model routes. `null` inherits the main session route; `reviewer` is `opencode-go/qwen3.8-flash`. A missing/invalid reviewer route is a stop condition, not a silent fallback. |
 | `.dsh/skills/autopilot/agents/*.md` | Role briefs the children read themselves. |
 | `.dsh/.state/autopilot-run.json` | Run state (below); gitignored. |
-| `.dsh/.state/design/<task>.md` | Design spec per UI task; gitignored. |
 | `.worktrees/<task>` | Managed worktree per live lane; gitignored. Branches survive their removal. |
 
 ## Preflight — once per run, before the first wave
@@ -59,7 +57,7 @@ is its own workflow stage, never a worker subagent. One workflow call per stage 
    including untracked files. If it is dirty: stop and report the paths; do not stash or commit.
 2. `node .dsh/skills/autopilot/next-task.mjs --lanes <K>` must print JSON. Check `preflight.clean`
    and `preflight.worktreesIgnored`; both must be true.
-3. Read `.dsh/skills/autopilot/route.json`. `worker` and `designReader` may be `null` (inherit the
+3. Read `.dsh/skills/autopilot/route.json`. `worker` may be `null` (inherit the
    main session route); `reviewer` must name a real `provider` and `model`. The workflow script
    rejects a review call without that route; there is no fallback.
 4. `dry` stops here with a selection report. A dry run creates no goal and writes no run state, so
@@ -128,8 +126,9 @@ The selector reads the task index from the task's **branch** when a branch exist
 committed `review` on `task/NNN` is classified `produced` (not re-run), and a branch that never
 reached `review` is `resumable`. A branch that its own index marks `blocked` is not in the wave.
 
-A lane has: `task`, `branch`, `worktree`, `base`, `merges`, `parts`, `deps`, `files`, `design`,
-`frames`, `resume`. `resumable` and `pendingReview` lanes are crashed attempts: they are finished
+A lane has: `task`, `branch`, `worktree`, `base`, `merges`, `parts`, `deps`, `files`, `frames`,
+`resume`. An `owner` task (065, 045–050: its Dependencies section names `/design-mockup-task` or
+excludes the runners) is worked with the Owner in Claude Code: it is listed, never in the wave. `resumable` and `pendingReview` lanes are crashed attempts: they are finished
 before new work starts. Pass `attempt: 2` for a lane with `resume: true` (its branch already exists)
 and `attempt: 1` for a fresh branch.
 
@@ -158,23 +157,22 @@ workflow({
   meta: {
     name: "autopilot-implement",
     description: "Implement a microjira task wave",
-    phases: [{ title: "design" }, { title: "implement" }]
+    phases: [{ title: "implement" }]
   },
   args: {
     stage: "implement",
     repo: "<absolute repo root>",
     roleDir: "<absolute repo root>/.dsh/skills/autopilot/agents",
     route: <contents of route.json>,
-    lanes: [ { task, branch, worktree, base, merges, parts, deps, design, frames, attempt } ]
+    lanes: [ { task, branch, worktree, base, merges, parts, deps, frames, attempt } ]
     // only lanes that are not pendingReview
   }
 })
 ```
 
 `roleDir` is absolute because a worker changes its working directory into a worktree whose branch
-may predate the `.dsh/` configuration; the workflow script also absolutizes `worktree` and the
-design-spec path from `repo`. The workflow runs the design stage (when `design` is true) and then
-the worker for each lane, in parallel and independently. Each lane returns
+may predate the `.dsh/` configuration; the workflow script also absolutizes `worktree` from `repo`.
+The workflow runs the worker for each lane, in parallel and independently. Each lane returns
 `{ task, ok, output, error }`; `output` is the worker's final block.
 
 A lane with `ok: false` (dead child, provider error, no output) is **parked immediately**: copy its
@@ -287,8 +285,8 @@ No transcripts, no diffs, no repeated task summaries.
 - Never merge into `main`, never `git push`, never rebase a shared branch, never set `done`.
 - Never skip `go tool task verify`; the gate is the acceptance, not the worker's prose.
 - Never launch two writers for one task, and never a second writer inside a live lane's worktree.
-- Never let a worker open any `docs/design/*.pen` (`design.pen` included), read `*.png` bytes, or skip the design stage: the
-  worker gets a text spec, nothing else (R14).
+- Never let a worker open any `docs/design/*.pen` (R14, an archive rule) or read `*.png` bytes: a frame
+  is read as text from the mockup app.
 - Never start another writer while worktree ownership of a failed lane is unclear: inspect first.
 - Never widen task scope to make a gate pass. A scope problem is a report, not a fix.
 - Never change `route.json` mid-run to make a stuck lane pass.

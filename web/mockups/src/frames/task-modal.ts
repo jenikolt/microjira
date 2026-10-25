@@ -19,9 +19,10 @@ const openModalMenu: PlayStep = {
 const lampTask = '{task:Заменить лампочку в коридоре}';
 
 /**
- * The Task modal frames of brief §13 (rows 45, 48, 50–59): task 064 Part A,
+ * The Task modal frames of brief §13 (rows 45–48, 50–59): task 064 Part A,
  * (phase A) 48 of task 045, (phase B) 45 and 50 of task 046, (phase C1) 46
- * and the row «План» of 50 of task 047.
+ * and the row «План» of 50 of task 047, (phase P) 47 and the row «Повтор» of
+ * 50 of task 048.
  */
 export const taskModalFrames: FrameDef[] = [
   {
@@ -46,6 +47,16 @@ export const taskModalFrames: FrameDef[] = [
     instance: 'seed',
     phases: ['B', 'C1'],
     play: [{ action: 'click', target: { role: 'button', name: 'Не запланирована' } }],
+  },
+  {
+    // Phase P (brief 8.7): the «Повтор» popover of «Оплатить коммунальные
+    // услуги», whose Recurrence is «Каждый месяц» (seed.md "Recurrence").
+    id: '47-task-recurrence',
+    variants: ['D/L'],
+    url: '/projects/<Дом>?task=<Оплатить коммунальные услуги>',
+    instance: 'seed',
+    phases: ['B', 'C1', 'P'],
+    play: [{ action: 'click', target: { role: 'button', name: 'Каждый месяц' } }],
   },
   {
     // Phase A (brief 8.9): the modal loads the seed Task; the one save of the
@@ -85,7 +96,7 @@ export const taskModalFrames: FrameDef[] = [
     variants: ['D/L', 'D/D', 'M/L', 'M/D'],
     url: landingUrl,
     instance: 'seed',
-    phases: ['B', 'C1'],
+    phases: ['B', 'C1', 'P'],
   },
   {
     id: '51-task-modal-checklist',

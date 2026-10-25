@@ -23,6 +23,6 @@ export const pilotFrames: FrameDef[] = [
     variants: ['D/L', 'M/L', 'M/D'],
     url: '/projects/<Дом>',
     instance: 'seed',
-    phases: ['B', 'C1'],
+    phases: ['B', 'C1', 'P'],
   },
 ];

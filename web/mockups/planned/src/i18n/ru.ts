@@ -145,6 +145,18 @@ export const ru = {
     // Phase C1 (P-24, brief 8.1, 8.6, 12.2).
     plan: 'План',
     notPlanned: 'Не запланирована',
+    // Phase P (P-27, brief 7.3, 8.1, 8.7, 12.2).
+    recurrence: 'Повтор',
+    noRecurrence: 'Без повтора',
+    recurrenceDaily: 'Каждый день',
+    recurrenceWeekdays: 'По дням недели',
+    recurrenceMonthly: 'Каждый месяц',
+    recurrenceAfter: [
+      'Через {n} день после выполнения',
+      'Через {n} дня после выполнения',
+      'Через {n} дней после выполнения',
+    ],
+    recurrenceDays: 'Число дней',
   },
   // Phase R (P-7, brief 9.15); «Через неделю» is `deadline.inWeek`.
   postpone: {

@@ -99,6 +99,21 @@
     {
       "instance": "seed",
       "method": "GET",
+      "path": "/api/v1/tasks/{task:Оплатить коммунальные услуги}"
+    },
+    {
+      "instance": "seed",
+      "method": "GET",
+      "path": "/api/v1/tasks/{task:Оплатить коммунальные услуги}/time-entries"
+    },
+    {
+      "instance": "seed",
+      "method": "GET",
+      "path": "/api/v1/tasks/{task:Оплатить коммунальные услуги}/attachments"
+    },
+    {
+      "instance": "seed",
+      "method": "GET",
       "path": "/api/v1/tasks/{task:Починить кран на кухне}/time-entries"
     },
     {

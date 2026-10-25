@@ -169,3 +169,83 @@ The global Definition of Done in AGENTS.md: `go tool task verify` green, every c
 - The mismatch proof uses a native build (`go build -tags embedspa,timetzdata -o tmp/microjira-mismatch.exe ./cmd/microjira`), because the development machine is Windows; the Linux artifact is built there, not run.
 - Keep `verify` free of Docker and of `build:linux`: A-4's gate stays as it is.
 - If the README unit would pin a path that is not true on a NAS or a non-systemd host, keep the section general and name systemd as one example; 029 already covers Docker and the NAS UID rule. Record the choice in the Report.
+
+## Report
+
+### What changed
+
+- `web/scripts/write-version.mjs` (+ test): `writeStamp(distDir, value)` writes `version.txt` with the trimmed value and no newline; a missing or blank value throws `VITE_APP_VERSION is not set: run go tool task build` and writes nothing. `main()` (guarded like `check-cyrillic.mjs`) writes into `web/dist`, prints that line on stderr and sets exit code 1 on failure.
+- `web/package.json`: `"build": "vite build && node scripts/write-version.mjs"`.
+- `web/embed.go`: `SPAVersion()` reads `dist/version.txt` and trims it; a failed read returns `("", true)`. `web/embed_stub.go`: `SPAVersion()` returns `("", false)`.
+- `internal/app/version.go` (+ table test): `CheckBuildVersion(binaryVersion, spaVersion)` with the three outcomes and the exact messages of the Contracts.
+- `cmd/microjira/main.go`: the guard of the Contracts in `runServe`, after `app.NewLogger` and before `app.Serve`.
+- `Taskfile.yml`: top-level `LINUX_ARCH: amd64` and `build:linux` (`CGO_ENABLED=0`, `GOOS=linux`, `GOARCH={{.LINUX_ARCH}}`; `task: build:web`, then the embedspa build to `bin/microjira-linux-{{.LINUX_ARCH}}`). Not in `verify`.
+- `docs/spec/architecture.md`: A-4 `build` row names the stamp, new `build:linux` row; A-16 build-stamp bullet.
+- `README.md`: "Deploy on a VPS without Docker" (Build, Install, Update, Roll back, Version check) after "Deploy with Docker".
+- `docs/tasks/README.md`: status `review`.
+
+### Decisions
+
+- `writeStamp` validates and throws instead of returning a flag, so the test covers the blank cases without spawning a process; `main()` turns the error into the stderr line and exit code 1. The file also exports `missingVersionMessage` so the test pins the exact line. One extra test spawns the script with a blank `VITE_APP_VERSION` to pin `main()` (exit 1, one stderr line, no file).
+- `web/dist/version.txt` is public at `/version.txt` with `Cache-Control: no-cache` (captured below), the same exposure as the `version` of `/healthz`. Accepted per the task notes; no route or UI added.
+- README: the section is general and names systemd as one example ("on another service manager keep the same user, environment and command"); the paths `/usr/local/bin/microjira`, `/var/lib/microjira` and `/etc/microjira.env` are the Contracts' examples. The UID rule is stated as "the data directory belongs to the user that runs the service". The build runs on the development machine and the binary is copied with `scp`, because the host needs neither Go nor Node. A "Roll back" part is separate from "Update" (AC-7 names rollback), and it warns that an older binary refuses a migrated database and points to the `pre-migrate-*.db` copy.
+- The mismatch and no-stamp proofs built with `-ldflags "-X main.version=$(git describe --tags --always --dirty)"` (not the bare command of the notes), so the error line shows the real binary version instead of `dev`.
+- The A-16 bullet also states that the Dockerfile's `web` stage passes one `VERSION` to both stages; the `Dockerfile` is unchanged (`COPY web/ ./` brings `web/scripts/` into the `web` stage, `.dockerignore` excludes only `web/dist/`; the default `ARG VERSION=dev` gives stamp `dev` and binary `dev`).
+
+### Deviations
+
+None.
+
+### Follow-ups
+
+- `.dsh/skills/deploy-vps/scripts/update-vps.sh` builds the SPA and binary itself; it could call `go tool task build:linux` instead. Not in scope here.
+
+### Guard runs (Step 8)
+
+Native Windows build, data dir in the git-ignored `tmp/`, port 18034. Version `9486a2c-dirty` (the uncommitted tree).
+
+1. `go tool task build`, clean `web/dist`:
+   ```
+   version: 9486a2c-dirty
+   healthz: {"status":"ok","version":"9486a2c-dirty"}
+   version.txt: 9486a2c-dirty
+   HTTP/1.1 200 OK / Cache-Control: no-cache / Content-Type: text/plain; charset=utf-8
+   level=INFO msg=listening addr=127.0.0.1:18034 version=9486a2c-dirty
+   ```
+2. `web/dist/version.txt` = `wrong`, `go build -tags embedspa,timetzdata -trimpath -ldflags "-X main.version=9486a2c-dirty" -o tmp/microjira-mismatch.exe ./cmd/microjira`:
+   ```
+   exit code: 1
+   level=ERROR msg="build version mismatch" error="embedded SPA version \"wrong\" does not match binary version \"9486a2c-dirty\": run go tool task build"
+   data dir entries: (empty)
+   ```
+3. `web/dist/version.txt` removed, same build:
+   ```
+   exit code: 1
+   level=ERROR msg="build version mismatch" error="the embedded SPA has no build stamp: run go tool task build"
+   data dir entries: (empty)
+   ```
+4. Stub build `go build -tags timetzdata` (no embedspa): starts, `listening ... version=dev`, `/healthz` 200 `{"status":"ok","version":"dev"}`; `/version.txt` answers the stub page text. The guard does not fire.
+5. `go tool task build:web` restored the dist (`version.txt` = `9486a2c-dirty`).
+6. `go tool task build:linux` → `bin/microjira-linux-amd64` (ELF x86-64, static; `go version -m`: `-tags=embedspa,timetzdata CGO_ENABLED=0 GOOS=linux GOARCH=amd64`). Run in `alpine:latest` (Linux x86_64) from a read-only bind mount:
+   ```
+   version: 9486a2c-dirty
+   healthz: {"status":"ok","version":"9486a2c-dirty"}
+   version.txt: 9486a2c-dirty
+   level=INFO msg=listening addr=:8080 version=9486a2c-dirty
+   ```
+
+### Acceptance criteria and oracles
+
+The task-reviewer runs on the same model as this session, so it is not counted as the independent oracle; each criterion names another one.
+
+| ID | Oracle | Evidence |
+|---|---|---|
+| AC-1 | A-4 and A-16 (the stamp rule written before the code) and the Owner | Guard run 1: `version`, `/healthz` and `/version.txt` all `9486a2c-dirty`; `isNewVersion` (031) compares exactly these strings |
+| AC-2 | A-16 and the error text of the task Contracts | Guard run 2: exit 1, one ERROR line with `wrong`, `9486a2c-dirty` and `go tool task build`; data dir untouched. Regression: `TestCheckBuildVersion` |
+| AC-3 | A-16 and the Contracts | Guard run 3: exit 1, "no build stamp" line. Regression: `TestCheckBuildVersion` |
+| AC-4 | A-4 and A-16 | Guard run 4; `go tool task test` (stub build) green inside `verify` |
+| AC-5 | The task Contracts (`build:linux`) and A-4; the Owner's VPS deploy is the end-to-end proof | Guard run 6 on a Linux container: `version`, `/healthz`, `/version.txt` all equal `{{.VERSION}}` |
+| AC-6 | `Dockerfile` and the 029 Contracts / A-16 | `git diff main -- Dockerfile` is empty; line 7 `RUN VITE_APP_VERSION=$VERSION npm run build` now runs `write-version.mjs` through `npm run build`; line 20 uses the same `VERSION`; `COPY web/ ./` includes `web/scripts/` |
+| AC-7 | The Owner, who follows the section on the next update | README "Deploy on a VPS without Docker": Build, Install, Update, Roll back, Version check |
+| AC-8 | The command output | `go tool task verify` exit 0 (gen:check clean, lint, test, build); no change under `web/src`, `api/`, generated dirs; `package.json` dependencies unchanged |
+| AC-9 | A reader of A-4/A-16 against the diff: the Owner | A-4 `build`/`build:linux` rows match `Taskfile.yml`; A-16 bullet matches `write-version.mjs`, `web.SPAVersion`, `CheckBuildVersion` and the guard |

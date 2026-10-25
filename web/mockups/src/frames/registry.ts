@@ -4,6 +4,7 @@ import { boardFrames } from './board.ts';
 import { boardMenuFrames } from './board-menus.ts';
 import { loginFrames } from './login.ts';
 import { pilotFrames } from './pilot.ts';
+import { planFrames } from './plan.ts';
 import { projectFrames } from './projects.ts';
 import { settingsFrames } from './settings.ts';
 import { shellFrames } from './shell.ts';
@@ -21,6 +22,7 @@ export const frames: FrameDef[] = [
   ...pilotFrames,
   ...loginFrames,
   ...agendaFrames,
+  ...planFrames,
   ...boardFrames,
   ...boardMenuFrames,
   ...projectFrames,

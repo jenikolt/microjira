@@ -1,5 +1,5 @@
 import { delay, getResponse, HttpResponse, http } from 'msw';
-import { plannedAnswer, plannedBody } from '../../planned/data/tags.ts';
+import { plannedAnswer, plannedBody } from '../../planned/data/index.ts';
 import type { Instance, RecordingRef, RequestOverride } from '../frames/types.ts';
 
 /** One entry of `recorded/<instance>/index.json`, as the recorder writes it. */
@@ -203,7 +203,7 @@ async function recordedResponse(
 
   if (recording.file.endsWith('.json')) {
     const text = withAttachmentFiles(instance, await answer.text());
-    const body = plannedBody(phases, recording.path, JSON.parse(text));
+    const body = plannedBody(phases, recording.path, JSON.parse(text), instanceIds(instance));
     return new HttpResponse(JSON.stringify(body), { status, headers });
   }
 
@@ -319,7 +319,8 @@ export function installFixtureApi({ instance, overrides, phases }: FixtureApiOpt
 
     if (method === 'GET' || method === 'HEAD') {
       const recording = findRecording(instance, 'GET', path, query);
-      const planned = recording === undefined ? plannedAnswer(phases, 'GET', path) : undefined;
+      const planned =
+        recording === undefined ? plannedAnswer(phases, 'GET', path, query, ids) : undefined;
       if (planned !== undefined) {
         return HttpResponse.json(planned as Record<string, unknown>);
       }

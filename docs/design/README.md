@@ -16,10 +16,14 @@ The Files column lists the variants a frame has: the registry registers only the
 | 01-login-default | desktop.light, mobile.light | `/login` | logged out | Paper, PasswordInput, Button | eye |
 | 02-login-error | desktop.light | `/login` | a wrong password | Paper, PasswordInput (error), Button | eye |
 | 03-login-throttled | desktop.light | `/login` | 6th wrong password within 15 min | Paper, PasswordInput (error), Button | eye |
-| 10-agenda-default | desktop.light, mobile.light | `/` | seed | AppShell, NavLink, Badge, Burger (mobile), list rows, DeadlineChip | calendar-clock, timer, plus, settings, log-out, sun-moon, calendar, clock, ellipsis, menu |
+| 10-agenda-default | desktop.light, mobile.light | `/` | seed; (phase C1) sidebar «План» | AppShell, NavLink, Badge, Burger (mobile), list rows, DeadlineChip | calendar-clock, calendar-days, timer, plus, settings, log-out, sun-moon, calendar, clock, ellipsis, menu |
 | 11-agenda-row-menu | desktop.light | `/` | ⋯ of «Купить краску» open; (phase R) «Перенести срок» after «Готово», sub-menu closed | AppShell, list rows, Menu, Menu.Sub | ellipsis, circle-check, calendar-chevrons-right, chevron-right |
 | 12-agenda-empty | desktop.light | `/` | «Готово» on every Agenda row (own Instance) | AppShell, EmptyState | calendar-check |
 | 13-agenda-no-projects | desktop.light | `/` | fresh Instance, no seed | AppShell, EmptyState, Button (disabled «Новая задача») | folder-plus, plus |
+| 14-plan-today | desktop.light, desktop.dark, mobile.light, mobile.dark | `/plan` | (phase C1) seed: 10.7 Day plan data on today; (phase C2) «Предложить план» drawn, no draft | AppShell, ActionIcon, Button, Progress (Root, Section), list rows, DeadlineChip, Tag chips | chevron-left, chevron-right, sparkles, calendar-cog, list-plus, chevrons-up, circle-check, calendar, calendar-days |
+| 15-plan-empty | desktop.light | `/plan` | (phase C1) «›» clicked once: «Завтра» | AppShell, ActionIcon, Button, Progress (empty track), EmptyState | chevron-left, chevron-right, sparkles, calendar-cog, calendar-days, list-plus |
+| 17-plan-add-pool | desktop.light | `/plan` | (phase C1) «Добавить из пула» clicked, «Разобрать балкон» and «Настроить резервное копирование ноутбука» checked | Modal md, TextInput, ScrollArea, Checkbox, Button, DeadlineChip | search, calendar, x |
+| 18-plan-day-rules | desktop.light | `/plan` | (phase C1) «Правила дней» clicked, then the pencil of «выходной» | Modal md ×2 (9.18 one layer up, centered), TextInput, ActionIcon, Tooltip, Button, TagsInput (Pill), Chip.Group, Chip, DatePickerInput | pencil, trash, plus, x, check |
 | 20-board-work | desktop.light, desktop.dark | `/projects/<Работа>` | seed; (phase B) the Tag rows «работа», the Importance icon on «Подготовить отчёт за квартал» and «Обновить презентацию для клиента», the Tag filter «Все теги» | AppShell, TextInput, Chip, Select, ActionIcon / Board, Column, Card (Tag row), ghost column | search, plus, ellipsis, circle-check, calendar, clock, paperclip, tag, chevron-down, chevrons-up |
 | 21-board-home | desktop.light, mobile.light, mobile.dark | `/projects/<Дом>` | seed; (phase B) the Tag rows of seed.md, the Importance icon on «Записаться к стоматологу», the Tag filter after the chips (mobile: in the scrolling chips row) | AppShell, Chip, Select, Tabs (mobile) / Board, Column, Card (Tag row), ghost column | list-checks, paperclip, clock, circle-check, tag, chevron-down, chevrons-up |
 | 22-board-renovation | desktop.light | `/projects/<Ремонт>` | seed; (phase B) Tag rows on «Покрасить стены в спальне» and «Демонтаж старой плитки», the Tag filter | Chip, Select / Board, Column, Card (Tag row) | bell-off, paperclip, clock, tag, chevron-down |
@@ -63,7 +67,7 @@ The Files column lists the variants a frame has: the registry registers only the
 | 91-banner-offline | desktop.light | `/projects/<Дом>` | network off | Alert (red, radius 0) / Board | triangle-alert |
 | 92-banner-new-version | desktop.light | `/projects/<Дом>` | `getMeta` version differs | Alert (blue) + Button compact-sm / Board | info, refresh-cw |
 | 93-tz-hint | desktop.light | `/` | browser zone Europe/Berlin | AppShell (sidebar hint), Agenda | info |
-| 94-mobile-drawer | mobile.light | `/` | Burger tapped | Drawer, NavLink, ActionIcon | sun-moon, x |
+| 94-mobile-drawer | mobile.light | `/` | Burger tapped; (phase C1) «План» after «Сроки» | Drawer, NavLink, ActionIcon | sun-moon, x, calendar-clock, calendar-days, timer |
 
 ## 2. Tokens
 
@@ -150,6 +154,8 @@ A deviation keeps its number, because documents cite it. The deviations of the P
 19. (phase B) The clearable Tag filter `Select` shows its clear button next to the stock chevron while a Tag is chosen (34): stock Mantine 9.7.2.
 20. (phase B) Frames 82 and 83 are full-page captures, as 80: the `play` click scrolls the page to the row, and the transparent desktop header (task 066) would cover «Настройки». The dialogs are the same.
 21. (phase B) The «Теги» `TagsInput` (45, 50) keeps its empty text field on a second line under the pills: stock Mantine 9.7.2 gives the field a 100 px minimum width, and the 184 px control column leaves less beside a pill. On mobile the Tag details in 80 are cut with an ellipsis by the 160 px name column of 10.5. The Owner kept both on 2026-10-25 (task 046 part B).
+22. (phase C1) The Day rule editor 9.18 is a second `Modal` one layer up (`zIndex` modal + 1), centered, with the only overlay; 9.17 keeps its place under it without its own overlay, Esc and focus trap. The stock `Modal.Stack` of Mantine 9.7.2 hides the lower Modal, so frame 18 could not show 9.17 under 9.18 (brief §13). The Owner approved this on 2026-10-26 (task 047 part A).
+23. (phase C1) The planned Day plan data reaches only the frames whose registry entry lists phase `C1`: the fixture API answers `getDayPlan`, `listPoolTasks`, `listDayRules` (and `listTags`) from `web/mockups/planned/data/plan.ts` and adds `dayCapacityMinutes` to `getSettings` (api-planned.md C1/9, C1/12, C1/19). The Day rule ids follow creation order (seed.md gives none); the Slack values are the seed.md "Slack (phase C1)" values, not computed. The sidebar item «План» shows on every frame with the sidebar (brief §13). The shown date of the Plan page lives in the page state, not in the URL: P-19 gives only `/plan`. The Owner approved this on 2026-10-26 (task 047 part A).
 
 ## 4. Copy from brief §12.2
 

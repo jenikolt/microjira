@@ -39,8 +39,9 @@ The Files column lists the variants a frame has: the registry registers only the
 | 39-card-states | design-only | design-only sheet | (phase B) every Card with its Tag row, the Importance icon on «Обновить презентацию для клиента», the no-meta Card «Заказать доставку мебели», «Разобрать балкон» with «выходной», «дача», «дом», «+2» | Card in every state of §7.3, Tooltip («+N») | circle-check, calendar, clock, list-checks, paperclip, bell-off, ellipsis, chevrons-up |
 | 40-project-new | desktop.light | `/` | «+ Проект» clicked | Modal md, TextInput, Textarea, ColorSwatch, Button | check, x |
 | 41-project-delete | desktop.light | `/projects/<Ремонт>` | Project ⋯ → «Удалить проект» | Modal (confirm), TextInput, Button (disabled) | x |
+| 45-task-tags | desktop.light | `/projects/<Работа>?task=<Написать ТЗ на лендинг>` | (phase B) Card clicked, «Теги» input clicked, «д» typed | as 50 + TagsInput (Pill, Combobox dropdown), SegmentedControl | as 50 |
 | 48-task-auto-archived | desktop.light | `/projects/<Дом>?task=<Заменить лампочку в коридоре>` | (phase A) Card clicked; Card ⋯ → «В архив» in a second tab; the Title edited here and saved with Enter | as 55 + Notification (red) | archive, archive-restore, triangle-alert |
-| 50-task-modal | desktop.light, desktop.dark, mobile.light, mobile.dark | `/projects/<Работа>?task=<Написать ТЗ на лендинг>` | Card clicked | Modal 960 / fullScreen, Breadcrumbs, RichTextEditor, Select, Button, Switch, TextInput, Progress, DatePickerInput, Image | editor toolbar §5, calendar, ellipsis, x, plus, pencil, trash-2 |
+| 50-task-modal | desktop.light, desktop.dark, mobile.light, mobile.dark | `/projects/<Работа>?task=<Написать ТЗ на лендинг>` | Card clicked; (phase B) «Важность» «По тегам», «Теги» «работа» | Modal 960 / fullScreen, Breadcrumbs, RichTextEditor, Select, Button, Switch, TextInput, Progress, DatePickerInput, Image, (phase B) SegmentedControl, TagsInput (Pill) | editor toolbar §5, calendar, ellipsis, x, plus, pencil, trash-2 |
 | 51-task-modal-checklist | desktop.light | `/projects/<Дом>?task=<Починить кран на кухне>` | Card clicked | as 50 + Checkbox (TaskList) | as 50, check |
 | 52-task-deadline-picker | desktop.light | as 51 | «Срок» clicked | Popover, DatePicker (presets), Switch, TimeInput | chevron-left, chevron-right |
 | 53-task-overrun | desktop.light | `/projects/<Работа>?task=<Обновить презентацию для клиента>` | Card clicked | as 50, Progress (two sections) | as 50 |
@@ -54,8 +55,10 @@ The Files column lists the variants a frame has: the registry registers only the
 | 61-archive-empty | desktop.light | `/projects/<Работа>/archive` | seed | TextInput, EmptyState | search, archive |
 | 70-timesheet-week | desktop.light, mobile.light | `/time?week=2026-W42` | seed | ActionIcon, Button (disabled), Select, group bars, rows | chevron-left, chevron-right, chevron-down, pencil, trash-2 (mobile) |
 | 71-timesheet-empty | desktop.light | `/time?week=2026-W43` | seed | toolbar, EmptyState | timer |
-| 80-settings | desktop.light, desktop.dark, mobile.light, mobile.dark | `/settings` | seed; Telegram `linked` (fake Bot API); «Адрес приложения» set; backup dated today 03:00; (phase A) «Архив» after «Уведомления», auto-archive «Через 7 дней» (`autoArchiveDays: 7` in the frame's settings answer) | Select, TextInput, TimeInput, Switch, Button | circle-check, send, unlink, download, log-out |
+| 80-settings | desktop.light, desktop.dark, mobile.light, mobile.dark | `/settings` | seed; Telegram `linked` (fake Bot API); «Адрес приложения» set; backup dated today 03:00; (phase A) «Архив» after «Уведомления», auto-archive «Через 7 дней» (`autoArchiveDays: 7` in the frame's settings answer); (phase B) «Теги» after «Уведомления», the 8 seed Tags | Select, TextInput, TimeInput, Switch, Button, (phase B) ActionIcon | circle-check, send, unlink, download, log-out, (phase B) trash |
 | 81-settings-telegram-states | design-only | design-only sheet | — | Telegram section ×5, Loader, QR block | info, triangle-alert, send, unlink |
+| 82-settings-tag-edit | desktop.light | `/settings` | (phase B) seed, the «нет сил» row clicked | Modal md, TextInput, SegmentedControl, MultiSelect (Pill), Button | x, chevron-down |
+| 83-settings-tag-delete | desktop.light | `/settings` | (phase B) seed, trash of «работа» | Modal (confirm, no title), Button | x |
 | 90-not-found | desktop.light | `/nope` | any unknown path | AppShell, EmptyState | file-question-mark |
 | 91-banner-offline | desktop.light | `/projects/<Дом>` | network off | Alert (red, radius 0) / Board | triangle-alert |
 | 92-banner-new-version | desktop.light | `/projects/<Дом>` | `getMeta` version differs | Alert (blue) + Button compact-sm / Board | info, refresh-cw |
@@ -145,6 +148,8 @@ A deviation keeps its number, because documents cite it. The deviations of the P
 17. A notification in a frame never closes by itself (`autoClose={false}` in the frame page), so the still frame shows it (48). The app closes it after Mantine's 4 s.
 18. (phase B) The planned Tag data reaches only the frames whose registry entry lists phase `B` (20, 21, 22, 34, 39 and the Part B frames): the fixture API adds `tagIds`, `importance` and `effectiveImportance` (api-planned.md B/5, B/6) to the recorded Board and Task answers and answers `listTags` from `web/mockups/planned/data/tags.ts`. Every other frame keeps its v1 look: no Tag row, no Importance icon, no Tag filter (brief §14 rule 5). The Tag ids follow the name order (1 «выходной» … 8 «тяжёлое»); seed.md gives no ids, and they never show. The Owner approved this on 2026-10-25 (task 046 part A).
 19. (phase B) The clearable Tag filter `Select` shows its clear button next to the stock chevron while a Tag is chosen (34): stock Mantine 9.7.2.
+20. (phase B) Frames 82 and 83 are full-page captures, as 80: the `play` click scrolls the page to the row, and the transparent desktop header (task 066) would cover «Настройки». The dialogs are the same.
+21. (phase B) The «Теги» `TagsInput` (45, 50) keeps its empty text field on a second line under the pills: stock Mantine 9.7.2 gives the field a 100 px minimum width, and the 184 px control column leaves less beside a pill. On mobile the Tag details in 80 are cut with an ellipsis by the 160 px name column of 10.5. The Owner kept both on 2026-10-25 (task 046 part B).
 
 ## 4. Copy from brief §12.2
 

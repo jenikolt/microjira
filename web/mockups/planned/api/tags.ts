@@ -51,6 +51,20 @@ export type PlannedTaskPatch = TaskPatch & {
   importance?: Importance | null;
 };
 
+/** Block B/4 `TagCreate`. */
+export interface TagCreate {
+  name: string;
+  defaultImportance?: Importance | null;
+  incompatibleTagIds?: number[];
+}
+
+/** Block B/4 `TagPatch`: an absent field stays unchanged; `null` clears `defaultImportance`. */
+export interface TagPatch {
+  name?: string;
+  defaultImportance?: Importance | null;
+  incompatibleTagIds?: number[];
+}
+
 export const getListTagsUrl = () => '/api/v1/tags';
 
 /** Block B/2 `listTags`: every Tag in name order. */
@@ -58,6 +72,26 @@ export const listTags = (options?: RequestInit): Promise<Tag[]> =>
   customFetch<Tag[]>(getListTagsUrl(), { ...options, method: 'GET' });
 
 export const getListTagsQueryKey = () => ['/api/v1/tags'] as const;
+
+/** Block B/2 `createTag`. */
+export const createTag = (body: TagCreate): Promise<Tag> =>
+  customFetch<Tag>(getListTagsUrl(), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+/** Block B/2 `updateTag`. */
+export const updateTag = (tagId: number, body: TagPatch): Promise<Tag> =>
+  customFetch<Tag>(`/api/v1/tags/${tagId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+/** Block B/2 `deleteTag`. */
+export const deleteTag = (tagId: number): Promise<void> =>
+  customFetch<void>(`/api/v1/tags/${tagId}`, { method: 'DELETE' });
 
 /**
  * useListTags is the `listTags` query. `enabled` is the mockup guard of rule 5

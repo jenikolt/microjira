@@ -571,7 +571,7 @@ Planned additions on the Board frames (phases B, C1, P; seed.md "Planning data")
     - «Колонка»: `Select` with the Project's Columns.
     - «Срок»: Button (variant default, full width, left-aligned, calendar 16) with the Deadline per P-7 in its state color (red Overdue, orange Due today, grey Completed). Without a Deadline it reads «Без срока» (the P-12 chip label reused, **decision**). A click opens the Deadline popover (8.2).
     - «Не напоминать»: `Switch` at the right end.
-    - (phases P, C1, B) Four more rows between «Срок» and «Не напоминать», in this order (**pending** place; P-15 leaves it to this brief):
+    - (phases P, C1, B) Four more rows between «Срок» and «Не напоминать», in this order (P-15 leaves the place to this brief; «Важность» and «Теги» approved by the Owner on 2026-10-25, task 046; the place of «Повтор» and «План» **pending**):
 
       ```
       Колонка        [Сделать              v]
@@ -656,9 +656,9 @@ Planned rows (phases P, C1, B; seed.md "Planning data"), «Повтор» · «�
 
 ### 8.8 «Теги» input (phase B, P-23)
 
-- `TagsInput` in the «Теги» row, width 184, placeholder «Добавить тег» (**pending**) while it has no Tag. The pills are the Tag chip look (`Pill` override, 3.1) with their remove x.
+- `TagsInput` in the «Теги» row, width 184, 8 px under the «Важность» `SegmentedControl`, placeholder «Добавить тег» while it has no Tag. The pills are the Tag chip look (`Pill` override, 3.1) with their remove x.
 - Suggestions (Combobox dropdown, glass as the Popover, section 2): every Tag not attached yet, in name order, filtered as typed (contains, ignoring case; Mantine default). Enter or a click attaches a Tag. Enter on a name that matches no Tag creates the Tag (P-23); a name that matches a Tag ignoring case attaches that Tag.
-- A new name longer than 40 characters shows the field error «Слишком длинное значение» (the field dictionary, reused). At 10 Tags (`maxTags`) the input takes no more and shows the error «Не больше 10 тегов» (**pending**).
+- A new name longer than 40 characters shows the field error «Слишком длинное значение» (the field dictionary, reused). At 10 Tags (`maxTags`) the input takes no more and shows the error «Не больше 10 тегов».
 - Each change saves at once.
 
 ### 8.9 Save on a Task archived meanwhile (phase A, P-15)
@@ -800,17 +800,17 @@ Next to the Board title (desktop and mobile). Menu position bottom-start (except
 
 ### 9.19 Tag edit (phase B, P-23), size md
 
-- Opens from a row of Settings «Теги» (10.5). Title «Редактировать тег» (**pending**).
-- «Название»: `TextInput`, required, 1–40 characters, trimmed. A name used by another Tag (ignoring case) shows the field error «Тег с таким названием уже есть» (**pending**).
-- «Важность по умолчанию» (**pending**): `SegmentedControl` size xs, full width: «Нет», «Низкая», «Обычная», «Высокая»; «Нет» = none (the «Нет» of «Напоминать до срока» reused, **decision**).
-- «Несовместим с тегами»: `MultiSelect` of the other Tags in name order, searchable, pills (`Pill` override, 3.1); it creates no Tag.
+- Opens from a row of Settings «Теги» (10.5). Title «Редактировать тег».
+- «Название»: `TextInput`, required, 1–40 characters, trimmed. A name used by another Tag (ignoring case) shows the field error «Тег с таким названием уже есть».
+- «Важность по умолчанию»: `SegmentedControl` size xs, full width: «Нет», «Низкая», «Обычная», «Высокая»; «Нет» = none (the «Нет» of «Напоминать до срока» reused, **decision**).
+- «Несовместим с тегами»: `MultiSelect` of the other Tags in name order, searchable, pills (`Pill` override, 3.1), chevron-down 16 at the right as the theme `Select`; it creates no Tag.
 - Footer: «Отмена», «Сохранить».
 - Frame 82 («нет сил»): «нет сил»; «Нет»; pills «спорт», «тяжёлое».
 
 ### 9.20 Tag delete (phase B, P-23), size sm
 
 - Opens from the trash of a used Tag in Settings «Теги»; an unused Tag is deleted at once (P-23).
-- No title: the text is the P-23 string with its counts, which already ends with the question (**pending**, 12.1 #21). The header keeps only the close button.
+- No title: the text is the P-23 string with its counts, which already ends with the question (12.1 #21). The header keeps only the close button.
 - Footer: «Отмена», «Удалить» (red).
 - Frame 83 («работа»): «Тег используется в 6 задачах и 1 правиле дня. Удалить?».
 
@@ -929,9 +929,9 @@ Telegram additions (phase T, P-26.1, P-26.3). Only in the `linked` state (**pend
 «Теги» (phase B, P-23):
 
 - Rows in name order, 40 px, 1 px bottom border, hover `--mj-row-hover` (as the list rows of section 10): name (13/20 500, 160 px, ellipsis) · details (12/18 dimmed, flexible, ellipsis) · trash ActionIcon (aria-label «Удалить»; desktop on hover and focus-within, touch layouts always). A click on the row opens 9.19 (a stretched name button, section 11). Trash: a used Tag opens 9.20, an unused one is deleted at once.
-- Details (**pending** pattern «<label>: <value>», parts joined with « · », empty when neither is set): «Важность по умолчанию: Высокая»; «Несовместим с тегами: спорт, тяжёлое».
+- Details (pattern «<label>: <value>», parts joined with « · », empty when neither is set): «Важность по умолчанию: Высокая»; «Несовместим с тегами: спорт, тяжёлое».
 - No create button: a Tag is created in the Task modal (8.8) or in a Day rule or the Cycle mapping (9.18, below).
-- Empty: «Тегов пока нет» (**pending**), 13/20 dimmed.
+- Empty: «Тегов пока нет», 13/20 dimmed.
 - Seed: «выходной»; «дача»; «дом»; «здоровье» «Важность по умолчанию: Высокая»; «нет сил» «Несовместим с тегами: спорт, тяжёлое»; «работа»; «спорт»; «тяжёлое».
 
 «Цикл» (phase D, P-29). While «Учитывать цикл» is on, under the switch, 12 px apart:
@@ -1246,6 +1246,8 @@ Approved by the Owner on 2026-10-25 (task 045 part A): the Settings section «А
 Approved by the Owner on 2026-10-25 (task 045 part B): «Перенести срок» of 9.15 (phase R, P-7) with calendar-chevrons-right: in the Card ⋯ menu right after «Открыть», a desktop `Menu.Sub` of 180 px with «На завтра», «На понедельник», «Через неделю» (frames 29, 35), on a touch layout a `Menu.Label` with the three items inline above «Переместить» (frame 29 mobile); in the Agenda row ⋯ menu after «Готово» (frame 11), and the rule 12.1 #16: from phase R every Agenda row has the ⋯, only «Готово» needs a Final column (9.4).
 
 Approved by the Owner on 2026-10-25 (task 046 part A): the Card Tag row of 7.3 (phase B, P-23): pill chips 18 px, radius 9, 11/16 dimmed on `--mj-chip-bg`, at most 3 in name order, then «+N» with a Tooltip of the other names, comma-separated, 4 px under the meta row or 6 px under the Title (frames 20, 21, 22, 34, 39); the Importance icon chevrons-up 12 in text color first in the meta row, Tooltip and aria-label «Высокая важность» (§5, 7.3; frames 20, 21, 39); the Board Tag filter of 7.1 and 7.6 (phase B, P-12): a 160 px pill `Select` with tag 14, «Все теги», aria-label «Фильтр по тегу», searchable and clearable, 16 px after the due chips, the value in `?tag=<id>`, combinable with a due chip, «3 из 4» counts and the drag & drop hint while a Tag is chosen (frames 20, 21, 22, 34).
+
+Approved by the Owner on 2026-10-25 (task 046 part B): the Task modal rows «Важность» and «Теги» of 8.1 and 8.8 (phase B, P-23) between «Срок» and «Не напоминать»: the label «Важность» on its own 24 px line, a full-width `SegmentedControl` xs «По тегам», «Низкая», «Обычная», «Высокая»; «Теги» 8 px under it, a `TagsInput` with Tag pills, suggestions in name order, «Добавить тег» while empty, the errors «Слишком длинное значение» and «Не больше 10 тегов» (frames 45, 50); the `SegmentedControl` and `Pill` overrides of 3.1; the Settings section «Теги» of 10.5 after «Уведомления» and before «Архив»: 40 px rows, name 160 px, details «<label>: <value>» joined with « · », trash on hover (touch: always), «Тегов пока нет» (frame 80); the Tag edit dialog 9.19 «Редактировать тег» with «Название», «Важность по умолчанию» («Нет», «Низкая», «Обычная», «Высокая»), «Несовместим с тегами» (`MultiSelect`, chevron-down), «Тег с таким названием уже есть» (frame 82); the Tag delete confirm 9.20 without a title, «Тег используется в 6 задачах и 1 правиле дня. Удалить?» (frame 83). The 0 px gap between «Колонка» and «Срок» (v1) is task 068.
 
 Existing strings reused in a new place (phases A–D, **decision**): «Высокая важность» as the Tooltip and aria-label of the Card Importance icon; the P-24 day unit «д» («Запас 3 д») as the rightSection of «Обычная длина цикла» and «Обычная длительность»; «Повтор» as the Tooltip of the Card `repeat` icon; «План» as the title of the Card «В план…» picker; «Добавить из пула» and «Правила дней» as dialog titles; «Правило дня» as the title of an existing Day rule and, with plus, as the add Button; «Тег», «Название», «Проект», «Колонка» as field labels and aria-labels; «Нет» for no default Importance; «Поиск» and «Ничего не найдено» in «Добавить из пула»; «Изменить», «Удалить», «Отмена», «Сохранить», «Создать», «Добавить»; «Сдвинуть влево», «Сдвинуть вправо», «Убрать» as aria-labels in «Кнопки в напоминаниях»; «Слишком длинное значение» for a Tag name over 40 characters; the Timesheet week label («5–11 окт.»), the count pattern «0 из 3» (P-3) and the «2 задачи» forms (P-20) in Statistics; the P-15 string «Задача ушла в архив. Изменения не сохранены.» for the error `task_archived`. The other error codes of phases A–D get their dictionary texts with their API change.
 

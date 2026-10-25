@@ -91,3 +91,53 @@ Global DoD in AGENTS.md. No product code: no file under `web/src/`. Every accept
 - The Tag row and the Importance icon live in the planned override of the Card module: a Card without Tags and without high Importance looks as before (rule 5). Check the v1 Board frames and 39 in the gallery before the review.
 - Tag chips are in name order, at most 3, then «+N» (P-23); no seed Card has more than 3 Tags, only the design-only «Разобрать балкон» of 39 shows «+2».
 - `TagsInput` and `SegmentedControl` are used stock, with the Pill override of brief 3.1.
+
+## Report
+
+Worked with the Owner in the mockup app (`/design-mockup-task 046`), Part by Part; each Part was approved in the gallery before its commit.
+
+### What changed
+
+- **Part A — Board** (`3a65498`): the Card Tag row and the Importance icon (20, 21, 22, 39), the Board Tag filter «Все теги» (20, 21, 22) and the new frame 34 with «дом» chosen. Planned overrides `web/mockups/planned/src/features/board/` (`Card.tsx`, `CardTags.module.css`, `BoardPage.tsx`, `BoardFilterControls.tsx`, `boardFilter.ts`, `useBoardFilter.ts`); the planned API stand-in `web/mockups/planned/api/tags.ts`; the planned data `web/mockups/planned/data/tags.ts` from seed.md; the fixture API adds the planned fields to the frames with phase `B`.
+- **Part B — Task modal and Settings** (this commit): the rows «Важность» and «Теги» in the Task modal (50, all four variants) and the new frame 45 with the suggestions for «д»; the Settings section «Теги» (80, all four variants); the new frames 82 (9.19, «нет сил») and 83 (9.20, «работа»). Planned overrides `web/mockups/planned/src/features/task/TaskProperties.tsx` and `web/mockups/planned/src/theme/theme.ts` (3.1 `SegmentedControl`, `Pill`; `mj-option` rows and the chevron-down of `MultiSelect`); `TagsSection`, `TagRow` and `TagForm` in the planned `SettingsPage.tsx`; `createTag`, `updateTag`, `deleteTag` in `planned/api/tags.ts`; the strings of 8.1, 8.8, 9.19, 9.20, 10.5 in the planned `ru.ts`.
+- `docs/design/brief.md`: §5 and 7.3 name chevrons-up (Part A); rule 11 marks of phase B and the 12.2 approval lines of parts A and B. `docs/design/README.md`: §1 rows 34, 45, 82, 83 and updated rows 20, 21, 22, 39, 50, 80; §3 deviations 18–21.
+
+### Decisions
+
+- Importance icon: chevrons-up, chosen by the Owner (2026-10-25).
+- Planned data reaches only the frames whose registry entry lists phase `B`; every v1 frame keeps its look (rule 5, README §3 #18). Planned UI renders only when a planned field is present (`tagIds !== undefined`; the Tag filter only on a Board whose Cards carry `tagIds`).
+- Tag ids follow the name order (1 «выходной» … 8 «тяжёлое»); seed.md gives none, and they never show.
+- «Теги» in the Task modal sits 8 px under the «Важность» `SegmentedControl`, asked by the Owner in review of Part B.
+- 82 and 83 are full-page captures, as 80 (README §3 #20).
+- The Owner kept the stock second line of the empty `TagsInput` field and the cut Tag details on mobile (README §3 #21).
+- The delete question drops a part with count 0 and joins the parts with « и » (`settings.tags.partsAnd`); an unused Tag is deleted at once (P-23).
+- The Tag edit dialog sends only the changed fields (A-7); `name_taken` becomes the field error of «Название».
+
+### Deviations
+
+- Two files beyond the Files table, both mockup infrastructure: `web/mockups/src/fixtures/api.ts` (planned answers gated by `phases`) and `web/mockups/src/frame/main.tsx` (passes the frame's `phases`).
+- README §3 entries added: 18 (planned data gated by phase B; ids in name order), 19 (clear button of the clearable Tag filter), 20 (82, 83 full page), 21 (stock `TagsInput` second line; mobile Tag details cut).
+- No recording changed: `fixtures/requests.json` and `fixtures/recorded/**` untouched.
+
+### Follow-ups
+
+- Task 068 (added in this session, `0408c29`): the v1 0 px gap between «Колонка» and «Срок»; it also replaces the `mt={8}` above «Теги» with the common row gap.
+- The web task of phase B moves into `web/src/` every planned override of this task: the Card with its Tag row and Importance icon (`Card.tsx`, `CardTags.module.css`), `BoardPage.tsx`, `BoardFilterControls.tsx`, `boardFilter.ts`, `useBoardFilter.ts`, `TaskProperties.tsx`, the theme overrides of `theme.ts`, the Settings «Теги» section with its dialogs (best as their own modules), and the strings of the planned `ru.ts`. It then drops `web/mockups/planned/api/tags.ts` (generated `web/src/api/gen` replaces it), the `phases` gating of the fixture API with `planned/data/tags.ts` (recorded answers replace it), and the `tagIds !== undefined` guards.
+- Task 066 (transparent desktop header) also explains README §3 #20; after it, 82 and 83 may drop `fullPage`.
+
+### Acceptance criteria
+
+| ID | Oracle and evidence |
+|---|---|
+| AC-1 | The Owner, approval of Part A on 2026-10-25 (`3a65498`); seed.md "Card Tag chips", "Importance". PNG 20 D/L, D/D; 21 D/L, M/L, M/D; 22 D/L. |
+| AC-2 | The Owner, approval of Part A (`3a65498`); brief §13 row 39. PNG 39 D/L, D/D. |
+| AC-3 | The Owner, approval of Part A (`3a65498`); seed.md "Tag filter". PNG 34 D/L. |
+| AC-4 | The Owner, approval of Part B on 2026-10-25 (this commit); brief 8.1, 8.8. PNG 45 D/L; 50 D/L, D/D, M/L, M/D. |
+| AC-5 | The Owner, approval of Part B; seed.md "Tags (phase B)", brief 10.5. PNG 80 D/L, D/D, M/L, M/D. |
+| AC-6 | The Owner, approval of Part B; brief 9.19, 9.20, seed.md "Tag use". PNG 82 D/L, 83 D/L. |
+| AC-7 | README §1 diff (rows 34, 45, 82, 83 added; 20, 21, 22, 39, 50, 80 updated); `registry.test.ts` and `planned.test.ts` green in `go tool task verify`; `go tool task mockups:shots` exit 0, 66 screenshots for 66 registered variants. |
+| AC-8 | The Owner chose chevrons-up (2026-10-25); brief §5 and 7.3 diff in `3a65498`. |
+
+Verify: `go tool task verify` exit 0; `go tool task mockups:shots` exit 0 (66 variants).
+
+Review PNGs (git-ignored): `docs/tasks/046-screens/part-A/` (20, 21, 22, 34, 39) and `docs/tasks/046-screens/part-B/` (`45-task-tags D light.png`, `50-task-modal D light.png`, `D dark`, `M light`, `M dark`, `80-settings D light.png`, `D dark`, `M light`, `M dark`, `82-settings-tag-edit D light.png`, `83-settings-tag-delete D light.png`).

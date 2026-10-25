@@ -5,12 +5,14 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"testing"
 	"time"
 
 	"microjira/internal/apigen"
+	"microjira/internal/auth"
 )
 
 // sessionLifetime is the 30 days of P-17 in milliseconds.
@@ -521,4 +523,33 @@ func TestRequestHardening(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestLoginTrustedIPSurvivesGlobalLockout(t *testing.T) {
+	var throttle *auth.Throttle
+
+	a := newTestAPIWith(t, false, func(harness *harnessDeps) {
+		throttle = harness.Services.Auth.Throttle()
+	})
+
+	res := a.do(http.MethodPost, loginPath, map[string]string{"password": testPassword})
+	if res.Status != http.StatusNoContent {
+		t.Fatalf("first login: got %d, want 204", res.Status)
+	}
+
+	// 30 failures from distinct other addresses fill the global limit.
+	ip := netip.MustParseAddr("198.51.100.0")
+	for range 30 {
+		ip = ip.Next()
+		throttle.Fail(ip)
+	}
+
+	res = a.do(http.MethodPost, loginPath, map[string]string{"password": testPassword})
+	if res.Status != http.StatusNoContent {
+		t.Fatalf("login after 30 foreign failures: got %d, want 204 (body %q)", res.Status, res.Body)
+	}
+
+	if _, blocked := throttle.Blocked(netip.MustParseAddr("192.0.2.77")); !blocked {
+		t.Error("untrusted address is not blocked by the global limit")
+	}
 }

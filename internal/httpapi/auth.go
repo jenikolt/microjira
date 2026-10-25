@@ -36,6 +36,9 @@ func (s *Server) Login(ctx context.Context, request apigen.LoginRequestObject) (
 		return nil, NewError(http.StatusUnauthorized, apigen.ErrorCodeInvalidPassword)
 	}
 
+	// A client that proved the password is trusted until restart (A-8).
+	s.auth.Throttle().Trust(client.IP)
+
 	token, err := s.auth.CreateSession(ctx)
 	if err != nil {
 		return nil, s.internalError(ctx, err)

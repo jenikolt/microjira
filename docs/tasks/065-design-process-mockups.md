@@ -98,3 +98,96 @@ Global DoD in AGENTS.md. No code.
 
 - Done tasks (001–043) are history: they keep their Pencil text.
 - `next-task.mjs` reads frame IDs from the `docs/design/README.md` table; keep the table format, so the frame IDs of a UI task still come through.
+
+## Report
+
+### What changed
+
+- Part A (`533e28c`, plus the Owner's change request in `8bd575c`):
+  - AGENTS.md: `web/mockups/` added to "Where things are". Step 3 reads a frame from the registry and its planned overrides. R14 is now an archive rule, and the design reader is retired (the `.pi/` copy is legacy and unchanged). `/design-mockup-task` is named. The DoD oracle is now "a mockup frame approved by the Owner at a commit", and the recorded fixtures are listed with the generated trees.
+  - brief: the intro, the R14 convention and the §13 notes changed. "Mockup order" replaces the Pencil order, and a design-only row is a registry entry with `element`. §14 is now "Mockup app and hand-back" with the 12 "Mockup session rules". On the Owner's request, the map of the old Pencil rules was removed from §14.
+  - design README: the source is the mockup app; the `.pen` files are an archive; §1 has a note on the Files column; §2 is the theme reference (the column `Name`); §3 marks deviations 2, 3, 6, 8, 12 and 13 as history (ADR 0008).
+  - tasks README: phase 8 is rewritten, and the Pencil note under "Before task 001" is marked as history.
+- Part B (`82f9b99`):
+  - Claude Code:
+    - `.claude/skills/pencil-task/` is now `.claude/skills/design-mockup-task/` (`git mv`), with a rewritten `SKILL.md` on brief §14. The fingerprint helpers and `.claude/agents/design-reader.md` are deleted.
+    - The orchestrator has no design stage. A UI lane's brief carries `Frames`: brief §13 IDs, each with its registry file. `task-execution`, `task-reviewer` and `code-scout` read frames as text from the mockup app.
+    - `next-task.mjs` lists Owner tasks under `owner` and never offers them. A legacy ledger stage `design` resumes at `implement`.
+  - DeepSeek Harness: no design stage, no `designReader` route, and `agents/design-reader.md` is deleted. Its selector has the same `owner` class, and `self-test.mjs` checks it. `.dsh/README.md` is updated.
+- Part C (this commit):
+  - 045–050 are rewritten for the mockup app:
+    - Dependencies name `/design-mockup-task`.
+    - Files name planned overrides, registry entries and planned data.
+    - Steps cite the brief §14 rules.
+    - Verify is `go tool task verify` and `go tool task mockups:shots`.
+    - Out of scope has no file under `web/src/`.
+    - The status notes are removed.
+  - The items of the old 044 are distributed (table below).
+  - The rows of 045–050 in `docs/tasks/README.md` follow the files.
+
+### Items of the old 044 (`git show ea4557d:docs/tasks/044-plan-design-components.md`)
+
+| Old 044 item | Now |
+|---|---|
+| Canvas rows for the new IDs | not needed: the registry order is checked against README §1 (`registry.test.ts`, brief §14 rule 6) |
+| «Components / light» and «Components / dark» sheets | not needed: no component sheets (brief §14, build order 2) |
+| Sidebar item «План» | 047 Part A (AC-9) |
+| Sidebar item «Статистика» | 049 Part B (AC-7) |
+| Card Tag row: Tag chips and «+N» | 046 Part A |
+| Card Importance icon, chosen with the Owner; brief §5 and 7.3 name it | 046 Part A (AC-8) |
+| Card Recurrence icon `repeat` | 048 Part B |
+| Pool icon in the Column header and the mobile tab | 047 Part B |
+| Task modal rows «Важность», «Теги» | 046 Part B |
+| Task modal row «План» | 047 Part B (AC-10) |
+| Task modal row «Повтор» | 048 Part B (AC-6) |
+| Day plan parts of 10.7: day header with the capacity bar, desktop row, warning row, Completed row, mobile row | 047 Part A |
+| Plan draft group bar (blue-light) and the reason chip with its overdue form | 049 Part A |
+| Conflicts group bar (orange-light) | 050 |
+| Bot button item of «Кнопки в напоминаниях» | 048 Part A |
+| Tag row of «Теги» in Settings | 046 Part B |
+| Chart variables `--mj-chart-*` (brief 3.2), in a planned theme override | 049 Part B (AC-8) |
+| Statistics block, chart, legend, tooltip (10.8) | 049 Part B |
+| `SegmentedControl`, `TagsInput`, `MultiSelect`, `NumberInput`, `Radio`, `Chip` | not needed: stock Mantine |
+
+### Decisions
+
+- An Owner task is recognized by its `## Dependencies` section. The section names `/design-mockup-task`, or it mentions the task-orchestrator (DeepSeek: also the autopilot). A Files table that names a `docs/design/*.pen` also counts. Both selectors list such a task under `owner` and never offer it.
+- The Task modal rows of 50 follow the distribution: 046 adds «Важность» and «Теги», 047 adds «План», 048 adds «Повтор», all through the one Task modal override (brief §14 rule 3). So 046 AC-4 now names two rows, and 047 AC-10 and 048 AC-6 are new.
+- Four acceptance criteria of the old 044 move with their items: 046 AC-8 (Importance icon), 047 AC-9 and 049 AC-7 (sidebar items), and 049 AC-8 (chart variables).
+- Some acceptance criteria changed only their medium. "The saved `design.pen` exports frame N headless" became "the registry has N with its §13 variants and `mockups:shots` writes its PNGs".
+- The commit messages of 045–050 now use `feat(mockups):`, because each Part commits code (overrides and registry entries).
+- 045 is now the first group of the planning design. Its Context and Goal say so.
+- The orchestrator brief field `Design spec` is now `Frames`. The selector finds the registry file of each frame with `git grep "id: '"` on `main`.
+
+### Deviations
+
+- Part A:
+  - The AGENTS.md DoD line on `ru.ts` also says that pending strings of a planned frame live in a planned override of it (ADR 0008).
+  - On the Owner's change request, the old Pencil rule map and the history text were removed (`8bd575c`).
+- Part B:
+  - 17 hand-written files instead of about 13.
+  - `task-executor.md` and `task-executor-complex.md` are outside the Files table. Their oracle text "a design frame spec" became "a mockup frame approved by the Owner at a commit".
+  - The DeepSeek selector also has the `owner` class (the brief named only the Claude selector), because AGENTS.md says 045–050 never run in the autopilot. The Owner accepted it.
+  - git records the skill as delete + add, not as a rename, because `SKILL.md` was rewritten.
+- Part C: none.
+
+### Follow-ups
+
+- `.agents/skills/pen-design/` (a vendored Pencil skill) is still in the repo: removing it is for the Owner.
+- `.pi/` still has its design reader (legacy, unchanged by scope).
+- Brief sections outside the intro, §13 and §14 still name Pencil limits as reasons, for example "Pencil has no dashed stroke" in §2, 10.7 and 10.8. The values stay valid.
+- 049: `@mantine/charts` and `recharts` have no A-2 pin (brief 12.3). 049 asks the Owner before its Part B.
+- The orchestrator ledger on the main checkout holds 065 at the old stage `design`. The new selector reads it as `implement`, and lists 065 under `owner`.
+
+### Acceptance criteria
+
+| ID | Oracle | Evidence |
+|---|---|---|
+| AC-1 | grep output | `grep -rn "design reader\|design-reader\|pencil-task" AGENTS.md docs/design docs/tasks/README.md` (`.pen`, `.pen.bak` and `.png` excluded) finds 2 lines, both marked ADR 0008: `AGENTS.md:29` ("The design reader is retired (ADR 0008)") and `docs/tasks/README.md:80` (the 065 summary). |
+| AC-2 | the Owner | The Owner reviewed brief §14 after Part A. After the change request (`8bd575c`), the Owner approved Part A and §14 on 2026-10-25. |
+| AC-3 | grep output; `self-test.mjs` | `git grep -n -i -E "design.?reader\|designReader\|design stage\|design spec\|designSpec\|\.state/design\|fingerprint\|mcp__pencil__\|get_app_state\|pen interactive\|pencil-task" -- .claude .dsh` finds one line: `task-orchestrator.md:55`, which reads an old ledger stage `design` as `implement`. Every `.pen` hit under `.claude/` and `.dsh/` is a ban, a search exclusion or the selector hold-back. `node .dsh/skills/autopilot/self-test.mjs`: 10/10 PASS. |
+| AC-4 | the Owner | The Owner accepted Part B and its choices on 2026-10-25. |
+| AC-5 | the table above; the Owner | Every item of the old 044 In scope and Steps is in exactly one of 046–050, or named as not needed. The Owner reviews the table at this commit. |
+| AC-6 | `git diff` of 045–050; the Owner | `git diff --stat main -- docs/tasks/045…050`: 6 files, 155 insertions, 141 deletions. `grep -E "design\.pen\|pencil\|pen interactive\|hash-object\|044 rule\|Export\("` in 045–050 finds nothing. Frame IDs per file are unchanged, except that 047 and 048 add 50 for their rows. AC counts (old → new): 045 5→5, 046 7→8, 047 8→10, 048 5→6, 049 6→8, 050 6→6; the changes are listed under Decisions. |
+
+Verify, last run: `go tool task verify` passed, `node .dsh/skills/autopilot/self-test.mjs` passed, and `node .claude/scripts/next-task.mjs` exits 0. The selector output has no `pencil` key. 045–050 and 065 are under `owner`, and 045 carries `waitingOn` 063, 064 and 065. The DeepSeek selector run on this branch lists 045–050 as "worked with the Owner: /design-mockup-task".

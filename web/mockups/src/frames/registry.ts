@@ -1,12 +1,21 @@
+import { agendaFrames } from './agenda.ts';
+import { loginFrames } from './login.ts';
 import { pilotFrames } from './pilot.ts';
+import { shellFrames } from './shell.ts';
 import type { FrameDef, VariantKey } from './types.ts';
 
 /**
  * Every registered frame in brief §13 order (`registry.test.ts` checks the
- * order against the `docs/design/README.md` frame table). Tasks 063 and 064 add
- * the other v1 frames, 045–050 the planned ones.
+ * order against the `docs/design/README.md` frame table). The two-digit ID
+ * prefix follows that order, so the lists are sorted by ID. Tasks 063 and 064
+ * add the other v1 frames, 045–050 the planned ones.
  */
-export const frames: FrameDef[] = [...pilotFrames];
+export const frames: FrameDef[] = [
+  ...pilotFrames,
+  ...loginFrames,
+  ...agendaFrames,
+  ...shellFrames,
+].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
 /** The view of one variant: device, color scheme and viewport. */
 export interface VariantSpec {

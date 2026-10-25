@@ -1,0 +1,33 @@
+[
+  {
+    "color": "teal",
+    "createdAt": 1791100800000,
+    "description": "",
+    "id": 1,
+    "name": "Дом",
+    "overdueCount": 0,
+    "position": 0,
+    "updatedAt": 1791100800000
+  },
+  {
+    "color": "blue",
+    "createdAt": 1791100800000,
+    "description": "",
+    "id": 2,
+    "name": "Работа",
+    "overdueCount": 0,
+    "position": 1,
+    "updatedAt": 1791100800000
+  },
+  {
+    "color": "orange",
+    "createdAt": 1791100800000,
+    "description": "",
+    "id": 3,
+    "name": "Ремонт",
+    "overdueCount": 0,
+    "position": 2,
+    "updatedAt": 1791100800000
+  }
+]
+

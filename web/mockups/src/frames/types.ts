@@ -8,8 +8,12 @@
 /** A brief §13 variant: desktop 1440×900 or mobile 390×844, light or dark. */
 export type VariantKey = 'D/L' | 'D/D' | 'M/L' | 'M/D';
 
-/** A recorded fixture instance (`web/mockups/fixtures/recorded/<instance>/`). */
-export type Instance = 'seed' | 'fresh';
+/**
+ * A recorded fixture instance (`web/mockups/fixtures/recorded/<instance>/`), as
+ * `instances` of `requests.json` declares it: `seed` (seed.md), `fresh` (no
+ * data), `agenda-done` (seed, then «Готово» on every Agenda Task; frame 12).
+ */
+export type Instance = 'seed' | 'fresh' | 'agenda-done';
 
 /**
  * One recorded answer. `path` is an API path; `{kind:name}` placeholders
@@ -42,6 +46,17 @@ export interface RequestOverride {
   delay?: number | 'infinite';
   /** Answer with another recording. */
   recording?: RecordingRef;
+  /**
+   * Answer with this JSON body instead of the recorded one (status 200 unless
+   * `status` says otherwise); for a value no Instance can record, such as
+   * another server version (frame 92).
+   */
+  body?: unknown;
+  /**
+   * The wait of a 429: the Problem field `retryAfterSeconds` and the
+   * `Retry-After` header, as the login throttle answers (A-8; frame 03).
+   */
+  retryAfterSeconds?: number;
 }
 
 /**
@@ -76,6 +91,13 @@ export interface FrameDef {
   /** The browser time zone of the frame; default `Europe/Moscow`. */
   timeZone?: string;
   overrides?: RequestOverride[];
+  /**
+   * `offline`: once the first render has settled, the network goes off as with
+   * Playwright `setOffline` (frame 91): `navigator.onLine` turns false, the
+   * window gets the `offline` event, and every later request fails with a
+   * network error.
+   */
+  network?: 'offline';
   play?: PlayStep[];
   /** The brief §13 phase letters of a planned frame (`B`, `C1`, …), for the gallery filter. */
   phases?: string[];

@@ -1,16 +1,19 @@
 //go:build mockfixtures
 
 // mockfixtures_test.go records the fixtures of the mockup app (task 044, ADR
-// 0008): it reads web/mockups/fixtures/requests.json, answers every request
-// through the real router of the harness at the seed now, and writes each
-// answer under web/mockups/fixtures/recorded/<instance>/. The recorded folder is
-// generated: `go tool task mockups:fixtures` rewrites it, nobody edits it.
+// 0008): it reads web/mockups/fixtures/requests.json, builds each Instance it
+// declares (the seed or none, then its setup steps through the API, task 063),
+// answers every request through the real router of the harness at the seed now,
+// and writes each answer under web/mockups/fixtures/recorded/<instance>/. The
+// recorded folder is generated: `go tool task mockups:fixtures` rewrites it,
+// nobody edits it.
 package httpapi_test
 
 import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"mime"
 	"net/http"
 	"net/url"
@@ -29,11 +32,29 @@ const (
 	mockRequestsFile = "../../web/mockups/fixtures/requests.json"
 	// mockRecordedDir is the generated folder, relative to this package.
 	mockRecordedDir = "../../web/mockups/fixtures/recorded"
-	// mockInstanceSeed is an Instance seeded with seed.md at the harness clock.
-	mockInstanceSeed = "seed"
-	// mockInstanceFresh is an Instance without any data.
-	mockInstanceFresh = "fresh"
 )
+
+// mockInstance is one entry of `instances` in requests.json: an Instance that
+// starts empty or with seed.md at the harness clock, and then runs its setup
+// steps (task 063: a scenario such as «Готово» on every Agenda Task). A
+// scenario adds steps; it never changes the seed itself.
+type mockInstance struct {
+	Name  string          `json:"name"`
+	Seed  bool            `json:"seed"`
+	Setup []mockSetupStep `json:"setup,omitempty"`
+}
+
+// mockSetupStep is one API call of a scenario. Path takes the `{kind:name}`
+// placeholders of a request; Body is sent as JSON when present. Any answer
+// other than 2xx fails the recording.
+type mockSetupStep struct {
+	Method string          `json:"method"`
+	Path   string          `json:"path"`
+	Body   json.RawMessage `json:"body,omitempty"`
+}
+
+// mockInstanceName is the folder name of an Instance: lower case, digits and dashes.
+var mockInstanceName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // mockRequest is one entry of requests.json.
 type mockRequest struct {
@@ -76,18 +97,33 @@ func TestRecordMockFixtures(t *testing.T) {
 	}
 
 	var list struct {
-		Requests []mockRequest `json:"requests"`
+		Instances []mockInstance `json:"instances"`
+		Requests  []mockRequest  `json:"requests"`
 	}
 
 	if err := json.Unmarshal(raw, &list); err != nil {
 		t.Fatalf("decode the request list: %v", err)
 	}
 
+	instances := map[string]mockInstance{}
+
+	for index, instance := range list.Instances {
+		if !mockInstanceName.MatchString(instance.Name) {
+			t.Fatalf("instances[%d]: name %q is not a folder name", index, instance.Name)
+		}
+
+		if _, ok := instances[instance.Name]; ok {
+			t.Fatalf("instances[%d]: name %q repeats", index, instance.Name)
+		}
+
+		instances[instance.Name] = instance
+	}
+
 	byInstance := map[string][]mockRequest{}
 
 	for index, request := range list.Requests {
-		if request.Instance != mockInstanceSeed && request.Instance != mockInstanceFresh {
-			t.Fatalf("requests[%d]: instance %q, want %q or %q", index, request.Instance, mockInstanceSeed, mockInstanceFresh)
+		if _, ok := instances[request.Instance]; !ok {
+			t.Fatalf("requests[%d]: instance %q is not in instances", index, request.Instance)
 		}
 
 		if request.Method != http.MethodGet {
@@ -107,24 +143,25 @@ func TestRecordMockFixtures(t *testing.T) {
 		t.Fatalf("clear the recorded folder: %v", err)
 	}
 
-	for _, instance := range []string{mockInstanceSeed, mockInstanceFresh} {
-		requests := byInstance[instance]
+	for _, instance := range list.Instances {
+		requests := byInstance[instance.Name]
 		if len(requests) == 0 {
 			continue
 		}
 
-		t.Run(instance, func(t *testing.T) {
+		t.Run(instance.Name, func(t *testing.T) {
 			recordMockInstance(t, instance, requests)
 		})
 	}
 }
 
-// recordMockInstance starts one harness Instance, resolves the names and
-// writes every answer of requests and ids.json into recorded/<instance>/.
-func recordMockInstance(t *testing.T, instance string, requests []mockRequest) {
+// recordMockInstance starts one harness Instance, seeds it when asked, runs
+// its setup steps, resolves the names and writes every answer of requests and
+// ids.json into recorded/<instance>/.
+func recordMockInstance(t *testing.T, instance mockInstance, requests []mockRequest) {
 	a := newTestAPI(t)
 
-	if instance == mockInstanceSeed {
+	if instance.Seed {
 		root, err := os.OpenRoot(a.dataDir)
 		if err != nil {
 			t.Fatalf("open the data dir root: %v", err)
@@ -141,8 +178,10 @@ func recordMockInstance(t *testing.T, instance string, requests []mockRequest) {
 		}
 	}
 
+	runMockSetup(t, a, instance.Setup)
+
 	ids := collectMockIDs(t, a)
-	dir := filepath.Join(mockRecordedDir, instance)
+	dir := filepath.Join(mockRecordedDir, instance.Name)
 
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatalf("create %s: %v", dir, err)
@@ -187,6 +226,37 @@ func recordMockInstance(t *testing.T, instance string, requests []mockRequest) {
 
 	writeMockFile(t, filepath.Join(dir, "index.json"), mockJSON(t, recordings))
 	writeMockFile(t, filepath.Join(dir, "ids.json"), mockJSON(t, ids))
+}
+
+// runMockSetup sends the setup steps of a scenario in order. The names resolve
+// against the Instance before the first step, so a step may name a Task that an
+// earlier step moved.
+func runMockSetup(t *testing.T, a *testAPI, steps []mockSetupStep) {
+	t.Helper()
+
+	if len(steps) == 0 {
+		return
+	}
+
+	ids := collectMockIDs(t, a)
+
+	for index, step := range steps {
+		if !strings.HasPrefix(step.Path, "/api/v1/") {
+			t.Fatalf("setup[%d]: path %q does not start with /api/v1/", index, step.Path)
+		}
+
+		path := resolveMockNames(t, step.Path, ids, false)
+
+		var body io.Reader
+		if len(step.Body) > 0 {
+			body = bytes.NewReader(step.Body)
+		}
+
+		res := a.doRaw(step.Method, path, contentTypeJSON, body, nil)
+		if res.Status < 200 || res.Status > 299 {
+			t.Fatalf("setup[%d] %s %s: status %d (body %q)", index, step.Method, path, res.Status, res.Body)
+		}
+	}
 }
 
 // collectMockIDs reads every name of the Instance through the API: the

@@ -125,11 +125,36 @@ function defaultCode(status: number): string {
   }
 }
 
-function problem(status: number, code: string): Response {
-  return HttpResponse.json(
-    { type: 'about:blank', title: `mockup ${status}`, status, code },
-    { status, headers: { 'Content-Type': 'application/problem+json' } },
-  );
+function problem(status: number, code: string, retryAfterSeconds?: number): Response {
+  const headers: Record<string, string> = { 'Content-Type': 'application/problem+json' };
+  const body: Record<string, unknown> = {
+    type: 'about:blank',
+    title: `mockup ${status}`,
+    status,
+    code,
+  };
+
+  // The login throttle sends the wait twice: in the Problem and as `Retry-After` (A-8).
+  if (retryAfterSeconds !== undefined) {
+    body.retryAfterSeconds = retryAfterSeconds;
+    headers['Retry-After'] = String(retryAfterSeconds);
+  }
+
+  return HttpResponse.json(body, { status, headers });
+}
+
+/** True once `goOffline` ran: every later `fetch` of the frame page fails. */
+let offline = false;
+
+/**
+ * goOffline turns the network off the way Playwright `setOffline` does (frame
+ * 91): `navigator.onLine` reads false, the window gets the `offline` event, and
+ * every later `fetch` rejects with the TypeError of a failed request.
+ */
+export function goOffline(): void {
+  offline = true;
+  Object.defineProperty(window.navigator, 'onLine', { configurable: true, get: () => false });
+  window.dispatchEvent(new Event('offline'));
 }
 
 async function recordedResponse(
@@ -224,8 +249,18 @@ export function installFixtureApi({ instance, overrides }: FixtureApiOptions): v
       );
     }
 
+    if (override?.body !== undefined) {
+      return HttpResponse.json(override.body as Record<string, unknown>, {
+        status: override.status ?? 200,
+      });
+    }
+
     if (override?.status !== undefined && override.status >= 400) {
-      return problem(override.status, override.code ?? defaultCode(override.status));
+      return problem(
+        override.status,
+        override.code ?? defaultCode(override.status),
+        override.retryAfterSeconds,
+      );
     }
 
     if (method === 'GET' || method === 'HEAD') {
@@ -250,6 +285,10 @@ export function installFixtureApi({ instance, overrides }: FixtureApiOptions): v
   });
 
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    if (offline) {
+      throw new TypeError('Failed to fetch');
+    }
+
     const request = new Request(input, init);
     const url = new URL(request.url);
 

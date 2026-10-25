@@ -1,29 +1,45 @@
 import type { FrameDef, RequestOverride } from './types.ts';
 
 /**
- * Phase A (api-planned.md A/2): the recorded settings plus the planned
- * `autoArchiveDays`, the P-13 default «Через 7 дней». No method: the no-op
- * save of the Settings page answers the same body.
+ * The recorded settings plus the planned fields: (phase A, api-planned.md A/2)
+ * `autoArchiveDays`, the P-13 default «Через 7 дней»; (phase T, T/2) the quick
+ * capture target «Дом» · «Сделать» (P-26.1) and the P-16.3 Reminder buttons
+ * (P-26.3).
  */
-const plannedSettings: RequestOverride = {
-  path: '/api/v1/settings',
-  body: {
-    digestTime: '09:00',
-    lastBackupAt: 1791936000000,
-    notificationsEnabled: true,
-    publicUrl: 'http://192.168.1.10:8080',
-    quietEnabled: true,
-    quietFrom: '23:00',
-    quietTo: '08:00',
-    reminderLeadMinutes: 60,
-    timeZone: 'Europe/Moscow',
-    autoArchiveDays: 7,
-  },
+const plannedBody = {
+  digestTime: '09:00',
+  lastBackupAt: 1791936000000,
+  notificationsEnabled: true,
+  publicUrl: 'http://192.168.1.10:8080',
+  quietEnabled: true,
+  quietFrom: '23:00',
+  quietTo: '08:00',
+  reminderLeadMinutes: 60,
+  timeZone: 'Europe/Moscow',
+  autoArchiveDays: 7,
+  telegramCaptureProjectId: 1,
+  telegramCaptureColumnId: 1,
+  reminderButtonsBefore: ['done', 'open'],
+  reminderButtonsDue: ['done', 'tomorrow', 'open'],
+};
+
+/** No method: the no-op save of the Settings page answers the same body. */
+const plannedSettings: RequestOverride = { path: '/api/v1/settings', body: plannedBody };
+
+/**
+ * Phase T: the Column Select of «Задачи из Telegram» reads the «Дом» Board,
+ * which the `settings-linked` Instance does not record; the seed one has the
+ * same Columns.
+ */
+const homeBoard: RequestOverride = {
+  path: '/api/v1/projects/{project:Дом}/board',
+  recording: { instance: 'seed', path: '/api/v1/projects/{project:Дом}/board' },
 };
 
 /**
- * The Settings frames of brief §13 (rows 80–83), task 064 Part B; (phase A) 80
- * of task 045; (phase B) 80, 82 and 83 of task 046. The Tag dialogs 82 and 83
+ * The Settings frames of brief §13 (rows 80–84), task 064 Part B; (phase A) 80
+ * of task 045; (phase B) 80, 82 and 83 of task 046; (phase T) 80 and 84 of
+ * task 048. The Tag dialogs 82 and 83
  * open over the page of frame 80.
  */
 export const settingsFrames: FrameDef[] = [
@@ -36,8 +52,8 @@ export const settingsFrames: FrameDef[] = [
     url: '/settings',
     instance: 'settings-linked',
     fullPage: true,
-    phases: ['A', 'B'],
-    overrides: [plannedSettings],
+    phases: ['A', 'B', 'T'],
+    overrides: [plannedSettings, homeBoard],
   },
   {
     // Design-only sheet: the Telegram section of the product five times, each
@@ -70,8 +86,8 @@ export const settingsFrames: FrameDef[] = [
     url: '/settings',
     instance: 'settings-linked',
     fullPage: true,
-    phases: ['A', 'B'],
-    overrides: [plannedSettings],
+    phases: ['A', 'B', 'T'],
+    overrides: [plannedSettings, homeBoard],
     play: [{ action: 'click', target: { role: 'button', name: 'нет сил' } }],
   },
   {
@@ -82,11 +98,41 @@ export const settingsFrames: FrameDef[] = [
     url: '/settings',
     instance: 'settings-linked',
     fullPage: true,
-    phases: ['A', 'B'],
-    overrides: [plannedSettings],
+    phases: ['A', 'B', 'T'],
+    overrides: [plannedSettings, homeBoard],
     play: [
       { action: 'hover', target: { css: '[data-tag-row="работа"]' } },
       { action: 'click', target: { css: '[data-tag-row="работа"] button[aria-label="Удалить"]' } },
+    ],
+  },
+  {
+    // Phase T, design-only sheet: the Telegram section of the Linked chat with
+    // the frame 84 data of brief 10.5, three buttons «До срока» and six
+    // «Срок наступил».
+    id: '84-settings-bot-buttons',
+    variants: ['D/L'],
+    url: '/',
+    instance: 'settings-linked',
+    element: () => import('./BotButtonsSheet.tsx'),
+    fullPage: true,
+    phases: ['T'],
+    overrides: [
+      {
+        path: '/api/v1/settings',
+        body: {
+          ...plannedBody,
+          reminderButtonsBefore: ['done', 'plus_hour', 'open'],
+          reminderButtonsDue: [
+            'done',
+            'tomorrow',
+            'plus_hour',
+            'plan_today',
+            'next_column',
+            'open',
+          ],
+        },
+      },
+      homeBoard,
     ],
   },
 ];

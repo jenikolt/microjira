@@ -10,8 +10,9 @@ import { useOpenTask } from '@product/features/task/useOpenTask';
 import { SpentEstimate } from '@product/features/time/SpentEstimateItem';
 import { spentEstimateView } from '@product/features/time/spentEstimate';
 import { sortableTransition, useReducedMotion } from '@product/theme/motion';
-import { BellOff, ChevronsUp, CircleCheck, ListChecks, Paperclip } from 'lucide-react';
+import { BellOff, ChevronsUp, CircleCheck, ListChecks, Paperclip, Repeat } from 'lucide-react';
 import { useCallback } from 'react';
+import type { RecurrenceCardField } from '../../../api/recurrence';
 import { type PlannedCard, tagNames, useListTags } from '../../../api/tags';
 import { t } from '../../i18n/t';
 import { CardMenu } from './CardMenu';
@@ -20,7 +21,8 @@ import tagClasses from './CardTags.module.css';
 /*
  * The planned Card (ADR 0008): the product Card of `web/src` plus the phase B
  * parts of brief 7.3 (task 046): the Importance icon first in the meta row and
- * the Tag row under it (P-23). A Card without the planned fields renders as
+ * the Tag row under it (P-23); the phase P Recurrence icon of 7.3 (task 048,
+ * P-27) before the Muted icon. A Card without the planned fields renders as
  * the product one (brief §14 rule 5).
  */
 
@@ -36,7 +38,7 @@ const PRESS_TRANSITION = 'translate var(--mj-spring-snappy), scale var(--mj-spri
 const MAX_TAG_CHIPS = 3;
 
 export interface CardProps {
-  card: PlannedCard;
+  card: PlannedCard & RecurrenceCardField;
   columns: ColumnModel[];
   columnCardIds: number[];
   /** Drag & drop of this Card is off (below 48em, or while a filter is active). */
@@ -91,6 +93,8 @@ export function Card({ card, columns, columnCardIds, dragDisabled, overlay = fal
   const tagIds = card.tagIds ?? [];
   // Phase B: only a high effective Importance shows; low and normal show nothing.
   const high = card.effectiveImportance === 'high';
+  // Phase P: only a Task with a Recurrence shows the icon.
+  const recurring = card.hasRecurrence === true;
   // Item 4 of brief 7.3 counts: a Card whose only meta item is the Spent time
   // and Estimate pair still renders its meta row (P-9).
   const hasTime = spentEstimateView(card.spentMinutes, card.estimateMinutes) !== null;
@@ -100,6 +104,7 @@ export function Card({ card, columns, columnCardIds, dragDisabled, overlay = fal
     card.checklistTotal > 0 ||
     card.attachmentCount > 0 ||
     hasTime ||
+    recurring ||
     card.muted;
   const reducedMotion = useReducedMotion();
   const {
@@ -208,6 +213,14 @@ export function Card({ card, columns, columnCardIds, dragDisabled, overlay = fal
               spentMinutes={card.spentMinutes}
               estimateMinutes={card.estimateMinutes}
             />
+          ) : null}
+          {/* Phase P: the Recurrence icon between items 4 and 5 of brief 7.3. */}
+          {recurring ? (
+            <Tooltip label={t('task.recurrence')}>
+              <span className={classes.metaItem} role="img" aria-label={t('task.recurrence')}>
+                <Repeat size={12} />
+              </span>
+            </Tooltip>
           ) : null}
           {card.muted ? (
             <Tooltip label={t('task.mute')}>

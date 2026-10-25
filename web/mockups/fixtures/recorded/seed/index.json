@@ -129,6 +129,30 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/tasks/1",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_tasks_1.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/tasks/1/time-entries",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_tasks_1_time-entries.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/tasks/1/attachments",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_tasks_1_attachments.json"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/tasks/5/time-entries",
     "query": "",
     "status": 200,

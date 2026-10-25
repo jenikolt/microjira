@@ -8,11 +8,13 @@ import {
   poolColumns,
   seedToday,
 } from './plan.ts';
+import { plannedBody as recurrenceBody } from './recurrence.ts';
 import { boardPath, plannedTags, plannedBody as tagsBody, taskPath } from './tags.ts';
 
 /*
  * The planned data of every phase in one place for the fixture API (ADR 0008):
- * phase B (`./tags.ts`, task 046) and phase C1 (`./plan.ts`, task 047). A frame
+ * phase B (`./tags.ts`, task 046), phase C1 (`./plan.ts`, task 047) and phase P
+ * (`./recurrence.ts`, task 048). A frame
  * gets the planned data of the phases its `phases` hold, and no other.
  */
 
@@ -22,10 +24,10 @@ const settingsPath = '/api/v1/settings';
  * plannedBody adds the planned fields of the frame's phases to a recorded JSON
  * answer: phase B the Tags and Importance; phase C1 the Day capacity setting,
  * `isPool` on every Column and `planDate` on every Card of a Board, and
- * `planDate` on a Task.
+ * `planDate` on a Task; phase P the Recurrence of a Card and a Task.
  */
 export function plannedBody(phases: string[], path: string, body: unknown, _ids: PlanIds): unknown {
-  const withTags = tagsBody(phases, path, body);
+  const withTags = recurrenceBody(phases, path, tagsBody(phases, path, body));
 
   if (!phases.includes('C1') || typeof withTags !== 'object' || withTags === null) {
     return withTags;

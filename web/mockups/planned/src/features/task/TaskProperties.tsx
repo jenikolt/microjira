@@ -22,9 +22,10 @@ import { useOwnerTimeZone } from '@product/features/settings/ownerTimeZone';
 import { deadlinePresets } from '@product/features/task/deadlinePresets';
 import { calendarLabelFormats, deadlineState, formatDeadline } from '@product/lib/dates';
 import { useQueryClient } from '@tanstack/react-query';
-import { Calendar, CalendarDays, TriangleAlert } from 'lucide-react';
+import { Calendar, CalendarDays, Repeat, TriangleAlert } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { PlanDateField } from '../../../api/plan';
+import type { Recurrence, RecurrenceField } from '../../../api/recurrence';
 import {
   createTag,
   getListTagsQueryKey,
@@ -34,6 +35,7 @@ import {
   useListTags,
 } from '../../../api/tags';
 import { PlanPicker } from '../../../features/plan/PlanPicker';
+import { RecurrencePicker, recurrenceLabel } from '../../../features/task/RecurrencePicker';
 import { type MessageKey, t } from '../../i18n/t';
 import type { TaskAutosave, TaskFieldsPatch } from './useTaskAutosave';
 
@@ -41,8 +43,8 @@ import type { TaskAutosave, TaskFieldsPatch } from './useTaskAutosave';
  * The planned Task properties (ADR 0008): the product block of `web/src` plus
  * the phase B rows «Важность» and «Теги» of brief 8.1 and 8.8 (task 046),
  * between «Срок» and «Не напоминать», and the phase C1 row «План» of brief
- * 8.1 and 8.6 (task 047) before them. Phase P (048) adds «Повтор» before
- * «План». A Task without the planned fields shows no planned row (brief §14
+ * 8.1 and 8.6 (task 047) before them, and the phase P row «Повтор» of brief
+ * 8.1 and 8.7 (task 048) before «План». A Task without the planned fields shows no planned row (brief §14
  * rule 5).
  */
 
@@ -53,7 +55,7 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const LABEL_WIDTH = 104;
 
 export interface TaskPropertiesProps {
-  task: PlannedTask & PlanDateField;
+  task: PlannedTask & PlanDateField & RecurrenceField;
   autosave: TaskAutosave;
 }
 
@@ -209,6 +211,15 @@ export function TaskProperties({ task, autosave }: TaskPropertiesProps) {
           </Popover.Dropdown>
         </Popover>
       </Row>
+      {task.recurrence === undefined ? null : (
+        <RecurrenceRow
+          recurrence={task.recurrence}
+          archived={archived}
+          onChange={(recurrence) => {
+            void autosave.save({ recurrence } as TaskFieldsPatch);
+          }}
+        />
+      )}
       {task.planDate === undefined ? null : (
         <PlanRow
           planDate={task.planDate}
@@ -233,6 +244,53 @@ export function TaskProperties({ task, autosave }: TaskPropertiesProps) {
         />
       </Row>
     </Stack>
+  );
+}
+
+interface RecurrenceRowProps {
+  recurrence: Recurrence | null;
+  archived: boolean;
+  onChange: (recurrence: Recurrence | null) => void;
+}
+
+/** brief 8.7: the «Повтор» popover is 288 px wide. */
+const RECURRENCE_POPOVER_WIDTH = 288;
+
+/**
+ * RecurrenceRow is the phase P row «Повтор» of brief 8.1: a Button like «Срок»
+ * with the rule label, or `task.noRecurrence` without a Recurrence. The
+ * «Повтор» popover of 8.7 stays open while the Owner picks.
+ */
+function RecurrenceRow({ recurrence, archived, onChange }: RecurrenceRowProps) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Row label={t('task.recurrence')}>
+      <Popover
+        position="bottom-end"
+        offset={8}
+        width={RECURRENCE_POPOVER_WIDTH}
+        opened={open}
+        onChange={setOpen}
+        trapFocus
+      >
+        <Popover.Target>
+          <Button
+            style={{ flex: 1 }}
+            variant="default"
+            justify="flex-start"
+            leftSection={<Repeat size={16} />}
+            disabled={archived}
+            onClick={() => setOpen((value) => !value)}
+          >
+            {recurrenceLabel(recurrence)}
+          </Button>
+        </Popover.Target>
+        <Popover.Dropdown p={12}>
+          <RecurrencePicker value={recurrence} onChange={onChange} />
+        </Popover.Dropdown>
+      </Popover>
+    </Row>
   );
 }
 

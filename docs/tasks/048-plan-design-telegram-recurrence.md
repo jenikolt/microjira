@@ -87,3 +87,49 @@ Global DoD in AGENTS.md. No product code: no file under `web/src/`. Every accept
 - 84 and 81 are design-only sheets: no app shell, and the A-15 screenshot spec skips them; `mockups:shots` still writes their PNGs.
 - The Owner asked for the Reminder button setting in the planning session (Q11): P-26.3 gives the button list, its order and the limit of 6, two per row.
 - The Recurrence icon shows only on a Task with a Recurrence: every other Card looks as before (rule 5).
+
+## Report
+
+### What changed
+
+- Part A — phase T (`0e992e0`, `feat(mockups): Telegram capture and Reminder button settings [task-048 part A]`):
+  - `web/mockups/planned/src/features/settings/TelegramSection.tsx` (new override): the product section plus, only in the `linked` state, «Задачи из Telegram» (Project and Column `Select`s, 196 px) and «Кнопки в напоминаниях» with the bot button item (label, arrow-left, arrow-right, x ActionIcons sm, icons 14 dimmed) in a 2-column grid, «Добавить кнопку», the mobile stacked layout; the planned types of api-planned.md T/1–T/3 next to it. The planned Settings page imports it.
+  - `web/mockups/src/frames/BotButtonsSheet.tsx` and the registry entry `84-settings-bot-buttons` (design-only, D/L); 80 gets the phase T settings answer and the «Дом» Board of the `seed` recording; the planned dictionary gets the phase T strings.
+- Part B — phase P (this commit, `feat(mockups): Recurrence frames [task-048 part B]`):
+  - `web/mockups/planned/api/recurrence.ts` (api-planned.md P/1–P/3) and `web/mockups/planned/data/recurrence.ts` (seed.md: «Оплатить коммунальные услуги» «Каждый месяц»), joined into `planned/data/index.ts` for frames with phase `P`.
+  - The planned Card shows repeat 12 between Spent time / Estimate and Muted; the planned Task properties show the row «Повтор» after «Срок»; `web/mockups/planned/features/task/RecurrencePicker.tsx` is the popover of 8.7.
+  - Registry: new `47-task-recurrence` (D/L); phase `P` on 21, 39 and 50. `requests.json` + `go tool task mockups:fixtures`: the `seed` recordings of «Оплатить коммунальные услуги» (`getTask`, Time entries, Attachments).
+  - `docs/design/README.md` §1 rows 21, 39, 47, 50 (80 and 84 in Part A); `docs/design/brief.md` approved marks of phases T and P.
+
+### Decisions
+
+- (Owner, Part A) The «Кнопки в напоминаниях» grid is 480 px wide, not 400, so «В следующую колонку» fits its item; brief 10.5 carries the change.
+- (Owner, Part A) A disabled arrow ActionIcon keeps the stock Mantine disabled background.
+- The Reminder button names have their own keys `settings.telegram.button.<ReminderButton>` (P-26.3 texts).
+- A Project picked in «Задачи из Telegram» takes its Pool column, else its first Column (P-26.1).
+- «Число дней» is the aria-label of the N field of 8.7; the unchecked option reads «Через 1 день после выполнения» (N starts at 1, 12.1 #27).
+- Frames 20, 45 and 46 do not take phase `P`: they are approved frames of other tasks and 048 does not list them.
+
+### Deviations
+
+- README §3 entries 24 (phase T planned settings data, the seed Board recording, the stock disabled ActionIcon) and 25 (phase P planned data, the new `seed` recordings of frame 47, the aria-label «Число дней»).
+- None from the Files table: every changed file is in it (the recordings as "generate").
+
+### Follow-ups
+
+- The web task of phase T moves `planned/src/features/settings/TelegramSection.tsx` (and the phase T keys of `planned/src/i18n/ru.ts`) into `web/src/features/settings/TelegramSection.tsx` and `web/src/i18n/ru.ts`.
+- The web task of phase P moves the Recurrence icon of `planned/src/features/board/Card.tsx`, the row «Повтор» of `planned/src/features/task/TaskProperties.tsx`, `planned/features/task/RecurrencePicker.tsx` and the phase P keys into `web/src`, and takes the types from `api/openapi.yaml` instead of `planned/api/recurrence.ts`.
+- Frames 45 and 46 could show «Повтор» «Без повтора» once the Owner wants all planned rows on every Task modal frame (one `phases` entry each).
+
+### Acceptance criteria
+
+| ID | Oracle and evidence |
+|---|---|
+| AC-1 | The Owner approved 80 D/L, D/D, M/L, M/D on 2026-10-26 at `0e992e0`; brief 10.5, P-26.1, P-26.3. PNG: `docs/tasks/048-screens/part-A/80-settings D light.png`, `… D dark.png`, `… M light.png`, `… M dark.png`; 81 unchanged: `part-A/81-settings-telegram-states D light.png`. |
+| AC-2 | The Owner approved 84 D/L on 2026-10-26 at `0e992e0`; brief 10.5, §13 row 84. PNG: `docs/tasks/048-screens/part-A/84-settings-bot-buttons D light.png`. |
+| AC-3 | The Owner approved 47 D/L on 2026-10-26 at the Part B commit; brief 8.7, seed.md "Recurrence". PNG: `docs/tasks/048-screens/part-B/47-task-recurrence D light.png`. |
+| AC-4 | The Owner approved 21 D/L, M/L, M/D and 39 D/L, D/D on 2026-10-26 at the Part B commit; brief 7.3. PNG: `part-B/21-board-home D light.png`, `… M light.png`, `… M dark.png`, `part-B/39-card-states D light.png`, `… D dark.png`. |
+| AC-5 | README §1 rows 47, 84 added and 21, 39, 50, 80 updated (diff of both commits); `registry.test.ts` passes in `go tool task verify` (exit 0); `go tool task mockups:shots` exit 0, 77 PNGs for 77 registered variants, 47 and 84 among them. |
+| AC-6 | The Owner approved 50 D/L, D/D, M/L, M/D on 2026-10-26 at the Part B commit; brief 8.5. PNG: `part-B/50-task-modal D light.png`, `… D dark.png`, `… M light.png`, `… M dark.png`. |
+
+The PNG folders `docs/tasks/048-screens/part-A/` and `part-B/` are git-ignored.

@@ -28,7 +28,6 @@ import { afterLogout } from '@product/features/auth/session';
 import { BackupSection } from '@product/features/settings/BackupSection';
 import { GeneralSection } from '@product/features/settings/GeneralSection';
 import { NotificationsSection } from '@product/features/settings/NotificationsSection';
-import { TelegramSection } from '@product/features/settings/TelegramSection';
 import { useSaveSettings } from '@product/features/settings/useSaveSettings';
 import { useRowActionsVisible } from '@product/features/time/TimeEntryRow';
 import { plural } from '@product/i18n/plural';
@@ -49,6 +48,7 @@ import {
 } from '../../../api/tags';
 import { ru } from '../../i18n/ru';
 import { format, type MessageKey, t } from '../../i18n/t';
+import { TelegramSection } from './TelegramSection';
 
 /** The `theme.other` numbers of brief §3.3 this page reads. The app frame keys belong to
  * the theme's own type, so the intersection keeps the assertion below honest. */
@@ -64,8 +64,9 @@ const narrowQuery = '(max-width: 47.99em)';
 /*
  * The planned Settings page (ADR 0008): the product page of `web/src` plus the
  * planned sections in the P-18 order. Phase A (task 045) adds «Архив» after the
- * notifications; phase B (task 046) adds «Теги» before it; phases D and T
- * (048, 050) change the page here too.
+ * notifications; phase B (task 046) adds «Теги» before it; phase T (task 048)
+ * extends the Telegram section in its own override; phase D (050) changes the
+ * page here too.
  * The siblings come from `@product/`: once one of them has an override, this
  * page imports it by its relative path instead.
  */

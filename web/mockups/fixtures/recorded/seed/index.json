@@ -62,5 +62,141 @@
     "status": 200,
     "contentType": "application/json",
     "file": "get_projects_1_board.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/tasks/11",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_tasks_11.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/tasks/11/time-entries",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_tasks_11_time-entries.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/tasks/11/attachments",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_tasks_11_attachments.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/attachments/2",
+    "query": "",
+    "status": 200,
+    "contentType": "image/png",
+    "file": "get_attachments_2.png"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/attachments/3",
+    "query": "",
+    "status": 200,
+    "contentType": "image/png",
+    "file": "get_attachments_3.png"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/tasks/5",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_tasks_5.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/tasks/5/time-entries",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_tasks_5_time-entries.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/tasks/5/attachments",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_tasks_5_attachments.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/attachments/1",
+    "query": "",
+    "status": 200,
+    "contentType": "image/png",
+    "file": "get_attachments_1.png"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/tasks/13",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_tasks_13.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/tasks/13/time-entries",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_tasks_13_time-entries.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/tasks/13/attachments",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_tasks_13_attachments.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/tasks/7",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_tasks_7.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/tasks/7/time-entries",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_tasks_7_time-entries.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/tasks/7/attachments",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_tasks_7_attachments.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/1",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_projects_1.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/1/archive",
+    "query": "limit=50",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_projects_1_archive__limit-50.json"
   }
 ]

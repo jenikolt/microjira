@@ -1,4 +1,19 @@
 {
+  "instances": [
+    { "name": "seed", "seed": true },
+    { "name": "fresh", "seed": false },
+    {
+      "name": "task-conflict",
+      "seed": true,
+      "setup": [
+        {
+          "method": "PATCH",
+          "path": "/api/v1/tasks/{task:Написать ТЗ на лендинг}",
+          "body": { "title": "Написать ТЗ на лендинг (v2)", "version": 1 }
+        }
+      ]
+    }
+  ],
   "requests": [
     { "instance": "seed", "method": "GET", "path": "/api/v1/auth/session" },
     { "instance": "seed", "method": "GET", "path": "/api/v1/meta" },
@@ -8,11 +23,83 @@
     { "instance": "seed", "method": "GET", "path": "/api/v1/agenda" },
     { "instance": "seed", "method": "GET", "path": "/api/v1/projects/{project:Работа}/board" },
     { "instance": "seed", "method": "GET", "path": "/api/v1/projects/{project:Дом}/board" },
+    { "instance": "seed", "method": "GET", "path": "/api/v1/tasks/{task:Написать ТЗ на лендинг}" },
+    {
+      "instance": "seed",
+      "method": "GET",
+      "path": "/api/v1/tasks/{task:Написать ТЗ на лендинг}/time-entries"
+    },
+    {
+      "instance": "seed",
+      "method": "GET",
+      "path": "/api/v1/tasks/{task:Написать ТЗ на лендинг}/attachments"
+    },
+    {
+      "instance": "seed",
+      "method": "GET",
+      "path": "/api/v1/attachments/{attachment:макет-лендинга.png}"
+    },
+    { "instance": "seed", "method": "GET", "path": "/api/v1/attachments/{attachment:схема.png}" },
+    { "instance": "seed", "method": "GET", "path": "/api/v1/tasks/{task:Починить кран на кухне}" },
+    {
+      "instance": "seed",
+      "method": "GET",
+      "path": "/api/v1/tasks/{task:Починить кран на кухне}/time-entries"
+    },
+    {
+      "instance": "seed",
+      "method": "GET",
+      "path": "/api/v1/tasks/{task:Починить кран на кухне}/attachments"
+    },
+    { "instance": "seed", "method": "GET", "path": "/api/v1/attachments/{attachment:кран.png}" },
+    {
+      "instance": "seed",
+      "method": "GET",
+      "path": "/api/v1/tasks/{task:Обновить презентацию для клиента}"
+    },
+    {
+      "instance": "seed",
+      "method": "GET",
+      "path": "/api/v1/tasks/{task:Обновить презентацию для клиента}/time-entries"
+    },
+    {
+      "instance": "seed",
+      "method": "GET",
+      "path": "/api/v1/tasks/{task:Обновить презентацию для клиента}/attachments"
+    },
+    {
+      "instance": "seed",
+      "method": "GET",
+      "path": "/api/v1/tasks/{task:Вызвать мастера по стиральной машине}"
+    },
+    {
+      "instance": "seed",
+      "method": "GET",
+      "path": "/api/v1/tasks/{task:Вызвать мастера по стиральной машине}/time-entries"
+    },
+    {
+      "instance": "seed",
+      "method": "GET",
+      "path": "/api/v1/tasks/{task:Вызвать мастера по стиральной машине}/attachments"
+    },
+    { "instance": "seed", "method": "GET", "path": "/api/v1/projects/{project:Дом}" },
+    {
+      "instance": "seed",
+      "method": "GET",
+      "path": "/api/v1/projects/{project:Дом}/archive",
+      "query": "limit=50"
+    },
     { "instance": "fresh", "method": "GET", "path": "/api/v1/auth/session" },
     { "instance": "fresh", "method": "GET", "path": "/api/v1/meta" },
     { "instance": "fresh", "method": "GET", "path": "/api/v1/settings" },
     { "instance": "fresh", "method": "GET", "path": "/api/v1/telegram" },
     { "instance": "fresh", "method": "GET", "path": "/api/v1/projects" },
-    { "instance": "fresh", "method": "GET", "path": "/api/v1/agenda" }
+    { "instance": "fresh", "method": "GET", "path": "/api/v1/agenda" },
+    {
+      "instance": "task-conflict",
+      "method": "PATCH",
+      "path": "/api/v1/tasks/{task:Написать ТЗ на лендинг (v2)}",
+      "body": { "title": "Написать ТЗ на лендинг для акции", "version": 1 }
+    }
   ]
 }

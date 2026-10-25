@@ -1,0 +1,21 @@
+[
+  {
+    "createdAt": 1791964800000,
+    "id": 7,
+    "minutes": 60,
+    "note": "Правки",
+    "taskId": 13,
+    "updatedAt": 1791964800000,
+    "workDate": "2026-10-13"
+  },
+  {
+    "createdAt": 1791964800000,
+    "id": 6,
+    "minutes": 120,
+    "note": "",
+    "taskId": 13,
+    "updatedAt": 1791964800000,
+    "workDate": "2026-10-12"
+  }
+]
+

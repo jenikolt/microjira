@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "archivedAt": 1791878400000,
+      "attachmentCount": 0,
+      "completedAt": 1791619200000,
+      "id": 7,
+      "spentMinutes": 0,
+      "timeEntryCount": 0,
+      "title": "Вызвать мастера по стиральной машине"
+    }
+  ],
+  "nextCursor": null
+}
+

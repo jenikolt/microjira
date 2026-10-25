@@ -56,6 +56,9 @@ async function play(page: Page, steps: PlayStep[]): Promise<void> {
       case 'type':
         await element.pressSequentially(step.text);
         break;
+      case 'press':
+        await element.press(step.key);
+        break;
     }
   }
 }

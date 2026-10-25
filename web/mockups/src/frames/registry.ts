@@ -1,4 +1,5 @@
 import { pilotFrames } from './pilot.ts';
+import { taskModalFrames } from './task-modal.ts';
 import type { FrameDef, VariantKey } from './types.ts';
 
 /**
@@ -6,7 +7,7 @@ import type { FrameDef, VariantKey } from './types.ts';
  * order against the `docs/design/README.md` frame table). Tasks 063 and 064 add
  * the other v1 frames, 045–050 the planned ones.
  */
-export const frames: FrameDef[] = [...pilotFrames];
+export const frames: FrameDef[] = [...pilotFrames, ...taskModalFrames];
 
 /** The view of one variant: device, color scheme and viewport. */
 export interface VariantSpec {

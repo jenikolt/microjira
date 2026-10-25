@@ -1,0 +1,15 @@
+[
+  {
+    "contentType": "image/png",
+    "createdAt": 1791964800000,
+    "fileName": "кран.png",
+    "height": 800,
+    "id": 1,
+    "sizeBytes": 23867,
+    "taskId": 5,
+    "url": "/api/v1/attachments/1",
+    "usedInDescription": true,
+    "width": 1200
+  }
+]
+

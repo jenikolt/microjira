@@ -8,8 +8,13 @@
 /** A brief §13 variant: desktop 1440×900 or mobile 390×844, light or dark. */
 export type VariantKey = 'D/L' | 'D/D' | 'M/L' | 'M/D';
 
-/** A recorded fixture instance (`web/mockups/fixtures/recorded/<instance>/`). */
-export type Instance = 'seed' | 'fresh';
+/**
+ * A recorded fixture instance (`web/mockups/fixtures/recorded/<instance>/`), as
+ * `instances` of `requests.json` declares it: `seed` (seed.md), `fresh` (no
+ * data), `task-conflict` (seed, then the Title of «Написать ТЗ на лендинг»
+ * saved from a second tab; frame 54).
+ */
+export type Instance = 'seed' | 'fresh' | 'task-conflict';
 
 /**
  * One recorded answer. `path` is an API path; `{kind:name}` placeholders
@@ -55,11 +60,16 @@ export type PlayTarget =
   | { label: string }
   | { css: string };
 
-/** One step that reaches the state of a frame after the first render. */
+/**
+ * One step that reaches the state of a frame after the first render. `press`
+ * sends one key to the focused target by its `KeyboardEvent.key` name, such as
+ * `Enter` (frame 54 saves the Title with it).
+ */
 export type PlayStep =
   | { action: 'click'; target: PlayTarget }
   | { action: 'hover'; target: PlayTarget }
-  | { action: 'type'; target: PlayTarget; text: string };
+  | { action: 'type'; target: PlayTarget; text: string }
+  | { action: 'press'; target: PlayTarget; key: string };
 
 /** One brief §13 frame. */
 export interface FrameDef {

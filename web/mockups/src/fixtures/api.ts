@@ -132,6 +132,30 @@ function problem(status: number, code: string): Response {
   );
 }
 
+/** An Attachment URL of the API (`Attachment.url`, and the images of a Description). */
+const attachmentUrl = /\/api\/v1\/attachments\/(\d+)/g;
+
+/**
+ * withAttachmentFiles points every Attachment URL of a JSON body at the
+ * recorded image file of the instance (task 064). An `<img>` loads its `src`
+ * without `fetch`, so the fixture API never sees that request; the recorded
+ * file is a static asset of the mockup app instead.
+ */
+function withAttachmentFiles(instance: Instance, text: string): string {
+  return text.replace(attachmentUrl, (match) => {
+    const recording = findRecording(instance, 'GET', match, '');
+    const url =
+      recording === undefined
+        ? undefined
+        : bodyUrls[`${recordedRoot}${instance}/${recording.file}`];
+    if (url === undefined) {
+      console.warn(`${warningPrefix} no recording: GET ${match} (instance ${instance})`);
+      return match;
+    }
+    return url;
+  });
+}
+
 async function recordedResponse(
   instance: Instance,
   recording: Recording,
@@ -147,9 +171,17 @@ async function recordedResponse(
     throw new Error(`recorded body ${instance}/${recording.file} is missing`);
   }
 
-  const body = await (await realFetch(url)).arrayBuffer();
+  const headers = { 'Content-Type': recording.contentType };
+  const answer = await realFetch(url);
 
-  return new HttpResponse(body, { status, headers: { 'Content-Type': recording.contentType } });
+  if (recording.file.endsWith('.json')) {
+    return new HttpResponse(withAttachmentFiles(instance, await answer.text()), {
+      status,
+      headers,
+    });
+  }
+
+  return new HttpResponse(await answer.arrayBuffer(), { status, headers });
 }
 
 export interface FixtureApiOptions {

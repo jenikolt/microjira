@@ -17,6 +17,7 @@ import {
   frameName,
   frames,
   frameUrl,
+  variantPlay,
   variantSpec,
 } from '../src/frames/registry.ts';
 import type { PlayStep, PlayTarget } from '../src/frames/types.ts';
@@ -48,7 +49,7 @@ async function play(page: Page, steps: PlayStep[]): Promise<void> {
 
     switch (step.action) {
       case 'click':
-        await element.click();
+        await element.click({ force: step.force === true });
         break;
       case 'hover':
         await element.hover();
@@ -88,8 +89,9 @@ async function capture(browser: Browser, baseUrl: string, problems: string[]): P
         await page.goto(new URL(frameUrl(frame.id, key, { play: false }), baseUrl).toString());
         await page.waitForSelector('html[data-frame-ready]', { timeout: 30_000 });
 
-        if (frame.play !== undefined && frame.play.length > 0) {
-          await play(page, frame.play);
+        const steps = variantPlay(frame, key);
+        if (steps.length > 0) {
+          await play(page, steps);
           // Menus and dialogs open with a spring (brief §16); let them settle.
           await page.waitForTimeout(600);
         }

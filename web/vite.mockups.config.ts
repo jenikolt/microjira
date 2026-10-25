@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
@@ -71,8 +71,24 @@ export function plannedOverrides(
   };
 }
 
+/**
+ * recordedVersion is the `getMeta` version of the recorded seed instance. The
+ * mockup build carries it as its own `VITE_APP_VERSION`, so the new-version
+ * banner (P-19) shows only on a frame whose override answers another version
+ * (frame 92), whatever the environment of the build says.
+ */
+function recordedVersion(): string {
+  const file = resolve(mockupsDir, 'fixtures/recorded/seed/get_meta.json');
+  if (!existsSync(file)) {
+    return '';
+  }
+  const meta = JSON.parse(readFileSync(file, 'utf8')) as { version?: unknown };
+  return typeof meta.version === 'string' ? meta.version : '';
+}
+
 export default defineConfig({
   root: mockupsDir,
+  define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(recordedVersion()) },
   // Relative asset URLs: the static build opens from any folder of any host (ADR 0005).
   base: './',
   publicDir: false,

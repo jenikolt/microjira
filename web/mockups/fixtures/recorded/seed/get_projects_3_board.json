@@ -1,0 +1,148 @@
+{
+  "cards": [
+    {
+      "attachmentCount": 3,
+      "checklistDone": 0,
+      "checklistTotal": 0,
+      "columnId": 10,
+      "completedAt": null,
+      "deadlineAt": 1792184400000,
+      "deadlineDate": "2026-10-16",
+      "deadlineTime": null,
+      "estimateMinutes": null,
+      "id": 16,
+      "muted": false,
+      "position": 0,
+      "projectId": 3,
+      "spentMinutes": 0,
+      "timeEntryCount": 0,
+      "title": "Выбрать плитку для ванной",
+      "version": 1
+    },
+    {
+      "attachmentCount": 0,
+      "checklistDone": 0,
+      "checklistTotal": 0,
+      "columnId": 11,
+      "completedAt": null,
+      "deadlineAt": 1791752400000,
+      "deadlineDate": "2026-10-11",
+      "deadlineTime": null,
+      "estimateMinutes": null,
+      "id": 17,
+      "muted": true,
+      "position": 0,
+      "projectId": 3,
+      "spentMinutes": 0,
+      "timeEntryCount": 0,
+      "title": "Купить краску",
+      "version": 1
+    },
+    {
+      "attachmentCount": 0,
+      "checklistDone": 0,
+      "checklistTotal": 0,
+      "columnId": 11,
+      "completedAt": null,
+      "deadlineAt": null,
+      "deadlineDate": null,
+      "deadlineTime": null,
+      "estimateMinutes": null,
+      "id": 18,
+      "muted": false,
+      "position": 1,
+      "projectId": 3,
+      "spentMinutes": 0,
+      "timeEntryCount": 0,
+      "title": "Заказать доставку мебели",
+      "version": 1
+    },
+    {
+      "attachmentCount": 0,
+      "checklistDone": 0,
+      "checklistTotal": 0,
+      "columnId": 12,
+      "completedAt": null,
+      "deadlineAt": 1792357200000,
+      "deadlineDate": "2026-10-18",
+      "deadlineTime": null,
+      "estimateMinutes": 480,
+      "id": 19,
+      "muted": false,
+      "position": 0,
+      "projectId": 3,
+      "spentMinutes": 300,
+      "timeEntryCount": 2,
+      "title": "Покрасить стены в спальне",
+      "version": 1
+    },
+    {
+      "attachmentCount": 0,
+      "checklistDone": 0,
+      "checklistTotal": 0,
+      "columnId": 13,
+      "completedAt": 1791446400000,
+      "deadlineAt": 1791493200000,
+      "deadlineDate": "2026-10-08",
+      "deadlineTime": null,
+      "estimateMinutes": 300,
+      "id": 20,
+      "muted": false,
+      "position": 0,
+      "projectId": 3,
+      "spentMinutes": 330,
+      "timeEntryCount": 1,
+      "title": "Демонтаж старой плитки",
+      "version": 1
+    }
+  ],
+  "columns": [
+    {
+      "archivedCount": 0,
+      "id": 10,
+      "isFinal": false,
+      "name": "Идеи",
+      "position": 0,
+      "projectId": 3,
+      "taskCount": 1
+    },
+    {
+      "archivedCount": 0,
+      "id": 11,
+      "isFinal": false,
+      "name": "Закупка",
+      "position": 1,
+      "projectId": 3,
+      "taskCount": 2
+    },
+    {
+      "archivedCount": 0,
+      "id": 12,
+      "isFinal": false,
+      "name": "Работы",
+      "position": 2,
+      "projectId": 3,
+      "taskCount": 1
+    },
+    {
+      "archivedCount": 0,
+      "id": 13,
+      "isFinal": true,
+      "name": "Готово",
+      "position": 3,
+      "projectId": 3,
+      "taskCount": 1
+    }
+  ],
+  "project": {
+    "color": "orange",
+    "createdAt": 1791100800000,
+    "description": "",
+    "id": 3,
+    "name": "Ремонт",
+    "overdueCount": 1,
+    "position": 2,
+    "updatedAt": 1791100800000
+  }
+}
+

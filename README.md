@@ -111,14 +111,20 @@ phase letter (`C1`); the slider sets the zoom (10–60%). Filter and zoom stay i
 #### Frames, fixtures and recorded data
 
 ```text
-fixtures/requests.json --(mockups:fixtures: real Go router + seed)--> fixtures/recorded/<seed|fresh>/
+fixtures/requests.json --(mockups:fixtures: real Go router + seed)--> fixtures/recorded/<instance>/
 frames/*.ts (FrameDef: id, variants, url, instance, overrides, play) --> frame.html --> web/src routes
 ```
 
 - The frame page replaces the network: every `/api/v1/...` read is answered from
-  `web/mockups/fixtures/recorded/<instance>/`. The instance is `seed` (the demo dataset) or
-  `fresh` (an empty Instance). A write is a no-op; a request with no
+  `web/mockups/fixtures/recorded/<instance>/`. The instance is `seed` (the demo dataset),
+  `fresh` (an empty Instance) or a scenario such as `agenda-completed` (the seed, then «Готово» on
+  every Agenda Task). A write is a no-op; a request with no
   recording logs a console warning with the prefix `[mockups]`.
+- `instances` in `fixtures/requests.json` declares each instance: `name`, `seed` (`true` runs
+  the demo dataset first) and optional `setup`, API calls (`method`, `path` with placeholders,
+  optional `body`) that run after the seed and must answer 2xx. A scenario adds steps; it never
+  changes the seed itself. A new instance name also goes into `Instance` in
+  `web/mockups/src/frames/types.ts`.
 - `fixtures/requests.json` lists the recorded requests. To add one, add an entry
   (`instance`, `method`, `path`; `{project:Работа}`, `{task:…}`, `{column:Дом/Сделать}` and
   `{attachment:…}` stand for ids) and run:
@@ -141,10 +147,15 @@ go tool task mockups:fixtures # rewrites web/mockups/fixtures/recorded/ from the
    - `variants`: any of `D/L`, `D/D`, `M/L`, `M/D`;
    - `url`: the product route; `<Работа>` stands for the id of the Project (Task, Attachment,
      Column) of that name, as in `/projects/<Работа>`;
-   - `instance`: `seed` or `fresh`; optional `timeZone` (default `Europe/Moscow`), `phases` (for
-     the gallery filter), `overrides` (a status, delay or another recording for one request, for
-     example an error or a loading state) and `play` (steps `click`, `hover`, `type` on a target
-     found by `role` and `name`, `text`, `label` or `css`).
+   - `instance`: an instance of `requests.json`; optional `timeZone` (default `Europe/Moscow`),
+     `phases` (for the gallery filter), `overrides` (a status, delay, `retryAfterSeconds`,
+     another recording or a JSON `body` for one request, for example an error or a loading
+     state), `network: 'offline'` (the network goes off after the first render) and `play`
+     (steps `click`, `hover`, `type` on a target found by `role` and `name`, `text`, `label` or
+     `css`; `device: 'D'` or `'M'` limits a step to the desktop or mobile variants, and
+     `force: true` on a click skips the Playwright actionability checks of `mockups:shots`).
+   - a design-only sheet (such as `39-card-states`) sets `element`, a lazy import of its own
+     component, which the frame page renders with the product providers instead of the routes.
 2. If the frame needs an answer that is not recorded yet, add the request to
    `fixtures/requests.json` and run `go tool task mockups:fixtures`.
 3. Open the gallery and check the cell, then run `mockups:shots`.

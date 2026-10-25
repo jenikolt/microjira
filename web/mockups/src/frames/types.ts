@@ -1,3 +1,5 @@
+import type { ComponentType } from 'react';
+
 /**
  * The frame registry types of the mockup app (task 044, ADR 0008). One entry is
  * one brief §13 frame ID with its variants; the frame page renders it and the
@@ -8,8 +10,12 @@
 /** A brief §13 variant: desktop 1440×900 or mobile 390×844, light or dark. */
 export type VariantKey = 'D/L' | 'D/D' | 'M/L' | 'M/D';
 
-/** A recorded fixture instance (`web/mockups/fixtures/recorded/<instance>/`). */
-export type Instance = 'seed' | 'fresh';
+/**
+ * A recorded fixture instance (`web/mockups/fixtures/recorded/<instance>/`), as
+ * `instances` of `requests.json` declares it: `seed` (seed.md), `fresh` (no
+ * data), `agenda-completed` (seed, then «Готово» on every Agenda Task; frame 12).
+ */
+export type Instance = 'seed' | 'fresh' | 'agenda-completed';
 
 /**
  * One recorded answer. `path` is an API path; `{kind:name}` placeholders
@@ -42,6 +48,17 @@ export interface RequestOverride {
   delay?: number | 'infinite';
   /** Answer with another recording. */
   recording?: RecordingRef;
+  /**
+   * Answer with this JSON body instead of the recorded one (status 200 unless
+   * `status` says otherwise); for a value no Instance can record, such as
+   * another server version (frame 92).
+   */
+  body?: unknown;
+  /**
+   * The wait of a 429: the Problem field `retryAfterSeconds` and the
+   * `Retry-After` header, as the login throttle answers (A-8; frame 03).
+   */
+  retryAfterSeconds?: number;
 }
 
 /**
@@ -55,11 +72,19 @@ export type PlayTarget =
   | { label: string }
   | { css: string };
 
-/** One step that reaches the state of a frame after the first render. */
-export type PlayStep =
-  | { action: 'click'; target: PlayTarget }
+/**
+ * One step that reaches the state of a frame after the first render. `device`
+ * limits it to the desktop or the mobile variants (frame 29 taps a Column tab
+ * first on mobile only); default: every variant. `force` on a click skips the
+ * Playwright actionability checks of `mockups:shots`: a mobile Card carries
+ * `aria-disabled` while drag & drop is off, so Playwright takes its ⋯ for a
+ * disabled control (task 063, Follow-ups).
+ */
+export type PlayStep = (
+  | { action: 'click'; target: PlayTarget; force?: boolean }
   | { action: 'hover'; target: PlayTarget }
-  | { action: 'type'; target: PlayTarget; text: string };
+  | { action: 'type'; target: PlayTarget; text: string }
+) & { device?: 'D' | 'M' };
 
 /** One brief §13 frame. */
 export interface FrameDef {
@@ -73,9 +98,23 @@ export interface FrameDef {
    */
   url: string;
   instance: Instance;
+  /**
+   * A design-only sheet (brief §13 «design-only»): its own element, loaded on
+   * demand, which the frame page renders inside the providers of the product
+   * and a memory router at `url`, instead of the product routes. The import
+   * stays lazy, so the Node screenshot script reads the registry without it.
+   */
+  element?: () => Promise<{ default: ComponentType }>;
   /** The browser time zone of the frame; default `Europe/Moscow`. */
   timeZone?: string;
   overrides?: RequestOverride[];
+  /**
+   * `offline`: once the first render has settled, the network goes off as with
+   * Playwright `setOffline` (frame 91): `navigator.onLine` turns false, the
+   * window gets the `offline` event, and every later request fails with a
+   * network error.
+   */
+  network?: 'offline';
   play?: PlayStep[];
   /** The brief §13 phase letters of a planned frame (`B`, `C1`, …), for the gallery filter. */
   phases?: string[];

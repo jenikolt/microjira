@@ -1,12 +1,27 @@
+import { agendaFrames } from './agenda.ts';
+import { boardFrames } from './board.ts';
+import { boardMenuFrames } from './board-menus.ts';
+import { loginFrames } from './login.ts';
 import { pilotFrames } from './pilot.ts';
-import type { FrameDef, VariantKey } from './types.ts';
+import { projectFrames } from './projects.ts';
+import { shellFrames } from './shell.ts';
+import type { FrameDef, PlayStep, VariantKey } from './types.ts';
 
 /**
  * Every registered frame in brief §13 order (`registry.test.ts` checks the
- * order against the `docs/design/README.md` frame table). Tasks 063 and 064 add
- * the other v1 frames, 045–050 the planned ones.
+ * order against the `docs/design/README.md` frame table). The two-digit ID
+ * prefix follows that order, so the lists are sorted by ID. Tasks 063 and 064
+ * add the other v1 frames, 045–050 the planned ones.
  */
-export const frames: FrameDef[] = [...pilotFrames];
+export const frames: FrameDef[] = [
+  ...pilotFrames,
+  ...loginFrames,
+  ...agendaFrames,
+  ...boardFrames,
+  ...boardMenuFrames,
+  ...projectFrames,
+  ...shellFrames,
+].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
 /** The view of one variant: device, color scheme and viewport. */
 export interface VariantSpec {
@@ -44,6 +59,12 @@ export function variantSpec(key: VariantKey): VariantSpec {
 
 export function variantFromSlug(slug: string): VariantSpec | undefined {
   return variants.find((variant) => variant.slug === slug);
+}
+
+/** The play steps of one variant: the steps without a `device` and those of its device. */
+export function variantPlay(frame: FrameDef, key: VariantKey): PlayStep[] {
+  const device = variantSpec(key).device;
+  return (frame.play ?? []).filter((step) => step.device === undefined || step.device === device);
 }
 
 /** The frame name of brief §14: `<ID> <D|M> <light|dark>`; also the PNG name. */

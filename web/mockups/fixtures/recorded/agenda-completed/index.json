@@ -1,0 +1,50 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/session",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_auth_session.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/meta",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_meta.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/settings",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_settings.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/telegram",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_telegram.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_projects.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/agenda",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_agenda.json"
+  }
+]

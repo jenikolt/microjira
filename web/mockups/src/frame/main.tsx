@@ -1,4 +1,4 @@
-import { installFixtureApi, instanceIds, resolveRouteNames } from '../fixtures/api.ts';
+import { goOffline, installFixtureApi, instanceIds, resolveRouteNames } from '../fixtures/api.ts';
 import { installClock } from '../fixtures/clock.ts';
 import { installColorScheme } from '../fixtures/scheme.ts';
 import { installTimeZone } from '../fixtures/zone.ts';
@@ -7,6 +7,7 @@ import {
   findFrame,
   frameName,
   variantFromSlug,
+  variantPlay,
   variantSpec,
 } from '../frames/registry.ts';
 
@@ -36,6 +37,11 @@ installFixtureApi({ instance: frame.instance, overrides: frame.overrides ?? [] }
 
 const url = resolveRouteNames(frame.url, instanceIds(frame.instance));
 
-void import('./FrameApp.tsx').then(({ renderFrame }) =>
-  renderFrame({ url, steps: params.get('play') === '0' ? [] : (frame.play ?? []) }),
+void Promise.all([import('./FrameApp.tsx'), frame.element?.()]).then(([{ renderFrame }, sheet]) =>
+  renderFrame({
+    url,
+    steps: params.get('play') === '0' ? [] : variantPlay(frame, variant.key),
+    afterRender: frame.network === 'offline' ? goOffline : undefined,
+    element: sheet?.default,
+  }),
 );

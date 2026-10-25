@@ -62,5 +62,21 @@
     "status": 200,
     "contentType": "application/json",
     "file": "get_projects_1_board.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/3/board",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_projects_3_board.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/1/search",
+    "query": "q=пылесос",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_projects_1_search__q-.json"
   }
 ]

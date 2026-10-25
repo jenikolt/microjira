@@ -3,7 +3,7 @@ import { DatesProvider } from '@mantine/dates';
 import { ModalsProvider } from '@mantine/modals';
 import { Notifications } from '@mantine/notifications';
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { type ReactNode, StrictMode } from 'react';
+import { type ComponentType, type ReactNode, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { setUnauthorizedHandler } from '../../../src/api/fetcher';
@@ -65,12 +65,18 @@ async function waitForIdle(queryClient: QueryClient, limitMs = 4000): Promise<vo
 
 /**
  * markReady sets `data-frame-ready` on `<html>` once the frame shows its state:
- * the data has arrived, the fonts are loaded, the play steps have run and the
- * transitions after them have settled. `mockups:shots` waits for it.
+ * the data has arrived, the fonts are loaded, the after-render change of the
+ * frame (frame 91: the network goes off) has run, the play steps have run and
+ * the transitions after them have settled. `mockups:shots` waits for it.
  */
-async function markReady(queryClient: QueryClient, steps: PlayStep[]): Promise<void> {
+async function markReady(
+  queryClient: QueryClient,
+  steps: PlayStep[],
+  afterRender: (() => void) | undefined,
+): Promise<void> {
   await waitForIdle(queryClient);
   await document.fonts.ready;
+  afterRender?.();
 
   if (steps.length > 0) {
     await runPlaySteps(steps);
@@ -86,21 +92,28 @@ export interface RenderFrameOptions {
   url: string;
   /** The play steps the page runs itself; empty under `mockups:shots`. */
   steps: PlayStep[];
+  /** Runs once after the first render has settled, before the play steps. */
+  afterRender?: () => void;
+  /** The element of a design-only sheet; it replaces the product routes. */
+  element?: ComponentType;
 }
 
 /**
- * renderFrame renders the product routes of `web/src/router.tsx` in a memory
- * router at the frame route, inside the providers of `web/src/main.tsx` with a
- * fresh QueryClient.
+ * renderFrame renders the product routes of `web/src/router.tsx` (or the
+ * element of a design-only sheet) in a memory router at the frame route,
+ * inside the providers of `web/src/main.tsx` with a fresh QueryClient.
  */
-export function renderFrame({ url, steps }: RenderFrameOptions): void {
+export function renderFrame({ url, steps, afterRender, element: Sheet }: RenderFrameOptions): void {
   const container = document.getElementById('root');
 
   if (container === null) {
     throw new Error('#root is missing in frame.html');
   }
 
-  const router = createMemoryRouter(routes, { initialEntries: [url] });
+  const router = createMemoryRouter(
+    Sheet === undefined ? routes : [{ path: '*', element: <Sheet /> }],
+    { initialEntries: [url] },
+  );
   const queryClient = createQueryClient();
 
   setUnauthorizedHandler(() => redirectToLogin(router));
@@ -123,5 +136,5 @@ export function renderFrame({ url, steps }: RenderFrameOptions): void {
     </StrictMode>,
   );
 
-  void markReady(queryClient, steps);
+  void markReady(queryClient, steps, afterRender);
 }

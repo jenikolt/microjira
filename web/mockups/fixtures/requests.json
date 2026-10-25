@@ -1,4 +1,32 @@
 {
+  "instances": [
+    { "name": "seed", "seed": true },
+    { "name": "fresh", "seed": false },
+    {
+      "name": "agenda-completed",
+      "seed": true,
+      "setup": [
+        { "method": "POST", "path": "/api/v1/tasks/{task:Купить краску}/complete" },
+        {
+          "method": "POST",
+          "path": "/api/v1/tasks/{task:Обновить презентацию для клиента}/complete"
+        },
+        { "method": "POST", "path": "/api/v1/tasks/{task:Оплатить коммунальные услуги}/complete" },
+        { "method": "POST", "path": "/api/v1/tasks/{task:Починить кран на кухне}/complete" },
+        { "method": "POST", "path": "/api/v1/tasks/{task:Созвон с подрядчиком}/complete" },
+        { "method": "POST", "path": "/api/v1/tasks/{task:Написать ТЗ на лендинг}/complete" },
+        { "method": "POST", "path": "/api/v1/tasks/{task:Купить продукты на неделю}/complete" },
+        { "method": "POST", "path": "/api/v1/tasks/{task:Выбрать плитку для ванной}/complete" },
+        { "method": "POST", "path": "/api/v1/tasks/{task:Подготовить отчёт за квартал}/complete" },
+        { "method": "POST", "path": "/api/v1/tasks/{task:Покрасить стены в спальне}/complete" },
+        { "method": "POST", "path": "/api/v1/tasks/{task:Разобрать балкон}/complete" },
+        {
+          "method": "POST",
+          "path": "/api/v1/tasks/{task:Настроить резервное копирование ноутбука}/complete"
+        }
+      ]
+    }
+  ],
   "requests": [
     { "instance": "seed", "method": "GET", "path": "/api/v1/auth/session" },
     { "instance": "seed", "method": "GET", "path": "/api/v1/meta" },
@@ -8,11 +36,24 @@
     { "instance": "seed", "method": "GET", "path": "/api/v1/agenda" },
     { "instance": "seed", "method": "GET", "path": "/api/v1/projects/{project:Работа}/board" },
     { "instance": "seed", "method": "GET", "path": "/api/v1/projects/{project:Дом}/board" },
+    { "instance": "seed", "method": "GET", "path": "/api/v1/projects/{project:Ремонт}/board" },
+    {
+      "instance": "seed",
+      "method": "GET",
+      "path": "/api/v1/projects/{project:Дом}/search",
+      "query": "q=пылесос"
+    },
     { "instance": "fresh", "method": "GET", "path": "/api/v1/auth/session" },
     { "instance": "fresh", "method": "GET", "path": "/api/v1/meta" },
     { "instance": "fresh", "method": "GET", "path": "/api/v1/settings" },
     { "instance": "fresh", "method": "GET", "path": "/api/v1/telegram" },
     { "instance": "fresh", "method": "GET", "path": "/api/v1/projects" },
-    { "instance": "fresh", "method": "GET", "path": "/api/v1/agenda" }
+    { "instance": "fresh", "method": "GET", "path": "/api/v1/agenda" },
+    { "instance": "agenda-completed", "method": "GET", "path": "/api/v1/auth/session" },
+    { "instance": "agenda-completed", "method": "GET", "path": "/api/v1/meta" },
+    { "instance": "agenda-completed", "method": "GET", "path": "/api/v1/settings" },
+    { "instance": "agenda-completed", "method": "GET", "path": "/api/v1/telegram" },
+    { "instance": "agenda-completed", "method": "GET", "path": "/api/v1/projects" },
+    { "instance": "agenda-completed", "method": "GET", "path": "/api/v1/agenda" }
   ]
 }

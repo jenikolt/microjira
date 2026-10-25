@@ -80,6 +80,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 065 | [The design process on mockups: documents, agents and tasks 045–050](065-design-process-mockups.md) | 044 | 3 | done | (ADR 0008) AGENTS.md, brief §13–§14 with the Mockup session rules, design README; the design reader and `/pencil-task` renamed to `/design-mockup-task` and rewritten; 045–050 rewritten with the items of the old 044. Claude Code with the Owner. |
 | 066 | [The desktop header turns to glass while the page is scrolled](066-desktop-header-scrolled-glass.md) | 038, 042, 044 | 1 | todo | At scroll position 0 the desktop header stays transparent; scrolled, it takes the mobile header glass, so page text no longer shows through it. Found in the 045 session. |
 | 067 | [Mobile filter row without a scrollbar; a blurred sub-menu](067-mobile-chips-scrollbar-sub-menu-blur.md) | 038, 039, 040, 044 | 1 | todo | The mobile filter chips row scrolls without a visible scrollbar; a `Menu.Sub` dropdown blurs the page like the main dropdown. Found in the 045 session. |
+| 068 | [A gap between the property rows of the Task modal](068-task-modal-property-row-gap.md) | 040, 042, 044, 046 | 1 | todo | The «Колонка» Select and the «Срок» Button touch; every two property rows of the Task modal are 8 px apart, the planned rows too. Found in the 046 session. |
 
 ## Phases
 

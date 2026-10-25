@@ -52,6 +52,14 @@ export const ru = {
     noEnd: 'Без конца',
     openRange: 'с {date}',
     ownCapacity: 'Своё время на задачи',
+    // Phase C2 (P-25, brief 10.7, 12.2).
+    draft: 'Предложенный план',
+    draftEmpty: 'Нечего предложить',
+    acceptAll: 'Принять всё',
+    accept: 'Принять',
+    remove: 'Убрать',
+    reasonNotDone: 'Не сделано {date}',
+    reasonDayTag: 'Тег дня: {tag}',
   },
   board: {
     ...productRu.board,

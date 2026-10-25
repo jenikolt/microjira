@@ -4,6 +4,7 @@ import {
   planDates,
   plannedDayPlan,
   plannedDayRules,
+  plannedDraft,
   plannedPool,
   poolColumns,
   seedToday,
@@ -13,8 +14,8 @@ import { boardPath, plannedTags, plannedBody as tagsBody, taskPath } from './tag
 
 /*
  * The planned data of every phase in one place for the fixture API (ADR 0008):
- * phase B (`./tags.ts`, task 046), phase C1 (`./plan.ts`, task 047) and phase P
- * (`./recurrence.ts`, task 048). A frame
+ * phase B (`./tags.ts`, task 046), phase C1 (`./plan.ts`, task 047), phase P
+ * (`./recurrence.ts`, task 048) and phase C2 (`./plan.ts`, task 049). A frame
  * gets the planned data of the phases its `phases` hold, and no other.
  */
 
@@ -61,9 +62,10 @@ export function plannedBody(phases: string[], path: string, body: unknown, _ids:
 }
 
 /**
- * plannedAnswer is the body of a planned GET no Instance can record, or
+ * plannedAnswer is the body of a planned request no Instance can record, or
  * `undefined`: phase B `listTags`; phase C1 `listTags` too (the Day plan shows
- * the Tags of a date), `getDayPlan`, `listPoolTasks` and `listDayRules`.
+ * the Tags of a date), `getDayPlan`, `listPoolTasks` and `listDayRules`; phase
+ * C2 `buildPlanDraft`, from the `date` of the request body.
  */
 export function plannedAnswer(
   phases: string[],
@@ -71,7 +73,13 @@ export function plannedAnswer(
   path: string,
   query: string,
   ids: PlanIds,
+  body?: unknown,
 ): unknown {
+  if (method === 'POST' && path === '/api/v1/plan/drafts' && phases.includes('C2')) {
+    const date = (body as { date?: unknown } | undefined)?.date;
+    return typeof date === 'string' ? plannedDraft(date, ids) : undefined;
+  }
+
   if (method !== 'GET') {
     return undefined;
   }

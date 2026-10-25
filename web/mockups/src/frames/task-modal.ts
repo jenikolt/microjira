@@ -15,8 +15,47 @@ const openModalMenu: PlayStep = {
   target: { css: '[data-mj-task-modal] button[aria-label="Действия"]' },
 };
 
-/** The Task modal frames of brief §13 (rows 50–59), task 064 Part A. */
+/** The Task of frame 48 in an API path: the Completed «Заменить лампочку в коридоре» of «Дом». */
+const lampTask = '{task:Заменить лампочку в коридоре}';
+
+/**
+ * The Task modal frames of brief §13 (rows 48, 50–59): task 064 Part A, and
+ * (phase A) 48 of task 045.
+ */
 export const taskModalFrames: FrameDef[] = [
+  {
+    // Phase A (brief 8.9): the modal loads the seed Task; the one save of the
+    // play steps meets the 409 `task_archived` that the `task-archived`
+    // Instance recorded (the second tab of brief §13 archived the Task), and
+    // from then on the Task reads Archived, as after an auto-archive.
+    id: '48-task-auto-archived',
+    variants: ['D/L'],
+    url: '/projects/<Дом>?task=<Заменить лампочку в коридоре>',
+    instance: 'seed',
+    phases: ['A'],
+    overrides: [
+      {
+        method: 'PATCH',
+        path: `/api/v1/tasks/${lampTask}`,
+        recording: {
+          instance: 'task-archived',
+          method: 'PATCH',
+          path: `/api/v1/tasks/${lampTask}`,
+        },
+      },
+      {
+        method: 'GET',
+        path: `/api/v1/tasks/${lampTask}`,
+        after: { method: 'PATCH', path: `/api/v1/tasks/${lampTask}` },
+        recording: { instance: 'task-archived', path: `/api/v1/tasks/${lampTask}` },
+      },
+    ],
+    play: [
+      { action: 'click', target: { css: '[data-mj-task-modal] [data-field="title"]' } },
+      { action: 'type', target: { label: 'Название' }, text: ' (v2)' },
+      { action: 'press', target: { label: 'Название' }, key: 'Enter' },
+    ],
+  },
   {
     id: '50-task-modal',
     variants: ['D/L', 'D/D', 'M/L', 'M/D'],

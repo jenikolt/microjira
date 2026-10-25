@@ -1,6 +1,6 @@
 import type { FrameDef } from './types.ts';
 
-/** The Settings frames of brief §13 (rows 80, 81), task 064 Part B. */
+/** The Settings frames of brief §13 (rows 80, 81), task 064 Part B; (phase A) 80 of task 045. */
 export const settingsFrames: FrameDef[] = [
   {
     // The `settings-linked` Instance holds what row 80 asks for: the Linked
@@ -11,6 +11,27 @@ export const settingsFrames: FrameDef[] = [
     url: '/settings',
     instance: 'settings-linked',
     fullPage: true,
+    phases: ['A'],
+    overrides: [
+      {
+        // Phase A (api-planned.md A/2): the recorded settings plus the planned
+        // `autoArchiveDays`, the P-13 default «Через 7 дней». No method: the
+        // no-op save of the Settings page answers the same body.
+        path: '/api/v1/settings',
+        body: {
+          digestTime: '09:00',
+          lastBackupAt: 1791936000000,
+          notificationsEnabled: true,
+          publicUrl: 'http://192.168.1.10:8080',
+          quietEnabled: true,
+          quietFrom: '23:00',
+          quietTo: '08:00',
+          reminderLeadMinutes: 60,
+          timeZone: 'Europe/Moscow',
+          autoArchiveDays: 7,
+        },
+      },
+    ],
   },
   {
     // Design-only sheet: the Telegram section of the product five times, each

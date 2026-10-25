@@ -1,0 +1,32 @@
+import { ru as productRu } from '@product/i18n/ru';
+
+/**
+ * The planned dictionary (ADR 0008): the product dictionary plus the strings of
+ * the planned phases, in the mockup build only. Each phase task adds its keys
+ * here; the web task of the phase moves them into `web/src/i18n/ru.ts`.
+ */
+export const ru = {
+  ...productRu,
+  settings: {
+    ...productRu.settings,
+    // Phase A (P-13, P-18, brief 10.5).
+    archive: {
+      title: 'Архив',
+      autoArchive: 'Архивировать выполненные задачи',
+      autoArchiveHelp:
+        'Выполненная задача уходит в архив, если её не меняли столько дней. Проверка — в полночь.',
+      never: 'Никогда',
+      days3: 'Через 3 дня',
+      days7: 'Через 7 дней',
+      days14: 'Через 14 дней',
+      days30: 'Через 30 дней',
+    },
+  },
+  task: {
+    ...productRu.task,
+    // Phase A (P-15, brief 8.9).
+    archivedMeanwhile: 'Задача ушла в архив. Изменения не сохранены.',
+  },
+} as const;
+
+export type Dictionary = typeof ru;

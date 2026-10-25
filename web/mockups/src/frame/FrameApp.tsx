@@ -123,7 +123,8 @@ export function renderFrame({ url, steps, afterRender, element: Sheet }: RenderF
     <StrictMode>
       <ThemeProvider>
         <DatesProvider settings={{ locale: 'ru', firstDayOfWeek: 1 }}>
-          <Notifications />
+          {/* A frame is a still state: a notification it shows stays (frame 48). */}
+          <Notifications autoClose={false} />
           <ModalsProvider>
             <QueryClientProvider client={queryClient}>
               <AppErrorBoundary>

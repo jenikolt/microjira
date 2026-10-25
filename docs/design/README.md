@@ -37,6 +37,7 @@ The Files column lists the variants a frame has: the registry registers only the
 | 39-card-states | design-only | design-only sheet | — | Card in every state of §7.3 | circle-check, calendar, clock, list-checks, paperclip, bell-off, ellipsis |
 | 40-project-new | desktop.light | `/` | «+ Проект» clicked | Modal md, TextInput, Textarea, ColorSwatch, Button | check, x |
 | 41-project-delete | desktop.light | `/projects/<Ремонт>` | Project ⋯ → «Удалить проект» | Modal (confirm), TextInput, Button (disabled) | x |
+| 48-task-auto-archived | desktop.light | `/projects/<Дом>?task=<Заменить лампочку в коридоре>` | (phase A) Card clicked; Card ⋯ → «В архив» in a second tab; the Title edited here and saved with Enter | as 55 + Notification (red) | archive, archive-restore, triangle-alert |
 | 50-task-modal | desktop.light, desktop.dark, mobile.light, mobile.dark | `/projects/<Работа>?task=<Написать ТЗ на лендинг>` | Card clicked | Modal 960 / fullScreen, Breadcrumbs, RichTextEditor, Select, Button, Switch, TextInput, Progress, DatePickerInput, Image | editor toolbar §5, calendar, ellipsis, x, plus, pencil, trash-2 |
 | 51-task-modal-checklist | desktop.light | `/projects/<Дом>?task=<Починить кран на кухне>` | Card clicked | as 50 + Checkbox (TaskList) | as 50, check |
 | 52-task-deadline-picker | desktop.light | as 51 | «Срок» clicked | Popover, DatePicker (presets), Switch, TimeInput | chevron-left, chevron-right |
@@ -51,7 +52,7 @@ The Files column lists the variants a frame has: the registry registers only the
 | 61-archive-empty | desktop.light | `/projects/<Работа>/archive` | seed | TextInput, EmptyState | search, archive |
 | 70-timesheet-week | desktop.light, mobile.light | `/time?week=2026-W42` | seed | ActionIcon, Button (disabled), Select, group bars, rows | chevron-left, chevron-right, chevron-down, pencil, trash-2 (mobile) |
 | 71-timesheet-empty | desktop.light | `/time?week=2026-W43` | seed | toolbar, EmptyState | timer |
-| 80-settings | desktop.light, desktop.dark, mobile.light, mobile.dark | `/settings` | seed; Telegram `linked` (fake Bot API); «Адрес приложения» set; backup dated today 03:00 | Select, TextInput, TimeInput, Switch, Button | circle-check, send, unlink, download, log-out |
+| 80-settings | desktop.light, desktop.dark, mobile.light, mobile.dark | `/settings` | seed; Telegram `linked` (fake Bot API); «Адрес приложения» set; backup dated today 03:00; (phase A) «Архив» after «Уведомления», auto-archive «Через 7 дней» (`autoArchiveDays: 7` in the frame's settings answer) | Select, TextInput, TimeInput, Switch, Button | circle-check, send, unlink, download, log-out |
 | 81-settings-telegram-states | design-only | design-only sheet | — | Telegram section ×5, Loader, QR block | info, triangle-alert, send, unlink |
 | 90-not-found | desktop.light | `/nope` | any unknown path | AppShell, EmptyState | file-question-mark |
 | 91-banner-offline | desktop.light | `/projects/<Дом>` | network off | Alert (red, radius 0) / Board | triangle-alert |
@@ -138,6 +139,8 @@ A deviation keeps its number, because documents cite it. The deviations of the P
 13. (History, ADR 0008: a limit of the Pencil frames; the mockup frames render the product code.) Blur: the PNGs show `background_blur` as Pencil renders it, and Pencil has no `saturate`. The app's `backdrop-filter: blur() saturate(180%)` looks only approximately the same; compare fills, edges, radii and shadows, not the exact blur.
 14. The mobile Drawer in 94 is the desktop sidebar panel: 232 px wide, floating 8 px from the edges, radius 14. The v1 brief had a 280 px edge-to-edge Drawer; brief §3.3 and §6.2 now follow the frame; the Owner confirmed 232 on 2026-10-22.
 15. The sidebar top row is 52 px high in the frames (v1: 48 px); brief §6.1 follows the frame; the Owner confirmed 52 on 2026-10-22.
+16. (phase A) Frame 48 has no second tab: the «В архив» of the other tab is the recorded instance `task-archived` (seed, then the archive request), whose PATCH answers 409 `task_archived`; the Task reads as Archived only after that PATCH (the override `after`). The edit is « (v2)» appended to the Title, as in 54 (brief §13 gives no text; it does not show, because the Title returns to the server value). The Owner approved this on 2026-10-25 (task 045 part A).
+17. A notification in a frame never closes by itself (`autoClose={false}` in the frame page), so the still frame shows it (48). The app closes it after Mantine's 4 s.
 
 ## 4. Copy from brief §12.2
 

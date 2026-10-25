@@ -22,8 +22,9 @@ import { useOwnerTimeZone } from '@product/features/settings/ownerTimeZone';
 import { deadlinePresets } from '@product/features/task/deadlinePresets';
 import { calendarLabelFormats, deadlineState, formatDeadline } from '@product/lib/dates';
 import { useQueryClient } from '@tanstack/react-query';
-import { Calendar, TriangleAlert } from 'lucide-react';
+import { Calendar, CalendarDays, TriangleAlert } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
+import type { PlanDateField } from '../../../api/plan';
 import {
   createTag,
   getListTagsQueryKey,
@@ -32,15 +33,17 @@ import {
   type PlannedTaskPatch,
   useListTags,
 } from '../../../api/tags';
+import { PlanPicker } from '../../../features/plan/PlanPicker';
 import { type MessageKey, t } from '../../i18n/t';
 import type { TaskAutosave, TaskFieldsPatch } from './useTaskAutosave';
 
 /*
  * The planned Task properties (ADR 0008): the product block of `web/src` plus
  * the phase B rows «Важность» and «Теги» of brief 8.1 and 8.8 (task 046),
- * between «Срок» and «Не напоминать». Phases P and C1 (048, 047) add «Повтор»
- * and «План» before them here. A Task without the planned fields shows no
- * phase B row (brief §14 rule 5).
+ * between «Срок» and «Не напоминать», and the phase C1 row «План» of brief
+ * 8.1 and 8.6 (task 047) before them. Phase P (048) adds «Повтор» before
+ * «План». A Task without the planned fields shows no planned row (brief §14
+ * rule 5).
  */
 
 /** The `HH:mm` of a Time entry value that is complete enough to save (A-7). */
@@ -50,7 +53,7 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const LABEL_WIDTH = 104;
 
 export interface TaskPropertiesProps {
-  task: PlannedTask;
+  task: PlannedTask & PlanDateField;
   autosave: TaskAutosave;
 }
 
@@ -206,6 +209,15 @@ export function TaskProperties({ task, autosave }: TaskPropertiesProps) {
           </Popover.Dropdown>
         </Popover>
       </Row>
+      {task.planDate === undefined ? null : (
+        <PlanRow
+          planDate={task.planDate}
+          archived={archived}
+          onPick={(planDate) => {
+            void autosave.save({ planDate } as TaskFieldsPatch);
+          }}
+        />
+      )}
       {task.tagIds === undefined ? null : (
         <TagRows task={task} archived={archived} autosave={autosave} />
       )}
@@ -221,6 +233,53 @@ export function TaskProperties({ task, autosave }: TaskPropertiesProps) {
         />
       </Row>
     </Stack>
+  );
+}
+
+interface PlanRowProps {
+  planDate: string | null;
+  archived: boolean;
+  onPick: (planDate: string | null) => void;
+}
+
+/**
+ * PlanRow is the phase C1 row «План» of brief 8.1: a Button like «Срок» with
+ * the Plan date in the P-7 date display and in text color, because a Plan
+ * date has no state colors; without one `task.notPlanned`. The «План» popover
+ * of 8.6 saves a pick at once and closes.
+ */
+function PlanRow({ planDate, archived, onPick }: PlanRowProps) {
+  const timeZone = useOwnerTimeZone();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Row label={t('task.plan')}>
+      <Popover position="bottom-end" offset={8} opened={open} onChange={setOpen} trapFocus>
+        <Popover.Target>
+          <Button
+            style={{ flex: 1 }}
+            variant="default"
+            justify="flex-start"
+            leftSection={<CalendarDays size={16} />}
+            disabled={archived}
+            onClick={() => setOpen((value) => !value)}
+          >
+            {planDate === null
+              ? t('task.notPlanned')
+              : formatDeadline(planDate, null, timeZone, Date.now())}
+          </Button>
+        </Popover.Target>
+        <Popover.Dropdown>
+          <PlanPicker
+            value={planDate}
+            onPick={(value) => {
+              setOpen(false);
+              onPick(value);
+            }}
+          />
+        </Popover.Dropdown>
+      </Popover>
+    </Row>
   );
 }
 

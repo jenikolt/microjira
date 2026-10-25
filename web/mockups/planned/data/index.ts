@@ -1,12 +1,14 @@
 import {
   dayCapacitySetting,
   type PlanIds,
+  planDates,
   plannedDayPlan,
   plannedDayRules,
   plannedPool,
+  poolColumns,
   seedToday,
 } from './plan.ts';
-import { plannedTags, plannedBody as tagsBody } from './tags.ts';
+import { boardPath, plannedTags, plannedBody as tagsBody, taskPath } from './tags.ts';
 
 /*
  * The planned data of every phase in one place for the fixture API (ADR 0008):
@@ -18,7 +20,9 @@ const settingsPath = '/api/v1/settings';
 
 /**
  * plannedBody adds the planned fields of the frame's phases to a recorded JSON
- * answer: phase B the Tags and Importance, phase C1 the Day capacity setting.
+ * answer: phase B the Tags and Importance; phase C1 the Day capacity setting,
+ * `isPool` on every Column and `planDate` on every Card of a Board, and
+ * `planDate` on a Task.
  */
 export function plannedBody(phases: string[], path: string, body: unknown, _ids: PlanIds): unknown {
   const withTags = tagsBody(phases, path, body);
@@ -29,6 +33,26 @@ export function plannedBody(phases: string[], path: string, body: unknown, _ids:
 
   if (path === settingsPath) {
     return { ...withTags, dayCapacityMinutes: dayCapacitySetting };
+  }
+
+  if (boardPath.test(path) && 'columns' in withTags && 'cards' in withTags) {
+    const board = withTags as {
+      project: { name: string };
+      columns: { name: string }[];
+      cards: { title: string }[];
+    };
+    return {
+      ...board,
+      columns: board.columns.map((column) => ({
+        ...column,
+        isPool: poolColumns.includes(`${board.project.name}/${column.name}`),
+      })),
+      cards: board.cards.map((card) => ({ ...card, planDate: planDates[card.title] ?? null })),
+    };
+  }
+
+  if (taskPath.test(path) && 'title' in withTags && typeof withTags.title === 'string') {
+    return { ...withTags, planDate: planDates[withTags.title] ?? null };
   }
 
   return withTags;

@@ -99,8 +99,8 @@ export function taskTagFields(title: string): {
   };
 }
 
-const boardPath = /^\/api\/v1\/projects\/\d+\/board$/;
-const taskPath = /^\/api\/v1\/tasks\/\d+$/;
+export const boardPath = /^\/api\/v1\/projects\/\d+\/board$/;
+export const taskPath = /^\/api\/v1\/tasks\/\d+$/;
 
 /**
  * plannedBody adds the phase B fields to a recorded JSON answer: `tagIds` and

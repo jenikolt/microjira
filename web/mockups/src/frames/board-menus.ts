@@ -27,7 +27,8 @@ const projectActions: PlayTarget = { css: 'header button[aria-label="Дейст�
 
 /**
  * The Board menu and dialog frames of brief §13 (task 063): rows 28 to 33;
- * (phase R, task 045) «Перенести срок» in 29 and the new row 35.
+ * (phase R, task 045) «Перенести срок» in 29 and the new row 35; (phase C1,
+ * task 047) «Пул для плана» in 28, «В план…» in 29 and the new row 36.
  */
 export const boardMenuFrames: FrameDef[] = [
   {
@@ -35,6 +36,7 @@ export const boardMenuFrames: FrameDef[] = [
     variants: ['D/L'],
     url: '/projects/<Дом>',
     instance: 'seed',
+    phases: ['C1'],
     play: [{ action: 'click', target: columnActions('Готово') }],
   },
   {
@@ -42,7 +44,7 @@ export const boardMenuFrames: FrameDef[] = [
     variants: ['D/L', 'M/L'],
     url: '/projects/<Работа>',
     instance: 'seed',
-    phases: ['R'],
+    phases: ['R', 'C1'],
     play: [
       { action: 'click', target: { role: 'tab', name: 'Сделать 2' }, device: 'M' },
       // A mobile Card is `aria-disabled` (Follow-ups); the tap still opens the menu.
@@ -97,5 +99,14 @@ export const boardMenuFrames: FrameDef[] = [
       { action: 'click', target: utilitiesCardActions },
       { action: 'hover', target: { role: 'menuitem', name: 'Перенести срок' } },
     ],
+  },
+  {
+    // Phase C1 (P-3, brief 9.2): «Сделать» is the Pool column of «Дом».
+    id: '36-column-menu-pool',
+    variants: ['D/L'],
+    url: '/projects/<Дом>',
+    instance: 'seed',
+    phases: ['C1'],
+    play: [{ action: 'click', target: columnActions('Сделать') }],
   },
 ];

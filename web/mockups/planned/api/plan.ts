@@ -1,5 +1,5 @@
 import { customFetch } from '@product/api/fetcher';
-import type { ProjectColor, Settings } from '@product/api/gen/model';
+import type { Column, ProjectColor, Settings } from '@product/api/gen/model';
 import { useQuery } from '@tanstack/react-query';
 import type { Importance } from './tags';
 
@@ -25,6 +25,17 @@ export interface DayRule {
   capacityMinutes: number | null;
   createdAt: number;
   updatedAt: number;
+}
+
+/** Block C1/1: the planned field of `Column`. */
+export type PlannedColumn = Column & {
+  isPool?: boolean;
+};
+
+/** Blocks C1/4, C1/5, C1/6: the planned field of `Task`, `Card` and `TaskPatch`. */
+export interface PlanDateField {
+  /** LocalDate; `null` = not planned. */
+  planDate?: string | null;
 }
 
 /** Block C1/12: the planned field of `Settings`. */

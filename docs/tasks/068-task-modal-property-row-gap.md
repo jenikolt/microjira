@@ -8,6 +8,8 @@ Mechanism (paths relative to `web/src/`): brief 8.1 says "Property rows, 36 px",
 
 Task 046 fixed the same defect between its own planned rows «Важность» and «Теги» (8 px, `mt={8}` in the planned override `web/mockups/planned/src/features/task/TaskProperties.tsx`), so the planned frames 45 and 50 still show 0 px between «Колонка» and «Срок».
 
+Task 047 Part B adds the phase C1 row «План» (a 36 px Button, brief 8.1) right after «Срок» in the same planned override, again with 0 px between them; the Owner asked on 2026-10-26 that the gap covers «План» too (frames 46 and 50).
+
 ## Goal
 
 Every two neighbouring property rows of the Task modal are at least 8 px apart, border to border, on desktop and mobile. The phase B, C1 and P rows follow the same rule.
@@ -17,6 +19,7 @@ Every two neighbouring property rows of the Task modal are at least 8 px apart, 
 - 040 and 042 are `done`: the glass Task modal.
 - 044 is `done`: the mockup app, the oracle for the frames.
 - 046 is in `review` or `done`: the planned override of `TaskProperties.tsx` that this task brings in line.
+- 047 is in `review` or `done`: the planned row «План» in the same override.
 
 ## In scope
 
@@ -52,7 +55,7 @@ Generated (do not edit): none. No dependency is added.
 
 | ID | Criterion | Oracle |
 |---|---|---|
-| AC-1 | In the Task modal the bottom border of the «Колонка» `Select` and the top border of the «Срок» Button are 8 px apart (`getBoundingClientRect`); the same holds for «Важность» → «Теги» in the planned frames. | brief 8.1 as edited here; reviewer on a different model |
+| AC-1 | In the Task modal the bottom border of the «Колонка» `Select` and the top border of the «Срок» Button are 8 px apart (`getBoundingClientRect`); the same holds for «Срок» → «План» and «Важность» → «Теги» in the planned frames. | brief 8.1 as edited here; reviewer on a different model |
 | AC-2 | Screenshots in `docs/tasks/068-screens/`: frames 50 D/L and M/L, and the planned frame 45 D/L. | the Owner |
 | AC-3 | `go tool task mockups:shots` exits 0; outside the right pane of the Task modal every frame variant looks as on `main`. | approved mockup frames; `mockups:shots` |
 | AC-4 | `go tool task verify` is green; no generated file and no dependency changes. | `go tool task verify`; `git diff --stat` |
@@ -70,5 +73,6 @@ The global Definition of Done in AGENTS.md: `go tool task verify` green, every c
 
 ## Notes for the worker
 
+- The planned row «План» (task 047) needs the gap too: «Срок» → «План» and «План» → «Важность».
 - The rows are taller after the change, so the right pane scrolls a little earlier; that is expected.
 - Do not open any `docs/design/*.pen` (R14).

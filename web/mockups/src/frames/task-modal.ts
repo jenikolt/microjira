@@ -20,7 +20,8 @@ const lampTask = '{task:Заменить лампочку в коридоре}';
 
 /**
  * The Task modal frames of brief §13 (rows 45, 48, 50–59): task 064 Part A,
- * (phase A) 48 of task 045, (phase B) 45 and 50 of task 046.
+ * (phase A) 48 of task 045, (phase B) 45 and 50 of task 046, (phase C1) 46
+ * and the row «План» of 50 of task 047.
  */
 export const taskModalFrames: FrameDef[] = [
   {
@@ -35,6 +36,16 @@ export const taskModalFrames: FrameDef[] = [
       { action: 'click', target: { role: 'combobox', name: 'Теги' } },
       { action: 'type', target: { role: 'combobox', name: 'Теги' }, text: 'д' },
     ],
+  },
+  {
+    // Phase C1 (brief 8.6): the «План» popover of «Написать ТЗ на лендинг»,
+    // which has no Plan date.
+    id: '46-task-plan-picker',
+    variants: ['D/L'],
+    url: landingUrl,
+    instance: 'seed',
+    phases: ['B', 'C1'],
+    play: [{ action: 'click', target: { role: 'button', name: 'Не запланирована' } }],
   },
   {
     // Phase A (brief 8.9): the modal loads the seed Task; the one save of the
@@ -74,7 +85,7 @@ export const taskModalFrames: FrameDef[] = [
     variants: ['D/L', 'D/D', 'M/L', 'M/D'],
     url: landingUrl,
     instance: 'seed',
-    phases: ['B'],
+    phases: ['B', 'C1'],
   },
   {
     id: '51-task-modal-checklist',

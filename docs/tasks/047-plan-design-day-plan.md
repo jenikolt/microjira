@@ -97,3 +97,51 @@ Global DoD in AGENTS.md. No product code: no file under `web/src/`. Every accept
 - A Plan date has no state colors (8.1); only Slack below 0 and «Просрочена» use `--mj-overdue` (10.7). No seed Task on the Day plan of 14 is Overdue.
 - The sidebar item changes every frame with the sidebar (brief §13: «План» on every such frame); that is the planned change of phase C1. The Pool icon shows only on a Pool column: a frame without one looks as before (rule 5).
 - `Progress`, `SegmentedControl`, `NumberInput` and `Chip` are used stock.
+
+## Report
+
+### What changed
+
+- Part A, commit `7b98376` `feat(mockups): Day plan page frames [task-047 part A]`: the sidebar item «План» on every frame with the sidebar or the Drawer; the route `/plan` with the Day plan page of brief 10.7 (14 in four variants, 15); the dialog «Добавить из пула» (17); «Правила дней» with the Day rule editor (18). Planned overrides of the router and the Sidebar; the Plan page, its rows and dialogs as new planned modules under `web/mockups/planned/features/plan/`; the planned C1 types in `planned/api/plan.ts`; the planned data in `planned/data/plan.ts`, joined with phase B in `planned/data/index.ts`.
+- Part B, commit `feat(mockups): Pool columns and planning from the Board [task-047 part B]`:
+  - planned overrides of `features/board/Column.tsx` (Pool icon in the header, `PoolIcon.module.css`), `ColumnMenu.tsx` («Пул для плана»; «Финальная колонка» disabled on a Pool column), `MobileBoard.tsx` (Pool icon in the tab), `CardMenu.tsx` («В план…»), `features/task/TaskProperties.tsx` (row «План»);
+  - the new planned module `planned/features/plan/PlanPicker.tsx`: the 8.6 picker for the Popover of the row «План» and for the Modal of «В план…»;
+  - planned types `PlannedColumn` (C1/1) and `PlanDateField` (C1/4–C1/6); planned data: `isPool` on the Columns and `planDate` on the Cards of a Board, and `planDate` on a Task, for frames with phase `C1`;
+  - pending strings in the planned `ru.ts`: `board.column.pool`, `board.column.poolTooltip`, `card.toPlan`, `task.plan`, `task.notPlanned`;
+  - registry: new 36 and 46; phase `C1` on 20, 21, 28, 29 and 50.
+
+### Decisions
+
+- Part A: 9.18 is a second centered Modal over 9.17, because the stock `Modal.Stack` hides the lower dialog (README §3 22). The group titles use the P-24 strings in one text («План (4)»). The shown date lives in the page state; no `?date=` (P-19). The Pool rows have 4 px padding for the Checkbox focus ring (Owner's request). `.gitignore` no longer ignores `web/mockups/planned/data/`.
+- Part B: «В план…» comes after «Перенести срок» and before «Переместить», as in brief 9.3 and its touch line. The task file says "after «Открыть»". The Owner approved the order shown in review on 2026-10-26.
+- Part B: the C1 menu items and the row «План» show only when the planned field exists (`isPool`, `planDate`), so frames without phase `C1` (22, 23, 30–35, 51 and the others) look as before (rule 5).
+- Part B: the Owner asked to add the row «План» to task 068 (the gap between property rows). The 068 file and its index row now include it, and 068 depends on 047.
+
+### Deviations
+
+- None in Part B; no README §3 entry added. Part A added README §3 22 and 23.
+
+### Follow-ups
+
+- The web task of phase C1 moves these planned overrides into `web/src`: `components/AppShell/Sidebar.tsx`, `router.tsx`, `features/board/Column.tsx`, `ColumnMenu.tsx`, `MobileBoard.tsx`, `CardMenu.tsx` (the C1 part), `features/task/TaskProperties.tsx` (the row «План»); it also moves the modules `planned/features/plan/*` (Day plan page, rows, dialogs, `PlanPicker`) into `web/src/features/plan/`, and the C1 strings of the planned `ru.ts` into `web/src/i18n/ru.ts`.
+- Task 068: the 0 px gap between «Срок» and «План», added at the Owner's request.
+
+### Acceptance criteria
+
+| ID | Oracle and evidence |
+|---|---|
+| AC-1 | The Owner approved 14 D/L, D/D, M/L, M/D in the gallery on 2026-10-26, at commit `7b98376` (Part A), against seed.md "Today's Day plan", "Slack". |
+| AC-2 | The Owner, 2026-10-26, commit `7b98376`: 15 D/L against seed.md "Other Day plans". |
+| AC-3 | The Owner, 2026-10-26, commit `7b98376`: 17 D/L against seed.md "Pool columns". |
+| AC-4 | The Owner, 2026-10-26, commit `7b98376`: 18 D/L against seed.md "Day rules". |
+| AC-5 | The Owner approved 20 D/L, D/D and 21 D/L, M/L, M/D in the gallery on 2026-10-26, at the Part B commit, against seed.md "Pool columns". |
+| AC-6 | The Owner, 2026-10-26, Part B commit: 28 D/L and 36 D/L against brief 9.2. |
+| AC-7 | The Owner, 2026-10-26, Part B commit: 29 D/L, M/L and 46 D/L against brief 8.6, 9.3. |
+| AC-8 | README §1 diff (rows 14, 15, 17, 18 in Part A; 36, 46 and the updated 20, 21, 28, 29, 50 in Part B); `registry.test.ts` passed in `go tool task verify` (exit 0, 65 test files, 391 tests); `go tool task mockups:shots` exit 0, 75 variants. |
+| AC-9 | The Owner, 2026-10-26, commit `7b98376`, from the PNGs of 10, 21 M/L, 80 D/D and 94. |
+| AC-10 | The Owner, 2026-10-26, Part B commit: 50 D/L, D/D, M/L, M/D against brief 8.5. |
+
+### Screenshots (git-ignored)
+
+- Part A: `docs/tasks/047-screens/part-A/` — 14-plan-today D light, D dark, M light, M dark; 15-plan-empty D light; 17-plan-add-pool D light; 18-plan-day-rules D light; 10-agenda-default D light; 21-board-home M light; 80-settings D dark; 94-mobile-drawer M light.
+- Part B: `docs/tasks/047-screens/part-B/` — 20-board-work D light, D dark; 21-board-home D light, M light, M dark; 28-board-column-menu D light; 29-board-card-menu D light, M light; 36-column-menu-pool D light; 46-task-plan-picker D light; 50-task-modal D light, D dark, M light, M dark; extra-29-card-to-plan-modal (the «В план…» Modal, not a §13 frame).

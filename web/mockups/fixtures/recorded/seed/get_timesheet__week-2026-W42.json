@@ -1,0 +1,143 @@
+{
+  "days": [
+    {
+      "date": "2026-10-12",
+      "entries": [
+        {
+          "id": 2,
+          "minutes": 10,
+          "note": "",
+          "projectColor": "teal",
+          "projectId": 1,
+          "projectName": "Дом",
+          "taskArchived": false,
+          "taskId": 6,
+          "taskTitle": "Заменить лампочку в коридоре",
+          "workDate": "2026-10-12"
+        },
+        {
+          "id": 6,
+          "minutes": 120,
+          "note": "",
+          "projectColor": "blue",
+          "projectId": 2,
+          "projectName": "Работа",
+          "taskArchived": false,
+          "taskId": 13,
+          "taskTitle": "Обновить презентацию для клиента",
+          "workDate": "2026-10-12"
+        },
+        {
+          "id": 9,
+          "minutes": 180,
+          "note": "Первый слой",
+          "projectColor": "orange",
+          "projectId": 3,
+          "projectName": "Ремонт",
+          "taskArchived": false,
+          "taskId": 19,
+          "taskTitle": "Покрасить стены в спальне",
+          "workDate": "2026-10-12"
+        }
+      ],
+      "totalMinutes": 310
+    },
+    {
+      "date": "2026-10-13",
+      "entries": [
+        {
+          "id": 3,
+          "minutes": 45,
+          "note": "Структура",
+          "projectColor": "blue",
+          "projectId": 2,
+          "projectName": "Работа",
+          "taskArchived": false,
+          "taskId": 11,
+          "taskTitle": "Написать ТЗ на лендинг",
+          "workDate": "2026-10-13"
+        },
+        {
+          "id": 4,
+          "minutes": 120,
+          "note": "Собрал данные",
+          "projectColor": "blue",
+          "projectId": 2,
+          "projectName": "Работа",
+          "taskArchived": false,
+          "taskId": 12,
+          "taskTitle": "Подготовить отчёт за квартал",
+          "workDate": "2026-10-13"
+        },
+        {
+          "id": 7,
+          "minutes": 60,
+          "note": "Правки",
+          "projectColor": "blue",
+          "projectId": 2,
+          "projectName": "Работа",
+          "taskArchived": false,
+          "taskId": 13,
+          "taskTitle": "Обновить презентацию для клиента",
+          "workDate": "2026-10-13"
+        }
+      ],
+      "totalMinutes": 225
+    },
+    {
+      "date": "2026-10-14",
+      "entries": [
+        {
+          "id": 1,
+          "minutes": 30,
+          "note": "Купил картридж",
+          "projectColor": "teal",
+          "projectId": 1,
+          "projectName": "Дом",
+          "taskArchived": false,
+          "taskId": 5,
+          "taskTitle": "Починить кран на кухне",
+          "workDate": "2026-10-14"
+        },
+        {
+          "id": 5,
+          "minutes": 90,
+          "note": "Черновик",
+          "projectColor": "blue",
+          "projectId": 2,
+          "projectName": "Работа",
+          "taskArchived": false,
+          "taskId": 12,
+          "taskTitle": "Подготовить отчёт за квартал",
+          "workDate": "2026-10-14"
+        }
+      ],
+      "totalMinutes": 120
+    },
+    {
+      "date": "2026-10-15",
+      "entries": [],
+      "totalMinutes": 0
+    },
+    {
+      "date": "2026-10-16",
+      "entries": [],
+      "totalMinutes": 0
+    },
+    {
+      "date": "2026-10-17",
+      "entries": [],
+      "totalMinutes": 0
+    },
+    {
+      "date": "2026-10-18",
+      "entries": [],
+      "totalMinutes": 0
+    }
+  ],
+  "from": "2026-10-12",
+  "to": "2026-10-18",
+  "totalMinutes": 655,
+  "week": "2026-W42"
+}
+

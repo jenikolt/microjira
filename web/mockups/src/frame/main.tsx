@@ -36,6 +36,10 @@ installFixtureApi({ instance: frame.instance, overrides: frame.overrides ?? [] }
 
 const url = resolveRouteNames(frame.url, instanceIds(frame.instance));
 
-void import('./FrameApp.tsx').then(({ renderFrame }) =>
-  renderFrame({ url, steps: params.get('play') === '0' ? [] : (frame.play ?? []) }),
+void Promise.all([import('./FrameApp.tsx'), frame.element?.()]).then(([{ renderFrame }, sheet]) =>
+  renderFrame({
+    url,
+    steps: params.get('play') === '0' ? [] : (frame.play ?? []),
+    element: sheet?.default,
+  }),
 );

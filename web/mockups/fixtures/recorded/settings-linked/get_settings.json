@@ -1,0 +1,12 @@
+{
+  "digestTime": "09:00",
+  "lastBackupAt": 1791936000000,
+  "notificationsEnabled": true,
+  "publicUrl": "http://192.168.1.10:8080",
+  "quietEnabled": true,
+  "quietFrom": "23:00",
+  "quietTo": "08:00",
+  "reminderLeadMinutes": 60,
+  "timeZone": "Europe/Moscow"
+}
+

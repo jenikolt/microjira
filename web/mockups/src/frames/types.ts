@@ -1,3 +1,5 @@
+import type { ComponentType } from 'react';
+
 /**
  * The frame registry types of the mockup app (task 044, ADR 0008). One entry is
  * one brief §13 frame ID with its variants; the frame page renders it and the
@@ -12,9 +14,19 @@ export type VariantKey = 'D/L' | 'D/D' | 'M/L' | 'M/D';
  * A recorded fixture instance (`web/mockups/fixtures/recorded/<instance>/`), as
  * `instances` of `requests.json` declares it: `seed` (seed.md), `fresh` (no
  * data), `task-conflict` (seed, then the Title of «Написать ТЗ на лендинг»
- * saved from a second tab; frame 54).
+ * saved from a second tab; frame 54), `settings-linked` (seed with a Linked
+ * Telegram chat, «Адрес приложения» and a daily copy; frame 80), and one
+ * `telegram-<state>` per Bot state of sheet 81 (no seed).
  */
-export type Instance = 'seed' | 'fresh' | 'task-conflict';
+export type Instance =
+  | 'seed'
+  | 'fresh'
+  | 'task-conflict'
+  | 'settings-linked'
+  | 'telegram-token-invalid'
+  | 'telegram-none'
+  | 'telegram-pending'
+  | 'telegram-blocked';
 
 /**
  * One recorded answer. `path` is an API path; `{kind:name}` placeholders
@@ -47,6 +59,12 @@ export interface RequestOverride {
   delay?: number | 'infinite';
   /** Answer with another recording. */
   recording?: RecordingRef;
+  /**
+   * Answer with this JSON body instead of the recorded one (status 200 unless
+   * `status` says otherwise); for a value no Instance can record, such as the
+   * random code of a Telegram deep link (sheet 81).
+   */
+  body?: unknown;
 }
 
 /**
@@ -83,6 +101,18 @@ export interface FrameDef {
    */
   url: string;
   instance: Instance;
+  /**
+   * A design-only sheet (brief §13 «design-only»): its own element, loaded on
+   * demand, which the frame page renders inside the providers of the product
+   * and a memory router at `url`, instead of the product routes. The import
+   * stays lazy, so the Node screenshot script reads the registry without it.
+   */
+  element?: () => Promise<{ default: ComponentType }>;
+  /**
+   * A full-page frame (brief §13 rows 80, 81): `mockups:shots` captures it at
+   * the height of its content, not at the variant height.
+   */
+  fullPage?: boolean;
   /** The browser time zone of the frame; default `Europe/Moscow`. */
   timeZone?: string;
   overrides?: RequestOverride[];

@@ -12,7 +12,24 @@
           "body": { "title": "Написать ТЗ на лендинг (v2)", "version": 1 }
         }
       ]
-    }
+    },
+    {
+      "name": "settings-linked",
+      "seed": true,
+      "telegram": "linked",
+      "backup": true,
+      "setup": [
+        {
+          "method": "PATCH",
+          "path": "/api/v1/settings",
+          "body": { "publicUrl": "http://192.168.1.10:8080" }
+        }
+      ]
+    },
+    { "name": "telegram-token-invalid", "seed": false, "telegram": "token_invalid" },
+    { "name": "telegram-none", "seed": false, "telegram": "none" },
+    { "name": "telegram-pending", "seed": false, "telegram": "pending" },
+    { "name": "telegram-blocked", "seed": false, "telegram": "blocked" }
   ],
   "requests": [
     { "instance": "seed", "method": "GET", "path": "/api/v1/auth/session" },
@@ -89,6 +106,15 @@
       "path": "/api/v1/projects/{project:Дом}/archive",
       "query": "limit=50"
     },
+    { "instance": "seed", "method": "GET", "path": "/api/v1/projects/{project:Работа}" },
+    {
+      "instance": "seed",
+      "method": "GET",
+      "path": "/api/v1/projects/{project:Работа}/archive",
+      "query": "limit=50"
+    },
+    { "instance": "seed", "method": "GET", "path": "/api/v1/timesheet", "query": "week=2026-W42" },
+    { "instance": "seed", "method": "GET", "path": "/api/v1/timesheet", "query": "week=2026-W43" },
     { "instance": "fresh", "method": "GET", "path": "/api/v1/auth/session" },
     { "instance": "fresh", "method": "GET", "path": "/api/v1/meta" },
     { "instance": "fresh", "method": "GET", "path": "/api/v1/settings" },
@@ -100,6 +126,16 @@
       "method": "PATCH",
       "path": "/api/v1/tasks/{task:Написать ТЗ на лендинг (v2)}",
       "body": { "title": "Написать ТЗ на лендинг для акции", "version": 1 }
-    }
+    },
+    { "instance": "settings-linked", "method": "GET", "path": "/api/v1/auth/session" },
+    { "instance": "settings-linked", "method": "GET", "path": "/api/v1/meta" },
+    { "instance": "settings-linked", "method": "GET", "path": "/api/v1/settings" },
+    { "instance": "settings-linked", "method": "GET", "path": "/api/v1/telegram" },
+    { "instance": "settings-linked", "method": "GET", "path": "/api/v1/projects" },
+    { "instance": "settings-linked", "method": "GET", "path": "/api/v1/agenda" },
+    { "instance": "telegram-token-invalid", "method": "GET", "path": "/api/v1/telegram" },
+    { "instance": "telegram-none", "method": "GET", "path": "/api/v1/telegram" },
+    { "instance": "telegram-pending", "method": "GET", "path": "/api/v1/telegram" },
+    { "instance": "telegram-blocked", "method": "GET", "path": "/api/v1/telegram" }
   ]
 }

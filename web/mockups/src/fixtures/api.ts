@@ -256,6 +256,12 @@ export function installFixtureApi({ instance, overrides }: FixtureApiOptions): v
       );
     }
 
+    if (override?.body !== undefined) {
+      return HttpResponse.json(override.body as Record<string, unknown>, {
+        status: override.status ?? 200,
+      });
+    }
+
     if (override?.status !== undefined && override.status >= 400) {
       return problem(override.status, override.code ?? defaultCode(override.status));
     }

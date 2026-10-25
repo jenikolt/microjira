@@ -198,5 +198,37 @@
     "status": 200,
     "contentType": "application/json",
     "file": "get_projects_1_archive__limit-50.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/2",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_projects_2.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/2/archive",
+    "query": "limit=50",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_projects_2_archive__limit-50.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/timesheet",
+    "query": "week=2026-W42",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_timesheet__week-2026-W42.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/timesheet",
+    "query": "week=2026-W43",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_timesheet__week-2026-W43.json"
   }
 ]

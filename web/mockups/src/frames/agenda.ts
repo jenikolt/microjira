@@ -16,6 +16,7 @@ export const agendaFrames: FrameDef[] = [
     variants: ['D/L'],
     url: '/',
     instance: 'seed',
+    phases: ['R'],
     // The hover keeps the row in its hover state under `mockups:shots`; the
     // live frame shows the open menu that the click reaches.
     play: [

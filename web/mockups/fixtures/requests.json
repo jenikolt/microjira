@@ -38,6 +38,13 @@
       ]
     },
     {
+      "name": "task-archived",
+      "seed": true,
+      "setup": [
+        { "method": "POST", "path": "/api/v1/tasks/{task:Заменить лампочку в коридоре}/archive" }
+      ]
+    },
+    {
       "name": "settings-linked",
       "seed": true,
       "telegram": "linked",
@@ -130,6 +137,21 @@
       "method": "GET",
       "path": "/api/v1/tasks/{task:Вызвать мастера по стиральной машине}/attachments"
     },
+    {
+      "instance": "seed",
+      "method": "GET",
+      "path": "/api/v1/tasks/{task:Заменить лампочку в коридоре}"
+    },
+    {
+      "instance": "seed",
+      "method": "GET",
+      "path": "/api/v1/tasks/{task:Заменить лампочку в коридоре}/time-entries"
+    },
+    {
+      "instance": "seed",
+      "method": "GET",
+      "path": "/api/v1/tasks/{task:Заменить лампочку в коридоре}/attachments"
+    },
     { "instance": "seed", "method": "GET", "path": "/api/v1/projects/{project:Дом}" },
     {
       "instance": "seed",
@@ -163,6 +185,17 @@
       "method": "PATCH",
       "path": "/api/v1/tasks/{task:Написать ТЗ на лендинг (v2)}",
       "body": { "title": "Написать ТЗ на лендинг для акции", "version": 1 }
+    },
+    {
+      "instance": "task-archived",
+      "method": "GET",
+      "path": "/api/v1/tasks/{task:Заменить лампочку в коридоре}"
+    },
+    {
+      "instance": "task-archived",
+      "method": "PATCH",
+      "path": "/api/v1/tasks/{task:Заменить лампочку в коридоре}",
+      "body": { "title": "Заменить лампочку в коридоре (v2)", "version": 1 }
     },
     { "instance": "settings-linked", "method": "GET", "path": "/api/v1/auth/session" },
     { "instance": "settings-linked", "method": "GET", "path": "/api/v1/meta" },

@@ -229,14 +229,29 @@ export function installFixtureApi({ instance, overrides }: FixtureApiOptions): v
   const resolvedOverrides = overrides.map((override) => ({
     ...override,
     path: resolveApiNames(override.path, ids),
+    after:
+      override.after === undefined
+        ? undefined
+        : { ...override.after, path: resolveApiNames(override.after.path, ids) },
   }));
+
+  /** Every `METHOD path` the frame page has sent, for the `after` of an override. */
+  const sent = new Set<string>();
+
+  function wasSent(after: { method?: string; path: string }): boolean {
+    return after.method === undefined
+      ? [...sent].some((entry) => entry.endsWith(` ${after.path}`))
+      : sent.has(`${after.method} ${after.path}`);
+  }
 
   function matchOverride(method: string, path: string, query: string) {
     return resolvedOverrides.find(
       (override) =>
         (override.method === undefined || override.method === method) &&
         override.path === path &&
-        (override.query === undefined || canonicalQuery(override.query) === canonicalQuery(query)),
+        (override.query === undefined ||
+          canonicalQuery(override.query) === canonicalQuery(query)) &&
+        (override.after === undefined || wasSent(override.after)),
     );
   }
 
@@ -260,6 +275,7 @@ export function installFixtureApi({ instance, overrides }: FixtureApiOptions): v
     const path = url.pathname;
     const query = url.search.replace(/^\?/, '');
     const override = matchOverride(method, path, query);
+    sent.add(`${method} ${path}`);
 
     if (override?.delay !== undefined) {
       await delay(override.delay);

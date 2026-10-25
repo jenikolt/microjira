@@ -17,7 +17,7 @@ The Files column lists the variants a frame has: the registry registers only the
 | 02-login-error | desktop.light | `/login` | a wrong password | Paper, PasswordInput (error), Button | eye |
 | 03-login-throttled | desktop.light | `/login` | 6th wrong password within 15 min | Paper, PasswordInput (error), Button | eye |
 | 10-agenda-default | desktop.light, mobile.light | `/` | seed | AppShell, NavLink, Badge, Burger (mobile), list rows, DeadlineChip | calendar-clock, timer, plus, settings, log-out, sun-moon, calendar, clock, ellipsis, menu |
-| 11-agenda-row-menu | desktop.light | `/` | ⋯ of «Купить краску» open | AppShell, list rows, Menu | ellipsis, circle-check |
+| 11-agenda-row-menu | desktop.light | `/` | ⋯ of «Купить краску» open; (phase R) «Перенести срок» after «Готово», sub-menu closed | AppShell, list rows, Menu, Menu.Sub | ellipsis, circle-check, calendar-chevrons-right, chevron-right |
 | 12-agenda-empty | desktop.light | `/` | «Готово» on every Agenda row (own Instance) | AppShell, EmptyState | calendar-check |
 | 13-agenda-no-projects | desktop.light | `/` | fresh Instance, no seed | AppShell, EmptyState, Button (disabled «Новая задача») | folder-plus, plus |
 | 20-board-work | desktop.light, desktop.dark | `/projects/<Работа>` | seed | AppShell, TextInput, Chip, ActionIcon / Board, Column, Card, ghost column | search, plus, ellipsis, circle-check, calendar, clock, paperclip |
@@ -29,14 +29,16 @@ The Files column lists the variants a frame has: the registry registers only the
 | 26-board-error | desktop.light | `/projects/<Работа>` | `getBoard` answers 500 | EmptyState, Button | triangle-alert, rotate-cw |
 | 27-board-quick-add | desktop.light | `/projects/<Дом>` | «+ Добавить задачу» of «Сделать» clicked | TextInput (focus) / Column | — |
 | 28-board-column-menu | desktop.light | `/projects/<Дом>` | ⋯ of «Готово» | Menu (CheckboxItem, divider) / Column | pencil, check, arrow-left, arrow-right, archive, trash-2 |
-| 29-board-card-menu | desktop.light, mobile.light | `/projects/<Работа>` | ⋯ of «Написать ТЗ на лендинг», «Переместить» hovered; mobile: tab «Сделать 2» selected first | Menu, Menu.Sub (desktop), Menu.Label (mobile), Tabs / Card | maximize-2, arrow-right-left, arrow-up, arrow-down, folder-input, trash-2, chevron-right |
+| 29-board-card-menu | desktop.light, mobile.light | `/projects/<Работа>` | ⋯ of «Написать ТЗ на лендинг», «Переместить» hovered; mobile: tab «Сделать 2» selected first; (phase R) «Перенести срок» after «Открыть» (mobile: label and three inline items) | Menu, Menu.Sub (desktop), Menu.Label (mobile), Tabs / Card | maximize-2, calendar-chevrons-right, arrow-right-left, arrow-up, arrow-down, folder-input, trash-2, chevron-right |
 | 30-board-column-delete | desktop.light | `/projects/<Дом>` | «Удалить» on «Сделать» | Modal (confirm), Select, Button | x, chevron-down |
 | 31-board-final-confirm | desktop.light | `/projects/<Дом>` | «Финальная колонка» unchecked on «Готово» | Modal (confirm), Button | x |
 | 32-board-archive-all | desktop.light | `/projects/<Дом>` | «Архивировать все» on «Готово» | Modal (confirm), Button | x |
 | 33-board-project-menu | desktop.light | `/projects/<Дом>` | Project ⋯ in the header | Menu | pencil, archive, trash-2 |
+| 35-card-postpone | desktop.light | `/projects/<Дом>` | (phase R) ⋯ of «Оплатить коммунальные услуги», «Перенести срок» hovered | Menu, Menu.Sub / Card | maximize-2, calendar-chevrons-right, arrow-right-left, arrow-up, arrow-down, folder-input, trash-2, chevron-right |
 | 39-card-states | design-only | design-only sheet | — | Card in every state of §7.3 | circle-check, calendar, clock, list-checks, paperclip, bell-off, ellipsis |
 | 40-project-new | desktop.light | `/` | «+ Проект» clicked | Modal md, TextInput, Textarea, ColorSwatch, Button | check, x |
 | 41-project-delete | desktop.light | `/projects/<Ремонт>` | Project ⋯ → «Удалить проект» | Modal (confirm), TextInput, Button (disabled) | x |
+| 48-task-auto-archived | desktop.light | `/projects/<Дом>?task=<Заменить лампочку в коридоре>` | (phase A) Card clicked; Card ⋯ → «В архив» in a second tab; the Title edited here and saved with Enter | as 55 + Notification (red) | archive, archive-restore, triangle-alert |
 | 50-task-modal | desktop.light, desktop.dark, mobile.light, mobile.dark | `/projects/<Работа>?task=<Написать ТЗ на лендинг>` | Card clicked | Modal 960 / fullScreen, Breadcrumbs, RichTextEditor, Select, Button, Switch, TextInput, Progress, DatePickerInput, Image | editor toolbar §5, calendar, ellipsis, x, plus, pencil, trash-2 |
 | 51-task-modal-checklist | desktop.light | `/projects/<Дом>?task=<Починить кран на кухне>` | Card clicked | as 50 + Checkbox (TaskList) | as 50, check |
 | 52-task-deadline-picker | desktop.light | as 51 | «Срок» clicked | Popover, DatePicker (presets), Switch, TimeInput | chevron-left, chevron-right |
@@ -51,7 +53,7 @@ The Files column lists the variants a frame has: the registry registers only the
 | 61-archive-empty | desktop.light | `/projects/<Работа>/archive` | seed | TextInput, EmptyState | search, archive |
 | 70-timesheet-week | desktop.light, mobile.light | `/time?week=2026-W42` | seed | ActionIcon, Button (disabled), Select, group bars, rows | chevron-left, chevron-right, chevron-down, pencil, trash-2 (mobile) |
 | 71-timesheet-empty | desktop.light | `/time?week=2026-W43` | seed | toolbar, EmptyState | timer |
-| 80-settings | desktop.light, desktop.dark, mobile.light, mobile.dark | `/settings` | seed; Telegram `linked` (fake Bot API); «Адрес приложения» set; backup dated today 03:00 | Select, TextInput, TimeInput, Switch, Button | circle-check, send, unlink, download, log-out |
+| 80-settings | desktop.light, desktop.dark, mobile.light, mobile.dark | `/settings` | seed; Telegram `linked` (fake Bot API); «Адрес приложения» set; backup dated today 03:00; (phase A) «Архив» after «Уведомления», auto-archive «Через 7 дней» (`autoArchiveDays: 7` in the frame's settings answer) | Select, TextInput, TimeInput, Switch, Button | circle-check, send, unlink, download, log-out |
 | 81-settings-telegram-states | design-only | design-only sheet | — | Telegram section ×5, Loader, QR block | info, triangle-alert, send, unlink |
 | 90-not-found | desktop.light | `/nope` | any unknown path | AppShell, EmptyState | file-question-mark |
 | 91-banner-offline | desktop.light | `/projects/<Дом>` | network off | Alert (red, radius 0) / Board | triangle-alert |
@@ -138,6 +140,8 @@ A deviation keeps its number, because documents cite it. The deviations of the P
 13. (History, ADR 0008: a limit of the Pencil frames; the mockup frames render the product code.) Blur: the PNGs show `background_blur` as Pencil renders it, and Pencil has no `saturate`. The app's `backdrop-filter: blur() saturate(180%)` looks only approximately the same; compare fills, edges, radii and shadows, not the exact blur.
 14. The mobile Drawer in 94 is the desktop sidebar panel: 232 px wide, floating 8 px from the edges, radius 14. The v1 brief had a 280 px edge-to-edge Drawer; brief §3.3 and §6.2 now follow the frame; the Owner confirmed 232 on 2026-10-22.
 15. The sidebar top row is 52 px high in the frames (v1: 48 px); brief §6.1 follows the frame; the Owner confirmed 52 on 2026-10-22.
+16. (phase A) Frame 48 has no second tab: the «В архив» of the other tab is the recorded instance `task-archived` (seed, then the archive request), whose PATCH answers 409 `task_archived`; the Task reads as Archived only after that PATCH (the override `after`). The edit is « (v2)» appended to the Title, as in 54 (brief §13 gives no text; it does not show, because the Title returns to the server value). The Owner approved this on 2026-10-25 (task 045 part A).
+17. A notification in a frame never closes by itself (`autoClose={false}` in the frame page), so the still frame shows it (48). The app closes it after Mantine's 4 s.
 
 ## 4. Copy from brief §12.2
 

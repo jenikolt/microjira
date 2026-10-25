@@ -83,3 +83,57 @@ Global DoD in AGENTS.md. No product code: no file under `web/src/`. Every accept
 
 - 48 reaches its state through its registry entry: the save of the edited Title answers the `task_archived` Problem through a frame override, and a planned override of the Task modal shows 8.9. The frame looks the same as an auto-archive.
 - «Перенести срок» shows only for a Task with a Deadline that is not Completed (P-7): «Оплатить коммунальные услуги» and «Написать ТЗ на лендинг» both qualify.
+
+## Report
+
+### What changed
+
+- **Part A — phase A** (`0c994b1`, `feat(mockups): auto-archive frames [task-045 part A]`):
+  - 80-settings (D/L, D/D, M/L, M/D): the planned override `web/mockups/planned/src/features/settings/SettingsPage.tsx` adds the section «Архив» after «Уведомления» (P-18 order): «Архивировать выполненные задачи», a 200 px `Select` with the five P-13 options, the description under the input (400 px), saved at once like the notification fields. The value «Через 7 дней» comes from the frame override of `GET /api/v1/settings`: the recorded `settings-linked` answer plus `autoArchiveDays: 7` (api-planned.md A/2).
+  - 48-task-auto-archived (D/L), new: the planned override `web/mockups/planned/src/features/task/useTaskAutosave.ts` handles 409 `task_archived` (brief 8.9): the patch is dropped, the red notification «Задача ушла в архив. Изменения не сохранены.» (triangle-alert) shows, the refetch brings the Archived view of 55. The 409 and the Archived Task are real recordings of the new instance `task-archived` (seed, then «В архив» on «Заменить лампочку в коридоре»; `requests.json`).
+  - Planned strings: the planned overrides `web/mockups/planned/src/i18n/ru.ts` (the product dictionary plus the planned keys) and `i18n/t.ts` (a typed `t` over it).
+  - Mockup infrastructure: `RequestOverride.after` (`web/mockups/src/frames/types.ts`, `src/fixtures/api.ts`): an override applies only once the frame page has sent a given request (48: the Archived GET after the PATCH). The frame page keeps notifications open (`<Notifications autoClose={false} />`, `src/frame/FrameApp.tsx`).
+  - Docs: README §1 rows 48 (new) and 80, §3 deviations 16 and 17; brief §12.2 approval line.
+- **Part B — phase R** (this commit, `feat(mockups): Postpone from the web frames [task-045 part B]`):
+  - The planned override `web/mockups/planned/src/features/board/CardMenu.tsx`: `PostponeItems`, «Перенести срок» of 9.15 (calendar-chevrons-right) right after «Открыть», only for a Task with a Deadline that is not Completed; a desktop `Menu.Sub` of 180 px, a `Menu.Label` with three inline items on a touch layout. The targets come from the product `deadlinePresets` (tomorrow, next Monday, a week from today), so they follow the P-7 popover rule; a pick sends one PATCH with the new `deadlineDate`, the kept `deadlineTime` and `version`, then refreshes Task, Board, Agenda and Projects.
+  - The planned override `web/mockups/planned/src/features/agenda/AgendaRow.tsx`: the ⋯ on every row (12.1 #16), «Готово» only with a Final column, then `PostponeItems`.
+  - Frames: 11-agenda-row-menu and 29-board-card-menu get `phases: ['R']`; 35-card-postpone (D/L) is new (`web/mockups/src/frames/board-menus.ts`).
+  - Planned strings `postpone.title`, `postpone.tomorrow`, `postpone.nextMonday`; «Через неделю» is the product key `deadline.inWeek`.
+  - Docs: README §1 rows 11, 29 and 35 (new); brief 9.4 pending mark removed, §12.2 approval line.
+- Outside the Parts, on the Owner's word, two product tasks found in review: `d6e3e37` adds 066 (the transparent desktop header shows a scrolled page through it) and `1845bf9` adds 067 (the mobile filter row scrollbar; a `Menu.Sub` without blur).
+
+### Decisions
+
+- 2026-10-25, Part A review: the Owner approved 48 and 80 as drawn. The scroll-under-header defect (v1, brief 6.1) goes to a task of its own, 066, with glass while scrolled (the Owner's option A); no product change inside 045 (brief §14 rule 4).
+- 2026-10-25, Part B review: the Owner approved 11, 29 and 35 as drawn. The scrollbar under the mobile filter chips (frame 29 M/L; desktop Chromium at 390 px, not a phone) and the unblurred sub-menu (29, 35) go to task 067: hide the scrollbar on the mobile row, blur the sub-menu.
+- Full-copy overrides: each planned module is the product module with `@product/` imports and the phase insert, so the web task of the phase can diff it against `web/src`.
+- 48 reaches its state with real server answers (instance `task-archived`) instead of a hand-written 409, and with the new `after` trigger instead of a planned module that fakes the refetch.
+- One `PostponeItems` for the Card and the Agenda menus, in the Card menu override; the Agenda override imports it relatively.
+
+### Deviations
+
+- README §3 16: frame 48 has no second tab; the recorded instance `task-archived` stands in for it, and the edit text « (v2)» (not shown in the frame) follows 54.
+- README §3 17: a notification in a frame never closes by itself.
+- `web/mockups/src/fixtures/api.ts`, `src/frames/types.ts`, `src/frame/FrameApp.tsx` changed although the task's Files table lists only `planned/**`, `frames/*.ts` and the fixtures: the `after` trigger and the open notification that 48 needs.
+- The Task modal ⋯ menu of 8.1 also gets «Перенести срок» (9.15) but has no frame in §13; it is not drawn.
+
+### Follow-ups
+
+- The web task of phase A moves into the product: `planned/src/features/settings/SettingsPage.tsx` (ArchiveSection, the `autoArchiveDays` types from api-planned.md A/1–A/3), `planned/src/features/task/useTaskAutosave.ts` (the `task_archived` branch), the phase A keys of `planned/src/i18n/ru.ts`.
+- The web task of phase R moves into the product: `planned/src/features/board/CardMenu.tsx` (`PostponeItems`), `planned/src/features/agenda/AgendaRow.tsx`, the phase R keys of `planned/src/i18n/ru.ts`; it also adds «Перенести срок» to the Task modal ⋯ menu (8.1, 9.15), which no frame shows.
+- `planned/src/i18n/t.ts` stays until the last planned key moves into `web/src/i18n/ru.ts`.
+- Tasks 066 and 067 (product, found in this session).
+- README «Макеты»: the running `go tool task mockups` does not pick up a new override file; restart it after adding one.
+- The gallery with every cell at once once timed out on a Task modal play step (`Название` not found) under the load of 60 iframes; each frame alone passes.
+
+### Oracles
+
+| ID | Proof | Oracle |
+|---|---|---|
+| AC-1 | 80 D/L, D/D, M/L, M/D: «Архив», «Через 7 дней», the description; `docs/tasks/045-screens/part-A/80-settings {D light,D dark,M light,M dark}.png` | brief 10.5, §13 row 80; the Owner, approved 2026-10-25 at `0c994b1` |
+| AC-2 | 48 D/L: the 8.9 notification over the Archived view of «Заменить лампочку в коридоре»; `docs/tasks/045-screens/part-A/48-task-auto-archived D light.png` | brief 8.9, P-15; the Owner, approved 2026-10-25 at `0c994b1` |
+| AC-3 | 11 D/L and 29 D/L: «Перенести срок» with its chevron; 29 M/L: the label and three inline items; `docs/tasks/045-screens/part-B/11-agenda-row-menu D light.png`, `29-board-card-menu D light.png`, `29-board-card-menu M light.png` | brief 9.4, 9.15; the Owner, approved 2026-10-25 at the Part B commit |
+| AC-4 | 35 D/L: the sub-menu «На завтра», «На понедельник», «Через неделю» from the ⋯ of «Оплатить коммунальные услуги»; `docs/tasks/045-screens/part-B/35-card-postpone D light.png` | brief 9.15, §13 row 35; the Owner, approved 2026-10-25 at the Part B commit |
+| AC-5 | README §1 rows 35 and 48 added, 11, 29, 80 updated; `registry.test.ts` green; `go tool task mockups:shots` exit 0, 62 variants, PNGs of 35 and 48 written | README diff, `registry.test.ts`; Verify commands (`go tool task verify` exit 0, `go tool task mockups:shots` exit 0) |
+
+The review PNGs stay git-ignored in `docs/tasks/045-screens/`.

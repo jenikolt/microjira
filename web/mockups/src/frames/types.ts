@@ -15,7 +15,8 @@ export type VariantKey = 'D/L' | 'D/D' | 'M/L' | 'M/D';
  * `instances` of `requests.json` declares it: `seed` (seed.md), `fresh` (no
  * data), `agenda-completed` (seed, then «Готово» on every Agenda Task; frame 12),
  * `task-conflict` (seed, then the Title of «Написать ТЗ на лендинг»
- * saved from a second tab; frame 54), `settings-linked` (seed with a Linked
+ * saved from a second tab; frame 54), `task-archived` (seed, then «Заменить
+ * лампочку в коридоре» archived; frame 48), `settings-linked` (seed with a Linked
  * Telegram chat, «Адрес приложения» and a daily copy; frame 80), and one
  * `telegram-<state>` per Bot state of sheet 81 (no seed).
  */
@@ -24,6 +25,7 @@ export type Instance =
   | 'fresh'
   | 'agenda-completed'
   | 'task-conflict'
+  | 'task-archived'
   | 'settings-linked'
   | 'telegram-token-invalid'
   | 'telegram-none'
@@ -72,6 +74,12 @@ export interface RequestOverride {
    * `Retry-After` header, as the login throttle answers (A-8; frame 03).
    */
   retryAfterSeconds?: number;
+  /**
+   * The override applies only once the frame page has sent a request of this
+   * method (default: any) and path: frame 48 reads its Task as Archived only
+   * after the save that the server refused with `task_archived`.
+   */
+  after?: { method?: string; path: string };
 }
 
 /**

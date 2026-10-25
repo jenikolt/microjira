@@ -13,10 +13,22 @@ const specCardActions: PlayTarget = {
   css: 'section[aria-label="Сделать"] [role="button"]:nth-child(2) button[aria-label="Действия"]',
 };
 
+/**
+ * The ⋯ of «Оплатить коммунальные услуги», the first Card of «Дом» / «Сделать»
+ * (seed.md); the Column header, also a first `role="button"`, is a direct child
+ * of the section.
+ */
+const utilitiesCardActions: PlayTarget = {
+  css: 'section[aria-label="Сделать"] [role="button"]:nth-child(1):not(section > *) button[aria-label="Действия"]',
+};
+
 /** The Project ⋯ next to the Board title in the header. */
 const projectActions: PlayTarget = { css: 'header button[aria-label="Действия"]' };
 
-/** The Board menu and dialog frames of brief §13 (task 063): rows 28 to 33. */
+/**
+ * The Board menu and dialog frames of brief §13 (task 063): rows 28 to 33;
+ * (phase R, task 045) «Перенести срок» in 29 and the new row 35.
+ */
 export const boardMenuFrames: FrameDef[] = [
   {
     id: '28-board-column-menu',
@@ -30,6 +42,7 @@ export const boardMenuFrames: FrameDef[] = [
     variants: ['D/L', 'M/L'],
     url: '/projects/<Работа>',
     instance: 'seed',
+    phases: ['R'],
     play: [
       { action: 'click', target: { role: 'tab', name: 'Сделать 2' }, device: 'M' },
       // A mobile Card is `aria-disabled` (Follow-ups); the tap still opens the menu.
@@ -73,5 +86,16 @@ export const boardMenuFrames: FrameDef[] = [
     url: '/projects/<Дом>',
     instance: 'seed',
     play: [{ action: 'click', target: projectActions }],
+  },
+  {
+    id: '35-card-postpone',
+    variants: ['D/L'],
+    url: '/projects/<Дом>',
+    instance: 'seed',
+    phases: ['R'],
+    play: [
+      { action: 'click', target: utilitiesCardActions },
+      { action: 'hover', target: { role: 'menuitem', name: 'Перенести срок' } },
+    ],
   },
 ];

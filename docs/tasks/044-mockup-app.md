@@ -126,3 +126,72 @@ Global DoD in AGENTS.md. The recorded fixtures are generated: regenerated, never
 - MSW 3 exports `getResponse` from `msw`; it runs handlers against a `Request` without a worker. If it does not fit, wrap the product fetch in the frame page and record the choice under Decisions; never alias `web/src/api/fetcher.ts`.
 - The app reads the browser time zone for the sidebar hint (frame 93). Set it for the frame page only, not for the gallery.
 - Keep the request list small: a frame task adds the requests its frames need.
+
+## Report
+
+### What changed
+
+- Part A (`b5e5a80`): the request list `web/mockups/fixtures/requests.json` covers session, meta, settings, Telegram status, projects, Agenda and the «Работа» and «Дом» Boards for the `seed` instance, plus the same six basics for `fresh`. The recorder `internal/httpapi/mockfixtures_test.go` (build tag `mockfixtures`) starts `newTestAPI` per instance. For `seed` it also runs `seed.Run` at the harness clock. It then reads every name through the API (Projects, Columns as `Project/Column`, Cards, Archived Tasks with paging, Attachments) and resolves `{kind:name}` placeholders. Into `recorded/<instance>/` it writes:
+  - `index.json`: method, resolved path, query, status, Content-Type, body file;
+  - one body file per answer: JSON indented, any other body byte for byte;
+  - `ids.json`.
+  It clears the recorded folder first, so a removed request leaves no stale file. New task: `go tool task mockups:fixtures`.
+- Part B (`e00cbb3`):
+  - `web/vite.mockups.config.ts`: root `web/mockups`, `base: './'`, port 5174, output `web/mockups/dist/`. It exports the planned override resolver `plannedOverrides`; `@product/<path>` reaches the original module. `web/tsconfig.mockups.json` is referenced from `web/tsconfig.json`.
+  - The frame page `frame.html` → `src/frame/main.tsx` installs the clock, the time zone, the color scheme and the fixture API, and only then loads `FrameApp.tsx`. `FrameApp.tsx` has the `main.tsx` providers with a fresh `createQueryClient()`, `createMemoryRouter(routes, { initialEntries: [frameUrl] })`, `setUnauthorizedHandler` and `installSubmitShortcut`.
+  - The fixture API (`src/fixtures/api.ts`): `window.fetch` sends same-origin `/api/*` requests to MSW `getResponse`, with one `http.all` handler over the recorded files. A GET without a recording answers a 404 Problem and logs the warning `[mockups] no recording: …`. PATCH/PUT answer the recorded GET of the same path; other writes answer 204. Per-request overrides set the status, the Problem code, a delay (ms or `infinite`) or another recording.
+  - The registry `src/frames/` (types, `pilot.ts`, `registry.ts`) holds the pilot frames. Play steps (`src/frame/play.ts`) run in the page with Testing Library + user-event. The page sets `<html data-frame-ready>` once the frame is idle.
+  - Guard test: `src/planned.test.ts`.
+- Part C:
+  - The gallery (`index.html`, `src/gallery/`): rows in registry order; columns D light / D dark / M light / M dark; empty cells; lazy iframes (IntersectionObserver); a zoom slider; a filter by ID prefix or phase letter; the caption `<ID> <D|M> <light|dark>`.
+  - The frame viewer `#/view/<ID>/<slug>`: previous/next links and the ←/→ keys.
+  - Tasks `mockups`, `mockups:build`, `mockups:shots`. `web/mockups/scripts/shots.ts` runs on Node 24 type stripping: `vite preview` on 5175, then one Chromium context per variant with its viewport, `colorScheme` and `timezoneId`, and the play steps through Playwright. It fails on any `[mockups]` warning or page error.
+  - The guard test `src/frames/registry.test.ts`; `.gitignore`; A-3 (tree + two rules); A-4 (four rows); the README section «Макеты».
+
+### Decisions
+
+- Recorded folder layout: `index.json` plus one body file per request (`get_projects_2_board.json`, `get_timesheet__week-2026-W42.json`); `ids.json` per instance (`recorded/<instance>/ids.json`).
+- Placeholders: a frame URL uses `<name>`, looked up across Projects, Tasks, Attachments and Columns, and a name must match exactly one. Override and recording paths use the `requests.json` form `{kind:name}`.
+- Clock: `Date` is replaced by a constructor that shifts `new Date()` and `Date.now()` by the seed `now` (08:00 UTC) minus the page load time. A Date built from a value is untouched.
+- Time zone: `Intl.DateTimeFormat` and `Date#toLocale*String` use the frame zone when the call gives no `timeZone` option. Date's local getters keep the machine zone, because the product formats every date through `Intl` with the Owner zone (A-14.5). `mockups:shots` also sets the Playwright `timezoneId`.
+- Color scheme: a fake `matchMedia('(prefers-color-scheme: …)')` and an in-memory `MantineColorSchemeManager`. Every frame starts on «Авто». The gallery iframes share one localStorage, so the in-memory manager keeps them from changing each other's scheme.
+- Importing `routes` from `web/src/router.tsx` also creates the product's browser router (a module side effect). The frame renders only the memory router, and `web/src` stays untouched.
+- The planned override guard uses the TypeScript checker (`getExportsOfModule`), so type exports count too. The build half of AC-6 runs a real `vite build` of a temp entry with `plannedOverrides()`, before and after it writes the test override `planned/src/lib/duration.ts`.
+- The registry guard treats `design-only` rows (39, 81) as "any variant", because their Files column names none. 063 and 065 settle those rows.
+- The gallery and viewer chrome use inline styles and English labels: developer text, not product copy. Zoom and filter are kept in localStorage inside try/catch.
+- Three hand-written files are outside the Files table, within the AGENTS.md limit of 3:
+  - `web/biome.json`: excludes `mockups/dist` and the generated `mockups/fixtures/recorded`;
+  - `web/vitest.config.ts`: adds `mockups/src/**/*.test.{ts,tsx}`, so the guard tests run in `verify`;
+  - `web/mockups/src/frame/play.ts`: the play runner, a `.ts` file next to the `*.tsx` files of `frame/`.
+- No dependency was added.
+
+### Deviations
+
+- None from In scope. The request list has no Attachment request: the pilots need none, and the task says to keep the list small. The recorder's binary path and its `{task:…}` / `{attachment:…}` placeholders were tested once with temporary entries, which were then removed and the folder recorded again:
+  - `/tasks/{task:Написать ТЗ на лендинг}/attachments`;
+  - `/attachments/{attachment:макет-лендинга.png}`, which wrote a 1200×800 PNG body file;
+  - `timesheet?week=2026-W42`.
+
+### Follow-ups
+
+- Brief §13 row 20 says "four full Columns, «Готово» cut at the right edge". At 1440×900 the product shows three full Columns and cuts «На проверке» (sidebar 240 + 16 px, Columns 300 + 12 px each). The real app does the same, so this is a brief/product question for the Owner, not a mockup defect.
+- On the first page load after a fresh `go tool task mockups`, Vite can answer 504 "Outdated Optimize Dep" once while it pre-bundles. The page reloads by itself, and the static build does not have this.
+
+### Acceptance criteria and oracles
+
+| AC | Oracle and evidence |
+|---|---|
+| AC-1 | Verify commands + `git status`. Two runs of `go tool task mockups:fixtures` gave the same SHA-1 for every file in `recorded/`, and `git status --short web/mockups/fixtures/recorded` is empty after a re-run on the committed tree. |
+| AC-2 | seed.md "Expected derived values" and its project tables, compared with the recorded files. «Работа»: Бэклог 2, Сделать 2, В работе 1, На проверке 1, Готово 1 (Final), Отменено 1 (Final); «Обновить презентацию для клиента» 180/120; «Написать ТЗ на лендинг» 2 Attachments. «Дом»: Сделать 4, В работе 1, Готово 1 (Final, archivedCount 1); «Купить продукты на неделю» 2/5; «Починить кран на кухне» 1/3, 30/60, 1 Attachment. Agenda: overdueTotal 3; overdue «Купить краску», «Обновить презентацию для клиента», «Оплатить коммунальные услуги»; today «Починить кран на кухне» 18:00 and «Созвон с подрядчиком»; upcoming the seven rows D+1…D+7 in seed.md order. Each Project has overdueCount 1. |
+| AC-3 | Brief §13 rows 01, 20, 21; the Owner. `mockups:shots` fails on any `[mockups]` warning, and it passed with 7 frame variants. Screens: `01-login-default D light.png` / `M light.png` (10.1 panel); `20-board-work D light.png` / `D dark.png` (title «Работа» + ⋯, search, «Новая задача», 3-line clamp, Board cut at the right edge); `21-board-home D light.png` (ghost «+ Колонка»). |
+| AC-4 | Brief §13; the Owner. D/D and M/D have `data-mantine-color-scheme` = `dark`, with the theme control on «Авто» (sun-moon). `21-board-home M light.png` shows the tabs «Сделать 4», «В работе 1», «Готово 1» (check), «+ Колонка», and «Сделать» shown. |
+| AC-5 | seed.md (D-1 = «Вчера», D+1 = «Завтра», D+5 = «19 окт.»); the Owner. The machine date was 2026-10-25. Playwright runs with `timezoneId` unset, `Pacific/Kiritimati` (UTC+14) and `America/Los_Angeles` gave the same text on all 7 variants: «Вчера, 15:00», «Сегодня, 18:00», «Завтра, 10:00», «19 окт.», and no sidebar zone hint. |
+| AC-6 | `web/mockups/src/planned.test.ts`, 3 tests in `verify`. Without an override the build has no marker. With `planned/src/lib/duration.ts` the build has the marker and the original `formatDuration` through `@product/`. An override with only the marker is reported missing `formatDuration` and `parseDuration`. The test override is created and removed inside the test. |
+| AC-7 | Screenshot `docs/tasks/044-screens/gallery.png`: rows 01, 20, 21, with empty cells exactly at 01 D/D and M/D, 20 M/L and M/D, 21 D/D. Screenshot `viewer-20-board-work-D-dark.png`: a click opened `#/view/20-board-work/d-dark`, an iframe of 1440×900. The Owner. |
+| AC-8 | Verify commands: `go tool task mockups:shots` wrote exactly 7 PNGs into `web/mockups/__screens__/`: `01-login-default D light.png`, `01-login-default M light.png`, `20-board-work D light.png`, `20-board-work D dark.png`, `21-board-home D light.png`, `21-board-home M light.png`, `21-board-home M dark.png`. |
+| AC-9 | `grep` after `go tool task build`: `grep -rlE "frameReady\|\[mockups\]\|installFixtureApi\|mockups/\|planned-override\|getResponse" web/dist` finds no file; `grep -rnE "from ['\"][./]*.*mockups" web/src` finds nothing. |
+| AC-10 | `vite preview` of `web/mockups/dist` on `0.0.0.0`, opened at `http://172.19.0.1:5176/`: `window.isSecureContext` was false in the gallery and in the frame, all 7 iframes reached `data-frame-ready`, and the console had no warning or error (the run that took `gallery.png`). The Owner confirms on the real LAN host. |
+
+Screenshots (git-ignored, in this worktree): `docs/tasks/044-screens/` (`gallery.png`, `viewer-20-board-work-D-dark.png` and the 7 variant PNGs); `web/mockups/__screens__/` (the same 7).
+
+The Design spec was `none`: the pilot frames come from the brief §13 rows and the `docs/design/README.md` frame table, as the task says. No `.pen` file was opened.

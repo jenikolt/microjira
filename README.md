@@ -71,6 +71,39 @@ client-side route.
 
 Run `go tool task verify` (lint, tests, build) before every commit.
 
+### Макеты
+
+The design frames of `docs/design/brief.md` §13 are pages of the mockup app in `web/mockups/`
+(ADR 0008): the real pages of the app on the demo data of `docs/spec/seed.md`, at the fixed
+moment Wed 2026-10-14 11:00 Europe/Moscow, with no server and no database.
+
+```sh
+go tool task mockups          # the gallery on http://localhost:5174
+```
+
+The gallery shows one row per frame in brief §13 order and four columns: desktop light, desktop
+dark, mobile light, mobile dark. An empty cell means the frame has no such variant. The filter
+takes an ID prefix (`2`, `21-board`) or a phase letter (`C1`); the slider sets the zoom. Click a
+frame to open it live at full size; the arrows (or the ← and → keys) go to the previous and the
+next frame. Nothing you do in a frame is saved: a reload starts it again.
+
+```sh
+go tool task mockups:build    # the static gallery in web/mockups/dist/
+```
+
+`web/mockups/dist/` is a plain folder of files. Any static web server can serve it from any path,
+over plain HTTP on a LAN address too; open `index.html`.
+
+```sh
+go tool task mockups:shots    # one PNG per frame variant
+```
+
+The screenshots go to `web/mockups/__screens__/`, named `<ID> <D|M> <light|dark>.png`. The folder
+is git-ignored; the repo keeps no PNG.
+
+`go tool task mockups:fixtures` rewrites the demo answers in `web/mockups/fixtures/recorded/` from
+the server code; run it after a change of the API or of the demo data.
+
 ## Deploy with Docker
 
 One container serves the Instance on plain HTTP over the LAN or a VPN (ADR 0005). The image is

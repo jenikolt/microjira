@@ -7,6 +7,7 @@ import {
   findFrame,
   frameName,
   variantFromSlug,
+  variantPlay,
   variantSpec,
 } from '../frames/registry.ts';
 
@@ -39,7 +40,7 @@ const url = resolveRouteNames(frame.url, instanceIds(frame.instance));
 void Promise.all([import('./FrameApp.tsx'), frame.element?.()]).then(([{ renderFrame }, sheet]) =>
   renderFrame({
     url,
-    steps: params.get('play') === '0' ? [] : (frame.play ?? []),
+    steps: params.get('play') === '0' ? [] : variantPlay(frame, variant.key),
     afterRender: frame.network === 'offline' ? goOffline : undefined,
     element: sheet?.default,
   }),

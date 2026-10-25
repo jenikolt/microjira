@@ -72,11 +72,19 @@ export type PlayTarget =
   | { label: string }
   | { css: string };
 
-/** One step that reaches the state of a frame after the first render. */
-export type PlayStep =
-  | { action: 'click'; target: PlayTarget }
+/**
+ * One step that reaches the state of a frame after the first render. `device`
+ * limits it to the desktop or the mobile variants (frame 29 taps a Column tab
+ * first on mobile only); default: every variant. `force` on a click skips the
+ * Playwright actionability checks of `mockups:shots`: a mobile Card carries
+ * `aria-disabled` while drag & drop is off, so Playwright takes its ⋯ for a
+ * disabled control (task 063, Follow-ups).
+ */
+export type PlayStep = (
+  | { action: 'click'; target: PlayTarget; force?: boolean }
   | { action: 'hover'; target: PlayTarget }
-  | { action: 'type'; target: PlayTarget; text: string };
+  | { action: 'type'; target: PlayTarget; text: string }
+) & { device?: 'D' | 'M' };
 
 /** One brief §13 frame. */
 export interface FrameDef {

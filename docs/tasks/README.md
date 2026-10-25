@@ -75,7 +75,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 060 | [Statistics on the server](060-statistics-server.md) | 059 | 2 | todo | (phase E) Pure aggregation and `getStatistics`. |
 | 061 | [Cycle data and prediction](061-cycle-data.md) | 060 | 2 | todo | (phase D) Pure prediction, Cycle storage and API, delete with VACUUM, README. |
 | 062 | [Cycle Tags in planning and Conflicts](062-cycle-conflicts.md) | 061 | 3 | todo | (phase D) Cycle Tags on dates, `predictedTagIds`, Conflict detection and ending, `listPlanConflicts`, Digest line. |
-| 063 | [Mockups of the v1 frames: login, Agenda, shell states, Board, menus and Project dialogs](063-mockups-v1-shell-board.md) | 044 | 3 | in-progress | (ADR 0008) Frames 02–41 and 90–94 in the mockup app: scenario instances, route overrides, `play` steps, the sheet 39. |
+| 063 | [Mockups of the v1 frames: login, Agenda, shell states, Board, menus and Project dialogs](063-mockups-v1-shell-board.md) | 044 | 3 | review | (ADR 0008) Frames 02–41 and 90–94 in the mockup app: scenario instances, route overrides, `play` steps, the sheet 39. |
 | 064 | [Mockups of the v1 frames: Task modal, Archive, Timesheet and Settings](064-mockups-v1-task-pages.md) | 044 | 2 | todo | (ADR 0008) Frames 50–81 in the mockup app: Attachments, the conflict scenario, Settings with `linked`, the sheet 81. |
 | 065 | [The design process on mockups: documents, agents and tasks 045–050](065-design-process-mockups.md) | 044 | 3 | todo | (ADR 0008) AGENTS.md, brief §13–§14 with the Mockup session rules, design README; the design reader and `/pencil-task` renamed to `/design-mockup-task` and rewritten; 045–050 rewritten with the items of the old 044. Claude Code with the Owner. |
 

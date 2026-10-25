@@ -17,6 +17,20 @@ const SLACK_WIDTH = 96;
 const WORK_WIDTH = 96;
 const PLAN_DATE_WIDTH = 96;
 
+/**
+ * The fields the shared cells read: a Day plan row (`DayPlanTask`) or a Plan
+ * draft row (`PlanDraftItem`, phase C2), which has no `completedAt`.
+ */
+export type PlanRowTask = Pick<
+  DayPlanTask,
+  | 'title'
+  | 'projectName'
+  | 'projectColor'
+  | 'effectiveImportance'
+  | 'estimateMinutes'
+  | 'workMinutes'
+> & { completedAt?: number | null };
+
 export interface DayPlanRowProps {
   task: DayPlanTask;
   /** `planned`: a row of «План (N)»; `notDone`: a row of «Не сделано раньше (N)». */
@@ -192,7 +206,7 @@ export function DayPlanRow({
 }
 
 /** The Project cell: the 010 color dot and the one-line name, 12/18 dimmed. */
-function ProjectCell({ task }: { task: DayPlanTask }) {
+export function ProjectCell({ task }: { task: PlanRowTask }) {
   return (
     <Group gap={8} wrap="nowrap" w={PROJECT_WIDTH} style={{ flexShrink: 0 }}>
       <ColorSwatch size={8} color={projectColorVar(task.projectColor)} withShadow={false} />
@@ -207,10 +221,10 @@ function ProjectCell({ task }: { task: DayPlanTask }) {
  * The Title line: circle-check 14 `--mj-final` before a Completed Title, and
  * the Importance icon of 7.3 6 px after the Title of a high Importance Task.
  */
-function TitleLine({ task }: { task: DayPlanTask }) {
+export function TitleLine({ task }: { task: PlanRowTask }) {
   return (
     <Group gap={6} wrap="nowrap" align="center" style={{ minWidth: 0 }}>
-      {task.completedAt === null ? null : (
+      {task.completedAt == null ? null : (
         <CircleCheck size={14} color="var(--mj-final)" style={{ flexShrink: 0 }} />
       )}
       <Text fz={13} lh="20px" fw={500} truncate>
@@ -264,8 +278,8 @@ function slackView(task: DayPlanTask): { text: string; missed: boolean } | null 
 }
 
 /** workView is the remaining work: «2 ч 30 мин», «без оценки» without an Estimate; `null` when Completed. */
-function workView(task: DayPlanTask): string | null {
-  if (task.completedAt !== null) {
+export function workView(task: PlanRowTask): string | null {
+  if (task.completedAt != null) {
     return null;
   }
   return task.estimateMinutes === null ? t('plan.noEstimate') : formatDuration(task.workMinutes);
@@ -289,7 +303,7 @@ function SlackText({ task, size }: { task: DayPlanTask; size: 'desktop' | 'mobil
   );
 }
 
-function WorkText({ task, size }: { task: DayPlanTask; size: 'desktop' | 'mobile' }) {
+export function WorkText({ task, size }: { task: PlanRowTask; size: 'desktop' | 'mobile' }) {
   const view = workView(task);
   if (view === null) {
     return null;
@@ -309,7 +323,7 @@ function WorkText({ task, size }: { task: DayPlanTask; size: 'desktop' | 'mobile
 }
 
 /** The warning line of P-24: triangle-alert 12 and the texts joined with « · ». */
-function WarningLine({ text }: { text: string }) {
+export function WarningLine({ text }: { text: string }) {
   return (
     <Group
       gap={4}

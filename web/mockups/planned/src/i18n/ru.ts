@@ -11,6 +11,8 @@ export const ru = {
     ...productRu.nav,
     // Phase C1 (P-19, P-24, brief 6.1).
     plan: 'План',
+    // Phase E (P-19, P-28, brief 6.1).
+    stats: 'Статистика',
   },
   // Phase C1 (P-24, brief 9.16–9.18, 10.7, 12.2).
   plan: {
@@ -52,6 +54,14 @@ export const ru = {
     noEnd: 'Без конца',
     openRange: 'с {date}',
     ownCapacity: 'Своё время на задачи',
+    // Phase C2 (P-25, brief 10.7, 12.2).
+    draft: 'Предложенный план',
+    draftEmpty: 'Нечего предложить',
+    acceptAll: 'Принять всё',
+    accept: 'Принять',
+    remove: 'Убрать',
+    reasonNotDone: 'Не сделано {date}',
+    reasonDayTag: 'Тег дня: {tag}',
   },
   board: {
     ...productRu.board,
@@ -60,6 +70,9 @@ export const ru = {
       // Phase C1 (P-3, brief 7.2, 9.2).
       pool: 'Пул для плана',
       poolTooltip: 'Задачи из этой колонки предлагаются для плана',
+      // Phase E (P-6, brief 9.2): the kind of a Final column.
+      kindCompletion: 'Выполнено',
+      kindCancellation: 'Отменено',
     },
     filter: {
       ...productRu.board.filter,
@@ -157,6 +170,24 @@ export const ru = {
       'Через {n} дней после выполнения',
     ],
     recurrenceDays: 'Число дней',
+  },
+  // Phase E (P-28, brief 10.8, 12.2); «0 из 3» is `board.filter.countOf`.
+  stats: {
+    weeks4: '4 недели',
+    weeks8: '8 недель',
+    weeks12: '12 недель',
+    timeByTags: 'Время по тегам',
+    byProjects: 'По проектам',
+    multiTagNote: 'Задача с несколькими тегами учитывается целиком в каждом теге',
+    completedPerWeek: 'Выполнено за неделю',
+    completedLate: 'Выполнено после срока',
+    estimateAccuracy: 'Точность оценок',
+    other: 'Другое',
+    untagged: 'Без тегов',
+    noData: 'Нет данных за этот период',
+    tooLittleData: 'Пока мало данных',
+    percent: '{n} %',
+    taskCount: ['{n} задача', '{n} задачи', '{n} задач'],
   },
   // Phase R (P-7, brief 9.15); «Через неделю» is `deadline.inWeek`.
   postpone: {

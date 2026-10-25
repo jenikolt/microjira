@@ -17,22 +17,35 @@ import { useOpenTask } from '@product/features/task/useOpenTask';
 import { addDays, formatDeadline, todayLocal } from '@product/lib/dates';
 import { formatDuration } from '@product/lib/duration';
 import { useIsDesktop } from '@product/lib/useIsDesktop';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   CalendarCog,
   CalendarDays,
+  CheckCheck,
   ChevronLeft,
   ChevronRight,
   ListPlus,
   Sparkles,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import { type DayPlan, planTasks, useGetDayPlan } from '../../api/plan';
+import {
+  acceptPlanDraft,
+  acceptPlanDraftItem,
+  buildPlanDraft,
+  type DayPlan,
+  getGetDayPlanQueryKey,
+  type PlanDraft,
+  planTasks,
+  removePlanDraftItem,
+  useGetDayPlan,
+} from '../../api/plan';
 import { tagNames, useListTags } from '../../api/tags';
 import tagClasses from '../../src/features/board/CardTags.module.css';
 import { t } from '../../src/i18n/t';
 import { AddFromPoolDialog } from './AddFromPoolDialog';
 import { DayPlanRow } from './DayPlanRow';
 import { DayRulesDialog } from './DayRulesDialog';
+import { PlanDraftRow } from './PlanDraftRow';
 
 /** The list column of brief 10.7: 960 px inside the 24 px page padding, as the Agenda. */
 const CONTENT_WIDTH = 1008;
@@ -40,10 +53,11 @@ const CONTENT_WIDTH = 1008;
 /**
  * DayPlanPage is «План» at `/plan` (P-24, brief 10.7; phase C1, task 047): one
  * date at a time, today first. The toolbar steps the date and opens
- * «Правила дней» (9.17); (phase C2) «Предложить план» is drawn here and does
- * nothing yet. Under the day header with the date's Tags and the capacity bar
- * come «Не сделано раньше (N)» (today only) and «План (N)» with
- * «Добавить из пула» (9.16); a date without Tasks shows the `EmptyState`.
+ * «Правила дней» (9.17); (phase C2, task 049) «Предложить план» builds the
+ * Plan draft of the date (P-25). Under the day header with the date's Tags and
+ * the capacity bar come the Plan draft (phase C2), «Не сделано раньше (N)»
+ * (today only) and «План (N)» with «Добавить из пула» (9.16); a date without
+ * Tasks or a draft shows the `EmptyState`.
  */
 export function DayPlanPage() {
   const tz = useOwnerTimeZone();
@@ -53,9 +67,20 @@ export function DayPlanPage() {
   const tags = useListTags();
   const names = tagNames(tags.data);
   const openTask = useOpenTask();
+  const queryClient = useQueryClient();
   const [poolOpened, pool] = useDisclosure(false);
   const [rulesOpened, rules] = useDisclosure(false);
   const past = date < today;
+
+  // The answer is the new draft of the date, so it goes straight into the Day plan.
+  const suggest = async () => {
+    const draft: PlanDraft | undefined = await buildPlanDraft({ date });
+    if (draft !== undefined) {
+      queryClient.setQueryData<DayPlan>(getGetDayPlanQueryKey(date), (current) =>
+        current === undefined ? current : { ...current, draft },
+      );
+    }
+  };
 
   return (
     <Box maw={CONTENT_WIDTH} p={{ base: 16, sm: 24 }}>
@@ -66,6 +91,7 @@ export function DayPlanPage() {
         label={formatDeadline(date, null, tz, Date.now())}
         past={past}
         onStep={(days) => setDate((current) => addDays(current, days))}
+        onSuggest={() => void suggest()}
         onRules={rules.open}
       />
       {plan.data === undefined ? (
@@ -92,6 +118,7 @@ interface DayToolbarProps {
   label: string;
   past: boolean;
   onStep: (days: number) => void;
+  onSuggest: () => void;
   onRules: () => void;
 }
 
@@ -100,7 +127,7 @@ interface DayToolbarProps {
  * «‹», the day label, «›», then «Предложить план» and «Правила дней» at the
  * right; below 48em the two Buttons take a second row, half width each.
  */
-function DayToolbar({ label, past, onStep, onRules }: DayToolbarProps) {
+function DayToolbar({ label, past, onStep, onSuggest, onRules }: DayToolbarProps) {
   const isDesktop = useIsDesktop();
 
   const stepper = (
@@ -126,12 +153,13 @@ function DayToolbar({ label, past, onStep, onRules }: DayToolbarProps) {
 
   const buttons = (
     <>
-      {/* Phase C2 (P-25): drawn with C1, as brief §13 row 14 says; disabled on a past date. */}
+      {/* Phase C2 (P-25): builds the Plan draft of the date; disabled on a past date. */}
       <Button
         size="sm"
         variant="default"
         leftSection={<Sparkles size={16} />}
         disabled={past}
+        onClick={onSuggest}
         flex={isDesktop ? undefined : 1}
       >
         {t('plan.suggest')}
@@ -182,7 +210,8 @@ interface DayPlanBodyProps {
 /** Everything under the toolbar: the day header, then the blocks or the empty state. */
 function DayPlanBody({ plan, names, tz, past, onOpen, onAddFromPool }: DayPlanBodyProps) {
   const toToday = (taskIds: number[]) => void planTasks({ date: plan.today, taskIds });
-  const empty = plan.planned.length === 0 && plan.notDone.length === 0;
+  const draft = plan.draft ?? null;
+  const empty = plan.planned.length === 0 && plan.notDone.length === 0 && draft === null;
 
   return (
     <>
@@ -203,6 +232,9 @@ function DayPlanBody({ plan, names, tz, past, onOpen, onAddFromPool }: DayPlanBo
         </EmptyState>
       ) : (
         <Stack gap={16} mt={16}>
+          {draft === null ? null : (
+            <PlanDraftGroup draft={draft} today={plan.today} names={names} onOpen={onOpen} />
+          )}
           {plan.notDone.length === 0 ? null : (
             <PlanGroup title={t('plan.notDone', { n: plan.notDone.length })}>
               {plan.notDone.map((task) => (
@@ -307,14 +339,68 @@ function DayHeader({ plan, names }: { plan: DayPlan; names: Map<number, string> 
   );
 }
 
+interface PlanDraftGroupProps {
+  draft: PlanDraft;
+  today: string;
+  names: Map<number, string>;
+  onOpen: (taskId: number) => void;
+}
+
+/**
+ * The Plan draft block of brief 10.7 (phase C2, P-25): the header bar on the
+ * light primary fill with sparkles and «Предложенный план», «Принять всё» at
+ * the right; the draft Tasks in draft order, or «Нечего предложить».
+ */
+function PlanDraftGroup({ draft, today, names, onOpen }: PlanDraftGroupProps) {
+  return (
+    <PlanGroup
+      title={t('plan.draft')}
+      icon={<Sparkles size={14} color="var(--mantine-primary-color-filled)" />}
+      fill="var(--mantine-color-blue-light)"
+      action={
+        <Button
+          size="compact-sm"
+          variant="filled"
+          leftSection={<CheckCheck size={14} />}
+          onClick={() => void acceptPlanDraft(draft.date)}
+        >
+          {t('plan.acceptAll')}
+        </Button>
+      }
+    >
+      {draft.items.length === 0 ? (
+        <Text h={40} px={10} fz={12} lh="40px" c="dimmed">
+          {t('plan.draftEmpty')}
+        </Text>
+      ) : (
+        draft.items.map((item) => (
+          <PlanDraftRow
+            key={item.taskId}
+            item={item}
+            today={today}
+            tagNames={names}
+            onOpen={onOpen}
+            onAccept={(row) => void acceptPlanDraftItem(draft.date, row.taskId)}
+            onRemove={(row) => void removePlanDraftItem(draft.date, row.taskId)}
+          />
+        ))
+      )}
+    </PlanGroup>
+  );
+}
+
 interface PlanGroupProps {
   title: string;
+  /** (phase C2) An icon before the title. */
+  icon?: ReactNode;
+  /** The header bar fill; default `--mj-column-bg`. */
+  fill?: string;
   action?: ReactNode;
   children: ReactNode;
 }
 
 /** A group of brief §10: the 32 px header bar with its title and an optional Button at the right. */
-function PlanGroup({ title, action, children }: PlanGroupProps) {
+function PlanGroup({ title, icon, fill, action, children }: PlanGroupProps) {
   return (
     <Box data-testid="plan-group">
       <Group
@@ -323,12 +409,15 @@ function PlanGroup({ title, action, children }: PlanGroupProps) {
         gap={8}
         wrap="nowrap"
         justify="space-between"
-        bg="var(--mj-column-bg)"
+        bg={fill ?? 'var(--mj-column-bg)'}
         bdrs="sm"
       >
-        <Text fz={13} lh="20px" fw={600}>
-          {title}
-        </Text>
+        <Group gap={6} wrap="nowrap" align="center">
+          {icon}
+          <Text fz={13} lh="20px" fw={600}>
+            {title}
+          </Text>
+        </Group>
         {action}
       </Group>
       {children}

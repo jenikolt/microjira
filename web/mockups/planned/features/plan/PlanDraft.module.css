@@ -1,0 +1,37 @@
+/* The phase C2 parts of the Day plan of brief 10.7 (task 049): the reason chip
+   and the primary bar of a Plan draft row. The web task of phase C2 moves them
+   into the Day plan module. */
+
+/* The Tag chip shape of 7.3 on the light primary fill, text 11/16 500. */
+.reason {
+  display: block;
+  width: max-content;
+  height: 18px;
+  max-width: 128px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--mantine-color-blue-light);
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--mantine-color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* «Не успеть к сроку» and «Просрочена». */
+.reason[data-missed] {
+  color: var(--mj-overdue);
+}
+
+/* 2 px inside the left edge, the row height − 8 px: Pencil has no dashed stroke (section 2). */
+.bar {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--mantine-primary-color-filled);
+}

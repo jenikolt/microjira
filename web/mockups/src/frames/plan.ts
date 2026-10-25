@@ -3,7 +3,8 @@ import type { FrameDef } from './types.ts';
 /**
  * The Day plan frames of brief §13 (phase C1, task 047): rows 14, 15, 17 and
  * 18 at `/plan`, on the planned data of `web/mockups/planned/data/plan.ts`.
- * Row 14 also shows the phase C2 Button «Предложить план».
+ * Row 14 also shows the phase C2 Button «Предложить план»; row 16 (phase C2,
+ * task 049) the Plan draft it builds on D+1.
  */
 export const planFrames: FrameDef[] = [
   {
@@ -20,6 +21,17 @@ export const planFrames: FrameDef[] = [
     instance: 'seed',
     phases: ['C1'],
     play: [{ action: 'click', target: { role: 'button', name: 'Следующий день' } }],
+  },
+  {
+    id: '16-plan-draft',
+    variants: ['D/L'],
+    url: '/plan',
+    instance: 'seed',
+    phases: ['C1', 'C2'],
+    play: [
+      { action: 'click', target: { role: 'button', name: 'Следующий день' } },
+      { action: 'click', target: { role: 'button', name: 'Предложить план' } },
+    ],
   },
   {
     id: '17-plan-add-pool',

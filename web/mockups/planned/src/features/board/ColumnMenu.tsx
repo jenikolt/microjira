@@ -13,18 +13,21 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Archive, ArrowLeft, ArrowRight, Ellipsis, Pencil, Trash } from 'lucide-react';
 import { useState } from 'react';
 import type { PlannedColumn } from '../../../api/plan';
+import type { FinalKind, FinalKindColumn } from '../../../api/stats';
 import { ru } from '../../i18n/ru';
 import { format, t } from '../../i18n/t';
 
 /*
  * The planned Column ⋯ menu (ADR 0008): the product menu of `web/src` plus the
  * phase C1 item «Пул для плана» of P-3 and brief 9.2 (task 047), with
- * «Финальная колонка» disabled on a Pool column. A Column without the planned
- * `isPool` shows the v1 menu (brief §14 rule 5).
+ * «Финальная колонка» disabled on a Pool column, and the phase E kind of a
+ * Final column of P-6 (task 049): «Выполнено» and «Отменено» right under
+ * «Финальная колонка». A Column without the planned `isPool` and `finalKind`
+ * shows the v1 menu (brief §14 rule 5).
  */
 
 interface ColumnMenuProps {
-  column: PlannedColumn;
+  column: PlannedColumn & FinalKindColumn;
   columns: ColumnModel[];
   onRename: () => void;
 }
@@ -65,6 +68,17 @@ export function ColumnMenu({ column, columns, onRename }: ColumnMenuProps) {
   /** P-3: checking the flag moves it to this Column at once, without a dialog. */
   function changePool() {
     updateColumn(column.id, { isPool: column.isPool !== true } as ColumnPatch)
+      .catch((error: unknown) => {
+        notifications.show({ color: 'red', message: errorMessage(error) });
+      })
+      .finally(() => {
+        void queryClient.invalidateQueries({ queryKey: getGetBoardQueryKey(column.projectId) });
+      });
+  }
+
+  /** P-6: a kind change applies at once, without a dialog; no Task changes state (12.1 #18). */
+  function changeKind(finalKind: FinalKind) {
+    updateColumn(column.id, { finalKind } as ColumnPatch)
       .catch((error: unknown) => {
         notifications.show({ color: 'red', message: errorMessage(error) });
       })
@@ -150,6 +164,20 @@ export function ColumnMenu({ column, columns, onRename }: ColumnMenuProps) {
           >
             {t('board.column.final')}
           </Menu.CheckboxItem>
+          {/* Phase E (P-6): only on a Final column, no icons; the kind is checked. */}
+          {column.isFinal && column.finalKind != null ? (
+            <Menu.RadioGroup
+              value={column.finalKind}
+              onChange={(value) => changeKind(value as FinalKind)}
+            >
+              <Menu.RadioItem value="completion" closeMenuOnClick>
+                {t('board.column.kindCompletion')}
+              </Menu.RadioItem>
+              <Menu.RadioItem value="cancellation" closeMenuOnClick>
+                {t('board.column.kindCancellation')}
+              </Menu.RadioItem>
+            </Menu.RadioGroup>
+          ) : null}
           {/* Phase C1 (P-3): never on a Final column. */}
           {column.isPool === undefined ? null : (
             <Menu.CheckboxItem

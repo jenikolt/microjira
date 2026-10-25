@@ -293,7 +293,7 @@ The password and the bot token are environment variables only and are never show
 - Impersonal style: «Создать задачу», «Задач пока нет». No «ты» or «вы» in labels.
 - Sentence case for buttons and headings. 24-hour time. Dates as in P-7.
 - Glossary labels: Срок (Deadline), Оценка (Estimate), Запись времени (Time entry), Затрачено (Spent time), Выполнена (Completed), Просрочена (Overdue), В архиве (Archived), Финальная колонка (Final column), Вложение (Attachment), Описание (Description), Сроки (Agenda), Журнал времени (Timesheet), Архив (Archive).
-- Glossary labels of the planned terms: Перенести срок (Postpone, phase R); Тег (Tag), Важность (Importance) (phase B); Пул для плана (Pool column), План (Day plan; also the Plan date row), Правило дня (Day rule), Время на задачи в день (Day capacity), Запас (Slack) (phase C1); Повтор (Recurrence, phase P); Статистика (Statistics, phase E); Цикл (Cycle), Конфликт (Conflict) (phase D).
+- Glossary labels of the planned terms: Перенести срок (Postpone, phase R); Тег (Tag), Важность (Importance) (phase B); Пул для плана (Pool column), План (Day plan; also the Plan date row), Правило дня (Day rule), Время на задачи в день (Day capacity), Запас (Slack) (phase C1); Повтор (Recurrence, phase P); Предложенный план (Plan draft, phase C2); Статистика (Statistics, phase E); Цикл (Cycle), Конфликт (Conflict) (phase D).
 - Owner exceptions (planning session 2026-10-23): the Digest section «Предлагаю на сегодня» (phase C2) uses the first person; «Не сделано» (phases C1, C2) marks a past Plan date of a Task that is not Completed.
 - Russian plurals use one/few/many forms: «1 задача», «2 задачи», «5 задач».
 

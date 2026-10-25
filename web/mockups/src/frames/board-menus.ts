@@ -28,7 +28,8 @@ const projectActions: PlayTarget = { css: 'header button[aria-label="Дейст�
 /**
  * The Board menu and dialog frames of brief §13 (task 063): rows 28 to 33;
  * (phase R, task 045) «Перенести срок» in 29 and the new row 35; (phase C1,
- * task 047) «Пул для плана» in 28, «В план…» in 29 and the new row 36.
+ * task 047) «Пул для плана» in 28, «В план…» in 29 and the new row 36; (phase
+ * E, task 049) the Final column kinds in 28.
  */
 export const boardMenuFrames: FrameDef[] = [
   {
@@ -36,7 +37,7 @@ export const boardMenuFrames: FrameDef[] = [
     variants: ['D/L'],
     url: '/projects/<Дом>',
     instance: 'seed',
-    phases: ['C1'],
+    phases: ['C1', 'E'],
     play: [{ action: 'click', target: columnActions('Готово') }],
   },
   {

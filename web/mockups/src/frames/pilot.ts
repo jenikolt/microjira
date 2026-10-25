@@ -1,6 +1,6 @@
 import type { FrameDef } from './types.ts';
 
-/** The pilot frames of task 044: brief §13 rows 01, 20 and 21. */
+/** The pilot frames of task 044: brief §13 rows 01, 20 and 21; (phase B) 20 and 21 of task 046. */
 export const pilotFrames: FrameDef[] = [
   {
     id: '01-login-default',
@@ -13,11 +13,13 @@ export const pilotFrames: FrameDef[] = [
     variants: ['D/L', 'D/D'],
     url: '/projects/<Работа>',
     instance: 'seed',
+    phases: ['B'],
   },
   {
     id: '21-board-home',
     variants: ['D/L', 'M/L', 'M/D'],
     url: '/projects/<Дом>',
     instance: 'seed',
+    phases: ['B'],
   },
 ];

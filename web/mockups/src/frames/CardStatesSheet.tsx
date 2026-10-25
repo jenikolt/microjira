@@ -3,6 +3,7 @@ import { useGetBoard } from '../../../src/api/gen/endpoints/board/board';
 import type { Board, Card as CardModel } from '../../../src/api/gen/model';
 import { Card } from '../../../src/features/board/Card';
 import { OwnerTimeZoneProvider } from '../../../src/features/settings/ownerTimeZone';
+import { tagId } from '../../planned/data/tags.ts';
 import { instanceIds } from '../fixtures/api.ts';
 
 /**
@@ -14,21 +15,30 @@ type SheetState = 'plain' | 'hover' | 'focus' | 'drag';
 interface SheetCard {
   title: string;
   state: SheetState;
+  /** Phase B: design-only Tags that replace the seed Tags of the Card. */
+  tags?: string[];
 }
 
 /**
- * Brief §13 row 39 (v1): the Cards in the listed order, four per panel; the
- * fourth panel holds the focus and the drag. The sheet has no captions.
+ * Brief §13 row 39: the Cards in the listed order, four per panel; the fourth
+ * panel holds the focus and the drag. The sheet has no captions. (phases B, P)
+ * The Cards carry their planned additions; the no-meta Card is «Заказать
+ * доставку мебели», and «Разобрать балкон» has two design-only Tags more.
  */
 const panels: SheetCard[][] = [
   [
-    { title: 'Записаться к стоматологу', state: 'plain' },
+    { title: 'Заказать доставку мебели', state: 'plain' },
     { title: 'Оплатить коммунальные услуги', state: 'plain' },
     { title: 'Починить кран на кухне', state: 'plain' },
     { title: 'Купить продукты на неделю', state: 'plain' },
   ],
   [
-    { title: 'Разобрать балкон', state: 'plain' },
+    {
+      title: 'Разобрать балкон',
+      state: 'plain',
+      // brief §13 row 39: «выходной», «дача», «дом», «+2» («спорт», «тяжёлое»).
+      tags: ['выходной', 'дача', 'дом', 'спорт', 'тяжёлое'],
+    },
     { title: 'Купить краску', state: 'plain' },
     { title: 'Обновить презентацию для клиента', state: 'plain' },
     { title: 'Заменить лампочку в коридоре', state: 'plain' },
@@ -94,7 +104,10 @@ function locate(boards: Board[], title: string): Located {
 /** One Card of the sheet with the Column context its menu needs. */
 function SheetCardView({ item, boards }: { item: SheetCard; boards: Board[] }) {
   const box = useRef<HTMLDivElement>(null);
-  const { card, board } = locate(boards, item.title);
+  const located = locate(boards, item.title);
+  const { board } = located;
+  const card =
+    item.tags === undefined ? located.card : { ...located.card, tagIds: item.tags.map(tagId) };
   const columnCardIds = board.cards
     .filter((other) => other.columnId === card.columnId)
     .map((other) => other.id);

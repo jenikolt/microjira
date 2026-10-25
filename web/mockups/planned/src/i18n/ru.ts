@@ -7,6 +7,21 @@ import { ru as productRu } from '@product/i18n/ru';
  */
 export const ru = {
   ...productRu,
+  board: {
+    ...productRu.board,
+    filter: {
+      ...productRu.board.filter,
+      // Phase B (P-12, brief 7.1, 12.2).
+      allTags: 'Все теги',
+      tagFilter: 'Фильтр по тегу',
+    },
+  },
+  card: {
+    ...productRu.card,
+    // Phase B (P-23, brief 7.3): the Importance icon and the «+N» Tag chip.
+    highImportance: 'Высокая важность',
+    moreTags: '+{n}',
+  },
   settings: {
     ...productRu.settings,
     // Phase A (P-13, P-18, brief 10.5).

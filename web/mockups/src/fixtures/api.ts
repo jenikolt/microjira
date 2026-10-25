@@ -1,4 +1,5 @@
 import { delay, getResponse, HttpResponse, http } from 'msw';
+import { plannedAnswer, plannedBody } from '../../planned/data/tags.ts';
 import type { Instance, RecordingRef, RequestOverride } from '../frames/types.ts';
 
 /** One entry of `recorded/<instance>/index.json`, as the recorder writes it. */
@@ -186,6 +187,7 @@ async function recordedResponse(
   recording: Recording,
   status: number,
   realFetch: typeof fetch,
+  phases: string[],
 ): Promise<Response> {
   if (recording.file === '' || status === 204) {
     return new HttpResponse(null, { status });
@@ -200,10 +202,9 @@ async function recordedResponse(
   const answer = await realFetch(url);
 
   if (recording.file.endsWith('.json')) {
-    return new HttpResponse(withAttachmentFiles(instance, await answer.text()), {
-      status,
-      headers,
-    });
+    const text = withAttachmentFiles(instance, await answer.text());
+    const body = plannedBody(phases, recording.path, JSON.parse(text));
+    return new HttpResponse(JSON.stringify(body), { status, headers });
   }
 
   return new HttpResponse(await answer.arrayBuffer(), { status, headers });
@@ -212,6 +213,8 @@ async function recordedResponse(
 export interface FixtureApiOptions {
   instance: Instance;
   overrides: RequestOverride[];
+  /** The planned phases of the frame: their planned data joins the recorded answers. */
+  phases: string[];
 }
 
 /**
@@ -220,9 +223,11 @@ export interface FixtureApiOptions {
  * one handler, so no Service Worker is needed and a static build works over
  * plain HTTP (ADR 0005). A GET without a recording answers 404 with a Problem
  * and a console warning; a write is a no-op: the recorded GET of the same path
- * for PATCH and PUT, else 204.
+ * for PATCH and PUT, else 204. A frame with planned `phases` gets their planned
+ * data (`web/mockups/planned/data/`) in the recorded JSON answers, and the
+ * planned answers that no Instance can record.
  */
-export function installFixtureApi({ instance, overrides }: FixtureApiOptions): void {
+export function installFixtureApi({ instance, overrides, phases }: FixtureApiOptions): void {
   const realFetch = window.fetch.bind(window);
   const ids = instanceIds(instance);
 
@@ -294,6 +299,7 @@ export function installFixtureApi({ instance, overrides }: FixtureApiOptions): v
         recording,
         override.status ?? recording.status,
         realFetch,
+        phases,
       );
     }
 
@@ -313,19 +319,29 @@ export function installFixtureApi({ instance, overrides }: FixtureApiOptions): v
 
     if (method === 'GET' || method === 'HEAD') {
       const recording = findRecording(instance, 'GET', path, query);
+      const planned = recording === undefined ? plannedAnswer(phases, 'GET', path) : undefined;
+      if (planned !== undefined) {
+        return HttpResponse.json(planned as Record<string, unknown>);
+      }
       if (recording === undefined) {
         console.warn(
           `${warningPrefix} no recording: ${method} ${url.pathname}${url.search} (instance ${instance})`,
         );
         return problem(404, 'not_found');
       }
-      return recordedResponse(instance, recording, override?.status ?? recording.status, realFetch);
+      return recordedResponse(
+        instance,
+        recording,
+        override?.status ?? recording.status,
+        realFetch,
+        phases,
+      );
     }
 
     if (method === 'PATCH' || method === 'PUT') {
       const recording = findRecording(instance, 'GET', path, '');
       if (recording !== undefined) {
-        return recordedResponse(instance, recording, override?.status ?? 200, realFetch);
+        return recordedResponse(instance, recording, override?.status ?? 200, realFetch, phases);
       }
     }
 

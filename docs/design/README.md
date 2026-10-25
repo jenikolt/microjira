@@ -20,9 +20,9 @@ The Files column lists the variants a frame has: the registry registers only the
 | 11-agenda-row-menu | desktop.light | `/` | ⋯ of «Купить краску» open; (phase R) «Перенести срок» after «Готово», sub-menu closed | AppShell, list rows, Menu, Menu.Sub | ellipsis, circle-check, calendar-chevrons-right, chevron-right |
 | 12-agenda-empty | desktop.light | `/` | «Готово» on every Agenda row (own Instance) | AppShell, EmptyState | calendar-check |
 | 13-agenda-no-projects | desktop.light | `/` | fresh Instance, no seed | AppShell, EmptyState, Button (disabled «Новая задача») | folder-plus, plus |
-| 20-board-work | desktop.light, desktop.dark | `/projects/<Работа>` | seed | AppShell, TextInput, Chip, ActionIcon / Board, Column, Card, ghost column | search, plus, ellipsis, circle-check, calendar, clock, paperclip |
-| 21-board-home | desktop.light, mobile.light, mobile.dark | `/projects/<Дом>` | seed | AppShell, Chip, Tabs (mobile) / Board, Column, Card, ghost column | list-checks, paperclip, clock, circle-check |
-| 22-board-renovation | desktop.light | `/projects/<Ремонт>` | seed | Chip / Board, Column, Card | bell-off, paperclip, clock |
+| 20-board-work | desktop.light, desktop.dark | `/projects/<Работа>` | seed; (phase B) the Tag rows «работа», the Importance icon on «Подготовить отчёт за квартал» and «Обновить презентацию для клиента», the Tag filter «Все теги» | AppShell, TextInput, Chip, Select, ActionIcon / Board, Column, Card (Tag row), ghost column | search, plus, ellipsis, circle-check, calendar, clock, paperclip, tag, chevron-down, chevrons-up |
+| 21-board-home | desktop.light, mobile.light, mobile.dark | `/projects/<Дом>` | seed; (phase B) the Tag rows of seed.md, the Importance icon on «Записаться к стоматологу», the Tag filter after the chips (mobile: in the scrolling chips row) | AppShell, Chip, Select, Tabs (mobile) / Board, Column, Card (Tag row), ghost column | list-checks, paperclip, clock, circle-check, tag, chevron-down, chevrons-up |
+| 22-board-renovation | desktop.light | `/projects/<Ремонт>` | seed; (phase B) Tag rows on «Покрасить стены в спальне» and «Демонтаж старой плитки», the Tag filter | Chip, Select / Board, Column, Card (Tag row) | bell-off, paperclip, clock, tag, chevron-down |
 | 23-board-filter-overdue | desktop.light | `/projects/<Дом>?due=overdue` | chip «Просрочено» clicked | Chip (checked) / Board, Column, Card | check, info |
 | 24-board-search-empty | desktop.light | `/projects/<Дом>?q=пылесос` | search without a match | TextInput + CloseButton, EmptyState | search, x, search-x, info |
 | 25-board-loading | desktop.light | `/projects/<Работа>` | `getBoard` delayed | Skeleton / Column shells | — |
@@ -34,8 +34,9 @@ The Files column lists the variants a frame has: the registry registers only the
 | 31-board-final-confirm | desktop.light | `/projects/<Дом>` | «Финальная колонка» unchecked on «Готово» | Modal (confirm), Button | x |
 | 32-board-archive-all | desktop.light | `/projects/<Дом>` | «Архивировать все» on «Готово» | Modal (confirm), Button | x |
 | 33-board-project-menu | desktop.light | `/projects/<Дом>` | Project ⋯ in the header | Menu | pencil, archive, trash-2 |
+| 34-board-tag-filter | desktop.light | `/projects/<Дом>?tag=<дом>` | (phase B) Tag «дом» chosen in the Tag filter | Chip, Select (value, CloseButton) / Board, Column, Card | tag, x, info, chevrons-up, calendar, list-checks, paperclip, clock, circle-check |
 | 35-card-postpone | desktop.light | `/projects/<Дом>` | (phase R) ⋯ of «Оплатить коммунальные услуги», «Перенести срок» hovered | Menu, Menu.Sub / Card | maximize-2, calendar-chevrons-right, arrow-right-left, arrow-up, arrow-down, folder-input, trash-2, chevron-right |
-| 39-card-states | design-only | design-only sheet | — | Card in every state of §7.3 | circle-check, calendar, clock, list-checks, paperclip, bell-off, ellipsis |
+| 39-card-states | design-only | design-only sheet | (phase B) every Card with its Tag row, the Importance icon on «Обновить презентацию для клиента», the no-meta Card «Заказать доставку мебели», «Разобрать балкон» with «выходной», «дача», «дом», «+2» | Card in every state of §7.3, Tooltip («+N») | circle-check, calendar, clock, list-checks, paperclip, bell-off, ellipsis, chevrons-up |
 | 40-project-new | desktop.light | `/` | «+ Проект» clicked | Modal md, TextInput, Textarea, ColorSwatch, Button | check, x |
 | 41-project-delete | desktop.light | `/projects/<Ремонт>` | Project ⋯ → «Удалить проект» | Modal (confirm), TextInput, Button (disabled) | x |
 | 48-task-auto-archived | desktop.light | `/projects/<Дом>?task=<Заменить лампочку в коридоре>` | (phase A) Card clicked; Card ⋯ → «В архив» in a second tab; the Title edited here and saved with Enter | as 55 + Notification (red) | archive, archive-restore, triangle-alert |
@@ -142,6 +143,8 @@ A deviation keeps its number, because documents cite it. The deviations of the P
 15. The sidebar top row is 52 px high in the frames (v1: 48 px); brief §6.1 follows the frame; the Owner confirmed 52 on 2026-10-22.
 16. (phase A) Frame 48 has no second tab: the «В архив» of the other tab is the recorded instance `task-archived` (seed, then the archive request), whose PATCH answers 409 `task_archived`; the Task reads as Archived only after that PATCH (the override `after`). The edit is « (v2)» appended to the Title, as in 54 (brief §13 gives no text; it does not show, because the Title returns to the server value). The Owner approved this on 2026-10-25 (task 045 part A).
 17. A notification in a frame never closes by itself (`autoClose={false}` in the frame page), so the still frame shows it (48). The app closes it after Mantine's 4 s.
+18. (phase B) The planned Tag data reaches only the frames whose registry entry lists phase `B` (20, 21, 22, 34, 39 and the Part B frames): the fixture API adds `tagIds`, `importance` and `effectiveImportance` (api-planned.md B/5, B/6) to the recorded Board and Task answers and answers `listTags` from `web/mockups/planned/data/tags.ts`. Every other frame keeps its v1 look: no Tag row, no Importance icon, no Tag filter (brief §14 rule 5). The Tag ids follow the name order (1 «выходной» … 8 «тяжёлое»); seed.md gives no ids, and they never show. The Owner approved this on 2026-10-25 (task 046 part A).
+19. (phase B) The clearable Tag filter `Select` shows its clear button next to the stock chevron while a Tag is chosen (34): stock Mantine 9.7.2.
 
 ## 4. Copy from brief §12.2
 

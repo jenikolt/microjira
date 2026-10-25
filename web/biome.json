@@ -3,7 +3,14 @@
   "vcs": { "enabled": false },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!dist", "!package-lock.json", "!src/api/gen"]
+    "includes": [
+      "**",
+      "!dist",
+      "!package-lock.json",
+      "!src/api/gen",
+      "!mockups/dist",
+      "!mockups/fixtures/recorded"
+    ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
   "linter": {

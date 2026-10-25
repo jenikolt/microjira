@@ -136,6 +136,11 @@ tasks:
       # console together with the shell.
       - node node_modules/vite/bin/vite.js
 
+  mockups:fixtures:
+    desc: Record the mockup fixtures (web/mockups/fixtures/recorded) through the real router
+    cmds:
+      - go test -tags mockfixtures -run TestRecordMockFixtures -count=1 ./internal/httpapi
+
   verify:
     desc: The gate for every task (gen:check, lint, test, build)
     cmds:

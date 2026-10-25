@@ -1,0 +1,12 @@
+{
+  "digestTime": "09:00",
+  "lastBackupAt": null,
+  "notificationsEnabled": true,
+  "publicUrl": null,
+  "quietEnabled": true,
+  "quietFrom": "23:00",
+  "quietTo": "08:00",
+  "reminderLeadMinutes": 60,
+  "timeZone": null
+}
+

@@ -78,6 +78,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 063 | [Mockups of the v1 frames: login, Agenda, shell states, Board, menus and Project dialogs](063-mockups-v1-shell-board.md) | 044 | 3 | done | (ADR 0008) Frames 02–41 and 90–94 in the mockup app: scenario instances, route overrides, `play` steps, the sheet 39. |
 | 064 | [Mockups of the v1 frames: Task modal, Archive, Timesheet and Settings](064-mockups-v1-task-pages.md) | 044 | 2 | done | (ADR 0008) Frames 50–81 in the mockup app: Attachments, the conflict scenario, Settings with `linked`, the sheet 81. |
 | 065 | [The design process on mockups: documents, agents and tasks 045–050](065-design-process-mockups.md) | 044 | 3 | done | (ADR 0008) AGENTS.md, brief §13–§14 with the Mockup session rules, design README; the design reader and `/pencil-task` renamed to `/design-mockup-task` and rewritten; 045–050 rewritten with the items of the old 044. Claude Code with the Owner. |
+| 066 | [The desktop header turns to glass while the page is scrolled](066-desktop-header-scrolled-glass.md) | 038, 042, 044 | 1 | todo | At scroll position 0 the desktop header stays transparent; scrolled, it takes the mobile header glass, so page text no longer shows through it. Found in the 045 session. |
 
 ## Phases
 

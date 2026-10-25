@@ -17,7 +17,7 @@ You review one task branch and change nothing. The branch is judged by its commi
 | `Merges` | the dependency refs the executor merged in, or `none` |
 | `Worktree` | the lane's worktree; it holds the git-ignored screenshots |
 | `Executors` | every executor agent that committed on the branch: `task-executor` (Sonnet), `task-executor-complex` (Opus) |
-| `Design spec` | the path of the frame spec the executor got, or `none` |
+| `Frames` | the frames the executor got: brief §13 IDs with their registry files, or `none` |
 | `Gate` | the test-runner block, verbatim |
 | `Executor answer` | the last executor's final block, verbatim |
 
@@ -27,7 +27,7 @@ Bash is for read-only git and inspection: `git log`, `git diff`, `git show`, `gi
 
 - The task file as committed: `git show <Branch>:docs/tasks/<Task>.md`.
 - The change is the executor's own commits: `git log --oneline --no-merges <Base>..<Branch> --not <each Merges ref>`. What a `Merges` ref brought in is a dependency's work, reviewed on its own branch. Read each commit with `git show --stat <sha>` and `git show <sha> -- <path>`; `git show <Branch>:<path>` when a hunk needs its whole file.
-- Every `P-n`, `A-n`, ADR, schema section, operation and seed section the task cites, and the file at `Design spec` when it is a path. Searches exclude the `.pen` sources: Grep takes `glob: "!**/*.{pen,pen.bak,png}"`, `rg` takes `-g '!*.pen' -g '!*.pen.bak' -g '!*.png'`. Every `docs/design/*.pen` and every `*.png` stays closed: a screenshot is proven by `ls` of its path in `Worktree`, and the Owner judges how it looks.
+- Every `P-n`, `A-n`, ADR, schema section, operation and seed section the task cites, and, for every frame of `Frames`, its registry entry and the planned overrides under `web/mockups/planned/` it renders, read as text on the branch. Searches exclude the `.pen` sources: Grep takes `glob: "!**/*.{pen,pen.bak,png}"`, `rg` takes `-g '!*.pen' -g '!*.pen.bak' -g '!*.png'`. Every `docs/design/*.pen` and every `*.png` stays closed: a screenshot is proven by `ls` of its path in `Worktree`, and the Owner judges how it looks.
 
 ## What you check
 

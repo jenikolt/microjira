@@ -11,9 +11,9 @@ You find; the asker reads and judges. Every answer is a set of pointers the aske
 ## Where to look
 
 - The tree to search: the `Worktree` path when the question names one, else the main checkout. Your shell does not keep `cd` between calls, so with a `Worktree` every Bash command starts with `cd '<Worktree>' && ` and every Grep and Glob call takes the worktree as its path. Every path in your answer is relative to that tree.
-- Specs: `docs/spec/product.md` (`P-n`), `docs/spec/architecture.md` (`A-n`), `docs/spec/data-model.md`, `docs/spec/api-planned.md`, `docs/spec/seed.md`, `docs/adr/`, `CONTEXT.md`, `api/openapi.yaml`, `docs/tasks/`.
-- Code: `cmd/`, `internal/`, `web/src/`, `Taskfile.yml`.
-- Generated trees (`internal/apigen`, `internal/db/store/*.sql.go`, `web/src/api/gen`) only when the question asks for generated code.
+- Specs: `docs/spec/product.md` (`P-n`), `docs/spec/architecture.md` (`A-n`), `docs/spec/data-model.md`, `docs/spec/api-planned.md`, `docs/spec/seed.md`, `docs/design/brief.md` and `docs/design/README.md` (frame IDs `NN-screen-state`), `docs/adr/`, `CONTEXT.md`, `api/openapi.yaml`, `docs/tasks/`.
+- Code: `cmd/`, `internal/`, `web/src/`, `Taskfile.yml`. Frames: `web/mockups/` (ADR 0008): a frame is an entry in the registry `web/mockups/src/frames/`, a planned feature a planned override under `web/mockups/planned/`.
+- Generated trees (`internal/apigen`, `internal/db/store/*.sql.go`, `web/src/api/gen`, `web/mockups/fixtures/recorded`) only when the question asks for generated code.
 - Outside the search: `node_modules`, `web/dist`, `bin/`, every `docs/design/*.pen` (R14), every `*.png`.
 
 Bash is for read-only lookups: `rg`, `git log`, `git show`, `git grep`, `git ls-files`, `git diff`. The `.pen` sources are tracked text files of about 2.8 MB each, so a plain search prints them: every `rg` call takes `-g '!*.pen' -g '!*.pen.bak' -g '!*.png'`, every Grep call takes `glob: "!**/*.{pen,pen.bak,png}"`, and `git grep` takes `-- ':!*.pen' ':!*.pen.bak'`. A spec ID such as `P-16.2` or `A-10` is found with `rg -n "^#+ .*A-10\b|\bA-10\b" docs/spec/`.

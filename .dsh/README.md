@@ -34,18 +34,17 @@ parallel lanes, not three tasks. Use a DSH session for autopilot work; read this
 | Path | Purpose |
 |---|---|
 | `skills/autopilot/SKILL.md` | The loop contract: invocation, preflight, selection, worktrees, gate, review, repair, stop conditions, reporting. |
-| `skills/autopilot/next-task.mjs` | Deterministic selector and wave planner (task index + branches + Files tables), plus preflight facts. |
-| `skills/autopilot/lane-workflow.mjs` | DSH `workflow` script body for one wave: `implement` (design stage + worker), `repair`, `review`. |
+| `skills/autopilot/next-task.mjs` | Deterministic selector and wave planner (task index + branches + Files tables), plus preflight facts; lists the Owner tasks (065, 045–050) without running them. |
+| `skills/autopilot/lane-workflow.mjs` | DSH `workflow` script body for one wave: `implement` (worker), `repair`, `review`. |
 | `skills/autopilot/agents/worker.md` | Writer role brief: one task, one worktree, tests, Report, commit. |
 | `skills/autopilot/agents/reviewer.md` | Read-only reviewer role brief; returns `VERDICT: OK` or `VERDICT: BLOCKED`. |
-| `skills/autopilot/agents/design-reader.md` | Read-only `design.pen` reader; turns frames into a text spec. |
 | `skills/autopilot/route.json` | Model routes per role. `null` inherits the main session route. |
 | `skills/autopilot/self-test.mjs` | Static + dry checks for this configuration (`node .dsh/skills/autopilot/self-test.mjs`). |
 | `skills/deploy-vps/SKILL.md` | The VPS update contract: gate, SPA + linux build, pre-update backup, binary swap under systemd, health check and rollback. |
 | `skills/deploy-vps/scripts/update-vps.sh` | The updater the skill runs (POSIX sh; Git Bash on Windows). |
 
-Runtime scratch: `.worktrees/<task>` (managed git worktrees) and `.dsh/.state/` (run state, design
-specs). Both are gitignored; branches outlive their worktree.
+Runtime scratch: `.worktrees/<task>` (managed git worktrees) and `.dsh/.state/` (run
+state). Both are gitignored; branches outlive their worktree.
 
 ## Deploy the VPS Instance
 
@@ -70,12 +69,11 @@ does not report the new version.
 ```json
 {
   "worker": null,
-  "designReader": null,
   "reviewer": { "provider": "opencode-go", "model": "qwen3.8-flash" }
 }
 ```
 
-- `worker` and `designReader` inherit the main session route.
+- `worker` inherits the main session route.
 - `reviewer` runs on `opencode-go/qwen3.8-flash`, as in the pi setup.
 - The route names are DSH routes from the active profile's `llm-pi-ai` provider configuration
   (`~/.dsh/profiles/<profile>/cordis.patch.yml`). Adding another provider or model there makes it
@@ -86,8 +84,8 @@ does not report the new version.
 
 1. The Lead runs the selector, prepares one worktree per lane, and creates (or reuses) the session
    goal so DSH continues the run across turns by itself.
-2. One `workflow` call implements a wave: the design stage writes a text spec per UI task, then a
-   worker implements the task in its worktree.
+2. One `workflow` call implements a wave: a worker implements each task in its worktree and reads
+   the frames of a UI task as text from the mockup app (ADR 0008).
 3. The Lead runs `go tool task verify` in each worktree — the gate is host-run, not worker prose.
 4. A second `workflow` call reviews each branch on the reviewer route.
 5. One bounded repair round, then accept (remove the worktree, keep the branch) or park (keep the
@@ -100,8 +98,6 @@ does not report the new version.
 - **Deterministic scheduling**: the selector plans a file-disjoint wave, reads the task index from
   the task's own branch (so a branch that committed `review` is never re-run and a crashed branch is
   resumed), warns about overlaps with unmerged branches, and reports preflight problems as JSON.
-- **Design isolation is explicit**: a workflow child cannot spawn subagents (DSH depth cap), so the
-  design reader runs as a sibling stage and the worker receives a text spec. R14 still holds.
 - **Reviewer model routing per call**: the workflow tool's `provider`/`model` options replace pi's
   agent frontmatter, and `route.json` is the single switch.
 - **Gate trust**: the Lead runs and records `go tool task verify`; the reviewer receives the exit

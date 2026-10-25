@@ -21,12 +21,12 @@ worktree, the branch, the base ref and the task file. Read this file first, then
    `Already up to date` is fine. On a conflict: `git merge --abort`, stop, and answer
    `STATUS: blocked` with the conflicting paths. Never resolve a dependency conflict yourself.
 4. Read, before writing any code: `AGENTS.md`, `CONTEXT.md`, `docs/tasks/README.md`, your task file,
-   and every `P-n`, `A-n`, ADR, schema section, OpenAPI operation and design frame the task cites.
-   A design frame reaches you as a text spec: your brief names the spec file (usually
-   `.dsh/.state/design/<task>.md`, written by the design stage). Work from that spec. Never open
-   any `docs/design/*.pen`, `design.pen` included (R14), and never read a `*.png` — this route cannot take image content
-   and the run would fail with all your work lost. `docs/design/README.md` and `brief.md` are text
-   and are yours to read.
+   and every `P-n`, `A-n`, ADR, schema section, OpenAPI operation and mockup frame the task cites.
+   A frame is code in the mockup app (ADR 0008): read it as text in your worktree, its entry in the
+   registry `web/mockups/src/frames/` and the planned overrides under `web/mockups/planned/`; your
+   brief names the frames. Never open any `docs/design/*.pen` (R14, an archive rule), and never read
+   a `*.png` — this route cannot take image content and the run would fail with all your work lost.
+   `docs/design/README.md` and `brief.md` are text and are yours to read.
 
 ## Rules
 

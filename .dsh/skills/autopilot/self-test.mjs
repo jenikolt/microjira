@@ -33,7 +33,7 @@ const routePath = join(here, "route.json");
 const workflowPath = join(here, "lane-workflow.mjs");
 const skillPath = join(here, "SKILL.md");
 const selectorPath = join(here, "next-task.mjs");
-const roles = ["worker.md", "reviewer.md", "design-reader.md"].map((file) => join(here, "agents", file));
+const roles = ["worker.md", "reviewer.md"].map((file) => join(here, "agents", file));
 
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 
@@ -84,25 +84,25 @@ await check("role briefs exist", () => {
 await check("route.json", () => {
   const route = JSON.parse(readFileSync(routePath, "utf8"));
   const valid = (value) => value === null || (typeof value === "object" && value.provider && value.model);
-  for (const key of ["worker", "designReader", "reviewer"]) {
+  for (const key of ["worker", "reviewer"]) {
     assert(key in route, "missing route key " + key);
     assert(valid(route[key]), "route " + key + " must be null or {provider, model}");
   }
   assert(route.reviewer !== null, "reviewer route must be explicit");
   assert(route.worker === null, "worker must inherit the main session route");
-  assert(route.designReader === null, "designReader must inherit the main session route");
   return "reviewer " + route.reviewer.provider + "/" + route.reviewer.model + ", others inherit";
 });
 
 await check("selector runs on the real repository", () => {
   const out = execFileSync(process.execPath, [selectorPath, "--lanes", "2"], { cwd: repo, encoding: "utf8" });
   const state = JSON.parse(out);
-  for (const key of ["wave", "eligible", "resumable", "produced", "waiting", "blocked", "preflight", "counts"]) {
+  for (const key of ["wave", "eligible", "resumable", "produced", "waiting", "owner", "blocked", "preflight", "counts"]) {
     assert(key in state, "selector output missing " + key);
   }
   assert(state.main === "refs/heads/main", "unexpected main ref");
   for (const lane of [...state.wave, ...state.eligible]) {
-    assert(!lane.design || lane.frames.length > 0, lane.task + " is design but has no valid frame");
+    assert(!("design" in lane), lane.task + " still carries a design flag");
+    assert(!state.owner.some((task) => task.number === lane.number), lane.task + " is an Owner task in the wave");
   }
   return state.counts.eligible + " eligible, wave " + state.counts.wave;
 });
@@ -139,6 +139,10 @@ await check("selector classification on a fixture repository", () => {
     );
     writeFileSync(join(dir, "docs", "tasks", "002-beta.md"), "# 002\n\n## Files\n\n| Path | Action |\n|---|---|\n| `web/src/b.ts` | create |\n");
     writeFileSync(join(dir, "docs", "tasks", "003-gamma.md"), "# 003\n");
+    writeFileSync(
+      join(dir, "docs", "tasks", "004-delta.md"),
+      "# 004\n\n## Dependencies\n\n- Worked with `/design-mockup-task` and the Owner.\n\n## Files\n\n| Path | Action |\n|---|---|\n| `web/mockups/planned/src/x.ts` | create |\n",
+    );
     const index = (status001) =>
       [
         "# Tasks",
@@ -148,6 +152,7 @@ await check("selector classification on a fixture repository", () => {
         `| 001 | [Alpha](001-alpha.md) | — | 1 | ${status001} | a |`,
         "| 002 | [Beta](002-beta.md) | 001 | 1 | todo | b |",
         "| 003 | [Gamma](003-gamma.md) | 002 | 1 | blocked | c |",
+        "| 004 | [Delta](004-delta.md) | — | 1 | todo | d |",
         "",
       ].join("\n");
     writeFileSync(join(dir, "docs", "tasks", "README.md"), index("todo"));
@@ -167,9 +172,11 @@ await check("selector classification on a fixture repository", () => {
     assert(!state.eligible.some((task) => task.task === "001-alpha"), "a reviewed branch is still eligible");
     assert(state.eligible.some((task) => task.task === "002-beta"), "002-beta should be eligible");
     assert(state.blocked.some((task) => task.task === "003-gamma"), "003-gamma should be blocked");
+    assert(state.owner.some((task) => task.task === "004-delta"), "an Owner task (/design-mockup-task) must be listed under owner");
+    assert(!state.eligible.some((task) => task.task === "004-delta"), "an Owner task is eligible");
     assert(alpha.files.includes("go.sum"), "a multi-path Files cell lost go.sum");
     assert(!alpha.files.includes("DeleteProject"), "a backticked symbol was parsed as a file");
-    return "produced/resumable/blocked and Files parsing correct";
+    return "produced/resumable/blocked/owner and Files parsing correct";
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -214,7 +221,7 @@ await check("workflow script routes the reviewer and parses verdicts", async () 
     stage: "implement",
     repo: "D:/repo",
     roleDir: "D:/repo/.dsh/skills/autopilot/agents",
-    route: { worker: null, designReader: null, reviewer },
+    route: { worker: null, reviewer },
     lanes: [
       {
         task: "002-beta",
@@ -224,14 +231,13 @@ await check("workflow script routes the reviewer and parses verdicts", async () 
         merges: [],
         parts: 1,
         deps: [],
-        design: false,
         frames: [],
       },
     ],
   };
   const impl = await runWorkflowScript(source, implementArgs);
   assert(impl.result.lanes[0].ok, "a worker result was dropped");
-  assert(impl.calls.length === 1, "a non-design lane must start only the worker");
+  assert(impl.calls.length === 1, "an implement lane must start only the worker");
   assert(impl.calls[0].opts.provider === undefined, "the worker must inherit the main route when route.worker is null");
   return "reviewer route, verdict parsing and worker inheritance verified";
 });
@@ -244,7 +250,7 @@ await check("lane-workflow.mjs parses as a workflow body", () => {
 
 await check("role files forbid unsafe actions", () => {
   const worker = readFileSync(join(here, "agents", "worker.md"), "utf8");
-  assert(/design\.pen/.test(worker), "worker role does not mention design.pen");
+  assert(/docs\/design\/\*\.pen/.test(worker), "worker role does not forbid the archived docs/design/*.pen files");
   assert(/git push/.test(worker), "worker role does not forbid push");
   const reviewer = readFileSync(join(here, "agents", "reviewer.md"), "utf8");
   assert(/read-only/i.test(reviewer), "reviewer role is not read-only");

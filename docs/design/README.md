@@ -1,12 +1,15 @@
 # microjira — design hand-back
 
-Mockups of `brief.md` §13, drawn in Pencil from the brief, `product.md` and `seed.md`; since 2026-10-22 in the «macOS glass» look (brief §2).
+Mockups of `brief.md` §13 in the «macOS glass» look (brief §2). Since 2026-10-25 (ADR 0008) they are pages of the mockup app `web/mockups/`: the real product pages on fixtures recorded from `seed.md`, at the seed `now`. Brief §14 says how a design session works and what it hands back.
 
-- Source: `design.pen`, the glass design (Pencil). `design_old.pen` is the flat v1 design, kept as history; `design_experiment2.pen` and `*.bak` are the Owner's working files. Workers open no `docs/design/*.pen` (R14); the design reader reads `design.pen`.
-- Screens: the repo keeps no PNG (Owner decision, 2026-10-23); `design.pen` is the only design artifact. A PNG of a frame is exported on demand into a git-ignored folder (the design reader uses `.dsh/.state/design/`). The Files column of §1 lists the variants a frame has (the A-15 screenshot spec captures exactly these), not committed files.
-- Canvas layout in `design.pen`: «Components / light» and «Components / dark» on top, and «Motion / macOS glass» to the right of them (brief §16); below, one row per ID in §13 order; columns = D light, D dark, M light, M dark. Frame name = `<ID> <D|M> <light|dark>`.
+- Source: the mockup app. A frame is an entry in the registry `web/mockups/src/frames/`; a planned feature (phases A–D) is a planned override under `web/mockups/planned/`; the answers come from `web/mockups/fixtures/` (root `README.md`, section «Макеты»).
+- Archive (ADR 0008): `design.pen`, `design_old.pen`, `design_experiment2.pen` and `*.bak`. No session opens any `docs/design/*.pen` (R14, an archive rule).
+- Screens: the repo keeps no PNG (Owner decision, 2026-10-23). `go tool task mockups:shots` writes one PNG per registered frame variant into the git-ignored `web/mockups/__screens__/`.
+- Gallery: `go tool task mockups`, one row per ID in §13 order; columns = D light, D dark, M light, M dark. Frame name = `<ID> <D|M> <light|dark>`.
 
 ## 1. Frames
+
+The Files column lists the variants a frame has: the registry registers only these, `web/mockups/src/frames/registry.test.ts` checks it, and the A-15 screenshot spec captures exactly these. They are not committed files. `design-only` marks a sheet with its own element. A row stays where it is: the table order is the §13 order, and the registry follows it.
 
 | ID | Files | Route + query | State | Components (Mantine / Board / Column / Card) | Icons |
 |---|---|---|---|---|---|
@@ -58,9 +61,9 @@ Mockups of `brief.md` §13, drawn in Pencil from the brief, `product.md` and `se
 
 ## 2. Tokens
 
-Pencil variables of `design.pen` (`GetVariables()`, 2026-10-22) have one value per theme axis `mode` (`light`, `dark`). An 8-digit hex is `#RRGGBBAA`. Brief §3 says how code applies each one.
+The theme reference: every token of `web/src/theme` with its light and dark value. The Name column holds short names of the tokens. An 8-digit hex is `#RRGGBBAA`. Brief §3 says how code applies each one; on a conflict brief §3 wins.
 
-| Pencil variable | createTheme key or --mj-* | Light | Dark |
+| Name | createTheme key or --mj-* | Light | Dark |
 |---|---|---|---|
 | `fontFamily` | `fontFamily`, `headings.fontFamily` | Inter | Inter |
 | `fontSizes.xs/sm/md/lg/xl` | `fontSizes` | 11 / 12 / 13 / 15 / 18 | same |
@@ -118,19 +121,21 @@ Pencil variables of `design.pen` (`GetVariables()`, 2026-10-22) have one value p
 
 ## 3. Deviations from brief.md
 
+A deviation keeps its number, because documents cite it. The deviations of the Pencil frames are marked as history (ADR 0008).
+
 1. None (resolved 2026-10-22: brief §14 now names `design.pen`, not `microjira.pen`).
-2. The Pencil Lucide set has no `clock`. The frames use `clock-3`; code keeps `Clock` (§5).
-3. Pencil has no dashed stroke. The ghost column and the drag placeholder have a solid 1 px border.
+2. (History, ADR 0008: a limit of the Pencil frames; the mockup frames render the product code.) The Pencil Lucide set has no `clock`. The frames use `clock-3`; code keeps `Clock` (§5).
+3. (History, ADR 0008: a limit of the Pencil frames; the mockup frames render the product code.) Pencil has no dashed stroke. The ghost column and the drag placeholder have a solid 1 px border.
 4. The Pencil variables that brief §3.2 maps to Mantine variables or to new `--mj-*` names (`primary-hover`, `input-bg`, `dropdown-bg`, `overlay`, …) are listed in section 2 with their target. `dropdown-border`, `switch-border` and `window-stroke` have no code target.
 5. The Task modal (50–54, 56–58) is drawn at its maximum height of 804 px. The panes are clipped where the app would scroll them, so «Создана» in the right pane is below the fold. Frame 55 is 430 px high because the Archived Task content is short.
-6. The Card 3-line clamp is drawn as truncated text with «…».
+6. (History, ADR 0008: a limit of the Pencil frames; the mockup frames render the product code.) The Card 3-line clamp is drawn as truncated text with «…».
 7. The QR block in 81 is a placeholder pattern, not a real encoding of the link.
-8. `Loader` xs is drawn as a 270° arc.
+8. (History, ADR 0008: a limit of the Pencil frames; the mockup frames render the product code.) `Loader` xs is drawn as a 270° arc.
 9. The DatePicker in 52 shows weekend days in red, which is the stock Mantine style.
 10. 80 desktop is 1036 px high (the brief says about 1120): the frame height equals the content height.
 11. Window chrome (glass, 2026-10-22): every desktop frame has a 12 px outer radius and a 1 px `window-stroke` border, and the sidebar top row draws the macOS «traffic lights» with 84 px of left padding. All of it is mockup decoration: the app has no window chrome and no traffic lights (brief §2, Owner decision D3); the wordmark sits 16 px from the panel edge.
-12. Wallpaper: the frames fill with a Pencil 3×3 mesh gradient (inner point at 42 % / 58 %). CSS has no mesh gradient; brief §2 sets the radial-gradient approximation, so the app's wallpaper differs slightly from the PNGs.
-13. Blur: the PNGs show `background_blur` as Pencil renders it, and Pencil has no `saturate`. The app's `backdrop-filter: blur() saturate(180%)` looks only approximately the same; compare fills, edges, radii and shadows, not the exact blur.
+12. (History, ADR 0008: a limit of the Pencil frames; the mockup frames render the product code.) Wallpaper: the frames fill with a Pencil 3×3 mesh gradient (inner point at 42 % / 58 %). CSS has no mesh gradient; brief §2 sets the radial-gradient approximation, so the app's wallpaper differs slightly from the PNGs.
+13. (History, ADR 0008: a limit of the Pencil frames; the mockup frames render the product code.) Blur: the PNGs show `background_blur` as Pencil renders it, and Pencil has no `saturate`. The app's `backdrop-filter: blur() saturate(180%)` looks only approximately the same; compare fills, edges, radii and shadows, not the exact blur.
 14. The mobile Drawer in 94 is the desktop sidebar panel: 232 px wide, floating 8 px from the edges, radius 14. The v1 brief had a 280 px edge-to-edge Drawer; brief §3.3 and §6.2 now follow the frame; the Owner confirmed 232 on 2026-10-22.
 15. The sidebar top row is 52 px high in the frames (v1: 48 px); brief §6.1 follows the frame; the Owner confirmed 52 on 2026-10-22.
 

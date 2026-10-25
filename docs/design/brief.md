@@ -1,10 +1,10 @@
 # microjira — design brief
 
-UI rules, tokens and the frame manifest for the Pencil mockup session and for every UI task. Read it with `docs/spec/product.md` (rules and Russian copy), `docs/spec/seed.md` (data) and `CONTEXT.md` (terms). The Pencil session returns `docs/design/design.pen` and `docs/design/README.md` (section 14).
+UI rules, tokens and the frame manifest for the mockup app (`web/mockups/`, ADR 0008) and for every UI task. Read it with `docs/spec/product.md` (rules and Russian copy), `docs/spec/seed.md` (data) and `CONTEXT.md` (terms). A design session returns frames in the mockup app and `docs/design/README.md` (section 14). A Pencil name in this brief (a Lucide kebab-case name, a Pencil variable) is only a name: the `.pen` files are an archive (ADR 0008, R14).
 
 Readers:
 
-- The Pencil agent: draws every frame of section 13 from this file alone.
+- The design session (`/design-mockup-task`, section 14): builds every frame of section 13 in the mockup app from this file alone.
 - The worker on a UI task: builds the theme and the screens with Mantine 9.7.2 (A-2, A-14) so that they match the frames.
 
 Marks:
@@ -13,7 +13,7 @@ Marks:
 - **decision**: a visual or layout choice of this brief. No product rule changes.
 - **new** (historical mark): a 12.2 string added by the design review after the first approval. Approved on 2026-10-13 as well; mockups and code use it as written.
 - **(phase X)**: a planned feature of product.md P-1, not built yet. X is its phase: A auto-archive, R Postpone from the web, B Tags and Importance, C1 Day plan, T Telegram, P Recurrence, C2 Plan draft, E Statistics and the Final column kind, D Cycle. Unmarked text describes v1 as built.
-- **pending** next to a phase mark is not historical: the value or string is new (planning session 2026-10-23) and not approved yet. The Owner approves it by reviewing the frames of section 13.
+- **pending** next to a phase mark is not historical: the value or string is new (planning session 2026-10-23) and not approved yet. The Owner approves it by reviewing the frames of section 13 in the mockup gallery, at a commit (section 14, rules 10–12).
 
 ## 1. Inputs and precedence
 
@@ -29,7 +29,7 @@ Conventions:
 - "text" = `--mantine-color-text`; "dimmed" = `--mantine-color-dimmed`; "border" = `--mj-border` (section 3.2).
 - «+ X» in product.md is drawn as the Lucide `plus` icon followed by «X»: «+ Проект» = plus + «Проект».
 - A Completed Card is **dimmed** (P-6). **Muted** (CONTEXT.md) is only the "no Reminders" flag.
-- "R14" = the Owner's planning decision on the design hand-back: frame names, dark variants only for the Board, the Task modal and Settings, `README.md`, the committed `.pen` file (section 14).
+- "R14" = the Owner's planning decision on the design hand-back: frame names, dark variants only for the Board, the Task modal and Settings, `README.md`, the committed `.pen` file (section 14). Since 2026-10-25 (ADR 0008) R14 is an archive rule: every `docs/design/*.pen` is history, and no session opens one.
 
 ## 2. Style
 
@@ -1270,10 +1270,10 @@ Open (planning session 2026-10-23, phases A–D):
 - IDs `NN-screen-state` are frozen: task files, `docs/design/README.md` and the screenshot spec (A-15) cite them.
 - Variants: `D/L` = desktop 1440×900 light, `D/D` = desktop dark, `M/L` = mobile 390×844 light, `M/D` = mobile dark. Dark variants exist only for the Board, the Task modal and Settings (R14 decision), and (planning decision Q31, 2026-10-23) for the Day plan (14) and Statistics (72).
 - Data: seed names (section 7.7, 8.5, 10), `now` = Wed 2026-10-14 11:00 Europe/Moscow. `<Работа>` in a route = that Project's id.
-- "How to reach" works on a freshly seeded Instance unless the row says otherwise; "design-only" rows are not part of the screenshot spec.
+- "How to reach" works on a freshly seeded Instance unless the row says otherwise; "design-only" rows are not part of the screenshot spec. In the mockup app a design-only row is a registry entry with its own `element` (a sheet component rendered with the product providers) instead of a route, and the state of each item is in the sheet's code.
 - The theme control shows «Авто» (sun-moon) on every frame; a dark variant is «Авто» with the OS in dark mode (Playwright `colorScheme: 'dark'`).
 - (phases A–D) A phase letter in Tasks marks a planned frame or a planned change; the phase task file does not exist yet. Its data is the seed.md "Planning data", which the seed command writes once that phase is built; until then "How to reach" holds only for the v1 part of a changed row. Every frame with the sidebar also gets «План» (C1) and «Статистика» (E), 6.1. (phases C1, C2, E) Day rule weekdays and ISO weeks follow the real calendar (A-15: the server clock is real), so rows 14, 15, 16 and 72 match the values of 10.7 and 10.8 only when the run's local date is a Wednesday (seed.md, Expected derived values); on other days only the layout holds.
-- (phases A–D) Pencil order (planning decision Q31): first the shared components: sidebar items «План» and «Статистика»; the Card with the Tag row, the Importance and Recurrence icons; the Column header and mobile tab with the Pool icon; the Task modal rows «Повтор», «План», «Важность», «Теги»; Tag chip, reason chip, `SegmentedControl`, `TagsInput`, `MultiSelect`, `NumberInput`, `Radio`, the light variant group header bars, the Day plan row with its warning line, the bot button item, the Statistics block with its bar chart, legend and tooltip. Then the new and changed frames in phase order A → R → B → C1 → T → P → C2 → E → D, with an Owner review after each group. Tasks 044–050 (`docs/tasks/README.md`) do this work in this order.
+- (phases A–D) Mockup order (ADR 0008): the new and changed frames in phase order A → R → B → C1 → T → P → C2 → E → D, with an Owner review after each Part (section 14). A shared part (the sidebar items «План» and «Статистика»; the Card Tag row, Importance and Recurrence icons; the Pool icon in the Column header and the mobile tab; the Task modal rows «Повтор», «План», «Важность», «Теги»; the reason chip; the light variant group header bars; the Day plan rows; the bot button item; the Statistics block with its chart, legend and tooltip; the chart variables) is built in the task whose phase first shows it, in the planned override of the product module that owns it; Mantine inputs (`SegmentedControl`, `TagsInput`, `MultiSelect`, `NumberInput`, `Radio`, `Chip`) are used stock. Tasks 045–050 (`docs/tasks/README.md`) do this work in this order.
 
 | ID | Route + query | State, how to reach | Variants | Shows | P-n | Tasks |
 |---|---|---|---|---|---|---|
@@ -1344,24 +1344,47 @@ Open (planning session 2026-10-23, phases A–D):
 
 The Variants column is what a frame has; the repo stores no PNG of it (section 14).
 
-## 14. Pencil session and hand-back
+## 14. Mockup app and hand-back
 
-Build order in Pencil:
+Since 2026-10-25 the frames of section 13 are pages of the mockup app `web/mockups/` (ADR 0008): the real pages and components of `web/src`, with the theme of `web/src/theme`, on fixtures recorded from the seed at the seed `now`. The Owner guide is the root `README.md`, section «Макеты» (gallery, frame page, fixtures, "Add a frame", screenshots).
 
-1. Variables: every token of section 3, each with a light and a dark mode. Name a variable after its createTheme key or `--mj-*` name (`fontSizes.md`, `radius.md`, `--mj-column-bg`).
-2. Components, light and dark: sidebar item (default, hover, active, with badge); Badge; Button (filled, default, subtle; sizes sm, compact-sm, compact-xs); ActionIcon; TextInput, Select, PasswordInput (default, focus, error, disabled); Chip (checked, unchecked); Tabs; Switch; Menu (item, red item, disabled item, divider, label, checkbox item, radio item); Modal shell; Alert; EmptyState; Deadline chip (four states); Card (every state of 7.3); Column; ghost column; Skeleton; Progress (normal, overrun); Popover; DatePicker with presets; TimeInput; DatePickerInput; Breadcrumbs; RichTextEditor (toolbar; content: headings, table, checklist Checkbox, link, image); Table; Loader xs; Attachment thumbnail (AspectRatio 3/2 + Image + name + size); Drawer; Burger; Textarea; ColorSwatch; QR block 160 px.
-3. The frames of section 13, built only from those components, seed data and the values of this brief. Name a frame `<ID> <D|M> <light|dark>`.
+Build order in the mockup app:
+
+1. Tokens: section 3 as built in `web/src/theme` is the only token source. A token of a planned phase (the chart variables of 3.2) is a planned override of the theme module.
+2. Components: the product components and stock Mantine 9.7.2. A planned part is built in the planned override of the product module that owns it (section 13, "Mockup order").
+3. The frames of section 13: one registry entry per ID in `web/mockups/src/frames/`, in section 13 order, with the variants of the Variants column. A frame name is `<ID> <D|M> <light|dark>`.
 
 Rules: glass styling on the surfaces of section 2 through shared tokens (3.2) and shared classes; Mantine component structure stays stock (no re-built components, no per-component inline colors). Custom layouts exist only on the Board, Column and Card. No string outside product.md and section 12.2. No data outside seed.md and this brief.
 
-Hand-back, committed to `docs/design/` (no PNG: Owner decision of 2026-10-23; a PNG of a frame is exported on demand into a git-ignored folder, for example by the design reader into `.dsh/.state/design/`):
+Hand-back, committed (no PNG: Owner decision of 2026-10-23; `go tool task mockups:shots` writes one PNG per registered frame variant into the git-ignored `web/mockups/__screens__/`):
 
-- `design.pen`: the Pencil source, the glass design since 2026-10-22 (`design_old.pen` keeps the flat v1 design as history). Workers open no `docs/design/*.pen` (R14).
+- The frames: the registry entries in `web/mockups/src/frames/`, the planned overrides and planned data under `web/mockups/planned/`, the request list `web/mockups/fixtures/requests.json` and the recordings that `go tool task mockups:fixtures` writes from it (generated, never hand-edited).
 - `README.md` with four parts:
-  1. Frame table `| ID | Files | Route + query | State | Components (Mantine / Board / Column / Card) | Icons |`, one row per ID of section 13 in the same order. The A-15 screenshot spec iterates these rows and captures only the variants in Files (12.3, Open), so Route + State must be reproducible as section 13 says; design-only rows say "design-only".
-  2. Token table `| Pencil variable | createTheme key or --mj-* | Light | Dark |`, equal to section 3. On a conflict this brief wins.
+  1. Frame table `| ID | Files | Route + query | State | Components (Mantine / Board / Column / Card) | Icons |`, one row per ID of section 13 in the same order. Files lists the variants a frame has (`desktop.light`, `desktop.dark`, `mobile.light`, `mobile.dark`; a sheet: `design-only`). `registry.test.ts` checks the registry against this table (IDs, order, variants), and the A-15 screenshot spec captures only the variants in Files (12.3, Open), so Route + State must be reproducible as section 13 says.
+  2. Theme reference `| Name | createTheme key or --mj-* | Light | Dark |`, equal to section 3. The Name column keeps the variable names of the archived `design.pen`. On a conflict this brief wins.
   3. "Deviations from brief.md": each deviation with its reason, or "None".
   4. "Copy from brief §12.2": equal to section 12.2 (some of its strings are now also in product.md); any other string not in product.md is a deviation.
+- The `.pen` files in `docs/design/` are an archive (ADR 0008): no session opens them (R14).
+
+### Mockup session rules (045–050)
+
+Tasks 045–050 cite these rules; they hold for every Part. Shell lines run with the Bash tool (Git Bash) from the repo root.
+
+1. **Runner.** The Claude Code skill `/design-mockup-task` (`.claude/skills/design-mockup-task/`), with the Owner in the session: one task, Part by Part, on its branch `task/NNN-slug`. A task may branch from the previous design task's branch while that one waits in `review` (`docs/tasks/README.md`, phase 8). The task-orchestrator, the DeepSeek autopilot and the pi loop never run these tasks. No `.pen` file is opened (R14).
+2. **Start check**, before the first edit of each Part: `git status --porcelain` prints nothing, and `go tool task mockups` serves the gallery on `http://localhost:5174` with every registered cell rendered and no `[mockups]` warning in the console. A dirty tree: stop and let the Owner choose; keep is allowed only for edits of this task.
+3. **Planned overrides only under `web/mockups/planned/`.** A planned feature is drawn in a file `web/mockups/planned/src/<path>` that replaces `web/src/<path>` in the mockup build only. It imports the original through `@product/<path>` and exports every name of the module it replaces (`web/mockups/src/planned.test.ts`). Planned types come from the `docs/spec/api-planned.md` blocks and stay next to the override; pending strings go into a planned override of `web/src/i18n/ru.ts`; planned answers (fields the server does not have yet) come from the frame's `overrides` or from planned data under `web/mockups/planned/`. A frame that one task adds and a later task changes (80, 29, 50) is changed through the same override.
+4. **No product change.** No file under `web/src/` changes, nothing in `web/src/api/gen`, `internal/` or `api/`. `web/mockups/fixtures/recorded/` changes only through `go tool task mockups:fixtures`, after a new entry in `requests.json`. A frame that needs a product change is a question to the Owner.
+5. **v1 frames stay as they are.** An override adds the planned UI and keeps the v1 parts of its module unchanged: a frame or a Card without the planned data looks as before. Before the review, check in the gallery every registered frame that renders a changed module, with the planned data and without it.
+6. **Registry and names.** A new frame is a `FrameDef` in `web/mockups/src/frames/` with its §13 ID, variants, `url`, `instance`, `overrides` and `play` steps (README «Макеты», "Add a frame"). Its README §1 row goes in with the entry, in §13 order: `registry.test.ts` checks the order. A design-only row has its own `element`, a sheet component; the state of each item is in its code, never in a caption.
+7. **Content** comes only from brief.md, product.md and seed.md (section 1), at the seed `now` Wed 2026-10-14 11:00 Europe/Moscow. A value the brief lacks: choose the most conservative one, draw it, record it with its reason in README §3 "Deviations", and tell the Owner. A string that is in neither product.md nor section 12.2 is not drawn; ask the Owner.
+8. **Variants:** only those of the §13 Variants column. A dark variant is the same frame entry with the dark color scheme; it uses the same components and tokens.
+9. **Gate before the review:** `go tool task verify` passes (it runs `tsc -b`, Biome and the mockup guard tests), and `go tool task mockups:shots` exits 0 (no `[mockups]` warning, no page error).
+10. **Review in the gallery.** At the end of each Part, check every new or changed frame variant yourself in the gallery and the live viewer against its §13 row and the seed values. Copy the `mockups:shots` PNG of every new or changed variant into `<repo>/docs/tasks/NNN-screens/part-<X>/` (`<repo>` = `git rev-parse --show-toplevel`; 050: `<repo>/docs/tasks/050-screens/`), which git ignores; `mockups:shots` empties its own folder on each run. Give the Owner each frame name with its absolute PNG path and its viewer link `http://localhost:5174/#/view/<ID>/<variant>` (`d-light`, `d-dark`, `m-light`, `m-dark`). Change what the Owner asks and repeat rules 9 and 10; the Part ends with the Owner's explicit approval. No PNG goes into the repo.
+11. **After the approval:**
+    - brief: remove the **pending** marks of the values and strings that the Part's phases own and that the Owner approved (sections 5 to 10, rows of 12.1 and 12.2 with those phase marks; a mark inside a section whose heading carries the phase counts too). Under 12.2 add one line «Approved by the Owner on <date> (task NNN part X): …», as the Q37 line (050: «(task 050)»). A value the Owner changed goes into the brief with the change.
+    - README: §1 Files, Components and Icons for every new or changed frame (the format of this section); §2 every new token; §3 the deviations.
+    - Make no other edit after the approval: a change request reopens the review (rule 10).
+12. **Commit per Part, the approval at a commit.** One commit holds the Part's overrides, registry entries, request list and recordings, `docs/design/README.md`, `docs/design/brief.md` and any other file the task names for that Part. The first Part also carries the index status `in-progress`; the last Part carries the task file with its Report and the index status `review`. The commit body records `Approved by the Owner:` (date), `Frames:` (IDs and variants), `Decisions:` and `PNG:` (the paths). This commit is the approved state of its frames (ADR 0008): the web task of the phase moves each override into the product and proves the frames look the same by screenshots of both commits. Message: the one the task file names, with `[task-NNN part X]` (050, which has one Part: `[task-050]`).
 
 ## 15. Implementation notes (Mantine 9.7.2, checked against the packages)
 

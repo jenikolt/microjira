@@ -7,8 +7,60 @@ import { ru as productRu } from '@product/i18n/ru';
  */
 export const ru = {
   ...productRu,
+  nav: {
+    ...productRu.nav,
+    // Phase C1 (P-19, P-24, brief 6.1).
+    plan: 'План',
+  },
+  // Phase C1 (P-24, brief 9.16–9.18, 10.7, 12.2).
+  plan: {
+    previousDay: 'Предыдущий день',
+    nextDay: 'Следующий день',
+    suggest: 'Предложить план',
+    dayRules: 'Правила дней',
+    capacity: '{total} из {capacity}',
+    notDone: 'Не сделано раньше ({n})',
+    planned: 'План ({n})',
+    toToday: 'На сегодня',
+    unplan: 'Убрать из плана',
+    addFromPool: 'Добавить из пула',
+    slack: 'Запас {n} д',
+    slackMissed: 'Не успеть к сроку',
+    overdue: 'Просрочена',
+    noEstimate: 'без оценки',
+    empty: 'На этот день задач нет',
+    warningAfterDeadline: 'План позже срока',
+    warningMissingTags: 'Не подходит по тегам: {tags}',
+    warningIncompatible: 'Несовместимо с тегом дня: {tags}',
+    warningTooLarge: 'Не помещается в день — разбейте задачу',
+    warningSeparator: ' · ',
+    poolEmpty: 'В пулах нет задач',
+    poolColumn: '{project} · {column}',
+    add: 'Добавить',
+    dayCapacity: 'Время на задачи в день',
+    rulesEmpty: 'Правил пока нет',
+    rule: 'Правило дня',
+    newRule: 'Новое правило дня',
+    deleteRule: 'Удалить правило?',
+    ruleTag: 'Тег',
+    weekdays: 'Дни недели',
+    weekdayNames: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
+    weekdaySeparator: ', ',
+    detailSeparator: ' · ',
+    start: 'Начало',
+    end: 'Конец',
+    noEnd: 'Без конца',
+    openRange: 'с {date}',
+    ownCapacity: 'Своё время на задачи',
+  },
   board: {
     ...productRu.board,
+    column: {
+      ...productRu.board.column,
+      // Phase C1 (P-3, brief 7.2, 9.2).
+      pool: 'Пул для плана',
+      poolTooltip: 'Задачи из этой колонки предлагаются для плана',
+    },
     filter: {
       ...productRu.board.filter,
       // Phase B (P-12, brief 7.1, 12.2).
@@ -21,6 +73,8 @@ export const ru = {
     // Phase B (P-23, brief 7.3): the Importance icon and the «+N» Tag chip.
     highImportance: 'Высокая важность',
     moreTags: '+{n}',
+    // Phase C1 (P-5, P-24, brief 9.3).
+    toPlan: 'В план…',
   },
   settings: {
     ...productRu.settings,
@@ -67,6 +121,9 @@ export const ru = {
     tags: 'Теги',
     addTag: 'Добавить тег',
     tooManyTags: 'Не больше 10 тегов',
+    // Phase C1 (P-24, brief 8.1, 8.6, 12.2).
+    plan: 'План',
+    notPlanned: 'Не запланирована',
   },
   // Phase R (P-7, brief 9.15); «Через неделю» is `deadline.inWeek`.
   postpone: {

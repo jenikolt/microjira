@@ -1,5 +1,7 @@
 # 046 — Planning design: Tags and Importance (phase B)
 
+> **Status note (2026-10-25):** ADR 0008 moved the frames from `design.pen` to the mockup app (`web/mockups/`). Task 065 rewrites this file for it; until then the Pencil text below is history and the task does not start.
+
 ## Context
 
 Third group of the planning design (044 has the context and the "Pencil session rules"). Phase B adds Tags on Tasks with a default Importance and incompatible Tags, the Importance of a Task (low, normal, high, or inherited from its Tags), the Board Tag filter and the Settings section «Теги» (product.md P-23, P-12, P-18). 044 built the Card Tag row, the Importance icon and the inputs, all disabled on the frames; this task turns them on with the seed data.

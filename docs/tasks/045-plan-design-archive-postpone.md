@@ -1,5 +1,7 @@
 # 045 — Planning design: auto-archive (phase A) and Postpone from the web (phase R)
 
+> **Status note (2026-10-25):** ADR 0008 moved the frames from `design.pen` to the mockup app (`web/mockups/`). Task 065 rewrites this file for it; until then the Pencil text below is history and the task does not start.
+
 ## Context
 
 Second group of the planning design (044 has the context and the "Pencil session rules"). Phase A archives a Completed Task that has not changed for the Owner-set number of days (P-13) and tells the Task modal when a save hits a Task archived meanwhile (P-15). Phase R adds «Перенести срок» to the web app (P-7): «На завтра», «На понедельник», «Через неделю», for Tasks with a Deadline that are not Completed.
@@ -10,7 +12,7 @@ The frames of phases A and R in brief §13 exist or show their phase changes, an
 
 ## Dependencies
 
-- 044 (canvas rows and shared components).
+- 063, 064 and 065: the v1 frames in the mockup app (044, ADR 0008), and this file rewritten for it.
 - The Pencil session of 044 "Pencil session rules".
 
 ## In scope

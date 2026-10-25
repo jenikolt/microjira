@@ -1,5 +1,7 @@
 # 048 — Planning design: Telegram settings (phase T) and Recurrence (phase P)
 
+> **Status note (2026-10-25):** ADR 0008 moved the frames from `design.pen` to the mockup app (`web/mockups/`). Task 065 rewrites this file for it; until then the Pencil text below is history and the task does not start.
+
 ## Context
 
 Fifth group of the planning design (044 has the context and the "Pencil session rules"). Phase T adds quick capture from the Linked chat with its target Column, `/today` and the Owner's choice of Reminder buttons (product.md P-26); only the Settings part has a frame, the Bot messages have none. Phase P adds the Recurrence of a Task (P-27).

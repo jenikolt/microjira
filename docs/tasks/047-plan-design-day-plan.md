@@ -1,5 +1,7 @@
 # 047 — Planning design: the Day plan and Pool columns (phase C1)
 
+> **Status note (2026-10-25):** ADR 0008 moved the frames from `design.pen` to the mockup app (`web/mockups/`). Task 065 rewrites this file for it; until then the Pencil text below is history and the task does not start.
+
 ## Context
 
 Fourth group of the planning design (044 has the context and the "Pencil session rules"). Phase C1 adds the Plan date of a Task, the Pool column of a Project, Day rules with Day capacity, Slack and the page «План» at `/plan` (product.md P-24, P-3, ADR 0006). 044 built the Day plan parts, the Pool icon and the «План» row; this task draws the page and turns the Pool icon on.

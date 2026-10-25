@@ -1,5 +1,7 @@
 # 049 — Planning design: the Plan draft (phase C2) and Statistics (phase E)
 
+> **Status note (2026-10-25):** ADR 0008 moved the frames from `design.pen` to the mockup app (`web/mockups/`). Task 065 rewrites this file for it; until then the Pencil text below is history and the task does not start.
+
 ## Context
 
 Sixth group of the planning design (044 has the context and the "Pencil session rules"). Phase C2 adds the Plan draft: the Instance proposes Tasks for one date and the Owner accepts or removes each (product.md P-25, ADR 0006). Phase E adds the page «Статистика» at `/stats` (P-28) and the kind of a Final column, completion or cancellation (P-6).

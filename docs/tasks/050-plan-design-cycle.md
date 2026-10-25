@@ -1,5 +1,7 @@
 # 050 — Planning design: the Cycle and Conflicts (phase D), closing check
 
+> **Status note (2026-10-25):** ADR 0008 moved the frames from `design.pen` to the mockup app (`web/mockups/`). Task 065 rewrites this file for it; until then the Pencil text below is history and the task does not start.
+
 ## Context
 
 Last group of the planning design (044 has the context and the "Pencil session rules"). Phase D adds the Cycle: the Owner's period start dates, the predicted periods and the Tags they give to dates; a planned Task that no longer suits its Tags after a Cycle change becomes a Conflict (product.md P-29, ADR 0007). Cycle data stays local and never reaches Telegram. Both new frames are design-only: the screenshot spec does not capture them (brief §13).

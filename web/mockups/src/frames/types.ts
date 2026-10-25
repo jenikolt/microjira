@@ -13,9 +13,9 @@ export type VariantKey = 'D/L' | 'D/D' | 'M/L' | 'M/D';
 /**
  * A recorded fixture instance (`web/mockups/fixtures/recorded/<instance>/`), as
  * `instances` of `requests.json` declares it: `seed` (seed.md), `fresh` (no
- * data), `agenda-done` (seed, then «Готово» on every Agenda Task; frame 12).
+ * data), `agenda-completed` (seed, then «Готово» on every Agenda Task; frame 12).
  */
-export type Instance = 'seed' | 'fresh' | 'agenda-done';
+export type Instance = 'seed' | 'fresh' | 'agenda-completed';
 
 /**
  * One recorded answer. `path` is an API path; `{kind:name}` placeholders

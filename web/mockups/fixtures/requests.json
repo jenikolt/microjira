@@ -3,7 +3,7 @@
     { "name": "seed", "seed": true },
     { "name": "fresh", "seed": false },
     {
-      "name": "agenda-done",
+      "name": "agenda-completed",
       "seed": true,
       "setup": [
         { "method": "POST", "path": "/api/v1/tasks/{task:Купить краску}/complete" },
@@ -49,11 +49,11 @@
     { "instance": "fresh", "method": "GET", "path": "/api/v1/telegram" },
     { "instance": "fresh", "method": "GET", "path": "/api/v1/projects" },
     { "instance": "fresh", "method": "GET", "path": "/api/v1/agenda" },
-    { "instance": "agenda-done", "method": "GET", "path": "/api/v1/auth/session" },
-    { "instance": "agenda-done", "method": "GET", "path": "/api/v1/meta" },
-    { "instance": "agenda-done", "method": "GET", "path": "/api/v1/settings" },
-    { "instance": "agenda-done", "method": "GET", "path": "/api/v1/telegram" },
-    { "instance": "agenda-done", "method": "GET", "path": "/api/v1/projects" },
-    { "instance": "agenda-done", "method": "GET", "path": "/api/v1/agenda" }
+    { "instance": "agenda-completed", "method": "GET", "path": "/api/v1/auth/session" },
+    { "instance": "agenda-completed", "method": "GET", "path": "/api/v1/meta" },
+    { "instance": "agenda-completed", "method": "GET", "path": "/api/v1/settings" },
+    { "instance": "agenda-completed", "method": "GET", "path": "/api/v1/telegram" },
+    { "instance": "agenda-completed", "method": "GET", "path": "/api/v1/projects" },
+    { "instance": "agenda-completed", "method": "GET", "path": "/api/v1/agenda" }
   ]
 }

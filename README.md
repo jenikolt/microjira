@@ -117,7 +117,7 @@ frames/*.ts (FrameDef: id, variants, url, instance, overrides, play) --> frame.h
 
 - The frame page replaces the network: every `/api/v1/...` read is answered from
   `web/mockups/fixtures/recorded/<instance>/`. The instance is `seed` (the demo dataset),
-  `fresh` (an empty Instance) or a scenario such as `agenda-done` (the seed, then «Готово» on
+  `fresh` (an empty Instance) or a scenario such as `agenda-completed` (the seed, then «Готово» on
   every Agenda Task). A write is a no-op; a request with no
   recording logs a console warning with the prefix `[mockups]`.
 - `instances` in `fixtures/requests.json` declares each instance: `name`, `seed` (`true` runs

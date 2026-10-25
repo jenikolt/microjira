@@ -28,7 +28,7 @@ export const agendaFrames: FrameDef[] = [
     variants: ['D/L'],
     url: '/',
     // seed, then «Готово» on every Agenda Task (`requests.json`).
-    instance: 'agenda-done',
+    instance: 'agenda-completed',
   },
   {
     id: '13-agenda-no-projects',

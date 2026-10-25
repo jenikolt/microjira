@@ -1,0 +1,18 @@
+{
+  "requests": [
+    { "instance": "seed", "method": "GET", "path": "/api/v1/auth/session" },
+    { "instance": "seed", "method": "GET", "path": "/api/v1/meta" },
+    { "instance": "seed", "method": "GET", "path": "/api/v1/settings" },
+    { "instance": "seed", "method": "GET", "path": "/api/v1/telegram" },
+    { "instance": "seed", "method": "GET", "path": "/api/v1/projects" },
+    { "instance": "seed", "method": "GET", "path": "/api/v1/agenda" },
+    { "instance": "seed", "method": "GET", "path": "/api/v1/projects/{project:Работа}/board" },
+    { "instance": "seed", "method": "GET", "path": "/api/v1/projects/{project:Дом}/board" },
+    { "instance": "fresh", "method": "GET", "path": "/api/v1/auth/session" },
+    { "instance": "fresh", "method": "GET", "path": "/api/v1/meta" },
+    { "instance": "fresh", "method": "GET", "path": "/api/v1/settings" },
+    { "instance": "fresh", "method": "GET", "path": "/api/v1/telegram" },
+    { "instance": "fresh", "method": "GET", "path": "/api/v1/projects" },
+    { "instance": "fresh", "method": "GET", "path": "/api/v1/agenda" }
+  ]
+}

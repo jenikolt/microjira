@@ -6,6 +6,8 @@ tmp/
 web/node_modules/
 web/dist/
 web/e2e/__screens__/
+web/mockups/dist/
+web/mockups/__screens__/
 web/test-results/
 *.db*
 docs/design/screens/

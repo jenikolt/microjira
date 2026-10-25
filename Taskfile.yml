@@ -136,6 +136,31 @@ tasks:
       # console together with the shell.
       - node node_modules/vite/bin/vite.js
 
+  mockups:fixtures:
+    desc: Record the mockup fixtures (web/mockups/fixtures/recorded) through the real router
+    cmds:
+      - go test -tags mockfixtures -run TestRecordMockFixtures -count=1 ./internal/httpapi
+
+  mockups:
+    desc: Serve the mockup gallery on :5174 (Vite dev server, web/mockups)
+    dir: web
+    cmds:
+      # node, not npx: see dev:web.
+      - node node_modules/vite/bin/vite.js --config vite.mockups.config.ts
+
+  mockups:build:
+    desc: Build the static mockup app into web/mockups/dist
+    dir: web
+    cmds:
+      - node node_modules/vite/bin/vite.js build --config vite.mockups.config.ts
+
+  mockups:shots:
+    desc: Build the mockups, then write one PNG per frame variant into web/mockups/__screens__
+    dir: web
+    cmds:
+      - task: mockups:build
+      - node mockups/scripts/shots.ts
+
   verify:
     desc: The gate for every task (gen:check, lint, test, build)
     cmds:

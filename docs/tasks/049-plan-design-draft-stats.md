@@ -92,3 +92,43 @@ Global DoD in AGENTS.md. No product code: no file under `web/src/`. Every accept
 - The Statistics values hold at the seed `now`, a Wednesday; every seed Time entry and completion falls in W41 or W42 (seed.md "Statistics").
 - Brief §11 names `@mantine/charts` `BarChart`, and brief 12.3 says that A-2 has no pin for it or for `recharts` yet. Adding them, even for the mockup app, is a dependency change: ask the Owner before Part B (AGENTS.md "Ambiguity"). Either way, keep the 10.8 numbers (bar width, radius, grid lines, ticks).
 - The sidebar item changes every frame with the sidebar (brief §13: «Статистика» on every such frame); that is the planned change of phase E.
+
+## Report
+
+### What changed
+
+- Part A — phase C2, commit `62be042` `feat(mockups): Plan draft frame [task-049 part A]`: the planned types and calls of api-planned.md C2/2–C2/4 (`web/mockups/planned/api/plan.ts`); the seed drafts of D+0 and D+1 (`planned/data/plan.ts`); the fixture API answers a planned POST (`web/mockups/src/fixtures/api.ts`, `planned/data/index.ts`); the Plan draft block in the Day plan override (`DayPlanPage.tsx`: the header bar on `--mantine-color-blue-light` with sparkles and «Принять всё»; `PlanDraftRow.tsx` and `PlanDraft.module.css`: the reason chip, the 2 px primary bar, «Принять», «Убрать», the 12.1 #24 row); the shared cells of `DayPlanRow.tsx` exported; the pending strings in the planned `ru.ts`; frame 16-plan-draft (D/L) and its README §1 row; product.md P-20 lists «Предложенный план».
+- Part B — phase E, commit `feat(mockups): Statistics frames and Final column kinds [task-049 part B]`: `@mantine/charts` 9.7.2 and `recharts` 3.10.1 in `web/package.json` and A-2; the chart variables of brief 3.2 in the planned theme override (`cssVariablesResolver`); the sidebar item «Статистика»; the lazy route `/stats`; the planned Statistics API E/1–E/3, E/9, E/10 (`planned/api/stats.ts`) and its seed data (`planned/data/stats.ts`, `finalKind` on Board Columns); the Statistics page (`planned/features/stats/`: `StatsPage.tsx`, `StatsChart.tsx`, `Stats.module.css`); the kind items in the Column ⋯ menu override; frames 72 (D/L, D/D, M/L, full page) and 73 (D/L), phase E on 28; README §1 rows 72, 73 and the updated rows 10, 28, 94; README §2 the chart variables.
+
+### Decisions
+
+- The Owner chose the chart pins before Part B: `@mantine/charts` 9.7.2 and `recharts` 3.10.1 (the latest recharts, of 2026-07-25; peer `>=3.2.1`), added to A-2.
+- Part A (approved 2026-10-26): the overdue reason chip keeps the blue-light fill, only its text is `--mj-overdue`; drafts exist only for D+0 and D+1, the dates seed.md derives; the `buildPlanDraft` answer goes into the Day plan cache without a refetch; every 10.7 phase C2 pending mark removed, as 047 did for its strings not on a frame.
+- Part B (approved 2026-10-26): 72 is a full-page capture; the lowest time tick reads «0 мин»; the y ticks are four steps (whole hours, whole Tasks) and 0/50/100 %; mobile shows only the x ticks that fit; the accuracy tooltip shows the month, «88 %» and «2 задачи»; an Instance without Projects answers zero Statistics; phase E frames get the planned Tags for the series names.
+
+### Deviations
+
+- Files outside the Files table: `web/mockups/src/fixtures/api.ts` (a planned POST answer, Part A), `web/package.json`, `web/package-lock.json`, `docs/spec/architecture.md` (the chart pins the Owner chose, Part B). No file under `web/src/`, `api/` or `internal/` changed.
+- README §3 entries added: 26 (phase C2 data and the reason chip fill), 27 (phase E data, the full-page 72, the values the brief lacks, the pins).
+- The live viewer logs a `user-event` error «Could not determine window of node» on the frames with play steps (15, 16); it predates this task, and `mockups:shots` does not see it.
+
+### Follow-ups
+
+- The web task of phase C2 moves into the product: `planned/api/plan.ts` (C2 part, replaced by `web/src/api/gen`), the Plan draft parts of `planned/features/plan/DayPlanPage.tsx`, `PlanDraftRow.tsx`, `PlanDraft.module.css`, the C2 keys of the planned `ru.ts`.
+- The web task of phase E moves into the product: the chart variables of `planned/src/theme/theme.ts`, the «Статистика» item of `planned/src/components/AppShell/Sidebar.tsx`, the `/stats` route of `planned/src/router.tsx`, `planned/features/stats/*`, the kind items of `planned/src/features/board/ColumnMenu.tsx`, `planned/api/stats.ts` (replaced by `web/src/api/gen`), the E keys of the planned `ru.ts`.
+- Remaining phase C1/C2 strings without a frame («Нечего предложить», the 12.1 #24 row) and phase E («Нет данных за этот период», «По проектам» on) are drawn in code only; the web task tests them.
+
+### Acceptance criteria
+
+| ID | Oracle | Evidence |
+|---|---|---|
+| AC-1 | seed.md "Plan draft", brief 10.7; the Owner | approved 2026-10-26 at commit `62be042`; `docs/tasks/049-screens/part-A/16-plan-draft D light.png` |
+| AC-2 | product.md and brief diff; the Owner | P-20 lists «Предложенный план»; brief 10.7 without its pending mark and the 12.2 line «Approved … (task 049 part A)», commit `62be042` |
+| AC-3 | seed.md "Statistics", brief 10.8; the Owner | approved 2026-10-26 at the Part B commit; `part-B/72-stats-default D light.png`, `D dark.png`, `M light.png` |
+| AC-4 | brief 10.8; the Owner | `part-B/73-stats-empty D light.png`, approved 2026-10-26 |
+| AC-5 | brief 9.2, seed.md "Column ⋯ menus"; the Owner | `part-B/28-board-column-menu D light.png`, approved 2026-10-26 |
+| AC-6 | README diff, `registry.test.ts`; Verify | README §1 rows 16, 72, 73, 28; `go tool task verify` exit 0; `go tool task mockups:shots` «82 screenshots … (82 frame variants registered)» |
+| AC-7 | brief 6.1; the Owner | `part-B/10-agenda-default D light.png`, `21-board-home M light.png`, `80-settings D dark.png`, `94-mobile-drawer M light.png`, approved 2026-10-26 |
+| AC-8 | brief 3.2; README diff | `planned/src/theme/theme.ts` values equal brief 3.2; README §2 rows `chart-1` … `chart-none` |
+
+PNG paths (git-ignored): `docs/tasks/049-screens/part-A/`, `docs/tasks/049-screens/part-B/`.

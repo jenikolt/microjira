@@ -5,7 +5,7 @@ import { useLogoutAction } from '@product/features/auth/session';
 import { ProjectNavList } from '@product/features/projects/ProjectNavList';
 import { TimeZoneHint } from '@product/features/settings/TimeZoneHint';
 import { SIDEBAR_GLASS } from '@product/theme/theme';
-import { CalendarClock, CalendarDays, LogOut, Settings, Timer } from 'lucide-react';
+import { CalendarClock, CalendarDays, ChartColumn, LogOut, Settings, Timer } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { NavLink as RouterNavLink } from 'react-router';
 import { t } from '../../i18n/t';
@@ -17,8 +17,10 @@ interface SidebarProps {
 
 /*
  * The planned Sidebar (ADR 0008): the product Sidebar of `web/src` plus the
- * phase C1 item «План» of brief 6.1 (task 047), after «Сроки», no Badge.
- * Brief §13 gives it to every frame with the sidebar or the mobile Drawer.
+ * phase C1 item «План» of brief 6.1 (task 047), after «Сроки», and the phase
+ * E item «Статистика» (task 049), after «Журнал времени», both without a
+ * Badge. Brief §13 gives them to every frame with the sidebar or the mobile
+ * Drawer.
  */
 
 /**
@@ -85,6 +87,14 @@ export function Sidebar({ inDrawer = false, onNavigate }: SidebarProps) {
             onClick={onNavigate}
             label={t('nav.timesheet')}
             leftSection={<Timer size={16} />}
+          />
+          {/* Phase E (P-19, P-28): Statistics, no Badge. */}
+          <NavLink
+            component={RouterNavLink}
+            to="/stats"
+            onClick={onNavigate}
+            label={t('nav.stats')}
+            leftSection={<ChartColumn size={16} />}
           />
           <ProjectNavList onNavigate={onNavigate} />
         </Stack>

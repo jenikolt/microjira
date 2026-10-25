@@ -8,6 +8,7 @@ import { planFrames } from './plan.ts';
 import { projectFrames } from './projects.ts';
 import { settingsFrames } from './settings.ts';
 import { shellFrames } from './shell.ts';
+import { statsFrames } from './stats.ts';
 import { taskModalFrames } from './task-modal.ts';
 import { timesheetFrames } from './timesheet.ts';
 import type { FrameDef, PlayStep, VariantKey } from './types.ts';
@@ -30,6 +31,7 @@ export const frames: FrameDef[] = [
   ...taskModalFrames,
   ...archiveFrames,
   ...timesheetFrames,
+  ...statsFrames,
   ...settingsFrames,
 ].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 

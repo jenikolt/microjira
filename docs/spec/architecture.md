@@ -62,6 +62,7 @@ Pin exactly these versions. Do not upgrade inside a task unless the task says so
 | Web | lucide-react | 1.55.0 |
 | Web | @fontsource-variable/inter | 5.3.0 |
 | Web | react-qr-code | 2.2.0 |
+| Web | @mantine/charts / recharts | 9.7.2 / 3.10.1 (phase E Statistics, imported only by the lazy `/stats` route, brief §11; recharts 3.10.1 of 2026-07-25 meets the peer `>=3.2.1`; pinned by the Owner on 2026-10-26, task 049) |
 | Web | postcss / postcss-preset-mantine / postcss-simple-vars | 8.5.30 / 1.18.0 / 7.0.1 |
 | Web | @types/react / @types/react-dom | 19.3.0 / 19.3.0 |
 | Web | @biomejs/biome | 2.5.15 |

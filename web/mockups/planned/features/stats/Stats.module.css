@@ -1,0 +1,47 @@
+/* The phase E parts of brief 10.8 (task 049): the Statistics block, the chart
+   tooltip and the legend. The web task of phase E moves them into its
+   Statistics module. */
+
+/* Brief §2: the Card surface, without hover or press states. */
+.block {
+  --glass-fill: var(--mj-card-bg);
+  --glass-blur: 16px;
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 6px 16px var(--mj-glass-shadow);
+  border-radius: 10px;
+  padding: 16px;
+  min-width: 0;
+}
+
+/* Axis ticks in tabular figures (10.8). */
+.chart text {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Brief §2: the Menu dropdown surface. */
+.tooltip {
+  --glass-fill: var(--mj-dropdown-bg);
+  --glass-blur: 40px;
+  --glass-shadow: 0 24px 60px var(--mj-glass-shadow), 0 2px 6px rgba(0, 0, 0, 0.1);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.legend {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  row-gap: 4px;
+}
+
+/* A 10 px square, radius 2, in the series color. */
+.swatch {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}

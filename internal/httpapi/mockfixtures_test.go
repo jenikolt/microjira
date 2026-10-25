@@ -11,9 +11,11 @@ package httpapi_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"mime"
 	"net/http"
 	"net/url"
@@ -22,9 +24,15 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/go-telegram/bot"
 
 	"microjira/internal/apigen"
+	"microjira/internal/backup"
 	"microjira/internal/seed"
+	"microjira/internal/telegram"
+	"microjira/internal/telegram/telegramtest"
 )
 
 const (
@@ -36,12 +44,20 @@ const (
 
 // mockInstance is one entry of `instances` in requests.json: an Instance that
 // starts empty or with seed.md at the harness clock, and then runs its setup
-// steps (task 063: a scenario such as «Готово» on every Agenda Task). A
+// steps (task 064: a scenario such as the Title saved from a second tab). A
 // scenario adds steps; it never changes the seed itself.
+//
+// Telegram, when set, gives the Instance the fake Bot API of the harness and
+// brings the Bot into that state of P-16.1 before the setup steps: `none`,
+// `pending`, `linked`, `blocked` or `token_invalid`. Without it the Bot is not
+// configured. Backup makes the daily copy of P-21 at 03:00 Owner time of the
+// seed day after the setup steps (frame 80).
 type mockInstance struct {
-	Name  string          `json:"name"`
-	Seed  bool            `json:"seed"`
-	Setup []mockSetupStep `json:"setup,omitempty"`
+	Name     string          `json:"name"`
+	Seed     bool            `json:"seed"`
+	Setup    []mockSetupStep `json:"setup,omitempty"`
+	Telegram string          `json:"telegram,omitempty"`
+	Backup   bool            `json:"backup,omitempty"`
 }
 
 // mockSetupStep is one API call of a scenario. Path takes the `{kind:name}`
@@ -56,12 +72,15 @@ type mockSetupStep struct {
 // mockInstanceName is the folder name of an Instance: lower case, digits and dashes.
 var mockInstanceName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
-// mockRequest is one entry of requests.json.
+// mockRequest is one entry of requests.json. A write (task 064: the save that
+// meets a version conflict) carries its JSON Body; the recording keeps the
+// answer whatever its status.
 type mockRequest struct {
-	Instance string `json:"instance"`
-	Method   string `json:"method"`
-	Path     string `json:"path"`
-	Query    string `json:"query,omitempty"`
+	Instance string          `json:"instance"`
+	Method   string          `json:"method"`
+	Path     string          `json:"path"`
+	Query    string          `json:"query,omitempty"`
+	Body     json.RawMessage `json:"body,omitempty"`
 }
 
 // mockRecording is one entry of recorded/<instance>/index.json: the request
@@ -126,8 +145,8 @@ func TestRecordMockFixtures(t *testing.T) {
 			t.Fatalf("requests[%d]: instance %q is not in instances", index, request.Instance)
 		}
 
-		if request.Method != http.MethodGet {
-			t.Fatalf("requests[%d]: method %q, want GET", index, request.Method)
+		if request.Method != http.MethodGet && len(request.Body) == 0 {
+			t.Fatalf("requests[%d]: a %s needs a body", index, request.Method)
 		}
 
 		if !strings.HasPrefix(request.Path, "/api/v1/") {
@@ -155,11 +174,12 @@ func TestRecordMockFixtures(t *testing.T) {
 	}
 }
 
-// recordMockInstance starts one harness Instance, seeds it when asked, runs
-// its setup steps, resolves the names and writes every answer of requests and
-// ids.json into recorded/<instance>/.
+// recordMockInstance starts one harness Instance, seeds it when asked, brings
+// its Bot into its state, runs its setup steps, makes its daily copy, resolves
+// the names and writes every answer of requests and ids.json into
+// recorded/<instance>/.
 func recordMockInstance(t *testing.T, instance mockInstance, requests []mockRequest) {
-	a := newTestAPI(t)
+	a, harness := newMockAPI(t, instance.Telegram)
 
 	if instance.Seed {
 		root, err := os.OpenRoot(a.dataDir)
@@ -178,7 +198,12 @@ func recordMockInstance(t *testing.T, instance mockInstance, requests []mockRequ
 		}
 	}
 
+	reachMockTelegram(t, a, harness, instance.Telegram)
 	runMockSetup(t, a, instance.Setup)
+
+	if instance.Backup {
+		makeMockBackup(t, a, harness.backup)
+	}
 
 	ids := collectMockIDs(t, a)
 	dir := filepath.Join(mockRecordedDir, instance.Name)
@@ -199,7 +224,12 @@ func recordMockInstance(t *testing.T, instance mockInstance, requests []mockRequ
 			target += "?" + query
 		}
 
-		res := a.do(request.Method, target, nil)
+		var body io.Reader
+		if len(request.Body) > 0 {
+			body = bytes.NewReader(request.Body)
+		}
+
+		res := a.doRaw(request.Method, target, contentTypeJSON, body, nil)
 		contentType := res.Header.Get("Content-Type")
 		recording := mockRecording{
 			Method:      request.Method,
@@ -230,7 +260,7 @@ func recordMockInstance(t *testing.T, instance mockInstance, requests []mockRequ
 
 // runMockSetup sends the setup steps of a scenario in order. The names resolve
 // against the Instance before the first step, so a step may name a Task that an
-// earlier step moved.
+// earlier step changed.
 func runMockSetup(t *testing.T, a *testAPI, steps []mockSetupStep) {
 	t.Helper()
 
@@ -257,6 +287,148 @@ func runMockSetup(t *testing.T, a *testAPI, steps []mockSetupStep) {
 			t.Fatalf("setup[%d] %s %s: status %d (body %q)", index, step.Method, path, res.Status, res.Body)
 		}
 	}
+}
+
+// mockHarness is what a scenario drives besides the API of its Instance: the
+// fake Bot API and the Bot service (nil without `telegram`), and the backup
+// service of P-21.
+type mockHarness struct {
+	fake    *telegramtest.FakeAPI
+	service *telegram.Service
+	backup  *backup.Service
+}
+
+// newMockAPI starts a logged-in Instance. With a Telegram state it runs the Bot
+// service on the fake Bot API with its poller, the way newTestAPIWithTelegram
+// does; the poller stops before the database closes.
+func newMockAPI(t *testing.T, telegramState string) (*testAPI, mockHarness) {
+	t.Helper()
+
+	var harness mockHarness
+
+	options := []testOption{func(deps *harnessDeps) {
+		harness.backup = deps.Services.Backup
+	}}
+
+	if telegramState != "" {
+		harness.fake = &telegramtest.FakeAPI{}
+		if telegramState == string(apigen.TelegramStateTokenInvalid) {
+			harness.fake.GetMeErr = fmt.Errorf("%w, %s", bot.ErrorUnauthorized, "Unauthorized")
+		}
+
+		options = append(options, func(deps *harnessDeps) {
+			harness.service = telegram.NewService(telegram.Options{
+				API:        harness.fake,
+				DB:         deps.DB,
+				Clock:      deps.Clock,
+				Logger:     slog.New(slog.DiscardHandler),
+				Configured: true,
+			})
+			// The 1.1 s spacing of P-16.5 returns at once; the backoff of a
+			// rejected token (minutes, A-11) waits for the end of the recording,
+			// so the poller does not spin on getMe.
+			harness.service.SetSleep(func(ctx context.Context, wait time.Duration) error {
+				if wait >= time.Minute {
+					<-ctx.Done()
+				}
+
+				return ctx.Err()
+			})
+
+			deps.Services.Telegram = harness.service
+
+			ctx, cancel := context.WithCancel(context.Background())
+			poller := make(chan struct{})
+
+			go func() {
+				defer close(poller)
+
+				harness.service.Run(ctx)
+			}()
+
+			t.Cleanup(func() {
+				cancel()
+				<-poller
+			})
+		})
+	}
+
+	return newTestAPIWith(t, true, options...), harness
+}
+
+// reachMockTelegram brings the Bot into state through the API and the fake Bot
+// API, the way telegram_test.go walks the link flow (P-16.1).
+func reachMockTelegram(t *testing.T, a *testAPI, harness mockHarness, state string) {
+	t.Helper()
+
+	switch state {
+	case "":
+		return
+	case string(apigen.TelegramStateTokenInvalid):
+		waitForTelegramStatus(t, a, func(status apigen.TelegramStatus) bool {
+			return status.State == apigen.TelegramStateTokenInvalid
+		})
+
+		return
+	case string(apigen.TelegramStateNone), string(apigen.TelegramStatePending),
+		string(apigen.TelegramStateLinked), string(apigen.TelegramStateBlocked):
+	default:
+		t.Fatalf("telegram state %q, want none, pending, linked, blocked or token_invalid", state)
+	}
+
+	// The poller reads the username of the Bot first (getMe).
+	waitForTelegramStatus(t, a, func(status apigen.TelegramStatus) bool {
+		return status.BotUsername != nil
+	})
+
+	if state == string(apigen.TelegramStateNone) {
+		return
+	}
+
+	link := startLink(t, a)
+
+	if state == string(apigen.TelegramStatePending) {
+		return
+	}
+
+	_, code, ok := strings.Cut(link.DeepLink, "?start=")
+	if !ok {
+		t.Fatalf("deep link %q has no start code", link.DeepLink)
+	}
+
+	harness.service.HandleUpdate(context.Background(), nil, startUpdate(code))
+
+	waitForTelegramStatus(t, a, func(status apigen.TelegramStatus) bool {
+		return status.State == apigen.TelegramStateLinked
+	})
+
+	if state == string(apigen.TelegramStateLinked) {
+		return
+	}
+
+	// The Owner blocked the Bot: the next message gets the 403 of P-16.5.
+	harness.fake.SendErrs = []error{fmt.Errorf("%w, %s", bot.ErrorForbidden, "bot was blocked by the user")}
+	a.do(http.MethodPost, telegramTest, nil)
+
+	waitForTelegramStatus(t, a, func(status apigen.TelegramStatus) bool {
+		return status.State == apigen.TelegramStateBlocked
+	})
+}
+
+// makeMockBackup makes the daily copy of P-21 at 03:00 Owner time of the seed
+// day (00:00 UTC = 03:00 Europe/Moscow), then puts the clock back at the seed
+// now, so getSettings answers «Последняя копия: сегодня, 03:00» (frame 80).
+func makeMockBackup(t *testing.T, a *testAPI, service *backup.Service) {
+	t.Helper()
+
+	a.clock.Set(time.Date(testNow.Year(), testNow.Month(), testNow.Day(), 0, 0, 0, 0, time.UTC))
+
+	ran, err := service.Tick(context.Background())
+	if err != nil || !ran {
+		t.Fatalf("daily backup: ran %v, err %v", ran, err)
+	}
+
+	a.clock.Set(testNow)
 }
 
 // collectMockIDs reads every name of the Instance through the API: the

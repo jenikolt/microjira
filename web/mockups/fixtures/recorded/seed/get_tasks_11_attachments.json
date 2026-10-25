@@ -1,0 +1,27 @@
+[
+  {
+    "contentType": "image/png",
+    "createdAt": 1791964800000,
+    "fileName": "макет-лендинга.png",
+    "height": 800,
+    "id": 2,
+    "sizeBytes": 24804,
+    "taskId": 11,
+    "url": "/api/v1/attachments/2",
+    "usedInDescription": true,
+    "width": 1200
+  },
+  {
+    "contentType": "image/png",
+    "createdAt": 1791964800000,
+    "fileName": "схема.png",
+    "height": 800,
+    "id": 3,
+    "sizeBytes": 23685,
+    "taskId": 11,
+    "url": "/api/v1/attachments/3",
+    "usedInDescription": false,
+    "width": 1200
+  }
+]
+

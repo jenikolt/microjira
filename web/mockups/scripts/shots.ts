@@ -57,6 +57,9 @@ async function play(page: Page, steps: PlayStep[]): Promise<void> {
       case 'type':
         await element.pressSequentially(step.text);
         break;
+      case 'press':
+        await element.press(step.key);
+        break;
     }
   }
 }
@@ -96,7 +99,23 @@ async function capture(browser: Browser, baseUrl: string, problems: string[]): P
           await page.waitForTimeout(600);
         }
 
-        await page.screenshot({ path: resolve(outDir, `${name}.png`) });
+        if (frame.fullPage === true) {
+          // A full-page frame is as tall as its content (brief §13 rows 80,
+          // 81): the viewport takes the height of the rendered root, so fixed
+          // parts such as the sidebar run the whole height too.
+          const height = await page.evaluate(() =>
+            Math.ceil(document.getElementById('root')?.getBoundingClientRect().height ?? 0),
+          );
+          if (height > 0 && height !== spec.height) {
+            await page.setViewportSize({ width: spec.width, height });
+            await page.waitForTimeout(300);
+          }
+        }
+
+        await page.screenshot({
+          path: resolve(outDir, `${name}.png`),
+          fullPage: frame.fullPage === true,
+        });
         count += 1;
         console.log(`  ${name}.png`);
       } finally {

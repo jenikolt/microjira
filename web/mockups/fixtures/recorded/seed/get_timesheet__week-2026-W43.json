@@ -1,0 +1,44 @@
+{
+  "days": [
+    {
+      "date": "2026-10-19",
+      "entries": [],
+      "totalMinutes": 0
+    },
+    {
+      "date": "2026-10-20",
+      "entries": [],
+      "totalMinutes": 0
+    },
+    {
+      "date": "2026-10-21",
+      "entries": [],
+      "totalMinutes": 0
+    },
+    {
+      "date": "2026-10-22",
+      "entries": [],
+      "totalMinutes": 0
+    },
+    {
+      "date": "2026-10-23",
+      "entries": [],
+      "totalMinutes": 0
+    },
+    {
+      "date": "2026-10-24",
+      "entries": [],
+      "totalMinutes": 0
+    },
+    {
+      "date": "2026-10-25",
+      "entries": [],
+      "totalMinutes": 0
+    }
+  ],
+  "from": "2026-10-19",
+  "to": "2026-10-25",
+  "totalMinutes": 0,
+  "week": "2026-W43"
+}
+

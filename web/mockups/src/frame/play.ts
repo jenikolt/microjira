@@ -49,6 +49,10 @@ export async function runPlaySteps(steps: PlayStep[]): Promise<void> {
       case 'type':
         await user.type(element, step.text);
         break;
+      case 'press':
+        element.focus();
+        await user.keyboard(`{${step.key}}`);
+        break;
     }
   }
 }

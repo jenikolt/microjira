@@ -1,0 +1,10 @@
+[
+  {
+    "method": "PATCH",
+    "path": "/api/v1/tasks/11",
+    "query": "",
+    "status": 409,
+    "contentType": "application/problem+json",
+    "file": "patch_tasks_11.json"
+  }
+]

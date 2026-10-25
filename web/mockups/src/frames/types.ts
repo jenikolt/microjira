@@ -13,9 +13,22 @@ export type VariantKey = 'D/L' | 'D/D' | 'M/L' | 'M/D';
 /**
  * A recorded fixture instance (`web/mockups/fixtures/recorded/<instance>/`), as
  * `instances` of `requests.json` declares it: `seed` (seed.md), `fresh` (no
- * data), `agenda-completed` (seed, then «Готово» on every Agenda Task; frame 12).
+ * data), `agenda-completed` (seed, then «Готово» on every Agenda Task; frame 12),
+ * `task-conflict` (seed, then the Title of «Написать ТЗ на лендинг»
+ * saved from a second tab; frame 54), `settings-linked` (seed with a Linked
+ * Telegram chat, «Адрес приложения» and a daily copy; frame 80), and one
+ * `telegram-<state>` per Bot state of sheet 81 (no seed).
  */
-export type Instance = 'seed' | 'fresh' | 'agenda-completed';
+export type Instance =
+  | 'seed'
+  | 'fresh'
+  | 'agenda-completed'
+  | 'task-conflict'
+  | 'settings-linked'
+  | 'telegram-token-invalid'
+  | 'telegram-none'
+  | 'telegram-pending'
+  | 'telegram-blocked';
 
 /**
  * One recorded answer. `path` is an API path; `{kind:name}` placeholders
@@ -78,12 +91,15 @@ export type PlayTarget =
  * first on mobile only); default: every variant. `force` on a click skips the
  * Playwright actionability checks of `mockups:shots`: a mobile Card carries
  * `aria-disabled` while drag & drop is off, so Playwright takes its ⋯ for a
- * disabled control (task 063, Follow-ups).
+ * disabled control (task 063, Follow-ups). `press` sends one key to the
+ * focused target by its `KeyboardEvent.key` name, such as `Enter` (frame 54
+ * saves the Title with it).
  */
 export type PlayStep = (
   | { action: 'click'; target: PlayTarget; force?: boolean }
   | { action: 'hover'; target: PlayTarget }
   | { action: 'type'; target: PlayTarget; text: string }
+  | { action: 'press'; target: PlayTarget; key: string }
 ) & { device?: 'D' | 'M' };
 
 /** One brief §13 frame. */
@@ -105,6 +121,11 @@ export interface FrameDef {
    * stays lazy, so the Node screenshot script reads the registry without it.
    */
   element?: () => Promise<{ default: ComponentType }>;
+  /**
+   * A full-page frame (brief §13 rows 80, 81): `mockups:shots` captures it at
+   * the height of its content, not at the variant height.
+   */
+  fullPage?: boolean;
   /** The browser time zone of the frame; default `Europe/Moscow`. */
   timeZone?: string;
   overrides?: RequestOverride[];

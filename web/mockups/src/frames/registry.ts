@@ -1,10 +1,14 @@
 import { agendaFrames } from './agenda.ts';
+import { archiveFrames } from './archive.ts';
 import { boardFrames } from './board.ts';
 import { boardMenuFrames } from './board-menus.ts';
 import { loginFrames } from './login.ts';
 import { pilotFrames } from './pilot.ts';
 import { projectFrames } from './projects.ts';
+import { settingsFrames } from './settings.ts';
 import { shellFrames } from './shell.ts';
+import { taskModalFrames } from './task-modal.ts';
+import { timesheetFrames } from './timesheet.ts';
 import type { FrameDef, PlayStep, VariantKey } from './types.ts';
 
 /**
@@ -21,6 +25,10 @@ export const frames: FrameDef[] = [
   ...boardMenuFrames,
   ...projectFrames,
   ...shellFrames,
+  ...taskModalFrames,
+  ...archiveFrames,
+  ...timesheetFrames,
+  ...settingsFrames,
 ].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
 /** The view of one variant: device, color scheme and viewport. */

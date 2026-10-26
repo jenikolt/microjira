@@ -226,3 +226,64 @@ Global DoD in AGENTS.md, plus:
 - Part A holds exactly 15 hand-written files, `api/openapi.yaml` and `api-planned.md` included; that is why every status mark of this task moves to Part B.
 - The migration creates `day_rules` and `settings.day_capacity_minutes` in Part A, but nothing reads them before Part B.
 - Work the Parts in order, one commit each; do not ask before starting them.
+
+## Report
+
+### What changed
+
+Part A (`feat(columns): add Pool columns and the Plan date [task-053 part A]`):
+
+- Migration `internal/db/migrations/00011_day_plan.sql`: `-- +goose Up` plus the DDL of data-model.md 00011, extracted by script and `diff`-identical.
+- Blocks C1/1…C1/7 moved into `api/openapi.yaml` by a script that applies the "Where a block goes" table; `api-planned.md` keeps the headings and the line "Moved into `api/openapi.yaml` by task 053 Part A.".
+- Queries: `UpdateColumn` + `is_pool`, new `ClearProjectPool`; `GetTaskView`, `UpdateTaskFields` and `ListBoardCards` + `plan_date`.
+- `columns.go`: `toAPIColumn` sets `IsPool`; `UpdateColumn` merges `isPool`, runs `checkColumnPool` on the merged Column before the transaction, counts `isPool` in the "no field" check, and in the transaction calls `ClearProjectPool` before `UpdateColumn`.
+- `tasks.go`: `taskView` sets `PlanDate`; `UpdateTask` loads the Owner location also when `planDate` is specified; the new pure `mergePlanDate` (called from `mergeTaskPatch`) applies the Plan date rules; a changed Plan date joins `changed` and the one `UpdateTaskFields` write.
+- `board.go` `toAPICard` sets `PlanDate`; `bot_actions.go` `PostponeFromBot` copies `PlanDate: row.PlanDate`.
+
+Part B (`feat(plan): add Day rules and the Day capacity setting [task-053 part B]`):
+
+- Blocks C1/8…C1/17 moved the same way ("… by task 053 Part B.").
+- `internal/db/queries/day_rules.sql`: `ListDayRules`, `GetDayRule`, `InsertDayRule`, `UpdateDayRule`, `DeleteDayRule`, and `GetTagDayRuleCount` (see Decisions). `ListTags` + `day_rule_count`; `UpdateSettings` + `day_capacity_minutes`.
+- `internal/httpapi/day_rules.go`: the four handlers, `mergeDayRulePatch`, the shared `checkDayRule`, the bitmask helpers `weekdayMask` / `weekdayList`, `toAPIDayRule`, `dayRulesError`.
+- `tags.go`: `toAPITag` takes and sets `DayRuleCount`; `ListTags` passes `row.DayRuleCount`, `tagView` (createTag, updateTag) reads `GetTagDayRuleCount`. The `deleteTag` cascade comes from `day_rules.tag_id ON DELETE CASCADE`, so the handler is unchanged except its comment.
+- `settings.go`: `toAPISettings`, `mergeSettings` and `anySettingsField` handle `dayCapacityMinutes`.
+- `docs/spec/data-model.md` 00011: "Status: built (task 053)". `docs/spec/architecture.md` holds no mark that names task 053, so it is unchanged.
+
+### Decisions
+
+- Reading of block C1/3: the Pool checks run on the merged Column. `isPool: true` in the request against a merged Final column gives `isPool` = `invalid_format`. `isFinal: true` in the request against a merged Pool column gives `isFinal` = `invalid_format`. Both in one request on a plain Column give both fields. So `{isPool: true, isFinal: false}` on a Final column, or `{isFinal: true, isPool: false}` on the Pool column, is accepted: the merged Column is not both at once.
+- `ClearProjectPool` runs only when the Column becomes the Pool column (merged `is_pool` 1, stored 0). A Column that is already the Pool column is the only one in its Project (`columns_pool`), so the call has nothing to clear.
+- Internal names: `mergeTaskPatch` already takes a `tagPatch` argument since 052 (`mergeTaskPatch(&patch, row, tags, location, now)`). The Plan date merge is a separate pure helper `mergePlanDate` that `mergeTaskPatch` calls, so the signature does not change.
+- `dayRuleCount` is "Always sent", so the Tag answers of `createTag` and `updateTag` carry it too. They go through `tagView`, which reads it with one more query, `GetTagDayRuleCount` in `day_rules.sql`. The Contracts table names only the `ListTags` change. Without this query, `updateTag` would answer 0 for a Tag that has rules.
+- `updateDayRule` with a body that changes nothing writes nothing and answers the stored rule (`updated_at` unchanged), the same as `updateTag` and `updateColumn`.
+- `updateDayRule {startDate: null, endDate: "…"}`: `startDate: null` takes the stored `endDate` with it first, then the request's `endDate` applies, so the merged rule fails with `startDate` = `required`.
+- `checkDayRule` also answers a weekday outside 1–7 and a capacity outside 0–1440 with `out_of_range`. The request validator answers both first. These checks only keep the database CHECKs from giving a 500.
+- The mockup fixtures under `web/mockups/fixtures/recorded/**` are not recorded again: this task changes no web file except `web/src/api/gen`, as its Definition of Done says. Task 052 did not record them again either.
+
+### Deviations
+
+- None. No hand-written file beyond the Files table except `docs/tasks/README.md`, which changes only its status cell.
+
+### Follow-ups
+
+- `go tool task mockups:fixtures` can record the fixtures again with `isPool`, `planDate`, `dayCapacityMinutes` and `dayRuleCount` when the web task of phase C1 needs them.
+
+### Oracles
+
+| AC | Oracle (independent of this session) | Regression proof |
+|---|---|---|
+| AC-1 | P-3 (phase C1) and ADR 0006; block C1/3 (byte-identical in `api/openapi.yaml`); data-model.md 00011: the `is_pool` CHECK and the partial unique index `columns_pool`. The raw SQL updates in the test fail on these constraints, not on handler code. | `internal/httpapi/columns_test.go` `TestUpdateColumnPool` |
+| AC-2 | P-24 ("a Plan date set by hand is today or later", Owner time zone); blocks C1/6 and C1/7; A-9; the generated validator for the `planDate` pattern and nullability | `internal/httpapi/tasks_test.go` `TestUpdateTaskPlanDate` |
+| AC-3 | P-24 lifecycle and P-14 (phase C1); data-model.md 00011 ("It never changes by itself"); the move statements name explicit columns (`MoveTaskRow`, `CompleteColumnTasks`, `MoveTaskToProjectRow`) | `keeps_the_Plan_date` subtests of `TestCompleteTask`, `TestMoveTask` (`task_moves_test.go`), `TestMoveTaskToProject` (`move_to_project_test.go`), `TestPostponeFromBot` (`bot_actions_test.go`) |
+| AC-4 | P-24 Day rule; block C1/9 (`createDayRule` description) and C1/11 (`DayRuleCreate`: `capacityMinutes` 0–1440 is answered by the generated request validator); data-model.md 00011 (bitmask, CHECKs: Sat–Sun = 96) | `internal/httpapi/day_rules_test.go` `TestDayRuleCreate` |
+| AC-5 | P-24 Day capacity (default 4 ч, 1 мин to 24 ч); data-model.md 00011 (`DEFAULT 240`, `CHECK BETWEEN 1 AND 1440`); blocks C1/12 and C1/13 (`minimum: 1`, `maximum: 1440` answered by the generated request validator) | `internal/httpapi/settings_test.go` `TestGetSettings`, `TestUpdateSettings/day_capacity_minutes` |
+| AC-6 | P-23 (phase C1); data-model.md 00011 (`day_rules.tag_id … ON DELETE CASCADE`); blocks C1/14 and C1/15 | `internal/httpapi/day_rules_test.go` `TestDayRuleTagDelete` |
+| AC-7 | Block C1/9 (`updateDayRule`, `listDayRules`, `deleteDayRule`) and block C1/11 (`DayRulePatch`: `startDate` removes the range with its `endDate`) | `internal/httpapi/day_rules_test.go` `TestDayRuleUpdate`, `TestDayRuleListDelete` |
+
+Task DoD checks: the migration below `-- +goose Up` is `diff`-identical to data-model.md 00011. A script found each of the 17 blocks C1/1…C1/17 of `main`'s `api-planned.md` verbatim in `api/openapi.yaml`. `git diff --name-only main -- web` lists only `web/src/api/gen/**`. `grep -nE 'planned(: | \()task 053' docs/spec/data-model.md docs/spec/architecture.md` finds nothing.
+
+No visual criterion: no screenshots.
+
+### Verify
+
+Part A and Part B: `go tool task gen:check`, `go tool task test:go:one` with the task's `RUN` patterns, and `go tool task verify` all pass.

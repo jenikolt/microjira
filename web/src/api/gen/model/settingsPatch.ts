@@ -38,4 +38,9 @@ export interface SettingsPatch {
   quietFrom?: LocalTime;
   quietTo?: LocalTime;
   autoArchiveDays?: AutoArchiveDays;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     */
+  dayCapacityMinutes?: number;
 }

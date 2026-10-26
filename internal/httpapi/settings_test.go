@@ -17,7 +17,7 @@ import (
 // defaultSettingsJSON is the fresh-Instance answer of Contracts → API: a NULL
 // column is `null`, a 0/1 column is a boolean, and the defaults of the schema
 // come back (A-7).
-const defaultSettingsJSON = `{"autoArchiveDays":7,"digestTime":"09:00","lastBackupAt":null,"notificationsEnabled":true,` +
+const defaultSettingsJSON = `{"autoArchiveDays":7,"dayCapacityMinutes":240,"digestTime":"09:00","lastBackupAt":null,"notificationsEnabled":true,` +
 	`"publicUrl":null,"quietEnabled":true,"quietFrom":"23:00","quietTo":"08:00",` +
 	`"reminderLeadMinutes":60,"timeZone":null}`
 
@@ -65,6 +65,11 @@ func TestGetSettings(t *testing.T) {
 	// 051 AC-1: the DEFAULT of migration 00009 (P-13).
 	if got, want := settings.AutoArchiveDays, apigen.AutoArchiveDaysDays7; got != want {
 		t.Errorf("autoArchiveDays: got %d, want %d", got, want)
+	}
+
+	// 053 AC-5: the DEFAULT of migration 00011, 4 ч (P-24).
+	if got, want := settings.DayCapacityMinutes, int32(240); got != want {
+		t.Errorf("dayCapacityMinutes: got %d, want %d", got, want)
 	}
 }
 
@@ -281,6 +286,41 @@ func TestUpdateSettings(t *testing.T) {
 		// updateSettings never touches the marker of the last check (P-13).
 		if after.LastAutoArchiveDate.Valid {
 			t.Errorf("last_auto_archive_date: got %q, want NULL", after.LastAutoArchiveDate.String)
+		}
+	})
+
+	// 053 AC-5: the Day capacity setting is 1 мин to 24 ч (P-24); a value
+	// outside it is rejected by the request validator without a write.
+	t.Run("day_capacity_minutes", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		before := storedSettings(t, a)
+
+		a.clock.Advance(time.Hour)
+
+		for _, minutes := range []int{0, 1441} {
+			res := a.do(http.MethodPatch, "/api/v1/settings", map[string]any{"dayCapacityMinutes": minutes})
+
+			wantValidation(t, res, map[string]apigen.FieldCode{"dayCapacityMinutes": apigen.FieldCodeOutOfRange})
+		}
+
+		if after := storedSettings(t, a); after.DayCapacityMinutes != 240 || after.UpdatedAt != before.UpdatedAt {
+			t.Errorf("after the rejected PATCHes: got minutes %d, updated_at %d; want 240, %d",
+				after.DayCapacityMinutes, after.UpdatedAt, before.UpdatedAt)
+		}
+
+		res := a.do(http.MethodPatch, "/api/v1/settings", map[string]any{"dayCapacityMinutes": 1440})
+
+		if res.Status != http.StatusOK {
+			t.Fatalf("PATCH 1440: got %d, want %d (body %q)", res.Status, http.StatusOK, res.Body)
+		}
+
+		if got, want := decodeJSON[apigen.Settings](t, res).DayCapacityMinutes, int32(1440); got != want {
+			t.Errorf("PATCH 1440: got %d, want %d", got, want)
+		}
+
+		if got := storedSettings(t, a).DayCapacityMinutes; got != 1440 {
+			t.Errorf("day_capacity_minutes: got %d, want 1440", got)
 		}
 	})
 

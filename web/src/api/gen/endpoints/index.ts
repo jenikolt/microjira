@@ -5,6 +5,7 @@ export * from './auth/auth';
 export * from './backup/backup';
 export * from './board/board';
 export * from './columns/columns';
+export * from './day-rules/day-rules';
 export * from './meta/meta';
 export * from './projects/projects';
 export * from './settings/settings';

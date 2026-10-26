@@ -75,7 +75,7 @@ const updateSettings = `-- name: UpdateSettings :exec
 UPDATE settings
 SET time_zone = ?, public_url = ?, notifications_enabled = ?, digest_time = ?,
     reminder_lead_minutes = ?, quiet_enabled = ?, quiet_from = ?, quiet_to = ?,
-    auto_archive_days = ?, updated_at = ?
+    auto_archive_days = ?, day_capacity_minutes = ?, updated_at = ?
 WHERE id = 1
 `
 
@@ -89,6 +89,7 @@ type UpdateSettingsParams struct {
 	QuietFrom            string
 	QuietTo              string
 	AutoArchiveDays      int64
+	DayCapacityMinutes   int64
 	UpdatedAt            int64
 }
 
@@ -103,6 +104,7 @@ func (q *Queries) UpdateSettings(ctx context.Context, arg UpdateSettingsParams) 
 		arg.QuietFrom,
 		arg.QuietTo,
 		arg.AutoArchiveDays,
+		arg.DayCapacityMinutes,
 		arg.UpdatedAt,
 	)
 	return err

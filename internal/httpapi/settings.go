@@ -147,6 +147,10 @@ func (s *Server) mergeSettings(
 		row.AutoArchiveDays = int64(*patch.AutoArchiveDays)
 	}
 
+	if patch.DayCapacityMinutes != nil {
+		row.DayCapacityMinutes = int64(*patch.DayCapacityMinutes)
+	}
+
 	row.UpdatedAt = s.clock.Now().UnixMilli()
 
 	// A changed Owner time zone keeps every Deadline on its wall clock and moves
@@ -167,6 +171,7 @@ func (s *Server) mergeSettings(
 		QuietFrom:            row.QuietFrom,
 		QuietTo:              row.QuietTo,
 		AutoArchiveDays:      row.AutoArchiveDays,
+		DayCapacityMinutes:   row.DayCapacityMinutes,
 		UpdatedAt:            row.UpdatedAt,
 	})
 	if err != nil {
@@ -233,7 +238,8 @@ func anySettingsField(patch *apigen.SettingsPatch) bool {
 		patch.QuietEnabled != nil ||
 		patch.QuietFrom != nil ||
 		patch.QuietTo != nil ||
-		patch.AutoArchiveDays != nil
+		patch.AutoArchiveDays != nil ||
+		patch.DayCapacityMinutes != nil
 }
 
 // normalizePublicURL returns the one form of a public URL the API stores: an
@@ -305,6 +311,7 @@ func toAPISettings(row store.Setting) apigen.Settings {
 		QuietTo:              row.QuietTo,
 		LastBackupAt:         nullableInt64(row.LastBackupAt),
 		AutoArchiveDays:      apigen.AutoArchiveDays(row.AutoArchiveDays),
+		DayCapacityMinutes:   int32(row.DayCapacityMinutes),
 	}
 }
 

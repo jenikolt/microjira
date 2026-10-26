@@ -25,4 +25,6 @@ export interface Column {
   taskCount: number;
   /** Number of Archived Tasks in the Column. */
   archivedCount: number;
+  /** A Pool column: the Plan page offers its Tasks for planning. At most one per Project, never a Final column. Always sent; optional in the schema until the contract close lists it in `required`. */
+  isPool?: boolean;
 }

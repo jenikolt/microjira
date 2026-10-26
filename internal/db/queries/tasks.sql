@@ -2,7 +2,7 @@
 SELECT t.id, t.project_id, t.column_id, t.position, t.title, t.description, t.deadline_date,
        t.deadline_time, t.deadline_at, t.estimate_minutes, t.muted, t.checklist_total,
        t.checklist_done, t.completed_at, t.archived_at, t.version, t.created_at, t.updated_at,
-       t.importance,
+       t.importance, t.plan_date,
        p.name AS project_name, p.color AS project_color,
        c.name AS column_name, c.is_final AS column_is_final,
        CAST(EXISTS (SELECT 1 FROM columns AS f WHERE f.project_id = t.project_id AND f.is_final = 1) AS INTEGER) AS has_final_column
@@ -22,7 +22,7 @@ RETURNING id;
 -- name: UpdateTaskFields :exec
 UPDATE tasks SET title = ?, description = ?, search_text = ?, deadline_date = ?, deadline_time = ?,
        deadline_at = ?, deadline_set_at = ?, estimate_minutes = ?, muted = ?, checklist_total = ?,
-       checklist_done = ?, importance = ?, version = version + 1, updated_at = ?
+       checklist_done = ?, importance = ?, plan_date = ?, version = version + 1, updated_at = ?
 WHERE id = ?;
 
 -- name: ListTaskTagIDs :many

@@ -201,6 +201,28 @@ func TestCompleteFromBot(t *testing.T) {
 
 // TestPostponeFromBot is AC-8.
 func TestPostponeFromBot(t *testing.T) {
+	// Task 053 AC-3: «На завтра» changes only the Deadline, the Plan date stays
+	// (P-24 lifecycle, P-14 phase C1).
+	t.Run("keeps_the_Plan_date", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		board := getBoard(t, a, newProject(t, a, map[string]any{"name": "Работа"}).Id)
+		task := deadlineTask(t, a, board, "Созвон", "2026-10-14", "18:00")
+		task = updatedTask(t, a, task.Id, map[string]any{"version": task.Version, "planDate": "2026-10-15"})
+
+		if _, err := botServer(a).PostponeFromBot(t.Context(), task.Id); err != nil {
+			t.Fatalf("PostponeFromBot: %v", err)
+		}
+
+		after := getTask(t, a, task.Id)
+
+		wantPlanDate(t, "getTask after «На завтра»", after.PlanDate, "2026-10-15")
+
+		if after.DeadlineDate == nil || *after.DeadlineDate != "2026-10-15" {
+			t.Errorf("deadlineDate: got %v, want 2026-10-15", after.DeadlineDate)
+		}
+	})
+
 	a := newTestAPI(t)
 	setTimeZone(t, a, "Europe/Moscow")
 

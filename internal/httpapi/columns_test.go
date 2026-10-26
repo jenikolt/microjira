@@ -307,6 +307,89 @@ func TestUpdateColumnFinalFlag(t *testing.T) {
 	})
 }
 
+// wantPoolFlags proves the `isPool` of every Column of a Board, by name.
+func wantPoolFlags(t *testing.T, columns []apigen.Column, want map[string]bool) {
+	t.Helper()
+
+	for _, column := range columns {
+		if got := column.IsPool; got != want[column.Name] {
+			t.Errorf("column %q isPool: got %v, want %v", column.Name, got, want[column.Name])
+		}
+	}
+}
+
+// TestUpdateColumnPool is task 053 AC-1: at most one Pool column per Project,
+// never a Final column (P-3, phase C1), in the API and in the database.
+func TestUpdateColumnPool(t *testing.T) {
+	a := newTestAPI(t)
+
+	project := newProject(t, a, map[string]any{"name": "Дом"})
+	board := getBoard(t, a, project.Id)
+	todo, doing, done := board.Columns[0], board.Columns[1], board.Columns[2]
+
+	wantPoolFlags(t, board.Columns, map[string]bool{})
+
+	if !updateColumn(t, a, todo.Id, map[string]any{"isPool": true}).IsPool {
+		t.Errorf("column %q isPool: got false, want true", todo.Name)
+	}
+
+	a.clock.Advance(time.Second)
+	now := a.clock.Now().UnixMilli()
+
+	if !updateColumn(t, a, doing.Id, map[string]any{"isPool": true}).IsPool {
+		t.Errorf("column %q isPool: got false, want true", doing.Name)
+	}
+
+	wantPoolFlags(t, getBoard(t, a, project.Id).Columns, map[string]bool{doing.Name: true})
+
+	if got := columnUpdatedAt(t, a, todo.Id); got != now {
+		t.Errorf("updated_at of the former Pool column: got %d, want %d", got, now)
+	}
+
+	t.Run("pool on a final column", func(t *testing.T) {
+		wantValidation(t, a.do(http.MethodPatch, columnURL(done.Id), map[string]any{"isPool": true}),
+			map[string]apigen.FieldCode{"isPool": apigen.FieldCodeInvalidFormat})
+	})
+
+	t.Run("final on the pool column", func(t *testing.T) {
+		wantValidation(t, a.do(http.MethodPatch, columnURL(doing.Id), map[string]any{"isFinal": true}),
+			map[string]apigen.FieldCode{"isFinal": apigen.FieldCodeInvalidFormat})
+	})
+
+	t.Run("both on a plain column", func(t *testing.T) {
+		wantValidation(t, a.do(http.MethodPatch, columnURL(todo.Id), map[string]any{"isPool": true, "isFinal": true}),
+			map[string]apigen.FieldCode{
+				"isPool":  apigen.FieldCodeInvalidFormat,
+				"isFinal": apigen.FieldCodeInvalidFormat,
+			})
+	})
+
+	// The rejected requests wrote nothing.
+	wantPoolFlags(t, getBoard(t, a, project.Id).Columns, map[string]bool{doing.Name: true})
+
+	t.Run("a new column is not a pool column", func(t *testing.T) {
+		if createColumn(t, a, project.Id, map[string]any{"name": "Позже"}).IsPool {
+			t.Error("new column isPool: got true, want false")
+		}
+	})
+
+	t.Run("database guards", func(t *testing.T) {
+		if _, err := a.db.ExecContext(t.Context(), `UPDATE columns SET is_pool = 1 WHERE id = ?`, todo.Id); err == nil {
+			t.Error("a second Pool column in one Project: got no error, want a constraint error")
+		}
+
+		if _, err := a.db.ExecContext(t.Context(), `UPDATE columns SET is_pool = 1 WHERE id = ?`, done.Id); err == nil {
+			t.Error("is_pool = 1 on a Final column: got no error, want a constraint error")
+		}
+	})
+
+	if updateColumn(t, a, doing.Id, map[string]any{"isPool": false}).IsPool {
+		t.Errorf("column %q isPool after false: got true, want false", doing.Name)
+	}
+
+	wantPoolFlags(t, getBoard(t, a, project.Id).Columns, map[string]bool{})
+}
+
 // TestMoveColumn is AC-6: the three placements rewrite the Positions of the
 // Board, its anchors are checked against the same Project and a move changes no
 // timestamp.

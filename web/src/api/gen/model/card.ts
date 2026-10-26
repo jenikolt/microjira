@@ -66,4 +66,10 @@ export interface Card {
   tagIds?: number[];
   /** Effective Importance (see `Task.effectiveImportance`). Always sent (planned field, as `tagIds`). */
   effectiveImportance?: Importance;
+  /**
+     * Plan date (LocalDate); `null` = not planned. Always sent (planned field, as `Task.planDate`).
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  planDate?: string | null;
 }

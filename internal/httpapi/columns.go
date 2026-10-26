@@ -58,6 +58,7 @@ func toAPIColumn(row store.Column, taskCount, archivedCount int32) apigen.Column
 		ProjectId:     row.ProjectID,
 		Name:          row.Name,
 		IsFinal:       row.IsFinal != 0,
+		IsPool:        row.IsPool != 0,
 		Position:      int32(row.Position),
 		TaskCount:     taskCount,
 		ArchivedCount: archivedCount,
@@ -307,7 +308,9 @@ func checkColumnName(name *string, fields map[string]apigen.FieldCode) {
 // writes nothing; a name another Column of the Project holds is a 409
 // `name_taken`, while a change of the case of its own name is allowed. A change
 // of the Final flag applies P-6 to every Task of the Column in the same
-// transaction as the write of the row (A-6).
+// transaction as the write of the row (A-6). The Pool flag (P-3, phase C1)
+// moves to this Column in the same transaction, and a Column is never a Pool
+// and a Final column at once (checkColumnPool).
 func (s *Server) UpdateColumn(ctx context.Context, request apigen.UpdateColumnRequestObject) (apigen.UpdateColumnResponseObject, error) {
 	row, err := s.q.GetColumn(ctx, request.ColumnId)
 	if err != nil {
@@ -331,11 +334,23 @@ func (s *Server) UpdateColumn(ctx context.Context, request apigen.UpdateColumnRe
 
 	checkColumnName(trimmedName, fields)
 
+	isFinal := row.IsFinal
+	if patch.IsFinal != nil {
+		isFinal = boolColumn(*patch.IsFinal)
+	}
+
+	isPool := row.IsPool
+	if patch.IsPool != nil {
+		isPool = boolColumn(*patch.IsPool)
+	}
+
+	checkColumnPool(patch, isFinal, isPool, fields)
+
 	if len(fields) > 0 {
 		return nil, Validation(fields)
 	}
 
-	if trimmedName == nil && patch.IsFinal == nil {
+	if trimmedName == nil && patch.IsFinal == nil && patch.IsPool == nil {
 		stored, err := s.updatedColumn(ctx, row.ProjectID, row.ID)
 		if err != nil {
 			return nil, s.projectsError(ctx, err)
@@ -347,11 +362,6 @@ func (s *Server) UpdateColumn(ctx context.Context, request apigen.UpdateColumnRe
 	name := row.Name
 	if trimmedName != nil {
 		name = *trimmedName
-	}
-
-	isFinal := row.IsFinal
-	if patch.IsFinal != nil {
-		isFinal = boolColumn(*patch.IsFinal)
 	}
 
 	now := s.clock.Now().UnixMilli()
@@ -376,10 +386,23 @@ func (s *Server) UpdateColumn(ctx context.Context, request apigen.UpdateColumnRe
 			}
 		}
 
+		// The other Pool column loses its flag first: columns_pool refuses a
+		// second one in the Project (data-model.md 00011).
+		if isPool != 0 && row.IsPool == 0 {
+			if err := q.ClearProjectPool(ctx, store.ClearProjectPoolParams{
+				UpdatedAt: now,
+				ProjectID: row.ProjectID,
+				ID:        row.ID,
+			}); err != nil {
+				return err
+			}
+		}
+
 		_, err = q.UpdateColumn(ctx, store.UpdateColumnParams{
 			Name:      name,
 			NameKey:   nameKey,
 			IsFinal:   isFinal,
+			IsPool:    isPool,
 			UpdatedAt: now,
 			ID:        row.ID,
 		})
@@ -396,6 +419,21 @@ func (s *Server) UpdateColumn(ctx context.Context, request apigen.UpdateColumnRe
 	}
 
 	return apigen.UpdateColumn200JSONResponse(updated), nil
+}
+
+// checkColumnPool adds the field errors of the Pool rule of P-3 (phase C1) on
+// the merged Column (the request over the stored row): a Column is never a Pool
+// and a Final column at once. The field the request sets to `true` against the
+// merged other flag is `invalid_format`; a request that sets both on a plain
+// Column names both fields.
+func checkColumnPool(patch apigen.ColumnPatch, isFinal, isPool int64, fields map[string]apigen.FieldCode) {
+	if patch.IsPool != nil && *patch.IsPool && isFinal != 0 {
+		fields["isPool"] = apigen.FieldCodeInvalidFormat
+	}
+
+	if patch.IsFinal != nil && *patch.IsFinal && isPool != 0 {
+		fields["isFinal"] = apigen.FieldCodeInvalidFormat
+	}
 }
 
 // updatedColumn answers one Column of a Project with the counts it holds now

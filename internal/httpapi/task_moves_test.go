@@ -122,6 +122,30 @@ func wantColumnOrder(t *testing.T, a *testAPI, columnID int64, titles []string) 
 
 // TestMoveTask is AC-10 and AC-11.
 func TestMoveTask(t *testing.T) {
+	// Task 053 AC-3: leaving a Pool column, also for a Final column, keeps the
+	// Plan date (P-24 lifecycle).
+	t.Run("keeps_the_Plan_date", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		board := getBoard(t, a, newProject(t, a, map[string]any{"name": "Дом"}).Id)
+		pool, doing, done := board.Columns[0], board.Columns[1], board.Columns[2]
+
+		updateColumn(t, a, pool.Id, map[string]any{"isPool": true})
+
+		task := newTask(t, a, board, "Покрасить забор")
+		task = updatedTask(t, a, task.Id, map[string]any{"version": task.Version, "planDate": "2026-10-15"})
+
+		moved := moveTask(t, a, task.Id, map[string]any{"columnId": doing.Id, "placement": "end"})
+		wantPlanDate(t, "moved out of the Pool column", moved.PlanDate, "2026-10-15")
+
+		final := moveTask(t, a, task.Id, map[string]any{"columnId": done.Id, "placement": "end"})
+		wantPlanDate(t, "moved into a Final column", final.PlanDate, "2026-10-15")
+
+		if final.CompletedAt == nil {
+			t.Error("completedAt: got null, want the move into the Final column to complete the Task")
+		}
+	})
+
 	t.Run("within_column", func(t *testing.T) {
 		a := newTestAPI(t)
 
@@ -387,6 +411,18 @@ func twoFinalColumns(t *testing.T, a *testAPI) apigen.Board {
 
 // TestCompleteTask is AC-12.
 func TestCompleteTask(t *testing.T) {
+	// Task 053 AC-3: completion keeps the Plan date (P-24 lifecycle).
+	t.Run("keeps_the_Plan_date", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		board := getBoard(t, a, newProject(t, a, map[string]any{"name": "Дом"}).Id)
+		task := newTask(t, a, board, "Починить кран")
+		task = updatedTask(t, a, task.Id, map[string]any{"version": task.Version, "planDate": "2026-10-15"})
+
+		wantPlanDate(t, "completeTask", completeTask(t, a, task.Id).PlanDate, "2026-10-15")
+		wantPlanDate(t, "getTask", getTask(t, a, task.Id).PlanDate, "2026-10-15")
+	})
+
 	t.Run("leftmost_final_column", func(t *testing.T) {
 		a := newTestAPI(t)
 

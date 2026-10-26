@@ -220,96 +220,31 @@ Moved into `api/openapi.yaml` by task 052 Part B.
 
 Block C1/1 — props of `Column` — append to its `properties`:
 
-```yaml
-        isPool:
-          type: boolean
-          x-go-type-skip-optional-pointer: true
-          x-omitempty: false
-          description: >-
-            A Pool column: the Plan page offers its Tasks for planning. At most
-            one per Project, never a Final column. Always sent; optional in the
-            schema until the contract close lists it in `required`.
-```
+Moved into `api/openapi.yaml` by task 053 Part A.
 
 Block C1/2 — props of `ColumnPatch` — append to its `properties`:
 
-```yaml
-        isPool:
-          type: boolean
-          description: >-
-            `true` makes this Column the Pool column of its Project and takes
-            the flag off the other Column; `false` clears it.
-```
+Moved into `api/openapi.yaml` by task 053 Part A.
 
 Block C1/3 — description of operation `updateColumn` — replace its whole `description` block:
 
-```yaml
-      description: >-
-        Merges the given fields into the Column. A new name must be unique
-        within the Project, ignoring case (409 `name_taken`). A change of
-        `isFinal` applies P-6 to every Task of the Column in one transaction:
-        setting it makes them Completed (`completedAt` = now); clearing it
-        clears `completedAt`, and Archived Tasks lose `archivedAt` and return
-        to the Board. `isPool` `true` makes the Column the Pool column of its
-        Project and clears the flag on the other Column in the same
-        transaction. A Column is never a Pool column and a Final column at
-        once: `isPool` `true` on a Final column, or `isFinal` `true` on a Pool
-        column (in the request or stored), gives 400 `validation_failed` with
-        field code `invalid_format` on that field.
-        Rules: P-3, P-6.
-```
+Moved into `api/openapi.yaml` by task 053 Part A.
 
 Block C1/4 — props of `Task` — append to its `properties`:
 
-```yaml
-        planDate:
-          type: string
-          pattern: '^\d{4}-\d{2}-\d{2}$'
-          nullable: true
-          x-omitempty: false
-          description: >-
-            Plan date (LocalDate): the local date the Owner intends to work on
-            the Task; `null` = not planned. Always sent; optional in the schema
-            until the contract close lists it in `required`.
-```
+Moved into `api/openapi.yaml` by task 053 Part A.
 
 Block C1/5 — props of `Card` — append to its `properties`:
 
-```yaml
-        planDate:
-          type: string
-          pattern: '^\d{4}-\d{2}-\d{2}$'
-          nullable: true
-          x-omitempty: false
-          description: >-
-            Plan date (LocalDate); `null` = not planned. Always sent (planned
-            field, as `Task.planDate`).
-```
+Moved into `api/openapi.yaml` by task 053 Part A.
 
 Block C1/6 — props of `TaskPatch` — append to its `properties`:
 
-```yaml
-        planDate:
-          type: string
-          pattern: '^\d{4}-\d{2}-\d{2}$'
-          nullable: true
-          x-go-type: nullable.Nullable[string]
-          x-go-type-import:
-            path: github.com/oapi-codegen/nullable
-          x-go-type-skip-optional-pointer: true
-          description: >-
-            Plan date (LocalDate); `null` clears it. A changed Plan date must
-            be today or later in the Owner time zone (field code
-            `out_of_range`).
-```
+Moved into `api/openapi.yaml` by task 053 Part A.
 
 Block C1/7 — insert into operation `updateTask` — before its `Rules:` line; that line becomes `Rules: P-4, P-7, P-9, P-10, P-13, P-15, P-16.2, P-23, P-24.`:
 
-```yaml
-        `planDate` must be a real date; when it changes it must be today or
-        later in the Owner time zone (field code `out_of_range`). The Plan
-        date never changes by itself: completion and moves keep it.
-```
+Moved into `api/openapi.yaml` by task 053 Part A.
 
 #### Task 053 Part B
 

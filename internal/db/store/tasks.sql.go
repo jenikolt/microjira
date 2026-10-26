@@ -29,7 +29,7 @@ func (q *Queries) DeleteTaskTags(ctx context.Context, taskID int64) error {
 }
 
 const getLeftmostFinalColumn = `-- name: GetLeftmostFinalColumn :one
-SELECT id, project_id, name, name_key, is_final, position, created_at, updated_at FROM columns WHERE project_id = ? AND is_final = 1 ORDER BY position LIMIT 1
+SELECT id, project_id, name, name_key, is_final, position, created_at, updated_at, is_pool FROM columns WHERE project_id = ? AND is_final = 1 ORDER BY position LIMIT 1
 `
 
 func (q *Queries) GetLeftmostFinalColumn(ctx context.Context, projectID int64) (Column, error) {
@@ -44,12 +44,13 @@ func (q *Queries) GetLeftmostFinalColumn(ctx context.Context, projectID int64) (
 		&i.Position,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.IsPool,
 	)
 	return i, err
 }
 
 const getTask = `-- name: GetTask :one
-SELECT id, project_id, column_id, position, title, description, search_text, deadline_date, deadline_time, deadline_at, deadline_set_at, estimate_minutes, muted, checklist_total, checklist_done, completed_at, archived_at, version, created_at, updated_at, importance FROM tasks WHERE id = ?
+SELECT id, project_id, column_id, position, title, description, search_text, deadline_date, deadline_time, deadline_at, deadline_set_at, estimate_minutes, muted, checklist_total, checklist_done, completed_at, archived_at, version, created_at, updated_at, importance, plan_date FROM tasks WHERE id = ?
 `
 
 func (q *Queries) GetTask(ctx context.Context, id int64) (Task, error) {
@@ -77,6 +78,7 @@ func (q *Queries) GetTask(ctx context.Context, id int64) (Task, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Importance,
+		&i.PlanDate,
 	)
 	return i, err
 }
@@ -85,7 +87,7 @@ const getTaskView = `-- name: GetTaskView :one
 SELECT t.id, t.project_id, t.column_id, t.position, t.title, t.description, t.deadline_date,
        t.deadline_time, t.deadline_at, t.estimate_minutes, t.muted, t.checklist_total,
        t.checklist_done, t.completed_at, t.archived_at, t.version, t.created_at, t.updated_at,
-       t.importance,
+       t.importance, t.plan_date,
        p.name AS project_name, p.color AS project_color,
        c.name AS column_name, c.is_final AS column_is_final,
        CAST(EXISTS (SELECT 1 FROM columns AS f WHERE f.project_id = t.project_id AND f.is_final = 1) AS INTEGER) AS has_final_column
@@ -115,6 +117,7 @@ type GetTaskViewRow struct {
 	CreatedAt       int64
 	UpdatedAt       int64
 	Importance      sql.NullString
+	PlanDate        sql.NullString
 	ProjectName     string
 	ProjectColor    string
 	ColumnName      string
@@ -145,6 +148,7 @@ func (q *Queries) GetTaskView(ctx context.Context, id int64) (GetTaskViewRow, er
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Importance,
+		&i.PlanDate,
 		&i.ProjectName,
 		&i.ProjectColor,
 		&i.ColumnName,
@@ -327,7 +331,7 @@ func (q *Queries) SetTaskPosition(ctx context.Context, arg SetTaskPositionParams
 const updateTaskFields = `-- name: UpdateTaskFields :exec
 UPDATE tasks SET title = ?, description = ?, search_text = ?, deadline_date = ?, deadline_time = ?,
        deadline_at = ?, deadline_set_at = ?, estimate_minutes = ?, muted = ?, checklist_total = ?,
-       checklist_done = ?, importance = ?, version = version + 1, updated_at = ?
+       checklist_done = ?, importance = ?, plan_date = ?, version = version + 1, updated_at = ?
 WHERE id = ?
 `
 
@@ -344,6 +348,7 @@ type UpdateTaskFieldsParams struct {
 	ChecklistTotal  int64
 	ChecklistDone   int64
 	Importance      sql.NullString
+	PlanDate        sql.NullString
 	UpdatedAt       int64
 	ID              int64
 }
@@ -362,6 +367,7 @@ func (q *Queries) UpdateTaskFields(ctx context.Context, arg UpdateTaskFieldsPara
 		arg.ChecklistTotal,
 		arg.ChecklistDone,
 		arg.Importance,
+		arg.PlanDate,
 		arg.UpdatedAt,
 		arg.ID,
 	)

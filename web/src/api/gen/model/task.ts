@@ -82,4 +82,10 @@ export interface Task {
   importance?: Importance | null;
   /** The Task value when set, else the highest default Importance of its Tags, else `normal` (P-23). Always sent (planned field, as `tagIds`). */
   effectiveImportance?: Importance;
+  /**
+     * Plan date (LocalDate): the local date the Owner intends to work on the Task; `null` = not planned. Always sent; optional in the schema until the contract close lists it in `required`.
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  planDate?: string | null;
 }

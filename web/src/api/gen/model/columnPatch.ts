@@ -22,4 +22,6 @@ export interface ColumnPatch {
      */
   name?: string;
   isFinal?: boolean;
+  /** `true` makes this Column the Pool column of its Project and takes the flag off the other Column; `false` clears it. */
+  isPool?: boolean;
 }

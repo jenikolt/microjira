@@ -71,6 +71,28 @@ client-side route.
 
 Run `go tool task verify` (lint, tests, build) before every commit.
 
+### E2E
+
+```sh
+go tool task e2e              # build bin/microjira, then every Playwright spec in web/e2e/
+```
+
+`e2e` is not part of `verify`. Run `go tool task setup` once first: it installs the Playwright
+Chromium. Global setup starts four server instances from `bin/microjira` on ports 18480–18483 (they
+must be free; `go tool task dev` does not use them), with fresh data dirs under the git-ignored
+`tmp/microjira-e2e/`, and removes them at the end. Failure traces land in the git-ignored
+`web/test-results/`.
+
+```sh
+go tool task screenshots      # build, then only the screenshot spec
+```
+
+`screenshots` writes one PNG per built frame variant of `docs/design/README.md` (brief §13) into
+the git-ignored `web/e2e/__screens__/`, named `<ID>.<desktop|mobile>.<light|dark>.png`. The real
+binary runs on the real clock, so dates differ from the mockup frames (`go tool task
+mockups:shots`); the layout should not. Planned frames (State `(phase X)`) are skipped until their
+phase letter is in `BUILT_PHASES` of `web/e2e/frames.ts`.
+
 ### Макеты
 
 The mockup app in `web/mockups/` (ADR 0008) holds the design frames of `docs/design/brief.md`

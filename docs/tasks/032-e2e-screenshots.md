@@ -241,3 +241,63 @@ Global DoD in AGENTS.md, plus:
 - When a flow fails because the product misbehaves, do not change product code here: write `docs/tasks/032-e2e-screenshots.questions.md` with the failing flow, the observed behavior and the rule it breaks (AGENTS.md, Ambiguity: task scope).
 - Another agent may append frames to brief §13 and `docs/design/README.md`; a planned row (`(phase X)`) is skipped by the guard, any other new row fails it until it is added to `frames.ts` with its variants. Never rename a frame id.
 - The frame registry `web/mockups/src/frames/` (044) holds a route and play steps for every frame. Read it for the reach steps, but do not import it: it targets the fixture API, and `frames.ts` drives the real binary.
+
+## Report
+
+### What changed
+
+- Part A (`329b0cf`): `Taskfile.yml` (`setup:web` runs `npx playwright install chromium` after `npm ci`; new `e2e`), `web/playwright.config.ts`, `web/e2e/instances.ts`, `web/e2e/global-setup.ts`, `web/e2e/helpers.ts`, `web/e2e/smoke.spec.ts`, `README.md` (section «E2E»), `web/biome.json` (ignores `test-results`).
+- Part B: `Taskfile.yml` (`screenshots`), `web/e2e/frames.ts` (43 frames, 57 variants, `BUILT_PHASES = []`), `web/e2e/screenshots.spec.ts` (guard, 57 captures, file guard), `README.md` (`screenshots`).
+- No product code, no generated code, no dependency. `@playwright/test` stays `1.64.0` in `web/package.json` and `web/package-lock.json`.
+
+### Decisions
+
+- Spec decisions of the Notes, taken as written: `e2e` runs `build` before Playwright, so global setup does not build; the screenshot spec captures the variants of the `docs/design/README.md` Files column; four Instances (`smoke`, `screens`, `fresh`, `throttle`).
+- `apiFor(name)` is synchronous: it opens its `APIRequestContext` lazily on the first call and takes Project names (`columnId('Дом', 'Готово')`). `dispose()` closes it.
+- `FrameRun` has one more member, `afterShot(fn)`: frame 25 releases its held `getBoard` request after the screenshot, before the context closes (the task text: "a promise released after the screenshot").
+- The Files cell of `docs/design/README.md` lists `desktop.light, mobile.light`, not full `<ID>.….png` names, so the guard reads every `(desktop|mobile).(light|dark)` token of the cell. A row is design-only when its Route + query or State cell says `design-only` (19, 39, 81, 84, 85).
+- Ready locators take the first match (`locator.first()`), because some texts show twice (for example the Title on the Board and in the modal).
+- Frame 03 waits for the response of each login attempt and stops at the first 429 (the 6th attempt on this run).
+- A full-page frame (80) first sets the viewport height to the content height, as `mockups:shots` does, then captures with `fullPage: true`. Without this the fixed sidebar and the wallpaper stopped at 900 px.
+- `web/biome.json` ignores `test-results`: Playwright writes `test-results/.last-run.json`, and `biome ci .` failed on its format (`lint:web` of `verify`). One hand-written file beyond the Files table.
+
+### Deviations
+
+- `E2E_ROOT` is `<repo>/tmp/microjira-e2e` (the git-ignored `tmp/`), not `<os.tmpdir()>/microjira-e2e`. On this Windows dev machine `bin/microjira.exe` gets «Access is denied» on every file it creates under `%TEMP%` (`checkWritable`, `os.CreateTemp`), also outside the agent sandbox; `bash touch` and Node can write there, and the same binary seeds a data dir inside the repo. The DoD check "the temp root is gone" applies to `tmp/microjira-e2e`.
+
+### Follow-ups
+
+- A-15 says «Последняя копия» reads «нет» on a fresh Instance. On a run after 03:00 the daily backup catches up at start (`internal/backup/daily.go`), so frame 80 shows «сегодня, HH:MM». The capture is correct; the A-15 sentence holds only before 03:00. Proposal: the Owner updates A-15.
+- The Owner may move `E2E_ROOT` back to `os.tmpdir()` if the «Access is denied» is local to this machine (antivirus or policy).
+
+### Acceptance criteria and oracles
+
+| AC | Proof (test) | Oracle |
+|---|---|---|
+| AC-1 | `smoke.spec.ts` "drag a Card into the Final column" (`smoke` session); `screenshots.spec.ts` "10-agenda-default D/L" (`screens`, seed data), "13-agenda-no-projects D/L" (`fresh`, no seed), "03-login-throttled D/L" (`throttle`, 429 after 5 failures) | `docs/spec/seed.md` (the seed Projects, Columns and Agenda rows the captures show; the empty Instance shows «Проектов пока нет»); `api/openapi.yaml` (`login` 204 + cookie, `getTask`); the throttle rule of A-8 and task 033 |
+| AC-2 | `smoke.spec.ts`: "login redirects to /login and back", "drag a Card into the Final column", "paste an image into the Description", "deep link /tasks/:id opens the modal" | `docs/spec/seed.md` (the Tasks «Записаться к стоматологу», «Разобрать балкон», «Починить кран на кухне» of «Дом», «Готово» Final); `api/openapi.yaml` (`getTask` `columnId`/`completedAt`, `listAttachments`, `/api/v1/attachments/{id}` URL); P-15/P-17 routes of `docs/spec/product.md` |
+| AC-3 | `screenshots.spec.ts` "manifest matches docs/design/README.md" | the `docs/design/README.md` frame table (43 built frames, 57 variants; 16 planned and 5 design-only rows skipped) |
+| AC-4 | the 57 tests `"<ID> <variant>"` of `screenshots.spec.ts` | the Ready texts are the UI copy of `web/src/i18n/ru.ts` and the seed titles of `docs/spec/seed.md`; the frame states of brief §13 |
+| AC-5 | `screenshots.spec.ts` "every frame file exists" (57 files) | the `docs/design/README.md` Files column |
+| AC-6 | screenshots below | the mockup frames of `web/mockups/src/frames/` approved by the Owner (tasks 044–050), captured by `go tool task mockups:shots`; the Owner |
+
+### Screenshots (AC-6)
+
+Taken in this worktree on 2026-10-26 by `go tool task screenshots` (real app, `web/e2e/__screens__/`) and `go tool task mockups:shots` (mockup, `web/mockups/__screens__/`); the branch does not change `web/mockups/` or `web/src`, so both render the sources of `main` `a75cb5c`.
+
+| Real app | Mockup | Difference |
+|---|---|---|
+| `20-board-work.desktop.dark.png` | `20-board-work D dark.png` | layout equal; the mockup draws planned phases B and C1 (Tag rows, «Все теги», Pool icon, sidebar «План», «Статистика»), dates differ |
+| `21-board-home.mobile.light.png` | `21-board-home M light.png` | layout and tab «Сделать 4» equal; mockup has the phase B/C1/P marks |
+| `29-board-card-menu.mobile.light.png` | `29-board-card-menu M light.png` | equal menu, inline Columns under «Переместить», tooltip «Действия»; mockup adds phase R/C1 items |
+| `50-task-modal.mobile.dark.png` | `50-task-modal M dark.png` | equal full-screen modal; mockup adds the rows «Повтор», «План», «Важность», «Теги» (phases P, C1, B) |
+| `80-settings.desktop.light.png` | `80-settings D light.png` | equal sections; real: «Бот не настроен» (no token, brief §13 allows it), «Последняя копия: сегодня, …» (see Follow-ups); mockup adds phases T, B, A, D sections |
+| `92-banner-new-version.desktop.light.png` | `92-banner-new-version D light.png` | equal banner and Board; only dates and the planned sidebar items differ |
+
+All 57 PNG files were looked at once; none shows a broken layout.
+
+### Definition of Done checks
+
+- `go tool task setup`, `go tool task e2e` (63 passed, 1 min 9 s) and `go tool task screenshots` (59 passed, 1 min 6 s) pass in PowerShell; `go tool task verify` passes.
+- After `go tool task e2e`: `Get-Process microjira` finds no process and `Test-Path tmp/microjira-e2e` is `False`.
+- `git status --porcelain` is empty after the runs: no screenshot, storage state or `test-results` file is committed.

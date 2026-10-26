@@ -34,16 +34,40 @@ func Slack(today, deadlineDate string, overdue bool, remaining int, cal Calendar
 
 	horizon := cal.horizon()
 	free := 0
+	skipped := false
 
 	for day := start; !day.After(end); day = day.AddDate(0, 0, 1) {
 		date := day.Format(tz.LocalDateLayout)
 
-		// With no work left past the last rule date, the calendar repeats
-		// weekly: count the remaining dates without walking each one.
-		if left == 0 && date > horizon {
-			free += cal.workDatesFrom(day, end)
+		// Past the last rule date the calendar repeats weekly: count the
+		// remaining dates without walking each one.
+		if date > horizon {
+			if left == 0 {
+				free += cal.workDatesFrom(day, end)
 
-			break
+				break
+			}
+
+			if !skipped {
+				skipped = true
+
+				perWeek := cal.weekCapacityFrom(day)
+				if perWeek <= 0 {
+					break // no date left takes work
+				}
+
+				// Spend whole weeks while work stays left after them, so each
+				// date of those weeks takes its full capacity.
+				weeks := min((left-1)/perWeek, daysFrom(day, end)/7)
+				left -= weeks * perWeek
+				day = day.AddDate(0, 0, 7*weeks)
+
+				if day.After(end) {
+					break
+				}
+
+				date = day.Format(tz.LocalDateLayout)
+			}
 		}
 
 		capacity := cal.capacityOn(date, isoWeekday(day))

@@ -112,7 +112,7 @@ func (c Calendar) horizon() string {
 // capacity is above 0. day must be after the horizon: the count then follows
 // the weekly pattern and needs no walk over every date.
 func (c Calendar) workDatesFrom(day, end time.Time) int {
-	days := int(end.Sub(day).Hours()/24) + 1
+	days := daysFrom(day, end)
 	if days <= 0 {
 		return 0
 	}
@@ -133,4 +133,25 @@ func (c Calendar) workDatesFrom(day, end time.Time) int {
 	}
 
 	return days/7*perWeek + extra
+}
+
+// weekCapacityFrom returns the Day capacity of the 7 dates from day on, in
+// minutes. day must be after the horizon: every later week then has the same
+// capacity.
+func (c Calendar) weekCapacityFrom(day time.Time) int {
+	total := 0
+
+	for offset := range 7 {
+		date := day.AddDate(0, 0, offset)
+		total += max(c.capacityOn(date.Format(tz.LocalDateLayout), isoWeekday(date)), 0)
+	}
+
+	return total
+}
+
+// daysFrom counts the dates from day to end, both included; 0 when end is
+// before day. Both are UTC midnights; Unix seconds keep the count exact past the
+// ~292 years a time.Duration holds.
+func daysFrom(day, end time.Time) int {
+	return max(int((end.Unix()-day.Unix())/86400)+1, 0)
 }

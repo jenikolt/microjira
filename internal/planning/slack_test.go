@@ -2,7 +2,12 @@
 
 package planning
 
-import "testing"
+import (
+	"testing"
+	"time"
+
+	"microjira/internal/tz"
+)
 
 // TestSlack pins the Slack of seed.md "Slack (phase C1)" and the edge cases of
 // the P-24 Slack rule (AC-2).
@@ -61,6 +66,71 @@ func TestSlack(t *testing.T) {
 			t.Errorf("Slack weekdays only: got %d, want 10", got)
 		}
 	})
+
+	t.Run("work past the rule dates skips whole weeks like the walk", func(t *testing.T) {
+		weekdaysOnly := Calendar{Rules: []Rule{{TagID: tagHome, Weekdays: 96, Capacity: intPtr(0)}}, DefaultCapacity: 240}
+
+		for i, c := range []Calendar{cal, vacation, weekdaysOnly} {
+			for _, deadline := range []string{"2026-10-20", "2026-12-31", "2028-02-29"} {
+				for _, remaining := range []int{1, 240, 1200, 1201, 6000, 50000, 500000} {
+					got := Slack(seedToday, deadline, false, remaining, c)
+					if want := walkSlack(t, deadline, remaining, c); got != want {
+						t.Errorf("calendar %d: Slack(%s, remaining %d): got %d, want %d", i, deadline, remaining, got, want)
+					}
+				}
+			}
+		}
+	})
+
+	t.Run("no capacity past the rule dates ends the count", func(t *testing.T) {
+		// Every date has capacity 0: the far Deadline is not walked date by
+		// date, and all the work is left.
+		none := Calendar{Rules: []Rule{{TagID: tagHome, Weekdays: 127, Capacity: intPtr(0)}}, DefaultCapacity: 240}
+		if got := Slack(seedToday, "9999-12-31", false, 300, none); got != -2 {
+			t.Errorf("Slack no capacity: got %d, want -2", got)
+		}
+
+		// Work over 100 weeks of weekdays, the Deadline in year 9999.
+		weekdaysOnly := Calendar{Rules: []Rule{{TagID: tagHome, Weekdays: 96, Capacity: intPtr(0)}}, DefaultCapacity: 240}
+		if got, want := Slack(seedToday, "9999-12-31", false, 100*1200, weekdaysOnly), walkSlack(t, "9999-12-31", 100*1200, weekdaysOnly); got != want {
+			t.Errorf("Slack year 9999: got %d, want %d", got, want)
+		}
+	})
+}
+
+// walkSlack is the P-24 Slack rule walked date by date, the reference of the
+// weekly shortcuts of Slack.
+func walkSlack(t *testing.T, deadline string, remaining int, cal Calendar) int {
+	t.Helper()
+
+	start, err := time.Parse(tz.LocalDateLayout, seedToday)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	end, err := time.Parse(tz.LocalDateLayout, deadline)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	left, free := remaining, 0
+
+	for day := start; !day.After(end); day = day.AddDate(0, 0, 1) {
+		capacity := cal.CapacityOn(day.Format(tz.LocalDateLayout))
+		switch {
+		case capacity <= 0:
+		case left > 0:
+			left -= min(left, capacity)
+		default:
+			free++
+		}
+	}
+
+	if left > 0 {
+		return -ceilDiv(left, max(cal.DefaultCapacity, 1))
+	}
+
+	return free
 }
 
 // TestWorkMinutes pins the remaining work of P-24.

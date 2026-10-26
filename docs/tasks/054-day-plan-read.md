@@ -327,7 +327,7 @@ Global DoD in AGENTS.md, plus:
 
 - `planstore.DayPlan` is the function, so its result type is `planstore.Plan`; the rows are `planstore.DayPlanTask` with `planstore.Warnings`, and `planstore.PoolTask`.
 - `planning.Suit` returns `Missing` and `Incompatible` already in name order (it has `tags`), and always as non-nil lists; `planstore` uses them as they are.
-- `planning.Slack`: a `DefaultCapacity` below 1 counts as 1 (the schema CHECK keeps it 1–1440), so the division never panics. Past the last start or end date of any rule, with no work left, the rest of the dates are counted by the weekly pattern instead of one by one (a Deadline in year 9999 would walk ~2.9 M dates per row); `TestSlack` proves the count equals the walk. Dates that do not parse: `Slack` 0, `AddDays` "", `IsoWeekday` 0.
+- `planning.Slack`: a `DefaultCapacity` below 1 counts as 1 (the schema CHECK keeps it 1–1440), so the division never panics. Past the last start or end date of any rule the calendar repeats weekly, so `Slack` never walks a far Deadline (year 9999 would be ~2.9 M dates per row): with no work left it counts the rest of the dates by the weekly pattern; with work left it takes the capacity of one week once — 0 ends the count with all the work left, otherwise it spends whole weeks while work stays left after them and walks at most about one week more. `TestSlack` proves both shortcuts equal a date-by-date walk (`walkSlack`), also for a Deadline in year 9999. Day counts use Unix seconds, not `time.Duration`, which saturates after ~292 years. Dates that do not parse: `Slack` 0, `AddDays` "", `IsoWeekday` 0.
 - `planTasks` reads `s.ownerLocation` and `tz.LocalToday` (the same `today` as `planstore.Load`) and skips `planstore.Load`: it needs no planning input.
 - `ListTaskTagsForPlan` takes `plan_date` and `not_done_before`; `not_done_before = ""` matches no row (`plan_date < ''`), so a date that is not today and `TodayPlan` read no NotDone Tags.
 - `plan.sql` comments are ASCII only: sqlc 1.x failed with "edited query syntax is invalid" on Cyrillic in a comment before `-- name:`.
@@ -338,7 +338,16 @@ Global DoD in AGENTS.md, plus:
 
 ### Deviations
 
-- Part C has ≈ 650 added hand-written lines (estimate ≈ 480); ≈ 470 of them are tests that transcribe seed.md. Not split.
+- Every Part is over the AGENTS.md commit budget (≈ 500 hand-written lines). Counts are added lines from `git show --numstat`, without generated code (`internal/apigen`, `internal/db/store/*.sql.go`, `web/src/api/gen`) and without the byte-identical YAML move:
+
+  | Part | Commit | Estimate | Added hand-written lines | Files | Tests among them |
+  |---|---|---|---|---|---|
+  | A | `ee92445` | ≈ 520 in 11 files | 856 | 12 | 444 (`calendar_test.go` 169, `suit_test.go` 99, `dayplan_test.go` 88, `slack_test.go` 88) |
+  | B | `07bd4f8` | ≈ 500 in 9 files | 1529 | 7 (+ 3 edited lines of `api-planned.md`) | 741 (`planstore/dayplan_test.go` 383, `httpapi/plan_test.go` 358) |
+  | C | `9fc04e4` | ≈ 480 in 11 files | 711 | 14 | 468 (`seed_test.go` 184, `digest_test.go` 103, `seed/seed_test.go` 93, `render_test.go` 88); 49 are this Report |
+
+  Part B code: `planstore/dayplan.go` 338, `httpapi/plan.go` 280, `planstore/load.go` 92, `plan.sql` 77. The commits were not split; the Owner may accept them or ask for a split.
+- Repair (review of attempt 1): finding 1 → the table above; finding 2 → `Slack` no longer walks every date when work is left past the last rule date and the Deadline is far (see Decisions), with `TestSlack` subtests "work past the rule dates skips whole weeks like the walk" and "no capacity past the rule dates ends the count"; `calendar.go` gains `weekCapacityFrom` and `daysFrom`.
 - Part C changed one comment line in `internal/planstore/dayplan.go` (a Part B file) to keep the Bot string out of it.
 - Extra regression test `TestWorkMinutes` in `internal/planning/slack_test.go`.
 

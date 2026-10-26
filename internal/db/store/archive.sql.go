@@ -45,6 +45,25 @@ func (q *Queries) ArchiveTaskRow(ctx context.Context, arg ArchiveTaskRowParams) 
 	return err
 }
 
+const autoArchiveTasks = `-- name: AutoArchiveTasks :execrows
+UPDATE tasks SET archived_at = ?1, version = version + 1, updated_at = ?2
+WHERE completed_at IS NOT NULL AND archived_at IS NULL AND updated_at < ?3
+`
+
+type AutoArchiveTasksParams struct {
+	ArchivedAt sql.NullInt64
+	UpdatedAt  int64
+	Cutoff     int64
+}
+
+func (q *Queries) AutoArchiveTasks(ctx context.Context, arg AutoArchiveTasksParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, autoArchiveTasks, arg.ArchivedAt, arg.UpdatedAt, arg.Cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const getTaskForArchive = `-- name: GetTaskForArchive :one
 SELECT id, project_id, column_id, position, completed_at, archived_at
 FROM tasks WHERE id = ?
@@ -71,6 +90,20 @@ func (q *Queries) GetTaskForArchive(ctx context.Context, id int64) (GetTaskForAr
 		&i.ArchivedAt,
 	)
 	return i, err
+}
+
+const setLastAutoArchiveDate = `-- name: SetLastAutoArchiveDate :exec
+UPDATE settings SET last_auto_archive_date = ?, updated_at = ? WHERE id = 1
+`
+
+type SetLastAutoArchiveDateParams struct {
+	LastAutoArchiveDate sql.NullString
+	UpdatedAt           int64
+}
+
+func (q *Queries) SetLastAutoArchiveDate(ctx context.Context, arg SetLastAutoArchiveDateParams) error {
+	_, err := q.db.ExecContext(ctx, setLastAutoArchiveDate, arg.LastAutoArchiveDate, arg.UpdatedAt)
+	return err
 }
 
 const shiftTasksAfterPosition = `-- name: ShiftTasksAfterPosition :exec

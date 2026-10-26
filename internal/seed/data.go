@@ -47,7 +47,7 @@ var dataset = []projectSpec{
 		Name:  "Дом",
 		Color: "teal",
 		Columns: []columnSpec{
-			{Name: "Сделать"},
+			{Name: "Сделать", Pool: true},
 			{Name: "В работе"},
 			{Name: "Готово", Final: true},
 		},
@@ -66,9 +66,10 @@ var dataset = []projectSpec{
 				Description:  descriptionA,
 			},
 			{
-				Column: "Сделать",
-				Title:  "Записаться к стоматологу",
-				Tags:   []string{"здоровье"},
+				Column:   "Сделать",
+				Title:    "Записаться к стоматологу",
+				Tags:     []string{"здоровье"},
+				PlanDays: days(-1),
 			},
 			{
 				Column:       "Сделать",
@@ -81,6 +82,7 @@ var dataset = []projectSpec{
 				Column:       "В работе",
 				Title:        "Починить кран на кухне",
 				Tags:         []string{"дом"},
+				PlanDays:     days(0),
 				DeadlineDays: days(0),
 				DeadlineTime: "18:00",
 				Estimate:     60,
@@ -94,6 +96,7 @@ var dataset = []projectSpec{
 				Column:            "Готово",
 				Title:             "Заменить лампочку в коридоре",
 				Tags:              []string{"дом"},
+				PlanDays:          days(0),
 				Importance:        "low",
 				DeadlineDays:      days(-2),
 				Estimate:          15,
@@ -114,7 +117,7 @@ var dataset = []projectSpec{
 		Name:  "Работа",
 		Color: "blue",
 		Columns: []columnSpec{
-			{Name: "Бэклог"},
+			{Name: "Бэклог", Pool: true},
 			{Name: "Сделать"},
 			{Name: "В работе"},
 			{Name: "На проверке"},
@@ -158,6 +161,7 @@ var dataset = []projectSpec{
 				Column:       "В работе",
 				Title:        "Подготовить отчёт за квартал",
 				Tags:         []string{"работа"},
+				PlanDays:     days(0),
 				Importance:   "high",
 				DeadlineDays: days(3),
 				DeadlineTime: "12:00",
@@ -208,6 +212,7 @@ var dataset = []projectSpec{
 				Column:       "Идеи",
 				Title:        "Выбрать плитку для ванной",
 				DeadlineDays: days(2),
+				PlanDays:     days(0),
 				Images: []imageSpec{
 					{Name: "плитка-1.png", Top: rgb(0xffd43b), Bottom: rgb(0xe67700)},
 					{Name: "плитка-2.png", Top: rgb(0xced4da), Bottom: rgb(0x495057)},
@@ -228,6 +233,7 @@ var dataset = []projectSpec{
 				Column:       "Работы",
 				Title:        "Покрасить стены в спальне",
 				Tags:         []string{"дача", "тяжёлое"},
+				PlanDays:     days(2),
 				DeadlineDays: days(4),
 				Estimate:     480,
 				Entries: []entrySpec{
@@ -261,6 +267,27 @@ var tags = []tagSpec{
 	{Name: "тяжёлое"},
 }
 
+// dayRules are the Day rules of seed.md "Day rules (phase C1)" in creation
+// order: «работа» on Пн–Пт, «выходной» on Сб, Вс with its own Day capacity of
+// 2 ч, «дача» on D+2 – D+4.
+var dayRules = []dayRuleSpec{
+	{Tag: "работа", Weekdays: 0b0011111},
+	{Tag: "выходной", Weekdays: 0b1100000, Capacity: days(120)},
+	{Tag: "дача", StartDays: days(2), EndDays: days(4)},
+}
+
+// dayRuleSpec is one Day rule of the dataset (P-24): its Tag name, the weekday
+// bitmask of day_rules.weekdays (bit n−1 = ISO weekday n), the date range as
+// `D+n` offsets (nil = no range, a nil EndDays = an open range) and its own Day
+// capacity in minutes (nil = none).
+type dayRuleSpec struct {
+	Tag       string
+	Weekdays  int64
+	StartDays *int
+	EndDays   *int
+	Capacity  *int
+}
+
 // tagSpec is one Tag of the dataset: its name, its default Importance ("" is
 // the "—" cell) and the names of its incompatible Tags (P-23).
 type tagSpec struct {
@@ -277,10 +304,12 @@ type projectSpec struct {
 	Tasks   []taskSpec
 }
 
-// columnSpec is one Column of a Project; Final marks a Final column (P-6).
+// columnSpec is one Column of a Project; Final marks a Final column (P-6),
+// Pool a Pool column (P-3, phase C1).
 type columnSpec struct {
 	Name  string
 	Final bool
+	Pool  bool
 }
 
 // taskSpec is one Task row of seed.md. An empty Description or Images list, a
@@ -302,6 +331,9 @@ type taskSpec struct {
 	// Importance is the Task's own Importance; "" is the "—" cell (NULL,
 	// «По тегам», phase B).
 	Importance string
+	// PlanDays is the `D+n` offset of the Plan date; nil is the "—" cell (phase
+	// C1).
+	PlanDays *int
 }
 
 // entrySpec is one Time entry of a Task: the local date `D+Days`, the minutes
@@ -320,7 +352,8 @@ type imageSpec struct {
 	Bottom color.RGBA
 }
 
-// days answers the `D+n` / `D-n` offset of a Deadline cell.
+// days answers the `D+n` / `D-n` offset of a Deadline, Plan date or Day rule
+// cell, and the minutes of an own Day capacity.
 func days(n int) *int {
 	return &n
 }

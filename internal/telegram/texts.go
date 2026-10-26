@@ -42,6 +42,9 @@ const (
 	TextOverdue    = "Просрочено"
 	TextTodayOn    = "Сегодня"
 	TextTomorrowOn = "Завтра"
+	// TextPlanToday is the Digest section of today's Day plan (P-16.2, phase
+	// C1).
+	TextPlanToday = "План на сегодня"
 	// TextMore ends a cut Digest section or missed list (P-16.2).
 	TextMore = "и ещё %d"
 

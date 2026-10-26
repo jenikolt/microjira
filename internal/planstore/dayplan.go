@@ -143,7 +143,7 @@ func DayPlan(ctx context.Context, q *store.Queries, in Inputs, date string) (Pla
 }
 
 // TodayPlan reads the Planned rows of today that are not Completed, in Day plan
-// order, Muted Tasks included: the Digest section «План на сегодня» (P-16.2).
+// order, Muted Tasks included: the plan section of the Digest (P-16.2).
 func TodayPlan(ctx context.Context, q *store.Queries, in Inputs) ([]DayPlanTask, error) {
 	rows, tags, err := readPlanned(ctx, q, in.Today, "")
 	if err != nil {

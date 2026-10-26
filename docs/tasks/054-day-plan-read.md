@@ -314,3 +314,52 @@ Global DoD in AGENTS.md, plus:
 - Slack counts from today for every row, also on another date's Day plan (seed.md: «Покрасить стены в спальне» shows «Запас 4 д» on D+2).
 - `exceedsDayCapacity` compares `workMinutes` (30 without an Estimate) with the Day capacity of the Plan date, like the capacity total.
 - Work the Parts in order, one commit each; do not ask before starting them.
+
+## Report
+
+### What changed
+
+- Part A (`ee92445`): the pure rules of phase C1 in `internal/planning`: `AddDays`, `IsoWeekday` (`dates.go`); `Rule`, `Covers`, `Calendar`, `TagsOn`, `CapacityOn` (`calendar.go`); `Binding`, `Fit`, `Suit`, `InNameOrder` (`suit.go`); `RemainingMinutes`, `WorkMinutes` (`work.go`); `Slack` (`slack.go`); `PlanRow`, `SortDayPlan` (`dayplan.go`). Tests transcribe the seed.md inputs. A-15 mark → built.
+- Part B (`07bd4f8`): blocks C1/18…C1/20 moved byte for byte from `docs/spec/api-planned.md` into `api/openapi.yaml` (a line-based move script, not hand-typed); the planned file keeps the headings and the "Moved into" lines. `internal/db/queries/plan.sql` (six queries of Contracts), `internal/planstore` (`Inputs`, `Load`, `DayPlan`, `TodayPlan`, `PoolTasks`), `internal/httpapi/plan.go` (`GetDayPlan`, `ListPoolTasks`, `PlanTasks`, mappers, `planError`). A-3 mark → built.
+- Part C: `telegram.DigestData` and `RenderDigest(data, today, publicURL)` with the fourth section (`TextPlanToday`, line `• <Title>`); `sendDigest` reads `planstore.Load` + `planstore.TodayPlan` and skips only when the Deadline rows and the plan rows are both empty. Seed: `SeedInsertColumn` + `is_pool`, `SeedUpdateSettings` + `day_capacity_minutes = 240`, `SeedInsertDayRule`, `SeedSetTaskPlanDate`; `columnSpec.Pool`, `taskSpec.PlanDays`, `dayRules`; Pool flags, Day rules after the Tags, Plan date after each `insertTask`. A-10 mark → built.
+
+### Decisions
+
+- `planstore.DayPlan` is the function, so its result type is `planstore.Plan`; the rows are `planstore.DayPlanTask` with `planstore.Warnings`, and `planstore.PoolTask`.
+- `planning.Suit` returns `Missing` and `Incompatible` already in name order (it has `tags`), and always as non-nil lists; `planstore` uses them as they are.
+- `planning.Slack`: a `DefaultCapacity` below 1 counts as 1 (the schema CHECK keeps it 1–1440), so the division never panics. Past the last start or end date of any rule, with no work left, the rest of the dates are counted by the weekly pattern instead of one by one (a Deadline in year 9999 would walk ~2.9 M dates per row); `TestSlack` proves the count equals the walk. Dates that do not parse: `Slack` 0, `AddDays` "", `IsoWeekday` 0.
+- `planTasks` reads `s.ownerLocation` and `tz.LocalToday` (the same `today` as `planstore.Load`) and skips `planstore.Load`: it needs no planning input.
+- `ListTaskTagsForPlan` takes `plan_date` and `not_done_before`; `not_done_before = ""` matches no row (`plan_date < ''`), so a date that is not today and `TodayPlan` read no NotDone Tags.
+- `plan.sql` comments are ASCII only: sqlc 1.x failed with "edited query syntax is invalid" on Cyrillic in a comment before `-- name:`.
+- Day rules get `created_at = updated_at = now − 240 h`, as the Projects and Columns (seed.md gives them no stamp).
+- Seed weekday masks are written `0b0011111` (31) and `0b1100000` (96).
+- The Bot string «План на сегодня» stays only in `texts.go`; comments elsewhere say "the plan section" or `TextPlanToday`.
+- `TestSeedDerivedValues` sets `day_capacity_minutes = 60` before `seed.Run`, so AC-9 "also when the row held 60" is proven through the API as well as in `TestRun/day_plan`.
+
+### Deviations
+
+- Part C has ≈ 650 added hand-written lines (estimate ≈ 480); ≈ 470 of them are tests that transcribe seed.md. Not split.
+- Part C changed one comment line in `internal/planstore/dayplan.go` (a Part B file) to keep the Bot string out of it.
+- Extra regression test `TestWorkMinutes` in `internal/planning/slack_test.go`.
+
+### Follow-ups
+
+- `web/mockups/fixtures/recorded/**` is not re-recorded: the task allows no web change except `web/src/api/gen`, and 052 Part C left the fixtures the same way after the seed Tags. The seed now also writes Pool flags, Plan dates, Day rules and the Day capacity, so `go tool task mockups:fixtures` will change the recorded Boards; the next mockup or web task of phase C1 re-records them.
+- Replacing `agendaDateAfter` and `nextDate` with `planning.AddDays` (Out of scope).
+
+### Acceptance criteria and oracles
+
+| AC | Oracle (independent of this session) | Regression proof |
+|---|---|---|
+| AC-1 | seed.md "Day capacity and date Tags (phase C1)"; P-24 Day rule and Day capacity | `internal/planning/calendar_test.go` `TestCalendar`, `TestDates` |
+| AC-2 | seed.md "Slack (phase C1)"; P-24 Slack rule | `internal/planning/slack_test.go` `TestSlack` |
+| AC-3 | P-23 (phase C1) binding and incompatible rules; seed.md "Plan draft (phase C2)" (balcony left out on D+1) | `internal/planning/suit_test.go` `TestSuit` |
+| AC-4 | seed.md "Today's Day plan (phase C1)" «План (4)»; P-24 order | `internal/planning/dayplan_test.go` `TestSortDayPlan` |
+| AC-5 | `api/openapi.yaml` blocks C1/19, C1/20 (byte-identical move from api-planned.md) and the generated validator; P-24 capacity total, Archived in no Day plan | `internal/httpapi/plan_test.go` `TestGetDayPlan`, `TestListPoolTasks`; `internal/planstore/dayplan_test.go` `TestDayPlan`, `TestPoolTasks` |
+| AC-6 | P-24 ("a Plan date set by hand is today or later"); block C1/19 `planTasks`, the generated validator (`minItems: 1`) | `internal/httpapi/plan_test.go` `TestPlanTasks` |
+| AC-7 | P-24 warnings (none on a Completed Task); block C1/20 `PlanWarnings` | `internal/httpapi/plan_test.go` `TestGetDayPlan/warnings`; `internal/planstore/dayplan_test.go` `TestDayPlan` |
+| AC-8 | seed.md "Expected derived values": "Today's Day plan", "Slack", "Other Day plans", "Day capacity and date Tags" | `internal/httpapi/seed_test.go` `TestSeedDerivedValues/day_plan` |
+| AC-9 | seed.md "Columns", "Day rules (phase C1)", "Settings written by the command", "Pool columns", "Tag use" | `internal/httpapi/seed_test.go` `TestSeedDerivedValues/day_plan`; `internal/seed/seed_test.go` `TestRun/day_plan` |
+| AC-10 | P-16.2 (phase C1); seed.md "Digest and `/today` (phases C1, T)" | `internal/reminders/digest_test.go` `TestDigestDayPlan`, `TestDigest`; `internal/telegram/render_test.go` `TestRenderDigestPlan` |
+
+No criterion is visual, so no screenshot. The tests of AC-1–AC-4 and AC-8 take their expected values from seed.md, never from the code; AC-8 passed on its first run against the seed.

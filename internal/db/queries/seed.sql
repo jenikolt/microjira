@@ -8,7 +8,7 @@ SELECT time_zone FROM settings WHERE id = 1;
 UPDATE settings
 SET time_zone = ?, notifications_enabled = 1, digest_time = '09:00',
     reminder_lead_minutes = 60, quiet_enabled = 1, quiet_from = '23:00',
-    quiet_to = '08:00', auto_archive_days = 7, updated_at = ?
+    quiet_to = '08:00', auto_archive_days = 7, day_capacity_minutes = 240, updated_at = ?
 WHERE id = 1;
 
 -- name: SeedInsertProject :one
@@ -17,8 +17,8 @@ VALUES (?, ?, '', ?, ?, ?, ?)
 RETURNING id;
 
 -- name: SeedInsertColumn :one
-INSERT INTO columns (project_id, name, name_key, is_final, position, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?)
+INSERT INTO columns (project_id, name, name_key, is_final, is_pool, position, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: SeedInsertTask :one
@@ -55,3 +55,10 @@ INSERT INTO task_tags (task_id, tag_id) VALUES (?, ?);
 
 -- name: SeedSetTaskImportance :exec
 UPDATE tasks SET importance = ? WHERE id = ?;
+
+-- name: SeedInsertDayRule :exec
+INSERT INTO day_rules (tag_id, weekdays, start_date, end_date, capacity_minutes, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+-- name: SeedSetTaskPlanDate :exec
+UPDATE tasks SET plan_date = ? WHERE id = ?;

@@ -15,6 +15,7 @@ import (
 
 	"microjira/internal/clock"
 	"microjira/internal/db/store"
+	"microjira/internal/planstore"
 	"microjira/internal/telegram"
 	"microjira/internal/tz"
 )
@@ -372,8 +373,22 @@ func (e *Engine) sendMissed(ctx context.Context, missed []missedReminder, today 
 	}, settings, location)
 }
 
+// planItems turns today's Day plan rows into the lines of the plan section: the
+// Title and the Task id (P-16.2, phase C1).
+func planItems(tasks []planstore.DayPlanTask) []telegram.ReminderItem {
+	items := make([]telegram.ReminderItem, 0, len(tasks))
+
+	for _, task := range tasks {
+		items = append(items, telegram.ReminderItem{TaskID: task.ID, Title: task.Title})
+	}
+
+	return items
+}
+
 // sendDigest is rule 7 of Tick: the daily Digest at «Время дайджеста», at most
-// once per local date, skipped when empty but still recorded as done.
+// once per local date, skipped when every section is empty (the plan section
+// included, P-16.2) but still recorded as done. Today's Day plan is read through
+// internal/planstore, so it has the order of getDayPlan.
 func (e *Engine) sendDigest(ctx context.Context, settings store.Setting, location *time.Location, today string, now int64) error {
 	if e.clock.Now().In(location).Format("15:04") < settings.DigestTime {
 		return nil
@@ -390,16 +405,29 @@ func (e *Engine) sendDigest(ctx context.Context, settings store.Setting, locatio
 		return fmt.Errorf("list the Digest Tasks: %w", err)
 	}
 
-	if len(rows) == 0 {
+	inputs, err := planstore.Load(ctx, e.q, location, e.clock.Now())
+	if err != nil {
+		return fmt.Errorf("load the planning inputs: %w", err)
+	}
+
+	plan, err := planstore.TodayPlan(ctx, e.q, inputs)
+	if err != nil {
+		return fmt.Errorf("read today's Day plan: %w", err)
+	}
+
+	// The skip rule of P-16.2: the plan section counts as a section.
+	if len(rows) == 0 && len(plan) == 0 {
 		return e.setLastDigestDate(ctx, today)
 	}
 
 	overdue, dueToday, dueTomorrow := digestSections(rows, now, today, tomorrow)
 
-	out := telegram.RenderDigest(
-		digestItems(overdue), digestItems(dueToday), digestItems(dueTomorrow),
-		today, settings.PublicUrl.String,
-	)
+	out := telegram.RenderDigest(telegram.DigestData{
+		Overdue:  digestItems(overdue),
+		Today:    digestItems(dueToday),
+		Tomorrow: digestItems(dueTomorrow),
+		Plan:     planItems(plan),
+	}, today, settings.PublicUrl.String)
 
 	fireAt, err := tz.DeadlineAt(today, settings.DigestTime, location)
 	if err != nil {

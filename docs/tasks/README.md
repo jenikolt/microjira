@@ -66,7 +66,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 051 | [Auto-archive](051-auto-archive.md) | 021, 028, 032, 033, 034 | 2 | done | (phase A) `autoArchiveDays` setting, the midnight loop, the P-15 order in the contract. |
 | 052 | [Tags and Importance on the server](052-tags-server.md) | 051 | 3 | done | (phase B) Tag CRUD, Task Tags and Importance, effective Importance, seed Tags. |
 | 053 | [Pool columns, Plan date and Day rules](053-day-plan-data.md) | 052 | 2 | done | (phase C1) Pool flag, Plan date, Day capacity setting, Day rule CRUD. |
-| 054 | [The Day plan read and its Digest section](054-day-plan-read.md) | 053 | 3 | in-progress | (phase C1) Pure planning rules, `getDayPlan`, `listPoolTasks`, `planTasks`, Digest «План на сегодня», seed C1. |
+| 054 | [The Day plan read and its Digest section](054-day-plan-read.md) | 053 | 3 | review | (phase C1) Pure planning rules, `getDayPlan`, `listPoolTasks`, `planTasks`, Digest «План на сегодня», seed C1. |
 | 055 | [Reminder buttons from the settings](055-reminder-buttons.md) | 054 | 3 | todo | (phase T) Capture target and button settings, keyboards 2 per row, five new Bot buttons. |
 | 056 | [Telegram quick capture and `/today`](056-quick-capture-today.md) | 055 | 2 | todo | (phase T) Text from the Linked chat creates a Task; `/today` lists. |
 | 057 | [Recurrence on the server](057-recurrence-server.md) | 056 | 4 | todo | (phase P) Recurrence field, next Deadline, the one copy on every completion path, seed. |

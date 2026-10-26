@@ -1,8 +1,10 @@
 import type { StatisticsPeriod } from '../api/stats.ts';
+import { seedCycle } from './cycle.ts';
 import {
   dayCapacitySetting,
   type PlanIds,
   planDates,
+  plannedConflicts,
   plannedDayPlan,
   plannedDayRules,
   plannedDraft,
@@ -92,7 +94,9 @@ function kindBody(phases: string[], path: string, body: unknown): unknown {
  * `undefined`: phase B `listTags`; phase C1 `listTags` too (the Day plan shows
  * the Tags of a date), `getDayPlan`, `listPoolTasks` and `listDayRules`; phase
  * C2 `buildPlanDraft`, from the `date` of the request body; phase E
- * `getStatistics` and `listTags` (the Tag series names).
+ * `getStatistics` and `listTags` (the Tag series names); phase D `getCycle`
+ * (the seed state for every frame), `listTags` and the Conflicts of frame 19
+ * (phase C1 without D: none).
  */
 export function plannedAnswer(
   phases: string[],
@@ -113,8 +117,13 @@ export function plannedAnswer(
 
   const c1 = phases.includes('C1');
   const e = phases.includes('E');
+  const d = phases.includes('D');
 
-  if ((phases.includes('B') || c1 || e) && path === '/api/v1/tags') {
+  if (path === '/api/v1/cycle') {
+    return seedCycle;
+  }
+
+  if ((phases.includes('B') || c1 || e || d) && path === '/api/v1/tags') {
     return plannedTags;
   }
 
@@ -129,7 +138,9 @@ export function plannedAnswer(
 
   switch (path) {
     case '/api/v1/plan':
-      return plannedDayPlan(new URLSearchParams(query).get('date') ?? seedToday, ids);
+      return plannedDayPlan(new URLSearchParams(query).get('date') ?? seedToday, ids, d);
+    case '/api/v1/plan/conflicts':
+      return d ? plannedConflicts(ids) : [];
     case '/api/v1/plan/pool':
       return plannedPool(ids);
     case '/api/v1/day-rules':

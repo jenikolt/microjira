@@ -1,3 +1,4 @@
+import { designCycle } from '../../planned/data/cycle.ts';
 import type { FrameDef, RequestOverride } from './types.ts';
 
 /**
@@ -37,10 +38,11 @@ const homeBoard: RequestOverride = {
 };
 
 /**
- * The Settings frames of brief §13 (rows 80–84), task 064 Part B; (phase A) 80
+ * The Settings frames of brief §13 (rows 80–85), task 064 Part B; (phase A) 80
  * of task 045; (phase B) 80, 82 and 83 of task 046; (phase T) 80 and 84 of
- * task 048. The Tag dialogs 82 and 83
- * open over the page of frame 80.
+ * task 048; (phase D) 80 and 85 of task 050. The Tag dialogs 82 and 83
+ * open over the page of frame 80. The page reads the Cycle off and empty, the
+ * seed state, from the phase D planned data.
  */
 export const settingsFrames: FrameDef[] = [
   {
@@ -52,7 +54,7 @@ export const settingsFrames: FrameDef[] = [
     url: '/settings',
     instance: 'settings-linked',
     fullPage: true,
-    phases: ['A', 'B', 'T'],
+    phases: ['A', 'B', 'T', 'D'],
     overrides: [plannedSettings, homeBoard],
   },
   {
@@ -86,7 +88,7 @@ export const settingsFrames: FrameDef[] = [
     url: '/settings',
     instance: 'settings-linked',
     fullPage: true,
-    phases: ['A', 'B', 'T'],
+    phases: ['A', 'B', 'T', 'D'],
     overrides: [plannedSettings, homeBoard],
     play: [{ action: 'click', target: { role: 'button', name: 'нет сил' } }],
   },
@@ -98,7 +100,7 @@ export const settingsFrames: FrameDef[] = [
     url: '/settings',
     instance: 'settings-linked',
     fullPage: true,
-    phases: ['A', 'B', 'T'],
+    phases: ['A', 'B', 'T', 'D'],
     overrides: [plannedSettings, homeBoard],
     play: [
       { action: 'hover', target: { css: '[data-tag-row="работа"]' } },
@@ -134,5 +136,17 @@ export const settingsFrames: FrameDef[] = [
       },
       homeBoard,
     ],
+  },
+  {
+    // Phase D, design-only sheet: the «Цикл» section on, with the frame 85
+    // data of brief 10.5; the Tag mapping reads the seed Tags.
+    id: '85-settings-cycle',
+    variants: ['D/L'],
+    url: '/',
+    instance: 'seed',
+    element: () => import('./CycleSheet.tsx'),
+    fullPage: true,
+    phases: ['D'],
+    overrides: [{ path: '/api/v1/cycle', body: designCycle }],
   },
 ];

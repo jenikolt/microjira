@@ -206,7 +206,7 @@ export function DayPlanRow({
 }
 
 /** The Project cell: the 010 color dot and the one-line name, 12/18 dimmed. */
-export function ProjectCell({ task }: { task: PlanRowTask }) {
+export function ProjectCell({ task }: { task: Pick<PlanRowTask, 'projectName' | 'projectColor'> }) {
   return (
     <Group gap={8} wrap="nowrap" w={PROJECT_WIDTH} style={{ flexShrink: 0 }}>
       <ColorSwatch size={8} color={projectColorVar(task.projectColor)} withShadow={false} />
@@ -339,8 +339,14 @@ export function WarningLine({ text }: { text: string }) {
   );
 }
 
-/** The P-24 warning texts of a row in their order, or `null` when the date suits the Task. */
-function warningText(task: DayPlanTask, tagNames: Map<number, string>): string | null {
+/**
+ * The P-24 warning texts of a row in their order, or `null` when the date suits
+ * the Task; (phase D) a Conflict row reads the warnings of its Day plan row.
+ */
+export function warningText(
+  task: Pick<DayPlanTask, 'warnings'>,
+  tagNames: Map<number, string>,
+): string | null {
   const names = (ids: number[]) =>
     ids
       .map((id) => tagNames.get(id))

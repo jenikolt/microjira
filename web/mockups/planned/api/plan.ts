@@ -7,7 +7,8 @@ import type { Importance } from './tags';
  * The planned Day plan API of phase C1 (ADR 0008, task 047): the types of the
  * `docs/spec/api-planned.md` blocks C1/9, C1/11, C1/12, C1/19 and C1/20 and
  * their queries, in the shape orval generates them; (phase C2, task 049) the
- * Plan draft of blocks C2/2 to C2/4. The web task of each phase gets them from
+ * Plan draft of blocks C2/2 to C2/4; (phase D, task 050) the predicted Tags
+ * of block D/7 and the Conflicts of blocks D/10 and D/11. The web task of each phase gets them from
  * `api/openapi.yaml` (`web/src/api/gen`) and drops its part of this file.
  */
 
@@ -91,6 +92,27 @@ export interface DayPlan {
   notDone: DayPlanTask[];
   /** Block C2/4: the Plan draft of the date; `null` = none. */
   draft?: PlanDraft | null;
+  /** Block D/7: the Tags of `dateTagIds` that only a predicted Cycle date gives, in name order. */
+  predictedTagIds?: number[];
+}
+
+/** Block D/11 `PlanConflict`. */
+export interface PlanConflict {
+  taskId: number;
+  title: string;
+  projectId: number;
+  projectName: string;
+  projectColor: ProjectColor;
+  columnId: number;
+  columnName: string;
+  planDate: string;
+  /** In name order. */
+  tagIds: number[];
+  /** The nearest suitable date; `null` = none up to the last predicted date. */
+  suggestedDate: string | null;
+  /** The leftmost Final column of the kind `cancellation`; `null` = none. */
+  cancelColumnId: number | null;
+  version: number;
 }
 
 /** Block C2/3 `PlanDraftReason`: the one reason chip of a draft Task, the first that applies. */
@@ -231,3 +253,16 @@ export const acceptPlanDraftItem = (date: string, taskId: number): Promise<void>
 /** Block C2/2 `removePlanDraftItem`. */
 export const removePlanDraftItem = (date: string, taskId: number): Promise<void> =>
   customFetch<void>(`/api/v1/plan/drafts/${date}/items/${taskId}`, { method: 'DELETE' });
+
+export const getListPlanConflictsQueryKey = () => ['/api/v1/plan/conflicts'] as const;
+
+/** Block D/10 `listPlanConflicts`. */
+export const listPlanConflicts = (options?: RequestInit): Promise<PlanConflict[]> =>
+  customFetch<PlanConflict[]>('/api/v1/plan/conflicts', { ...options, method: 'GET' });
+
+export function useListPlanConflicts() {
+  return useQuery({
+    queryKey: getListPlanConflictsQueryKey(),
+    queryFn: ({ signal }) => listPlanConflicts({ signal }),
+  });
+}

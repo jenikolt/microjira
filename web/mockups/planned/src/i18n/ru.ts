@@ -62,6 +62,12 @@ export const ru = {
     remove: 'Убрать',
     reasonNotDone: 'Не сделано {date}',
     reasonDayTag: 'Тег дня: {tag}',
+    // Phase D (P-29, brief 10.7): the predicted Tags and the Conflicts block.
+    predictedTag: '≈ {tag}',
+    conflicts: 'Конфликты ({n})',
+    moveTo: 'Перенести на {date}',
+    toPool: 'Вернуть в пул',
+    cancelTask: 'Отменить',
   },
   board: {
     ...productRu.board,
@@ -128,6 +134,27 @@ export const ru = {
       deleteTasks: ['{n} задаче', '{n} задачах', '{n} задачах'],
       // Phase C1 (P-23): the Day rule part of the same text.
       deleteDayRules: ['{n} правиле дня', '{n} правилах дня', '{n} правилах дня'],
+    },
+    // Phase D (P-29, brief 9.21, 10.5, 12.2).
+    cycle: {
+      title: 'Цикл',
+      enabled: 'Учитывать цикл',
+      usualLength: 'Обычная длина цикла',
+      usualPeriod: 'Обычная длительность',
+      // The P-24 day unit of «Запас 3 д».
+      dayUnit: 'д',
+      dates: 'Даты цикла',
+      addStart: 'Начало цикла',
+      periodTag: 'Дни менструации → тег …',
+      preTag: [
+        'За {n} день до начала → тег …',
+        'За {n} дня до начала → тег …',
+        'За {n} дней до начала → тег …',
+      ],
+      deleteAll: 'Удалить все данные цикла',
+      deleteTitle: 'Удалить все данные цикла?',
+      deleteText:
+        'Данные цикла будут удалены навсегда. Ежедневные резервные копии хранят их до 7 дней, скачанные архивы — до их удаления.',
     },
     // Phase A (P-13, P-18, brief 10.5).
     archive: {

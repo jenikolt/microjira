@@ -61,6 +61,8 @@ tags:
     description: Bot linking and status (P-16).
   - name: backup
     description: Backup archive download (P-21).
+  - name: tags
+    description: Global Tags of Tasks and dates (P-23).
 paths:
   /auth/login:
     post:
@@ -1398,6 +1400,118 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/Internal'
+  /tags:
+    get:
+      tags: [tags]
+      operationId: listTags
+      summary: List all Tags
+      description: >-
+        Returns every Tag in name order (case-insensitive name, then id) with
+        its default Importance, its incompatible Tags and the number of Tasks
+        that have it, Archived Tasks included.
+        Rules: P-23.
+      responses:
+        '200':
+          description: All Tags in name order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tag'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      tags: [tags]
+      operationId: createTag
+      summary: Create a Tag
+      description: >-
+        Creates a Tag. The name is trimmed, 1 to 40 characters, and unique
+        among Tags ignoring case (409 `name_taken`). `incompatibleTagIds`
+        names existing Tags (an unknown id gives 404), each once (field code
+        `duplicate`).
+        Rules: P-23.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TagCreate'
+      responses:
+        '201':
+          description: The new Tag.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tag'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /tags/{tagId}:
+    parameters:
+      - $ref: '#/components/parameters/TagId'
+    patch:
+      tags: [tags]
+      operationId: updateTag
+      summary: Change a Tag
+      description: >-
+        Merges the given fields into the Tag. A new name must be unique among
+        Tags ignoring case (409 `name_taken`); a change of the case of its own
+        name is allowed. `null` clears `defaultImportance`.
+        `incompatibleTagIds` replaces the list: existing Tags only (an unknown
+        id gives 404), each once (field code `duplicate`), never the Tag
+        itself (field code `invalid_format`).
+        Rules: P-23.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TagPatch'
+      responses:
+        '200':
+          description: The Tag after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tag'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
+    delete:
+      tags: [tags]
+      operationId: deleteTag
+      summary: Delete a Tag
+      description: >-
+        Deletes the Tag permanently. It is removed from every Task, Archived
+        ones included (the Tasks keep their `version`), and from every
+        incompatible list.
+        Rules: P-23.
+      responses:
+        '204':
+          description: The Tag is deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
 components:
   securitySchemes:
     cookieAuth:
@@ -1450,6 +1564,14 @@ components:
       in: path
       required: true
       description: Time entry id.
+      schema:
+        type: integer
+        format: int64
+    TagId:
+      name: tagId
+      in: path
+      required: true
+      description: Tag id.
       schema:
         type: integer
         format: int64
@@ -2595,3 +2717,83 @@ components:
       description: >-
         Days without a change after which the Instance archives a Completed
         Task at local midnight (auto-archive, P-13); 0 means never.
+    Importance:
+      type: string
+      enum: [low, normal, high]
+      description: The Owner's rating of how much a Task matters (P-23).
+    Tag:
+      type: object
+      required: [id, name, defaultImportance, incompatibleTagIds, taskCount, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          description: 1 to 40 characters, unique among Tags ignoring case.
+        defaultImportance:
+          allOf:
+            - $ref: '#/components/schemas/Importance'
+          nullable: true
+          description: >-
+            The Importance a Task without its own value inherits from this
+            Tag; `null` = none.
+        incompatibleTagIds:
+          type: array
+          description: >-
+            Tags of Tasks that a date carrying this Tag does not suit (the
+            direction is date Tag to Task Tags), in name order.
+          items:
+            type: integer
+            format: int64
+        taskCount:
+          type: integer
+          format: int32
+          description: Number of Tasks that have the Tag, Archived Tasks included.
+        createdAt:
+          type: integer
+          format: int64
+        updatedAt:
+          type: integer
+          format: int64
+    TagCreate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+        defaultImportance:
+          allOf:
+            - $ref: '#/components/schemas/Importance'
+          nullable: true
+          description: Absent or `null` = none.
+        incompatibleTagIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+    TagPatch:
+      type: object
+      description: Fields to change; an absent field stays unchanged.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+        defaultImportance:
+          type: string
+          enum: [low, normal, high]
+          nullable: true
+          x-go-type: nullable.Nullable[string]
+          x-go-type-import:
+            path: github.com/oapi-codegen/nullable
+          x-go-type-skip-optional-pointer: true
+          description: An Importance value (schema `Importance`); `null` clears it.
+        incompatibleTagIds:
+          type: array
+          description: Replaces the list.
+          items:
+            type: integer
+            format: int64

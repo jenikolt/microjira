@@ -246,7 +246,7 @@ ALTER TABLE settings ADD COLUMN last_auto_archive_date TEXT;
 
 ### 00010 tags (phase B)
 
-Status: planned (task 052 Part A). File: `internal/db/migrations/00010_tags.sql`.
+Status: built (task 052). File: `internal/db/migrations/00010_tags.sql`.
 
 ```sql
 CREATE TABLE tags (

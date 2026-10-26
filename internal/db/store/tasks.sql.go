@@ -40,7 +40,7 @@ func (q *Queries) GetLeftmostFinalColumn(ctx context.Context, projectID int64) (
 }
 
 const getTask = `-- name: GetTask :one
-SELECT id, project_id, column_id, position, title, description, search_text, deadline_date, deadline_time, deadline_at, deadline_set_at, estimate_minutes, muted, checklist_total, checklist_done, completed_at, archived_at, version, created_at, updated_at FROM tasks WHERE id = ?
+SELECT id, project_id, column_id, position, title, description, search_text, deadline_date, deadline_time, deadline_at, deadline_set_at, estimate_minutes, muted, checklist_total, checklist_done, completed_at, archived_at, version, created_at, updated_at, importance FROM tasks WHERE id = ?
 `
 
 func (q *Queries) GetTask(ctx context.Context, id int64) (Task, error) {
@@ -67,6 +67,7 @@ func (q *Queries) GetTask(ctx context.Context, id int64) (Task, error) {
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Importance,
 	)
 	return i, err
 }

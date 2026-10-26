@@ -11,7 +11,7 @@ import (
 )
 
 const getSettings = `-- name: GetSettings :one
-SELECT id, instance_id, time_zone, public_url, notifications_enabled, digest_time, reminder_lead_minutes, quiet_enabled, quiet_from, quiet_to, password_fingerprint, password_salt, last_digest_date, last_backup_at, updated_at, auto_archive_days, last_auto_archive_date, day_capacity_minutes FROM settings WHERE id = 1
+SELECT id, instance_id, time_zone, public_url, notifications_enabled, digest_time, reminder_lead_minutes, quiet_enabled, quiet_from, quiet_to, password_fingerprint, password_salt, last_digest_date, last_backup_at, updated_at, auto_archive_days, last_auto_archive_date, day_capacity_minutes, capture_column_id, reminder_buttons_before, reminder_buttons_due FROM settings WHERE id = 1
 `
 
 func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
@@ -36,6 +36,9 @@ func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
 		&i.AutoArchiveDays,
 		&i.LastAutoArchiveDate,
 		&i.DayCapacityMinutes,
+		&i.CaptureColumnID,
+		&i.ReminderButtonsBefore,
+		&i.ReminderButtonsDue,
 	)
 	return i, err
 }
@@ -75,22 +78,26 @@ const updateSettings = `-- name: UpdateSettings :exec
 UPDATE settings
 SET time_zone = ?, public_url = ?, notifications_enabled = ?, digest_time = ?,
     reminder_lead_minutes = ?, quiet_enabled = ?, quiet_from = ?, quiet_to = ?,
-    auto_archive_days = ?, day_capacity_minutes = ?, updated_at = ?
+    auto_archive_days = ?, day_capacity_minutes = ?, capture_column_id = ?,
+    reminder_buttons_before = ?, reminder_buttons_due = ?, updated_at = ?
 WHERE id = 1
 `
 
 type UpdateSettingsParams struct {
-	TimeZone             sql.NullString
-	PublicUrl            sql.NullString
-	NotificationsEnabled int64
-	DigestTime           string
-	ReminderLeadMinutes  int64
-	QuietEnabled         int64
-	QuietFrom            string
-	QuietTo              string
-	AutoArchiveDays      int64
-	DayCapacityMinutes   int64
-	UpdatedAt            int64
+	TimeZone              sql.NullString
+	PublicUrl             sql.NullString
+	NotificationsEnabled  int64
+	DigestTime            string
+	ReminderLeadMinutes   int64
+	QuietEnabled          int64
+	QuietFrom             string
+	QuietTo               string
+	AutoArchiveDays       int64
+	DayCapacityMinutes    int64
+	CaptureColumnID       sql.NullInt64
+	ReminderButtonsBefore string
+	ReminderButtonsDue    string
+	UpdatedAt             int64
 }
 
 func (q *Queries) UpdateSettings(ctx context.Context, arg UpdateSettingsParams) error {
@@ -105,6 +112,9 @@ func (q *Queries) UpdateSettings(ctx context.Context, arg UpdateSettingsParams) 
 		arg.QuietTo,
 		arg.AutoArchiveDays,
 		arg.DayCapacityMinutes,
+		arg.CaptureColumnID,
+		arg.ReminderButtonsBefore,
+		arg.ReminderButtonsDue,
 		arg.UpdatedAt,
 	)
 	return err

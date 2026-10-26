@@ -24,12 +24,28 @@ var publicURLSchemes = map[string]bool{"http": true, "https": true}
 // GetSettings answers GET /api/v1/settings with the settings row (P-7, P-16.2,
 // P-18, P-21): a NULL column is `null`, a 0/1 column is a boolean.
 func (s *Server) GetSettings(ctx context.Context, _ apigen.GetSettingsRequestObject) (apigen.GetSettingsResponseObject, error) {
-	row, err := s.q.GetSettings(ctx)
+	settings, err := readSettings(ctx, s.q)
 	if err != nil {
 		return nil, s.settingsError(ctx, err)
 	}
 
-	return apigen.GetSettings200JSONResponse(toAPISettings(row)), nil
+	return apigen.GetSettings200JSONResponse(settings), nil
+}
+
+// readSettings reads the settings row and the resolved capture target (P-26.1)
+// through q, so the answer of updateSettings can read inside its transaction.
+func readSettings(ctx context.Context, q *store.Queries) (apigen.Settings, error) {
+	row, err := q.GetSettings(ctx)
+	if err != nil {
+		return apigen.Settings{}, err
+	}
+
+	projectID, columnID, err := resolveCaptureTarget(ctx, q)
+	if err != nil {
+		return apigen.Settings{}, err
+	}
+
+	return toAPISettings(row, projectID, columnID), nil
 }
 
 // UpdateSettings answers PATCH /api/v1/settings (P-7, P-16.2, P-18). The request
@@ -65,18 +81,28 @@ func (s *Server) UpdateSettings(ctx context.Context, request apigen.UpdateSettin
 		}
 	}
 
+	// A button may appear once in a list (P-26.3); the validator has checked the
+	// length and the ids already.
+	if patch.ReminderButtonsBefore != nil && hasRepeatedButton(*patch.ReminderButtonsBefore) {
+		fields["reminderButtonsBefore"] = apigen.FieldCodeDuplicate
+	}
+
+	if patch.ReminderButtonsDue != nil && hasRepeatedButton(*patch.ReminderButtonsDue) {
+		fields["reminderButtonsDue"] = apigen.FieldCodeDuplicate
+	}
+
 	if len(fields) > 0 {
 		return nil, Validation(fields)
 	}
 
 	if !anySettingsField(&patch) {
 		// No field at all: the row is the answer, and nothing is written.
-		row, err := s.q.GetSettings(ctx)
+		settings, err := readSettings(ctx, s.q)
 		if err != nil {
 			return nil, s.settingsError(ctx, err)
 		}
 
-		return apigen.UpdateSettings200JSONResponse(toAPISettings(row)), nil
+		return apigen.UpdateSettings200JSONResponse(settings), nil
 	}
 
 	return s.mergeSettings(ctx, &patch, timeZone, publicURL)
@@ -151,6 +177,33 @@ func (s *Server) mergeSettings(
 		row.DayCapacityMinutes = int64(*patch.DayCapacityMinutes)
 	}
 
+	// «Задачи из Telegram» (P-26.1): a Column that does not exist is 404 and
+	// nothing is written; `null` returns to the default.
+	if patch.TelegramCaptureColumnId.IsSpecified() {
+		row.CaptureColumnID = sql.NullInt64{}
+
+		if !patch.TelegramCaptureColumnId.IsNull() {
+			column, err := queries.GetColumn(ctx, patch.TelegramCaptureColumnId.MustGet())
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil, NotFound()
+			}
+
+			if err != nil {
+				return nil, s.settingsError(ctx, err)
+			}
+
+			row.CaptureColumnID = sql.NullInt64{Int64: column.ID, Valid: true}
+		}
+	}
+
+	if patch.ReminderButtonsBefore != nil {
+		row.ReminderButtonsBefore = joinButtons(*patch.ReminderButtonsBefore)
+	}
+
+	if patch.ReminderButtonsDue != nil {
+		row.ReminderButtonsDue = joinButtons(*patch.ReminderButtonsDue)
+	}
+
 	row.UpdatedAt = s.clock.Now().UnixMilli()
 
 	// A changed Owner time zone keeps every Deadline on its wall clock and moves
@@ -162,18 +215,26 @@ func (s *Server) mergeSettings(
 	}
 
 	err = queries.UpdateSettings(ctx, store.UpdateSettingsParams{
-		TimeZone:             row.TimeZone,
-		PublicUrl:            row.PublicUrl,
-		NotificationsEnabled: row.NotificationsEnabled,
-		DigestTime:           row.DigestTime,
-		ReminderLeadMinutes:  row.ReminderLeadMinutes,
-		QuietEnabled:         row.QuietEnabled,
-		QuietFrom:            row.QuietFrom,
-		QuietTo:              row.QuietTo,
-		AutoArchiveDays:      row.AutoArchiveDays,
-		DayCapacityMinutes:   row.DayCapacityMinutes,
-		UpdatedAt:            row.UpdatedAt,
+		TimeZone:              row.TimeZone,
+		PublicUrl:             row.PublicUrl,
+		NotificationsEnabled:  row.NotificationsEnabled,
+		DigestTime:            row.DigestTime,
+		ReminderLeadMinutes:   row.ReminderLeadMinutes,
+		QuietEnabled:          row.QuietEnabled,
+		QuietFrom:             row.QuietFrom,
+		QuietTo:               row.QuietTo,
+		AutoArchiveDays:       row.AutoArchiveDays,
+		DayCapacityMinutes:    row.DayCapacityMinutes,
+		CaptureColumnID:       row.CaptureColumnID,
+		ReminderButtonsBefore: row.ReminderButtonsBefore,
+		ReminderButtonsDue:    row.ReminderButtonsDue,
+		UpdatedAt:             row.UpdatedAt,
 	})
+	if err != nil {
+		return nil, s.settingsError(ctx, err)
+	}
+
+	settings, err := readSettings(ctx, queries)
 	if err != nil {
 		return nil, s.settingsError(ctx, err)
 	}
@@ -190,7 +251,7 @@ func (s *Server) mergeSettings(
 		}
 	}
 
-	return apigen.UpdateSettings200JSONResponse(toAPISettings(row)), nil
+	return apigen.UpdateSettings200JSONResponse(settings), nil
 }
 
 // recomputeDeadlines writes the absolute moment of every Task again after a
@@ -239,7 +300,54 @@ func anySettingsField(patch *apigen.SettingsPatch) bool {
 		patch.QuietFrom != nil ||
 		patch.QuietTo != nil ||
 		patch.AutoArchiveDays != nil ||
-		patch.DayCapacityMinutes != nil
+		patch.DayCapacityMinutes != nil ||
+		patch.TelegramCaptureColumnId.IsSpecified() ||
+		patch.ReminderButtonsBefore != nil ||
+		patch.ReminderButtonsDue != nil
+}
+
+// hasRepeatedButton reports whether a button list names one id twice (field
+// code `duplicate`, P-26.3).
+func hasRepeatedButton(buttons []apigen.ReminderButton) bool {
+	seen := make(map[apigen.ReminderButton]bool, len(buttons))
+
+	for _, button := range buttons {
+		if seen[button] {
+			return true
+		}
+
+		seen[button] = true
+	}
+
+	return false
+}
+
+// joinButtons stores a button list as its ids joined with `,` in list order;
+// an empty list is ” (no button, P-26.3).
+func joinButtons(buttons []apigen.ReminderButton) string {
+	ids := make([]string, len(buttons))
+
+	for i, button := range buttons {
+		ids[i] = string(button)
+	}
+
+	return strings.Join(ids, ",")
+}
+
+// splitButtons reads a stored button list: ” is the empty list, never [""].
+// The list is never nil, so it is sent as `[]`.
+func splitButtons(stored string) []apigen.ReminderButton {
+	buttons := []apigen.ReminderButton{}
+
+	if stored == "" {
+		return buttons
+	}
+
+	for _, id := range strings.Split(stored, ",") {
+		buttons = append(buttons, apigen.ReminderButton(id))
+	}
+
+	return buttons
 }
 
 // normalizePublicURL returns the one form of a public URL the API stores: an
@@ -297,21 +405,26 @@ func (s *Server) ownerLocation(ctx context.Context) (*time.Location, error) {
 	return tz.LoadOwnerLocation(row.TimeZone.String)
 }
 
-// toAPISettings maps the settings row to the API schema (P-18): a NULL column
-// is `null`, a 0/1 column is a boolean.
-func toAPISettings(row store.Setting) apigen.Settings {
+// toAPISettings maps the settings row and the resolved capture target to the
+// API schema (P-18, P-26): a NULL column is `null`, a 0/1 column is a boolean,
+// and every planned field is set, so it is always sent.
+func toAPISettings(row store.Setting, captureProjectID, captureColumnID *int64) apigen.Settings {
 	return apigen.Settings{
-		TimeZone:             nullableString(row.TimeZone),
-		PublicUrl:            nullableString(row.PublicUrl),
-		NotificationsEnabled: row.NotificationsEnabled != 0,
-		DigestTime:           row.DigestTime,
-		ReminderLeadMinutes:  apigen.ReminderLead(row.ReminderLeadMinutes),
-		QuietEnabled:         row.QuietEnabled != 0,
-		QuietFrom:            row.QuietFrom,
-		QuietTo:              row.QuietTo,
-		LastBackupAt:         nullableInt64(row.LastBackupAt),
-		AutoArchiveDays:      apigen.AutoArchiveDays(row.AutoArchiveDays),
-		DayCapacityMinutes:   int32(row.DayCapacityMinutes),
+		TelegramCaptureProjectId: captureProjectID,
+		TelegramCaptureColumnId:  captureColumnID,
+		ReminderButtonsBefore:    splitButtons(row.ReminderButtonsBefore),
+		ReminderButtonsDue:       splitButtons(row.ReminderButtonsDue),
+		TimeZone:                 nullableString(row.TimeZone),
+		PublicUrl:                nullableString(row.PublicUrl),
+		NotificationsEnabled:     row.NotificationsEnabled != 0,
+		DigestTime:               row.DigestTime,
+		ReminderLeadMinutes:      apigen.ReminderLead(row.ReminderLeadMinutes),
+		QuietEnabled:             row.QuietEnabled != 0,
+		QuietFrom:                row.QuietFrom,
+		QuietTo:                  row.QuietTo,
+		LastBackupAt:             nullableInt64(row.LastBackupAt),
+		AutoArchiveDays:          apigen.AutoArchiveDays(row.AutoArchiveDays),
+		DayCapacityMinutes:       int32(row.DayCapacityMinutes),
 	}
 }
 

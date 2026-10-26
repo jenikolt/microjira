@@ -23,7 +23,7 @@ func (q *Queries) EnsureTelegramLink(ctx context.Context, updatedAt int64) error
 }
 
 const getTelegramLink = `-- name: GetTelegramLink :one
-SELECT id, chat_id, user_id, display_name, state, pending_code_hash, pending_expires_at, linked_at, updated_at FROM telegram_link WHERE id = 1
+SELECT id, chat_id, user_id, display_name, state, pending_code_hash, pending_expires_at, linked_at, updated_at, last_capture_message_id FROM telegram_link WHERE id = 1
 `
 
 func (q *Queries) GetTelegramLink(ctx context.Context) (TelegramLink, error) {
@@ -39,6 +39,7 @@ func (q *Queries) GetTelegramLink(ctx context.Context) (TelegramLink, error) {
 		&i.PendingExpiresAt,
 		&i.LinkedAt,
 		&i.UpdatedAt,
+		&i.LastCaptureMessageID,
 	)
 	return i, err
 }

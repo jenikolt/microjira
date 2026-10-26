@@ -1278,7 +1278,7 @@ Open (found after the approval; not yet fixed in architecture.md):
 
 - A-14.7: register TaskList as `getTaskListExtension(TaskList)` from @mantine/tiptap; a plain `TaskList` lacks Mantine's checklist class and renders bullets and native checkboxes.
 - A-14.8: the `KeyboardSensor` needs `keyboardCodes: { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Tab'] }`, and each drag source is its own activator node (section 2). The default codes start a drag on Enter and call `preventDefault`, so Enter neither opens a Card nor follows a sidebar link.
-- A-15: capture only the variants in the README Files column (section 13 limits dark variants to the Board, the Task modal and Settings, R14); skip design-only rows.
+- A-15: capture only the variants in the README Files column (section 13 limits dark variants to the Board, the Task modal and Settings, R14); skip design-only rows and the planned rows (State starts with `(phase X)`) of a phase the product does not have yet.
 
 Open (planning session 2026-10-23, phases A–D):
 

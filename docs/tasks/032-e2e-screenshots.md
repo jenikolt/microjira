@@ -2,7 +2,7 @@
 
 ## Context
 
-A-15 and A-4 define the last test layer: Playwright 1.64 (Chromium only) against the built binary on a fresh temp data dir after `microjira seed`, with the real server clock; smoke flows through the real UI; and a screenshot spec that captures the frames listed in `docs/design/README.md` (equal to brief §13) at 1440×900 and 390×844, light and dark, into `web/e2e/__screens__/` (git-ignored, no pixel diff in v1). Earlier tasks provide everything under test: 001 the `.gitignore` entries `web/e2e/__screens__/` and `web/test-results/` and the `setup` task; 003 the devDependency `@playwright/test` 1.64.0, `"type": "module"` in `web/package.json` and a Vitest `include` limited to `src/**` and `scripts/**`; 005 `go tool task build` (SPA embedded, `bin/microjira{{exeExt}}`); 028 `microjira seed` (docs/spec/seed.md); 008–027 every screen, operation and string the flows touch; 030 the mobile Board and touch menus; 031 the banners of frames 91–92 and `VITE_APP_VERSION` in `build`. This task adds Chromium to `setup`, the Playwright config, a global setup that runs three server instances, four seam smoke flows, the frame manifest with a guard against the `docs/design/README.md` frame table (A-15), and the Taskfile tasks `e2e` and `screenshots`. It is the last task of the plan.
+A-15 and A-4 define the last test layer: Playwright 1.64 (Chromium only) against the built binary on a fresh temp data dir after `microjira seed`, with the real server clock; smoke flows through the real UI; and a screenshot spec that captures the built frames listed in `docs/design/README.md` (equal to brief §13; planned rows of phases A–E are skipped until their phase is built) at 1440×900 and 390×844, light and dark, into `web/e2e/__screens__/` (git-ignored, no pixel diff in v1). Earlier tasks provide everything under test: 001 the `.gitignore` entries `web/e2e/__screens__/` and `web/test-results/` and the `setup` task; 003 the devDependency `@playwright/test` 1.64.0, `"type": "module"` in `web/package.json` and a Vitest `include` limited to `src/**` and `scripts/**`; 005 `go tool task build` (SPA embedded, `bin/microjira{{exeExt}}`); 028 `microjira seed` (docs/spec/seed.md); 008–027 every screen, operation and string the flows touch; 030 the mobile Board and touch menus; 031 the banners of frames 91–92 and `VITE_APP_VERSION` in `build`; 033 the trusted-IP rule of the login throttle; 044 the mockup app, whose `go tool task mockups:shots` writes the reference PNGs of the frames (ADR 0008). This task adds Chromium to `setup:web`, the Playwright config, a global setup that runs four server instances, four seam smoke flows, the frame manifest with a guard against the `docs/design/README.md` frame table (A-15), and the Taskfile tasks `e2e` and `screenshots`. The planning server tasks (051 on) wait for it (P-1).
 
 ## Goal
 
@@ -10,7 +10,8 @@ A-15 and A-4 define the last test layer: Playwright 1.64 (Chromium only) against
 
 ## Dependencies
 
-- 028, 026, 030 (plan) and 019, 022, 023, 027, 031 are `done`; the last five are added because they own frames of the manifest (70–71, 58, 10–12, 80, 91–92). In practice every task 001–031 is done. Assumed facts:
+- 028, 026, 030 (plan) and 019, 022, 023, 027, 031, 033 are `done`; 019–031 are added because they own frames of the manifest (70–71, 58, 10–12, 80, 91–92), 033 because it changes frame 03. In practice every task 001–050 is done. Assumed facts:
+  - 033: an IP that completed a login is trusted and never throttled; every other IP gets 5 failures per 15 minutes. All instances run on `127.0.0.1`, so an instance that global setup logs in can never show frame 03.
   - `go tool task build` writes `bin/microjira{{exeExt}}` (A-4, D11; `bin/microjira.exe` on Windows) with the SPA embedded and one version string in `-X main.version` and `VITE_APP_VERSION` (031).
   - `web/package.json` already has `@playwright/test` 1.64.0 as an exact devDependency and `"type": "module"` (003); `web/vitest.config.ts` includes only `src/**/*.test.{ts,tsx}` and `scripts/**/*.test.mjs` (003), so Vitest never runs `web/e2e/`.
   - `bin/microjira seed` with `MICROJIRA_DATA_DIR` and `MICROJIRA_PASSWORD` fills an empty database with docs/spec/seed.md, sets the Owner time zone to Europe/Moscow and refuses a non-empty one; `bin/microjira serve` reads the A-5 variables and answers `GET /healthz` with 200 once ready.
@@ -22,9 +23,9 @@ A-15 and A-4 define the last test layer: Playwright 1.64 (Chromium only) against
 ## In scope
 
 - Chromium for `@playwright/test` 1.64.0 (installed by 003); `web/playwright.config.ts`.
-- Global setup: three instances (`smoke` seeded, `screens` seeded, `fresh` empty), each logged in through the API; teardown.
+- Global setup: four instances (`smoke` seeded, `screens` seeded, `fresh` empty, each logged in through the API; `throttle` empty and never logged in); teardown.
 - Smoke spec with the four seam flows of the plan (a flow that a lower layer can prove is not an e2e test); screenshot spec driven by a typed frame manifest plus two guard tests.
-- Taskfile: `e2e`, `screenshots`, Chromium in `setup`; README commands.
+- Taskfile: `e2e`, `screenshots`, Chromium in `setup:web`; README commands.
 
 ## Out of scope
 
@@ -32,6 +33,9 @@ A-15 and A-4 define the last test layer: Playwright 1.64 (Chromium only) against
 - Design-only frames `39-card-states` and `81-settings-telegram-states` (brief §13).
 - A fake Telegram Bot API for the `linked` state of frame 80: brief §13 allows the real state, which is «Бот не настроен» without a token.
 - E2E inside `verify` (A-4: `verify` = `gen:check`, `lint`, `test`, `build`).
+- Planned frames (State starts with `(phase X)`: 14–18, 34–36, 45–48, 72–73, 82–83): the product has no phase yet, so `BUILT_PHASES` is empty; the web task of each phase adds its letter and its frames. Planned changes inside a v1 row (for example «(phase C1) sidebar» in 10) are not captured either: the real app shows its v1 state.
+- The "both banners at once" state (031 Report): brief §6.1 gives the rule («offline on top»), but no frame of brief §13 draws it.
+- The mockup app and `mockups:shots` (044): this task reads their output only as the AC-6 reference.
 - Product fixes: a flow that fails because of a product bug is a question, not a fix here (see Notes).
 
 ## Files
@@ -45,7 +49,7 @@ A-15 and A-4 define the last test layer: Playwright 1.64 (Chromium only) against
 | `web/e2e/smoke.spec.ts` | create | four seam flows |
 | `web/e2e/frames.ts` | create | frame manifest (brief §13) |
 | `web/e2e/screenshots.spec.ts` | create | guards + one test per frame variant |
-| `Taskfile.yml` | modify | Part A: Chromium in `setup`, `e2e`; Part B: `screenshots` |
+| `Taskfile.yml` | modify | Part A: Chromium in `setup:web`, `e2e`; Part B: `screenshots` |
 | `README.md` | modify | Part A: e2e command; Part B: screenshot command |
 
 Generated (do not edit): none; no dependency is added (`@playwright/test` comes from 003). Screenshots and `web/test-results/` are git-ignored and never committed.
@@ -71,7 +75,7 @@ Any other status fails the helper with the status and body in the message.
 
 ### UI
 
-**Instances** (`web/e2e/instances.ts`): `PASSWORD = 'e2e-password-1'`; `smoke` port 18480 (seeded, smoke flows), `screens` port 18481 (seeded, screenshots), `fresh` port 18482 (no seed: frames 01–03 and 13); `E2E_ROOT = path.join(os.tmpdir(), 'microjira-e2e')`; data dir `<E2E_ROOT>/<name>/data`, log `<E2E_ROOT>/<name>/server.log`, storage state `<E2E_ROOT>/<name>.auth.json`; `WEB_DIR` from `fileURLToPath(new URL('..', import.meta.url))`, `REPO_DIR` = its parent, `SCREENS_DIR = <WEB_DIR>/e2e/__screens__`; `binaryPath()` = `<REPO_DIR>/bin/microjira.exe` on `win32`, else `<REPO_DIR>/bin/microjira`; `baseURL(name)` = `http://127.0.0.1:<port>`.
+**Instances** (`web/e2e/instances.ts`): `PASSWORD = 'e2e-password-1'`; `smoke` port 18480 (seeded, smoke flows), `screens` port 18481 (seeded, screenshots), `fresh` port 18482 (no seed: frames 01, 02 and 13), `throttle` port 18483 (no seed, no login, no storage state: frame 03 only; 033); `E2E_ROOT = path.join(os.tmpdir(), 'microjira-e2e')`; data dir `<E2E_ROOT>/<name>/data`, log `<E2E_ROOT>/<name>/server.log`, storage state `<E2E_ROOT>/<name>.auth.json`; `WEB_DIR` from `fileURLToPath(new URL('..', import.meta.url))`, `REPO_DIR` = its parent, `SCREENS_DIR = <WEB_DIR>/e2e/__screens__`; `binaryPath()` = `<REPO_DIR>/bin/microjira.exe` on `win32`, else `<REPO_DIR>/bin/microjira`; `baseURL(name)` = `http://127.0.0.1:<port>`.
 
 **Global setup** (`export default async function globalSetup(config: FullConfig)`, returns the teardown function; Playwright 1.64 calls a returned function after all tests):
 
@@ -80,7 +84,7 @@ Any other status fails the helper with the status and body in the message.
 3. Environment per instance: `process.env` without every `MICROJIRA_*` variable, plus `MICROJIRA_DATA_DIR`, `MICROJIRA_LISTEN_ADDR=127.0.0.1:<port>`, `MICROJIRA_PASSWORD`, `MICROJIRA_LOG_LEVEL=warn`.
 4. Seeded instances: `spawnSync(bin, ['seed'], { env, encoding: 'utf8' })`; a non-zero status throws with its stderr.
 5. `spawn(bin, ['serve'], { env, stdio: ['ignore', log, log], windowsHide: true })`; poll `fetch('<baseURL>/healthz')` every 200 ms until 200, at most 20 s; an early exit or the timeout throws with the last 2 000 characters of the log.
-6. `request.newContext({ baseURL })`, `post('/api/v1/auth/login', { data: { password } })`, expect 204, `storageState({ path })`, `dispose()`.
+6. Every instance except `throttle`: `request.newContext({ baseURL })`, `post('/api/v1/auth/login', { data: { password } })`, expect 204, `storageState({ path })`, `dispose()`.
 7. On any error: kill the servers already started, then rethrow. Teardown: `child.kill()` for each, wait for `exit` (at most 10 s each), close the log handles, remove `E2E_ROOT` with the retry options of step 1.
 
 **Config** (`web/playwright.config.ts`, no Node API): `testDir: './e2e'`, `testMatch: '*.spec.ts'`, `globalSetup: './e2e/global-setup.ts'`, `fullyParallel: false`, `workers: 1`, `retries: 0`, `timeout: 60_000`, `expect: { timeout: 10_000 }`, `reporter: [['list']]`, `outputDir: 'test-results'`, `use: { browserName: 'chromium', locale: 'ru-RU', timezoneId: 'Europe/Moscow', viewport: { width: 1440, height: 900 }, trace: 'retain-on-failure' }`.
@@ -98,13 +102,13 @@ Any other status fails the helper with the status and body in the message.
 
 Six flows of the first draft moved to a lower layer (A-15): «create a Project» — `web/src/features/projects/ProjectModal.test.tsx`; «quick add keeps the input open» — `web/src/features/board/QuickAdd.test.tsx`; «set a Deadline preset» and «add a Time entry» — `web/src/features/task/TaskModal.test.tsx`; «archive and restore a Task» — the archive Go tests (021) and the Archive components; «complete a Task from the Agenda» — the `completeTask` Go tests and the Agenda components (023). Do not add them back: e2e covers seams, not logic.
 
-**Frame manifest** (`web/e2e/frames.ts`): `type Variant = 'D/L' | 'D/D' | 'M/L' | 'M/D'`; `interface Frame { id: string; variants: Variant[]; instance: 'screens' | 'fresh'; auth: boolean; destructive?: true; fullPage?: true; timezoneId?: string; run(f: FrameRun): Promise<void> }` with `FrameRun = { page: Page; context: BrowserContext; api: Api; mobile: boolean }`. `run` navigates, acts and waits for the "Ready" locator to be visible. Default instance `screens` with `auth: true`; `<Дом>` = `api.projectId('Дом')`, `<T>` = `api.taskId(project, T)`. One entry per row, in brief §13 order:
+**Frame manifest** (`web/e2e/frames.ts`): `type Variant = 'D/L' | 'D/D' | 'M/L' | 'M/D'`; `export const BUILT_PHASES: string[] = []` (A-15; the web task of phase X adds `'X'`); `interface Frame { id: string; variants: Variant[]; instance: 'screens' | 'fresh' | 'throttle'; auth: boolean; destructive?: true; fullPage?: true; timezoneId?: string; run(f: FrameRun): Promise<void> }` with `FrameRun = { page: Page; context: BrowserContext; api: Api; mobile: boolean }`. `run` navigates, acts and waits for the "Ready" locator to be visible. Default instance `screens` with `auth: true`; `<Дом>` = `api.projectId('Дом')`, `<T>` = `api.taskId(project, T)`. One entry per row, in brief §13 order:
 
 | ID | Variants | Route | Actions before the screenshot | Ready |
 |---|---|---|---|---|
 | 01-login-default | D/L, M/L | `fresh`, no auth: `/login` | — | button «Войти» |
 | 02-login-error | D/L | `fresh`, no auth: `/login` | fill «Пароль» `wrong-password`, click «Войти» | «Неверный пароль» |
-| 03-login-throttled | D/L | `fresh`, no auth: `/login` | repeat at most 6 times: fill `wrong-password`, click «Войти», wait for an error text; stop when it starts with «Слишком много попыток» | text `/^Слишком много попыток/` |
+| 03-login-throttled | D/L | `throttle`, no auth: `/login` | repeat at most 6 times: fill `wrong-password`, click «Войти», wait for an error text; stop when it starts with «Слишком много попыток» | text `/^Слишком много попыток/` |
 | 10-agenda-default | D/L, M/L | `/` | — | «Купить краску» |
 | 11-agenda-row-menu | D/L | `/` | hover `item(page, 'Купить краску')` (A-15 hover state), click its `menuOf` | menuitem «Готово» |
 | 12-agenda-empty | D/L | `/`, `destructive` | before goto: `completeTask` for every `agendaTaskIds()` | «Ближайших сроков нет» |
@@ -148,7 +152,7 @@ Six flows of the first draft moved to a lower layer (A-15): «create a Project»
 
 **Screenshot spec** (`web/e2e/screenshots.spec.ts`), tests in this order:
 
-1. "manifest matches docs/design/README.md" (A-15): read `<REPO_DIR>/docs/design/README.md`, take its frame table (`| ID | Files | Route + query | State | …`), skip rows whose Route + query or State cell says `design-only`, and map each `<ID>.<desktop|mobile>.<light|dark>.png` name in the Files cell to a variant (`desktop.light` D/L, `desktop.dark` D/D, `mobile.light` M/L, `mobile.dark` M/D). Expect the same ids and variants as `FRAMES` (order ignored); the failure message names missing and extra ids. If `docs/design/README.md` is missing or has no such table, stop and write `docs/tasks/032-e2e-screenshots.questions.md` (AGENTS.md, Ambiguity).
+1. "manifest matches docs/design/README.md" (A-15): read `<REPO_DIR>/docs/design/README.md`, take its frame table (`| ID | Files | Route + query | State | …`), skip rows whose Route + query or State cell says `design-only`, skip rows whose State cell starts with `(phase X)` (trimmed; `X` is the text up to `)`) unless `X` is in `BUILT_PHASES`, and map each `<ID>.<desktop|mobile>.<light|dark>.png` name in the Files cell to a variant (`desktop.light` D/L, `desktop.dark` D/D, `mobile.light` M/L, `mobile.dark` M/D). Expect the same ids and variants as `FRAMES` (order ignored); the failure message names missing and extra ids. If `docs/design/README.md` is missing or has no such table, stop and write `docs/tasks/032-e2e-screenshots.questions.md` (AGENTS.md, Ambiguity).
 2. One test per frame and variant, named `` `${id} ${variant}` ``: non-destructive frames in manifest order, then `54-task-conflict`, then `12-agenda-empty`. Each opens `browser.newContext({ baseURL, storageState (auth only), locale: 'ru-RU', timezoneId: frame.timezoneId ?? 'Europe/Moscow', colorScheme: light|dark, viewport })` with desktop `{ width: 1440, height: 900 }` or mobile `{ width: 390, height: 844 }, isMobile: true, hasTouch: true`; runs `frame.run`; waits 300 ms; `page.screenshot({ path: <SCREENS_DIR>/<id>.<desktop|mobile>.<light|dark>.png, fullPage: frame.fullPage ?? false, animations: 'disabled', caret: 'hide' })`; closes the context in `finally`.
 3. "every frame file exists": the `.png` names in `SCREENS_DIR` equal the 57 expected names.
 
@@ -159,13 +163,13 @@ Six flows of the first draft moved to a lower layer (A-15): «create a Project»
 | A — runner and smoke | 1–9 | AC-2 | 7 |
 | B — screenshots | 10–15 | AC-1, AC-3–AC-6 | 4 |
 
-- After A: `go tool task e2e` builds the binary, starts the three instances and passes the four smoke flows; `go tool task verify` is green.
+- After A: `go tool task e2e` builds the binary, starts the four instances and passes the four smoke flows; `go tool task verify` is green.
 - After B: `go tool task screenshots` writes the 57 PNG files and `go tool task e2e` runs smoke flows and screenshots; `go tool task verify` is green; the Report is written.
 
 ## Steps
 
 1. In `web/`: `npx playwright install chromium` (the package itself is 003's devDependency).
-2. In `Taskfile.yml`: add `npx playwright install chromium` to the commands of `setup` that run in `web/` (A-4); add `e2e` (`dir: web`; cmds `- task: build`, `- npx playwright test`).
+2. In `Taskfile.yml`: add `npx playwright install chromium` after `npm ci` in `setup:web` (`setup` calls it; A-4); add `e2e` (`dir: web`; cmds `- task: build`, `- npx playwright test`).
 3. Create `web/e2e/instances.ts`.
 4. Create `web/e2e/global-setup.ts`.
 5. Create `web/playwright.config.ts`.
@@ -182,12 +186,12 @@ Six flows of the first draft moved to a lower layer (A-15): «create a Project»
 
 ## Acceptance criteria
 
-- AC-1: global setup starts `smoke`, `screens` and `fresh` from `binaryPath()` (`bin/microjira{{exeExt}}`) on fresh temp data dirs (`smoke` and `screens` seeded) and stores a logged-in session for each. Proof: `web/e2e/smoke.spec.ts` "drag a Card into the Final column" (`smoke` session), `web/e2e/screenshots.spec.ts` "10-agenda-default D/L" (`screens` session, seed data) and "13-agenda-no-projects D/L" (`fresh` session, no seed).
+- AC-1: global setup starts `smoke`, `screens`, `fresh` and `throttle` from `binaryPath()` (`bin/microjira{{exeExt}}`) on fresh temp data dirs (`smoke` and `screens` seeded) and stores a logged-in session for each except `throttle`. Proof: `web/e2e/smoke.spec.ts` "drag a Card into the Final column" (`smoke` session), `web/e2e/screenshots.spec.ts` "10-agenda-default D/L" (`screens` session, seed data), "13-agenda-no-projects D/L" (`fresh` session, no seed) and "03-login-throttled D/L" (`throttle`, an IP that never logged in).
 - AC-2: the four smoke flows pass. Proof: `web/e2e/smoke.spec.ts` "login redirects to /login and back", "drag a Card into the Final column", "paste an image into the Description", "deep link /tasks/:id opens the modal".
-- AC-3: the manifest has exactly the non-design-only frames and variants of the `docs/design/README.md` frame table (equal to brief §13: 43 frames, 57 variants). Proof: `web/e2e/screenshots.spec.ts` "manifest matches docs/design/README.md".
+- AC-3: the manifest has exactly the frames and variants of the `docs/design/README.md` frame table without the design-only rows and the planned rows of phases outside `BUILT_PHASES` (empty here: 43 frames, 57 variants; the table also has 16 planned frames with 21 variants and 5 design-only rows). Proof: `web/e2e/screenshots.spec.ts` "manifest matches docs/design/README.md".
 - AC-4: each of the 57 frame variants is captured after its Ready locator is visible. Proof: the tests `"<ID> <variant>"` in `screenshots.spec.ts`.
 - AC-5: `web/e2e/__screens__/` holds exactly the 57 files `<ID>.<desktop|mobile>.<light|dark>.png`. Proof: `screenshots.spec.ts` "every frame file exists".
-- AC-6 (visual): the Report contains `20-board-work.desktop.dark.png`, `21-board-home.mobile.light.png`, `29-board-card-menu.mobile.light.png`, `50-task-modal.mobile.dark.png`, `80-settings.desktop.light.png` and `92-banner-new-version.desktop.light.png` from `web/e2e/__screens__/`, each next to its `docs/design/screens/` mockup when that file exists.
+- AC-6 (visual): the Report contains `20-board-work.desktop.dark.png`, `21-board-home.mobile.light.png`, `29-board-card-menu.mobile.light.png`, `50-task-modal.mobile.dark.png`, `80-settings.desktop.light.png` and `92-banner-new-version.desktop.light.png` from `web/e2e/__screens__/`, each next to its mockup `<ID> <D|M> <light|dark>.png` from `go tool task mockups:shots` (`web/mockups/__screens__/`, ADR 0008), taken at the same commit. The mockup shows the seed `now` (2026-10-14 11:00) and the real app the run date: dates differ, layout must not.
 
 ## Verify
 
@@ -221,7 +225,7 @@ Global DoD in AGENTS.md, plus:
 
 - The task is above one commit budget (9 hand-written files but about 900 lines), so it runs in the two Parts above, one commit each, without asking (D1).
 - The smoke suite has four flows on purpose (A-15): one per seam that no lower layer reaches. Do not add a flow for behavior that a Go test or a component test proves. A flow that fails twice in a row is deleted or made deterministic; the suite stays under 5 minutes.
-- Spec decisions taken here (record them): A-4 makes `e2e` run `build` before Playwright, so global setup does not build (the plan said it would); the screenshot spec captures the variants listed in the Files column of `docs/design/README.md` (A-15; brief §14 makes that table equal to §13: 57 files without the design-only rows); three instances instead of one, because the login throttle (A-8: 5 failures per IP in 15 minutes, in memory) and frames 12 and 54 change server state.
+- Spec decisions taken here (record them): A-4 makes `e2e` run `build` before Playwright, so global setup does not build (the plan said it would); the screenshot spec captures the variants listed in the Files column of `docs/design/README.md` (A-15; brief §14 makes that table equal to §13: 57 files without the design-only rows); four instances instead of one, because the login throttle (A-8: 5 failures per IP in 15 minutes, in memory) and frames 12 and 54 change server state, and because a logged-in IP is never throttled (033), so frame 03 needs an instance that nobody logs in to.
 - Windows: `binaryPath()` adds `.exe` on `win32` (`build` writes `bin/microjira{{exeExt}}`, A-4). `child.kill()` is `TerminateProcess` there (no graceful shutdown; the data is temporary). Deleting the temp root can fail for a moment after the kill: keep `maxRetries`.
 - Clean environment: a developer shell may hold a real `MICROJIRA_TELEGRAM_TOKEN`; a second poller on the same token makes Telegram answer 409 to the real Instance (A-11). Removing every `MICROJIRA_*` variable before adding the e2e ones prevents it.
 - No `@types/node` in A-2: do not add `e2e/` to any tsconfig; Playwright transpiles the files itself and Biome still lints them (`npx biome check --write e2e playwright.config.ts` formats them). `playwright.config.ts` uses no Node API, so it also passes `tsc -b` if a 003 tsconfig picks it up. `web/e2e/**` is outside `web/src`, so Russian locators are allowed there (A-14.9).
@@ -230,9 +234,10 @@ Global DoD in AGENTS.md, plus:
 - Playwright 1.64: a function returned by `globalSetup` runs as the teardown (checked in the package source); `hasTouch: true` makes `(hover: none)` match in Chromium, which turns on the 030 touch menus; `colorScheme` drives Mantine «Авто»; `reporter: [['list']]` creates no `playwright-report/`; `route.fulfill({ json })` sets `application/json`.
 - dnd-kit's `PointerSensor` needs real intermediate moves: use `page.mouse` with `steps`, not `locator.dragTo` without them.
 - The paste flow uses a synthetic `ClipboardEvent`; never use `navigator.clipboard` (A-8).
-- Ports 18480–18482 must be free; a running `go tool task dev` does not use them.
+- Ports 18480–18483 must be free; a running `go tool task dev` does not use them.
 - `import.meta.url` works because `web/package.json` has `"type": "module"` (003).
 - Every ⋯ is «Действия» (D2); «Меню» is only the mobile Burger. Never locate a ⋯ by «Меню».
 - Vitest stays off `web/e2e/`: 003's `include` lists only `src/**` and `scripts/**`; do not edit `web/vitest.config.ts`.
 - When a flow fails because the product misbehaves, do not change product code here: write `docs/tasks/032-e2e-screenshots.questions.md` with the failing flow, the observed behavior and the rule it breaks (AGENTS.md, Ambiguity: task scope).
-- Another agent may append frames to brief §13 and `docs/design/README.md`; the manifest guard then fails until the new rows are added to `frames.ts` with their variants. Never rename a frame id.
+- Another agent may append frames to brief §13 and `docs/design/README.md`; a planned row (`(phase X)`) is skipped by the guard, any other new row fails it until it is added to `frames.ts` with its variants. Never rename a frame id.
+- The frame registry `web/mockups/src/frames/` (044) holds a route and play steps for every frame. Read it for the reach steps, but do not import it: it targets the fixture API, and `frames.ts` drives the real binary.

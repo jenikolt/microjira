@@ -9,7 +9,7 @@ Mockups of `brief.md` §13 in the «macOS glass» look (brief §2). Since 2026-1
 
 ## 1. Frames
 
-The Files column lists the variants a frame has: the registry registers only these, `web/mockups/src/frames/registry.test.ts` checks it, and the A-15 screenshot spec captures exactly these. They are not committed files. `design-only` marks a sheet with its own element. A row stays where it is: the table order is the §13 order, and the registry follows it.
+The Files column lists the variants a frame has: the registry registers only these, `web/mockups/src/frames/registry.test.ts` checks it, and the A-15 screenshot spec captures exactly these, except the planned rows (State starts with `(phase X)`) of a phase the product does not have yet. They are not committed files. `design-only` marks a sheet with its own element. A row stays where it is: the table order is the §13 order, and the registry follows it.
 
 | ID | Files | Route + query | State | Components (Mantine / Board / Column / Card) | Icons |
 |---|---|---|---|---|---|

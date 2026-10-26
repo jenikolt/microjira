@@ -71,6 +71,18 @@ client-side route.
 
 Run `go tool task verify` (lint, tests, build) before every commit.
 
+### E2E
+
+```sh
+go tool task e2e              # build bin/microjira, then every Playwright spec in web/e2e/
+```
+
+`e2e` is not part of `verify`. Run `go tool task setup` once first: it installs the Playwright
+Chromium. Global setup starts four server instances from `bin/microjira` on ports 18480–18483 (they
+must be free; `go tool task dev` does not use them), with fresh data dirs under the git-ignored
+`tmp/microjira-e2e/`, and removes them at the end. Failure traces land in the git-ignored
+`web/test-results/`.
+
 ### Макеты
 
 The mockup app in `web/mockups/` (ADR 0008) holds the design frames of `docs/design/brief.md`

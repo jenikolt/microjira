@@ -80,10 +80,11 @@ tasks:
       - go build -tags embedspa,timetzdata -trimpath -ldflags "-X main.version={{.VERSION}}" -o bin/microjira-linux-{{.LINUX_ARCH}} ./cmd/microjira
 
   setup:web:
-    desc: Install the web dependencies
+    desc: Install the web dependencies and the Playwright Chromium
     dir: web
     cmds:
       - npm ci
+      - npx playwright install chromium
 
   lint:web:
     desc: Lint, type-check and check the web sources
@@ -160,6 +161,13 @@ tasks:
     cmds:
       - task: mockups:build
       - node mockups/scripts/shots.ts
+
+  e2e:
+    desc: Build bin/microjira, then run every Playwright spec (smoke flows and screenshots)
+    dir: web
+    cmds:
+      - task: build
+      - npx playwright test
 
   verify:
     desc: The gate for every task (gen:check, lint, test, build)

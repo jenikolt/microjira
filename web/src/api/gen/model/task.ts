@@ -71,7 +71,7 @@ export interface Task {
      * @nullable
      */
   archivedAt: number | null;
-  /** Incremented on every change of this Task: its own fields, its own moves, its Completed or Archived state, and the Description rewrite by `deleteAttachment`. Position shifts caused by moving, restoring or deleting other Tasks do not increment it; neither do Time entry changes or `uploadAttachment` (derived values such as `spentMinutes` and `attachmentCount` do not count). Send it back in `updateTask`. */
+  /** Incremented on every change of this Task: its own fields, its own moves, its Completed or Archived state (auto-archive included, P-13), and the Description rewrite by `deleteAttachment`. Position shifts caused by moving, restoring or deleting other Tasks do not increment it; neither do Time entry changes or `uploadAttachment` (derived values such as `spentMinutes` and `attachmentCount` do not count). Send it back in `updateTask`. */
   version: number;
   createdAt: number;
   updatedAt: number;

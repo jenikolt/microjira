@@ -264,7 +264,7 @@ export const getUpdateTaskUrl = (taskId: number,) => {
 }
 
 /**
- * Merges the given fields into the Task (autosave). `version` is required. When the request changes `title` or `description` and `version` is not the current one, the answer is 409 `version_conflict` with `currentVersion`; other fields apply regardless of `version`. `deadlineTime` needs a `deadlineDate` (in the request or already stored), else 400 with field code `invalid_format`. Setting `deadlineDate` to `null` also clears `deadlineTime`. A Deadline in the past is accepted. `null` clears `estimateMinutes`. An Archived Task is read-only (409 `task_archived`). Every successful change returns the full Task with the new `version`. Rules: P-4, P-7, P-9, P-10, P-13, P-15, P-16.2.
+ * Merges the given fields into the Task (autosave). `version` is required. An Archived Task is read-only: the answer is 409 `task_archived`, and this check comes before the version check, so a stale save on a Task that was archived meanwhile (by the Owner or by auto-archive) always gets `task_archived`, never `version_conflict`. When the request changes `title` or `description` and `version` is not the current one, the answer is 409 `version_conflict` with `currentVersion`; other fields apply regardless of `version`. `deadlineTime` needs a `deadlineDate` (in the request or already stored), else 400 with field code `invalid_format`. Setting `deadlineDate` to `null` also clears `deadlineTime`. A Deadline in the past is accepted. `null` clears `estimateMinutes`. Every successful change returns the full Task with the new `version`. Rules: P-4, P-7, P-9, P-10, P-13, P-15, P-16.2.
  * @summary Change Task fields
  */
 export const updateTask = async (taskId: number,

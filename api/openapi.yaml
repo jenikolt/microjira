@@ -180,9 +180,10 @@ paths:
       summary: Get the Instance settings
       description: >-
         Returns the settings stored in the database: Owner time zone, public
-        URL, notification settings, Quiet hours and the time of the last
-        automatic backup. The password and the bot token are never returned.
-        Rules: P-7, P-16.2, P-18, P-21.
+        URL, notification settings, Quiet hours, the auto-archive setting and
+        the time of the last automatic backup. The password and the bot token
+        are never returned.
+        Rules: P-7, P-13, P-16.2, P-18, P-21.
       responses:
         '200':
           description: The settings.
@@ -203,8 +204,9 @@ paths:
         IANA name and cannot be cleared; a change recomputes the absolute
         moment of every Deadline in one transaction (wall-clock date and time
         stay). `publicUrl` must be an absolute `http`/`https` URL without query
-        or fragment; a trailing slash is removed; `null` clears it.
-        Rules: P-7, P-16.2, P-18.
+        or fragment; a trailing slash is removed; `null` clears it. A change
+        of `autoArchiveDays` takes effect at the next local midnight.
+        Rules: P-7, P-13, P-16.2, P-18.
       requestBody:
         required: true
         content:
@@ -743,16 +745,18 @@ paths:
       summary: Change Task fields
       description: >-
         Merges the given fields into the Task (autosave). `version` is
-        required. When the request changes `title` or `description` and
-        `version` is not the current one, the answer is 409
-        `version_conflict` with `currentVersion`; other fields apply
-        regardless of `version`. `deadlineTime` needs a `deadlineDate` (in the
-        request or already stored), else 400 with field code
-        `invalid_format`. Setting `deadlineDate` to `null` also clears
-        `deadlineTime`. A Deadline in the past is accepted. `null` clears
-        `estimateMinutes`. An Archived Task is read-only (409
-        `task_archived`). Every successful change returns the full Task with
-        the new `version`.
+        required. An Archived Task is read-only: the answer is 409
+        `task_archived`, and this check comes before the version check, so a
+        stale save on a Task that was archived meanwhile (by the Owner or by
+        auto-archive) always gets `task_archived`, never `version_conflict`.
+        When the request changes `title` or `description` and `version` is
+        not the current one, the answer is 409 `version_conflict` with
+        `currentVersion`; other fields apply regardless of `version`.
+        `deadlineTime` needs a `deadlineDate` (in the request or already
+        stored), else 400 with field code `invalid_format`. Setting
+        `deadlineDate` to `null` also clears `deadlineTime`. A Deadline in the
+        past is accepted. `null` clears `estimateMinutes`. Every successful
+        change returns the full Task with the new `version`.
         Rules: P-4, P-7, P-9, P-10, P-13, P-15, P-16.2.
       requestBody:
         required: true
@@ -1724,6 +1728,14 @@ components:
           format: int64
           nullable: true
           description: Time of the last automatic backup, Unix ms; `null` if none yet.
+        autoArchiveDays:
+          allOf:
+            - $ref: '#/components/schemas/AutoArchiveDays'
+          x-go-type-skip-optional-pointer: true
+          x-omitempty: false
+          description: >-
+            Auto-archive setting (P-13). Always sent; optional in the schema
+            until the contract close lists it in `required`.
     SettingsPatch:
       type: object
       description: Fields to change; an absent field stays unchanged.
@@ -1756,6 +1768,8 @@ components:
           $ref: '#/components/schemas/LocalTime'
         quietTo:
           $ref: '#/components/schemas/LocalTime'
+        autoArchiveDays:
+          $ref: '#/components/schemas/AutoArchiveDays'
     Project:
       type: object
       required: [id, name, description, color, position, overdueCount, createdAt, updatedAt]
@@ -2121,12 +2135,12 @@ components:
           format: int64
           description: >-
             Incremented on every change of this Task: its own fields, its own
-            moves, its Completed or Archived state, and the Description rewrite
-            by `deleteAttachment`. Position shifts caused by moving, restoring
-            or deleting other Tasks do not increment it; neither do Time entry
-            changes or `uploadAttachment` (derived values such as
-            `spentMinutes` and `attachmentCount` do not count). Send it back in
-            `updateTask`.
+            moves, its Completed or Archived state (auto-archive included,
+            P-13), and the Description rewrite by `deleteAttachment`. Position
+            shifts caused by moving, restoring or deleting other Tasks do not
+            increment it; neither do Time entry changes or `uploadAttachment`
+            (derived values such as `spentMinutes` and `attachmentCount` do
+            not count). Send it back in `updateTask`.
         createdAt:
           type: integer
           format: int64
@@ -2573,3 +2587,11 @@ components:
           description: >-
             `false` when Telegram rejected the public URL in a button and the
             link was sent as text.
+    AutoArchiveDays:
+      type: integer
+      format: int32
+      enum: [0, 3, 7, 14, 30]
+      x-enum-varnames: [Never, Days3, Days7, Days14, Days30]
+      description: >-
+        Days without a change after which the Instance archives a Completed
+        Task at local midnight (auto-archive, P-13); 0 means never.

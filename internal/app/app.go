@@ -132,6 +132,16 @@ func Serve(ctx context.Context, cfg config.Config, logger *slog.Logger, version 
 		services.Backup.Loop(loopCtx)
 	}()
 
+	// The midnight auto-archive of P-13 (phase A) is one more A-6 loop: the
+	// same context and WaitGroup, so wg.Wait() covers it before the DB closes.
+	loops.Add(1)
+
+	go func() {
+		defer loops.Done()
+
+		services.AutoArchive.Loop(loopCtx)
+	}()
+
 	ln, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)

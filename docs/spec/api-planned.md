@@ -146,93 +146,31 @@ sentence and a regression test (Archived Task, stale `version`, changed `title` 
 
 Block A/1 — schemas — append at the end of `components/schemas`:
 
-```yaml
-    AutoArchiveDays:
-      type: integer
-      format: int32
-      enum: [0, 3, 7, 14, 30]
-      x-enum-varnames: [Never, Days3, Days7, Days14, Days30]
-      description: >-
-        Days without a change after which the Instance archives a Completed
-        Task at local midnight (auto-archive, P-13); 0 means never.
-```
+Moved into `api/openapi.yaml` by task 051 Part A.
 
 Block A/2 — props of `Settings` — append to its `properties`:
 
-```yaml
-        autoArchiveDays:
-          allOf:
-            - $ref: '#/components/schemas/AutoArchiveDays'
-          x-go-type-skip-optional-pointer: true
-          x-omitempty: false
-          description: >-
-            Auto-archive setting (P-13). Always sent; optional in the schema
-            until the contract close lists it in `required`.
-```
+Moved into `api/openapi.yaml` by task 051 Part A.
 
 Block A/3 — props of `SettingsPatch` — append to its `properties`:
 
-```yaml
-        autoArchiveDays:
-          $ref: '#/components/schemas/AutoArchiveDays'
-```
+Moved into `api/openapi.yaml` by task 051 Part A.
 
 Block A/4 — description of operation `getSettings` — replace its whole `description` block:
 
-```yaml
-      description: >-
-        Returns the settings stored in the database: Owner time zone, public
-        URL, notification settings, Quiet hours, the auto-archive setting and
-        the time of the last automatic backup. The password and the bot token
-        are never returned.
-        Rules: P-7, P-13, P-16.2, P-18, P-21.
-```
+Moved into `api/openapi.yaml` by task 051 Part A.
 
 Block A/5 — description of operation `updateSettings` — replace its whole `description` block:
 
-```yaml
-      description: >-
-        Merges the given fields into the settings. `timeZone` must be a known
-        IANA name and cannot be cleared; a change recomputes the absolute
-        moment of every Deadline in one transaction (wall-clock date and time
-        stay). `publicUrl` must be an absolute `http`/`https` URL without query
-        or fragment; a trailing slash is removed; `null` clears it. A change
-        of `autoArchiveDays` takes effect at the next local midnight.
-        Rules: P-7, P-13, P-16.2, P-18.
-```
+Moved into `api/openapi.yaml` by task 051 Part A.
 
 Block A/6 — description of operation `updateTask` — replace its whole `description` block:
 
-```yaml
-      description: >-
-        Merges the given fields into the Task (autosave). `version` is
-        required. An Archived Task is read-only: the answer is 409
-        `task_archived`, and this check comes before the version check, so a
-        stale save on a Task that was archived meanwhile (by the Owner or by
-        auto-archive) always gets `task_archived`, never `version_conflict`.
-        When the request changes `title` or `description` and `version` is
-        not the current one, the answer is 409 `version_conflict` with
-        `currentVersion`; other fields apply regardless of `version`.
-        `deadlineTime` needs a `deadlineDate` (in the request or already
-        stored), else 400 with field code `invalid_format`. Setting
-        `deadlineDate` to `null` also clears `deadlineTime`. A Deadline in the
-        past is accepted. `null` clears `estimateMinutes`. Every successful
-        change returns the full Task with the new `version`.
-        Rules: P-4, P-7, P-9, P-10, P-13, P-15, P-16.2.
-```
+Moved into `api/openapi.yaml` by task 051 Part A.
 
 Block A/7 — description of property `Task.version` — replace it:
 
-```yaml
-          description: >-
-            Incremented on every change of this Task: its own fields, its own
-            moves, its Completed or Archived state (auto-archive included,
-            P-13), and the Description rewrite by `deleteAttachment`. Position
-            shifts caused by moving, restoring or deleting other Tasks do not
-            increment it; neither do Time entry changes or `uploadAttachment`
-            (derived values such as `spentMinutes` and `attachmentCount` do
-            not count). Send it back in `updateTask`.
-```
+Moved into `api/openapi.yaml` by task 051 Part A.
 
 ### Phase B
 

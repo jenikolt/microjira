@@ -8,7 +8,7 @@ SELECT time_zone FROM settings WHERE id = 1;
 UPDATE settings
 SET time_zone = ?, notifications_enabled = 1, digest_time = '09:00',
     reminder_lead_minutes = 60, quiet_enabled = 1, quiet_from = '23:00',
-    quiet_to = '08:00', updated_at = ?
+    quiet_to = '08:00', auto_archive_days = 7, updated_at = ?
 WHERE id = 1;
 
 -- name: SeedInsertProject :one

@@ -235,7 +235,7 @@ Planned conventions:
 
 ### 00009 auto_archive (phase A)
 
-Status: planned (task 051 Part A). File: `internal/db/migrations/00009_auto_archive.sql`.
+Status: built (task 051). File: `internal/db/migrations/00009_auto_archive.sql`.
 
 ```sql
 -- «Архивировать выполненные задачи» (P-13): days without a change; 0 = «Никогда».

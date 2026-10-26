@@ -79,6 +79,8 @@ type Setting struct {
 	LastDigestDate       sql.NullString
 	LastBackupAt         sql.NullInt64
 	UpdatedAt            int64
+	AutoArchiveDays      int64
+	LastAutoArchiveDate  sql.NullString
 }
 
 type Task struct {

@@ -17,7 +17,7 @@ import (
 // defaultSettingsJSON is the fresh-Instance answer of Contracts → API: a NULL
 // column is `null`, a 0/1 column is a boolean, and the defaults of the schema
 // come back (A-7).
-const defaultSettingsJSON = `{"digestTime":"09:00","lastBackupAt":null,"notificationsEnabled":true,` +
+const defaultSettingsJSON = `{"autoArchiveDays":7,"digestTime":"09:00","lastBackupAt":null,"notificationsEnabled":true,` +
 	`"publicUrl":null,"quietEnabled":true,"quietFrom":"23:00","quietTo":"08:00",` +
 	`"reminderLeadMinutes":60,"timeZone":null}`
 
@@ -60,6 +60,11 @@ func TestGetSettings(t *testing.T) {
 
 	if got, want := settings.ReminderLeadMinutes, apigen.ReminderLead(60); got != want {
 		t.Errorf("reminderLeadMinutes: got %d, want %d", got, want)
+	}
+
+	// 051 AC-1: the DEFAULT of migration 00009 (P-13).
+	if got, want := settings.AutoArchiveDays, apigen.AutoArchiveDaysDays7; got != want {
+		t.Errorf("autoArchiveDays: got %d, want %d", got, want)
 	}
 }
 
@@ -234,6 +239,48 @@ func TestUpdateSettings(t *testing.T) {
 
 		if row := storedSettings(t, a); row.PublicUrl.Valid {
 			t.Errorf("clear: stored %q, want NULL", row.PublicUrl.String)
+		}
+	})
+
+	// 051 AC-1: autoArchiveDays is merged alone, read back, and a value outside
+	// the enum is rejected by the request validator without a write (P-13).
+	t.Run("auto_archive_days", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		res := a.do(http.MethodPatch, "/api/v1/settings", map[string]any{"autoArchiveDays": 14})
+
+		if res.Status != http.StatusOK {
+			t.Fatalf("PATCH 14: got %d, want %d (body %q)", res.Status, http.StatusOK, res.Body)
+		}
+
+		if got, want := decodeJSON[apigen.Settings](t, res).AutoArchiveDays, apigen.AutoArchiveDaysDays14; got != want {
+			t.Errorf("PATCH 14: got %d, want %d", got, want)
+		}
+
+		res = a.do(http.MethodGet, "/api/v1/settings", nil)
+
+		if got, want := decodeJSON[apigen.Settings](t, res).AutoArchiveDays, apigen.AutoArchiveDaysDays14; got != want {
+			t.Errorf("GET after PATCH 14: got %d, want %d", got, want)
+		}
+
+		before := storedSettings(t, a)
+
+		a.clock.Advance(time.Hour)
+
+		res = a.do(http.MethodPatch, "/api/v1/settings", map[string]any{"autoArchiveDays": 5})
+
+		wantValidation(t, res, map[string]apigen.FieldCode{"autoArchiveDays": apigen.FieldCodeInvalidFormat})
+
+		after := storedSettings(t, a)
+
+		if after.AutoArchiveDays != 14 || after.UpdatedAt != before.UpdatedAt {
+			t.Errorf("after PATCH 5: got days %d, updated_at %d; want 14, %d",
+				after.AutoArchiveDays, after.UpdatedAt, before.UpdatedAt)
+		}
+
+		// updateSettings never touches the marker of the last check (P-13).
+		if after.LastAutoArchiveDate.Valid {
+			t.Errorf("last_auto_archive_date: got %q, want NULL", after.LastAutoArchiveDate.String)
 		}
 	})
 

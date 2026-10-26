@@ -397,6 +397,37 @@ func TestUpdateTask(t *testing.T) {
 	})
 }
 
+// TestUpdateTaskArchivedBeforeVersion is 051 AC-2: a stale save on a Task that
+// was archived meanwhile (by the Owner or by auto-archive) answers 409
+// `task_archived`, never `version_conflict`, and writes nothing (P-15, phase A).
+func TestUpdateTaskArchivedBeforeVersion(t *testing.T) {
+	a := newTestAPI(t)
+
+	board := getBoard(t, a, newProject(t, a, map[string]any{"name": "Дом"}).Id)
+	task := newTask(t, a, board, "Демонтаж плитки")
+
+	done := a.clock.Now().UnixMilli()
+
+	if _, err := a.db.ExecContext(t.Context(),
+		`UPDATE tasks SET completed_at = ?, archived_at = ?, version = 3, updated_at = ? WHERE id = ?`,
+		done, done, done, task.Id); err != nil {
+		t.Fatalf("archive task %d: %v", task.Id, err)
+	}
+
+	a.clock.Advance(time.Minute)
+
+	res := patchTask(a, task.Id, map[string]any{"version": 2, "title": "Новое"})
+
+	wantConflict(t, res, apigen.ErrorCodeTaskArchived)
+
+	row := readStoredTask(t, a, task.Id)
+
+	if row.Title != "Демонтаж плитки" || row.Version != 3 || row.UpdatedAt != done {
+		t.Errorf("stored row: got title %q, version %d, updated_at %d; want %q, 3, %d",
+			row.Title, row.Version, row.UpdatedAt, "Демонтаж плитки", done)
+	}
+}
+
 // TestCreateTask is AC-2 and AC-3.
 func TestCreateTask(t *testing.T) {
 	t.Run("end_of_column", func(t *testing.T) {

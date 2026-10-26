@@ -13,6 +13,7 @@ import (
 
 	"microjira/internal/attachments"
 	"microjira/internal/auth"
+	"microjira/internal/autoarchive"
 	"microjira/internal/backup"
 	"microjira/internal/clock"
 	"microjira/internal/config"
@@ -42,6 +43,9 @@ type Services struct {
 	// Backup makes the copies of P-21; it shares the data-directory root of
 	// Attachments, which owns its Close.
 	Backup *backup.Service
+	// AutoArchive archives the Completed Tasks of P-13 (phase A) at local
+	// midnight; Serve runs its loop.
+	AutoArchive *autoarchive.Service
 }
 
 // Close releases what the services hold: the attachment data-directory root.
@@ -108,6 +112,7 @@ func NewServices(ctx context.Context, cfg config.Config, db *sql.DB, clk clock.C
 		Reminders:   newReminderEngine(db, botService, clk, logger),
 		Attachments: attachmentStore,
 		Backup:      backup.New(db, root, cfg.DataDir, clk, logger),
+		AutoArchive: autoarchive.New(db, clk, logger),
 	}, nil
 }
 

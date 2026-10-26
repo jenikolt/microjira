@@ -7,6 +7,7 @@ export * from './board/board';
 export * from './columns/columns';
 export * from './day-rules/day-rules';
 export * from './meta/meta';
+export * from './plan/plan';
 export * from './projects/projects';
 export * from './settings/settings';
 export * from './tags/tags';

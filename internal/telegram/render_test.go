@@ -181,7 +181,7 @@ func TestRenderReminders(t *testing.T) {
 		for name, out := range map[string]OutMessage{
 			"before": RenderBefore(testItem(), 60, testToday, ""),
 			"due":    RenderDue(testItem(), testToday, ""),
-			"digest": RenderDigest([]ReminderItem{testItem()}, nil, nil, testToday, ""),
+			"digest": RenderDigest(DigestData{Overdue: []ReminderItem{testItem()}}, testToday, ""),
 		} {
 			if len(out.URLButtons) != 0 {
 				t.Errorf("%s url buttons: got %+v, want none", name, out.URLButtons)
@@ -224,7 +224,7 @@ func TestRenderDigestLimits(t *testing.T) {
 			items = append(items, item)
 		}
 
-		out := RenderDigest(items, nil, nil, testToday, testPublicURL)
+		out := RenderDigest(DigestData{Overdue: items}, testToday, testPublicURL)
 
 		if count := strings.Count(out.Text, "• "); count != 15 {
 			t.Errorf("Task lines: got %d, want 15", count)
@@ -264,7 +264,7 @@ func TestRenderDigestLimits(t *testing.T) {
 		dueToday := makeItems(testToday)
 		dueTomorrow := makeItems("2026-10-15")
 
-		out := RenderDigest(overdue, dueToday, dueTomorrow, testToday, "")
+		out := RenderDigest(DigestData{Overdue: overdue, Today: dueToday, Tomorrow: dueTomorrow}, testToday, "")
 
 		if got := utf16Len(out.Text); got > maxMessageLength {
 			t.Errorf("Digest is %d UTF-16 units, want <= %d", got, maxMessageLength)
@@ -285,7 +285,7 @@ func TestRenderDigestLimits(t *testing.T) {
 	})
 
 	t.Run("empty sections are left out", func(t *testing.T) {
-		out := RenderDigest(nil, []ReminderItem{testItem()}, nil, testToday, "")
+		out := RenderDigest(DigestData{Today: []ReminderItem{testItem()}}, testToday, "")
 
 		if !strings.HasPrefix(out.Text, "<b>Сегодня</b>\n") {
 			t.Errorf("text %q does not start with the Today section", out.Text)
@@ -328,6 +328,90 @@ func TestRenderDigestLimits(t *testing.T) {
 
 		if len(out.CallbackButtons) != 0 || len(out.URLButtons) != 0 {
 			t.Errorf("missed buttons: got %+v / %+v, want none", out.CallbackButtons, out.URLButtons)
+		}
+	})
+}
+
+// TestRenderDigestPlan proves the section «План на сегодня» of task 054 AC-10
+// (P-16.2, phase C1): after «Завтра», a line is the escaped Title only, at most
+// 15 lines and then «и ещё N», and the length loop cuts it with the others.
+func TestRenderDigestPlan(t *testing.T) {
+	planItems := func(count int, title string) []ReminderItem {
+		items := make([]ReminderItem, 0, count)
+		for index := range count {
+			items = append(items, ReminderItem{TaskID: int64(index + 1), Title: title})
+		}
+
+		return items
+	}
+
+	t.Run("seventeen plan items list 15 and two more", func(t *testing.T) {
+		out := RenderDigest(DigestData{Plan: planItems(17, "План")}, testToday, testPublicURL)
+
+		want := "<b>План на сегодня</b>\n" + strings.Repeat("• План\n", 15) + "и ещё 2"
+		if out.Text != want {
+			t.Errorf("text: got %q, want %q", out.Text, want)
+		}
+
+		if len(out.URLButtons) != 1 || out.URLButtons[0].Text != "Открыть «Сроки»" {
+			t.Errorf("url buttons: got %+v, want «Открыть «Сроки»»", out.URLButtons)
+		}
+	})
+
+	t.Run("the plan section comes after «Завтра»", func(t *testing.T) {
+		tomorrow := testItem()
+		tomorrow.DeadlineDate = "2026-10-15"
+
+		out := RenderDigest(DigestData{
+			Overdue:  []ReminderItem{testItem()},
+			Today:    []ReminderItem{testItem()},
+			Tomorrow: []ReminderItem{tomorrow},
+			Plan:     []ReminderItem{{TaskID: 9, Title: "a < b & c"}},
+		}, testToday, "")
+
+		sections := strings.Split(out.Text, "\n\n")
+		titles := make([]string, 0, len(sections))
+
+		for _, section := range sections {
+			titles = append(titles, strings.SplitN(section, "\n", 2)[0])
+		}
+
+		want := []string{"<b>Просрочено</b>", "<b>Сегодня</b>", "<b>Завтра</b>", "<b>План на сегодня</b>"}
+		if strings.Join(titles, "|") != strings.Join(want, "|") {
+			t.Fatalf("section titles: got %v, want %v", titles, want)
+		}
+
+		if got := sections[3]; got != "<b>План на сегодня</b>\n• a &lt; b &amp; c" {
+			t.Errorf("plan section: got %q", got)
+		}
+	})
+
+	t.Run("long plan Titles are cut with the other sections", func(t *testing.T) {
+		long := strings.Repeat("Ж", 250)
+		overdue := planItems(15, long)
+
+		for index := range overdue {
+			overdue[index].DeadlineDate = "2026-10-13"
+		}
+
+		out := RenderDigest(DigestData{Overdue: overdue, Plan: planItems(15, long)}, testToday, "")
+
+		if got := utf16Len(out.Text); got > maxMessageLength {
+			t.Errorf("Digest is %d UTF-16 units, want <= %d", got, maxMessageLength)
+		}
+
+		sections := strings.Split(out.Text, "\n\n")
+		if len(sections) != 2 {
+			t.Fatalf("sections: got %d, want 2", len(sections))
+		}
+
+		overdueLines := strings.Count(sections[0], "• ")
+		if planLines := strings.Count(sections[1], "• "); planLines != overdueLines || planLines >= 15 {
+			t.Errorf("lines: overdue %d, plan %d; want the same cut below 15", overdueLines, planLines)
+		}
+
+		if strings.Contains(sections[1], strings.Repeat("Ж", 201)) {
+			t.Error("a plan Title is longer than 200 runes")
 		}
 	})
 }

@@ -58,8 +58,8 @@ func (q *Queries) SeedInsertAttachment(ctx context.Context, arg SeedInsertAttach
 }
 
 const seedInsertColumn = `-- name: SeedInsertColumn :one
-INSERT INTO columns (project_id, name, name_key, is_final, position, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?)
+INSERT INTO columns (project_id, name, name_key, is_final, is_pool, position, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
@@ -68,6 +68,7 @@ type SeedInsertColumnParams struct {
 	Name      string
 	NameKey   string
 	IsFinal   int64
+	IsPool    int64
 	Position  int64
 	CreatedAt int64
 	UpdatedAt int64
@@ -79,6 +80,7 @@ func (q *Queries) SeedInsertColumn(ctx context.Context, arg SeedInsertColumnPara
 		arg.Name,
 		arg.NameKey,
 		arg.IsFinal,
+		arg.IsPool,
 		arg.Position,
 		arg.CreatedAt,
 		arg.UpdatedAt,
@@ -86,6 +88,34 @@ func (q *Queries) SeedInsertColumn(ctx context.Context, arg SeedInsertColumnPara
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const seedInsertDayRule = `-- name: SeedInsertDayRule :exec
+INSERT INTO day_rules (tag_id, weekdays, start_date, end_date, capacity_minutes, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+`
+
+type SeedInsertDayRuleParams struct {
+	TagID           int64
+	Weekdays        int64
+	StartDate       sql.NullString
+	EndDate         sql.NullString
+	CapacityMinutes sql.NullInt64
+	CreatedAt       int64
+	UpdatedAt       int64
+}
+
+func (q *Queries) SeedInsertDayRule(ctx context.Context, arg SeedInsertDayRuleParams) error {
+	_, err := q.db.ExecContext(ctx, seedInsertDayRule,
+		arg.TagID,
+		arg.Weekdays,
+		arg.StartDate,
+		arg.EndDate,
+		arg.CapacityMinutes,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	return err
 }
 
 const seedInsertProject = `-- name: SeedInsertProject :one
@@ -286,11 +316,25 @@ func (q *Queries) SeedSetTaskImportance(ctx context.Context, arg SeedSetTaskImpo
 	return err
 }
 
+const seedSetTaskPlanDate = `-- name: SeedSetTaskPlanDate :exec
+UPDATE tasks SET plan_date = ? WHERE id = ?
+`
+
+type SeedSetTaskPlanDateParams struct {
+	PlanDate sql.NullString
+	ID       int64
+}
+
+func (q *Queries) SeedSetTaskPlanDate(ctx context.Context, arg SeedSetTaskPlanDateParams) error {
+	_, err := q.db.ExecContext(ctx, seedSetTaskPlanDate, arg.PlanDate, arg.ID)
+	return err
+}
+
 const seedUpdateSettings = `-- name: SeedUpdateSettings :exec
 UPDATE settings
 SET time_zone = ?, notifications_enabled = 1, digest_time = '09:00',
     reminder_lead_minutes = 60, quiet_enabled = 1, quiet_from = '23:00',
-    quiet_to = '08:00', auto_archive_days = 7, updated_at = ?
+    quiet_to = '08:00', auto_archive_days = 7, day_capacity_minutes = 240, updated_at = ?
 WHERE id = 1
 `
 

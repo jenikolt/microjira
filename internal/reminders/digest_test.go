@@ -3,11 +3,13 @@ package reminders
 import (
 	"context"
 	"database/sql"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"microjira/internal/seed"
 	"microjira/internal/tz"
 )
 
@@ -398,4 +400,105 @@ func strconvMillis(t *testing.T, moment time.Time) string {
 	t.Helper()
 
 	return strconv.FormatInt(moment.UnixMilli(), 10)
+}
+
+// TestDigestDayPlan proves task 054 AC-10 in the engine: the section «План на
+// сегодня» after «Завтра» with today's Day plan that is not Completed, in Day
+// plan order, and the skip rule that counts it as a section (P-16.2, phase C1).
+func TestDigestDayPlan(t *testing.T) {
+	t.Run("seeded", func(t *testing.T) {
+		// The reference now of seed.md: 11:00 in Moscow, the Digest time
+		// 09:00 has passed.
+		e := newEnv(t, time.Date(2026, 10, 14, 8, 0, 0, 0, time.UTC))
+		e.link()
+
+		root, err := os.OpenRoot(t.TempDir())
+		if err != nil {
+			t.Fatalf("open the root: %v", err)
+		}
+
+		t.Cleanup(func() {
+			if err := root.Close(); err != nil {
+				t.Errorf("close the root: %v", err)
+			}
+		})
+
+		if _, err := seed.Run(t.Context(), e.db, root, e.clock); err != nil {
+			t.Fatalf("seed.Run: %v", err)
+		}
+
+		e.exec(`UPDATE settings SET last_digest_date = NULL WHERE id = 1`)
+		e.tick()
+
+		sent := e.sent()
+		if len(sent) != 1 {
+			t.Fatalf("sends: got %d, want the one Digest", len(sent))
+		}
+
+		text := sent[0].Text
+
+		order := digestTextOrder(t, text, []string{
+			"<b>Просрочено</b>", "<b>Сегодня</b>", "<b>Завтра</b>", "<b>План на сегодня</b>",
+		})
+		if order[0] >= order[1] || order[1] >= order[2] || order[2] >= order[3] {
+			t.Errorf("section order: got %v, want Просрочено < Сегодня < Завтра < План на сегодня", order)
+		}
+
+		plan := text[order[3]:]
+		want := "<b>План на сегодня</b>\n" +
+			"• Подготовить отчёт за квартал\n" +
+			"• Починить кран на кухне\n" +
+			"• Выбрать плитку для ванной"
+
+		if plan != want {
+			t.Errorf("plan section: got %q, want %q", plan, want)
+		}
+
+		if got := e.lastDigestDate(); got != "2026-10-14" {
+			t.Errorf("last_digest_date: got %q, want 2026-10-14", got)
+		}
+	})
+
+	t.Run("plan_only", func(t *testing.T) {
+		e := newEnv(t, time.Date(2026, 10, 14, 6, 0, 0, 0, time.UTC))
+		e.link()
+		e.settingsRow("Europe/Moscow", testPublicURL, "2026-10-13")
+
+		home := e.project("Дом")
+		column := e.column(home, "В работе", false, 0)
+		id := e.task(home, column, "Без срока", "", "", time.Time{})
+		e.exec(`UPDATE tasks SET plan_date = '2026-10-14' WHERE id = ?`, id)
+
+		e.tick()
+
+		sent := e.sent()
+		if len(sent) != 1 {
+			t.Fatalf("sends: got %d, want 1 Digest", len(sent))
+		}
+
+		if want := "<b>План на сегодня</b>\n• Без срока"; sent[0].Text != want {
+			t.Errorf("text: got %q, want %q", sent[0].Text, want)
+		}
+	})
+
+	t.Run("a Completed plan only is an empty day", func(t *testing.T) {
+		e := newEnv(t, time.Date(2026, 10, 14, 6, 0, 0, 0, time.UTC))
+		e.link()
+		e.settingsRow("Europe/Moscow", testPublicURL, "2026-10-13")
+
+		home := e.project("Дом")
+		done := e.column(home, "Готово", true, 0)
+		id := e.task(home, done, "Сделанная", "", "", time.Time{})
+		e.exec(`UPDATE tasks SET plan_date = '2026-10-14', completed_at = 1 WHERE id = ?`, id)
+
+		e.tick()
+
+		if got := len(e.sent()); got != 0 {
+			t.Errorf("sends: got %d, want 0", got)
+		}
+
+		if got := e.lastDigestDate(); got != "2026-10-14" {
+			t.Errorf("last_digest_date: got %q, want 2026-10-14", got)
+		}
+	})
 }

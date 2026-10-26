@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -35,6 +36,11 @@ func TestSeedDerivedValues(t *testing.T) {
 			t.Errorf("close the data dir root: %v", err)
 		}
 	})
+
+	// 054 AC-9: the command writes the Day capacity 240 over any stored value.
+	if _, err := a.db.ExecContext(t.Context(), `UPDATE settings SET day_capacity_minutes = 60 WHERE id = 1`); err != nil {
+		t.Fatalf("set day_capacity_minutes: %v", err)
+	}
 
 	summary, err := seed.Run(t.Context(), a.db, root, a.clock)
 	if err != nil {
@@ -503,6 +509,184 @@ func TestSeedDerivedValues(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("day_plan", func(t *testing.T) {
+		seedDayPlanValues(t, a)
+	})
+}
+
+// seedDayPlanValues proves 054 AC-8 and AC-9 on the seeded Instance: the Day
+// plans of seed.md "Expected derived values" (phase C1), the Pool list, the
+// Pool columns, the Day rules with their Tag use and the Day capacity setting.
+func seedDayPlanValues(t *testing.T, a *testAPI) {
+	t.Helper()
+
+	tagIDs := make(map[string]int64)
+	for _, tag := range listTags(t, a) {
+		tagIDs[tag.Name] = tag.Id
+
+		want := int32(0)
+		if tag.Name == "выходной" || tag.Name == "дача" || tag.Name == "работа" {
+			want = 1
+		}
+
+		if tag.DayRuleCount != want {
+			t.Errorf("%s: dayRuleCount = %d, want %d", tag.Name, tag.DayRuleCount, want)
+		}
+	}
+
+	const (
+		report = "Подготовить отчёт за квартал"
+		tap    = "Починить кран на кухне"
+		tiles  = "Выбрать плитку для ванной"
+		bulb   = "Заменить лампочку в коридоре"
+		dent   = "Записаться к стоматологу"
+		walls  = "Покрасить стены в спальне"
+	)
+
+	today := getDayPlan(t, a, "")
+
+	if today.Date != "2026-10-14" || today.Today != "2026-10-14" {
+		t.Errorf("today: date %q, today %q, want 2026-10-14", today.Date, today.Today)
+	}
+
+	wantIDList(t, "today dateTagIds", today.DateTagIds, tagIDs["работа"])
+
+	if today.DayCapacityMinutes != 240 || today.CapacityTotalMinutes != 210 {
+		t.Errorf("today capacity: %d of %d, want 210 of 240", today.CapacityTotalMinutes, today.DayCapacityMinutes)
+	}
+
+	if got, want := planTitles(today.NotDone), []string{dent}; strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("today notDone: got %v, want %v", got, want)
+	}
+
+	if row := planRow(t, today.NotDone, dent); row.SlackDays != nil || row.EffectiveImportance != apigen.ImportanceHigh {
+		t.Errorf("%s: slackDays %v, effectiveImportance %q; want null, high", dent, row.SlackDays, row.EffectiveImportance)
+	}
+
+	if got, want := planTitles(today.Planned), []string{report, tap, tiles, bulb}; strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("today planned: got %v, want %v", got, want)
+	}
+
+	wantSlack := func(row apigen.DayPlanTask, want int32) {
+		t.Helper()
+
+		if row.SlackDays == nil || *row.SlackDays != want {
+			t.Errorf("%s: slackDays %v, want %d", row.Title, row.SlackDays, want)
+		}
+	}
+
+	reportRow := planRow(t, today.Planned, report)
+	wantSlack(reportRow, 3)
+
+	if reportRow.EffectiveImportance != apigen.ImportanceHigh || reportRow.WorkMinutes != 150 {
+		t.Errorf("%s: effectiveImportance %q, workMinutes %d; want high, 150", report, reportRow.EffectiveImportance, reportRow.WorkMinutes)
+	}
+
+	tapRow := planRow(t, today.Planned, tap)
+	wantSlack(tapRow, 0)
+
+	if tapRow.WorkMinutes != 30 {
+		t.Errorf("%s: workMinutes %d, want 30", tap, tapRow.WorkMinutes)
+	}
+
+	tilesRow := planRow(t, today.Planned, tiles)
+	wantSlack(tilesRow, 3)
+
+	if tilesRow.EstimateMinutes != nil || tilesRow.WorkMinutes != 30 {
+		t.Errorf("%s: estimateMinutes %v, workMinutes %d; want null, 30", tiles, tilesRow.EstimateMinutes, tilesRow.WorkMinutes)
+	}
+
+	bulbRow := planRow(t, today.Planned, bulb)
+	if bulbRow.CompletedAt == nil || bulbRow.EffectiveImportance != apigen.ImportanceLow || bulbRow.SlackDays != nil {
+		t.Errorf("%s: completedAt %v, effectiveImportance %q, slackDays %v; want set, low, null",
+			bulb, bulbRow.CompletedAt, bulbRow.EffectiveImportance, bulbRow.SlackDays)
+	}
+
+	for _, row := range slices.Concat(today.Planned, today.NotDone) {
+		wantPlanWarnings(t, row, nil, nil, false, false)
+	}
+
+	yesterday := getDayPlan(t, a, "2026-10-13")
+	if got := planTitles(yesterday.Planned); strings.Join(got, "|") != dent || len(yesterday.NotDone) != 0 {
+		t.Errorf("2026-10-13: planned %v, notDone %v; want [%s], []", got, planTitles(yesterday.NotDone), dent)
+	}
+
+	tomorrow := getDayPlan(t, a, "2026-10-15")
+	if len(tomorrow.Planned) != 0 || len(tomorrow.NotDone) != 0 {
+		t.Errorf("2026-10-15: planned %v, notDone %v; want [], []", planTitles(tomorrow.Planned), planTitles(tomorrow.NotDone))
+	}
+
+	friday := getDayPlan(t, a, "2026-10-16")
+	if got := planTitles(friday.Planned); strings.Join(got, "|") != walls {
+		t.Errorf("2026-10-16 planned: got %v, want [%s]", got, walls)
+	} else {
+		wantSlack(friday.Planned[0], 4)
+	}
+
+	if friday.CapacityTotalMinutes != 180 || friday.DayCapacityMinutes != 240 {
+		t.Errorf("2026-10-16 capacity: %d of %d, want 180 of 240", friday.CapacityTotalMinutes, friday.DayCapacityMinutes)
+	}
+
+	wantIDList(t, "2026-10-16 dateTagIds", friday.DateTagIds, tagIDs["дача"], tagIDs["работа"])
+
+	saturday := getDayPlan(t, a, "2026-10-17")
+	if len(saturday.Planned) != 0 || saturday.DayCapacityMinutes != 120 {
+		t.Errorf("2026-10-17: planned %v, dayCapacityMinutes %d; want [], 120", planTitles(saturday.Planned), saturday.DayCapacityMinutes)
+	}
+
+	wantIDList(t, "2026-10-17 dateTagIds", saturday.DateTagIds, tagIDs["выходной"], tagIDs["дача"])
+
+	pool := decodeJSON[[]apigen.PoolTask](t, a.do(http.MethodGet, planURL+"/pool", nil))
+
+	poolTitles := make([]string, 0, len(pool))
+	for _, task := range pool {
+		poolTitles = append(poolTitles, task.Title)
+	}
+
+	wantPool := []string{
+		"Оплатить коммунальные услуги", "Купить продукты на неделю", "Разобрать балкон",
+		"Разобрать входящую почту за сентябрь и ответить на письма от бухгалтерии, юристов и отдела закупок",
+		"Настроить резервное копирование ноутбука",
+	}
+	if strings.Join(poolTitles, "|") != strings.Join(wantPool, "|") {
+		t.Errorf("pool: got %v, want %v", poolTitles, wantPool)
+	}
+
+	pools := map[string]struct {
+		column string
+		count  int32
+	}{"Дом": {"Сделать", 4}, "Работа": {"Бэклог", 2}, "Ремонт": {}}
+
+	for project, want := range pools {
+		for _, column := range seedBoard(t, a, project).Columns {
+			isPool := column.Name == want.column
+
+			if column.IsPool != isPool {
+				t.Errorf("%s · %s: isPool %v, want %v", project, column.Name, column.IsPool, isPool)
+			}
+
+			if isPool && column.TaskCount != want.count {
+				t.Errorf("%s · %s: taskCount %d, want %d", project, column.Name, column.TaskCount, want.count)
+			}
+		}
+	}
+
+	rules := listDayRules(t, a)
+	if len(rules) != 3 {
+		t.Fatalf("day rules: got %d, want 3", len(rules))
+	}
+
+	wantIDList(t, "day rule tags", []int64{rules[0].TagId, rules[1].TagId, rules[2].TagId},
+		tagIDs["работа"], tagIDs["выходной"], tagIDs["дача"])
+	wantDayRule(t, rules[0], []apigen.IsoWeekday{1, 2, 3, 4, 5}, "", "", -1)
+	wantDayRule(t, rules[1], []apigen.IsoWeekday{6, 7}, "", "", 120)
+	wantDayRule(t, rules[2], []apigen.IsoWeekday{}, "2026-10-16", "2026-10-18", -1)
+
+	settings := decodeJSON[apigen.Settings](t, a.do(http.MethodGet, "/api/v1/settings", nil))
+	if settings.DayCapacityMinutes != 240 {
+		t.Errorf("settings.dayCapacityMinutes = %d, want 240", settings.DayCapacityMinutes)
+	}
 }
 
 // seedProject answers the Project of one name through listProjects.

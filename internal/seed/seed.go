@@ -120,7 +120,8 @@ func datasetImages() (map[string][]byte, error) {
 }
 
 // seedSettings keeps the stored Owner time zone or writes Europe/Moscow, then
-// writes the P-16 defaults of seed.md; the public URL stays untouched. It
+// writes the P-16 defaults of seed.md and the Day capacity of 4 ч (phase C1);
+// the public URL stays untouched. It
 // answers the location every dataset date is built in.
 func seedSettings(ctx context.Context, queries *store.Queries, now time.Time) (*time.Location, error) {
 	stored, err := queries.SeedGetTimeZone(ctx)
@@ -163,6 +164,10 @@ func writeDataset(ctx context.Context, queries *store.Queries, root *os.Root, no
 		return Summary{}, dirs, err
 	}
 
+	if err := insertDayRules(ctx, queries, tagIDs, now, location, createdAt); err != nil {
+		return Summary{}, dirs, err
+	}
+
 	for projectIndex, project := range dataset {
 		projectID, err := queries.SeedInsertProject(ctx, store.SeedInsertProjectParams{
 			Name:      project.Name,
@@ -186,6 +191,7 @@ func writeDataset(ctx context.Context, queries *store.Queries, root *os.Root, no
 				Name:      column.Name,
 				NameKey:   nameKey(column.Name),
 				IsFinal:   boolInt(column.Final),
+				IsPool:    boolInt(column.Pool),
 				Position:  int64(columnIndex),
 				CreatedAt: createdAt,
 				UpdatedAt: createdAt,
@@ -215,6 +221,10 @@ func writeDataset(ctx context.Context, queries *store.Queries, root *os.Root, no
 			summary.Tasks++
 
 			if err := setTaskPlanning(ctx, queries, taskID, task, tagIDs); err != nil {
+				return Summary{}, dirs, err
+			}
+
+			if err := setPlanDate(ctx, queries, taskID, task, now, location); err != nil {
 				return Summary{}, dirs, err
 			}
 
@@ -363,6 +373,61 @@ func setTaskPlanning(ctx context.Context, queries *store.Queries, taskID int64, 
 		ID:         taskID,
 	}); err != nil {
 		return fmt.Errorf("seed: the importance of %q: %w", task.Title, err)
+	}
+
+	return nil
+}
+
+// setPlanDate writes the Plan date `D+n` of one Task (seed.md "Tasks (phases
+// B, C1, P)"), the past date D-1 included: the command writes it directly. The
+// write touches neither `version` nor `updated_at` (seed.md "Time base").
+func setPlanDate(ctx context.Context, queries *store.Queries, taskID int64, task taskSpec, now time.Time, location *time.Location) error {
+	if task.PlanDays == nil {
+		return nil
+	}
+
+	if err := queries.SeedSetTaskPlanDate(ctx, store.SeedSetTaskPlanDateParams{
+		PlanDate: sql.NullString{String: localDate(now, location, *task.PlanDays), Valid: true},
+		ID:       taskID,
+	}); err != nil {
+		return fmt.Errorf("seed: the plan date of %q: %w", task.Title, err)
+	}
+
+	return nil
+}
+
+// insertDayRules writes the Day rules of seed.md "Day rules (phase C1)" in
+// creation order; the date range moves with now. seed.md gives Day rules no
+// stamp, so they take the `createdAt` of the Projects and Columns.
+func insertDayRules(ctx context.Context, queries *store.Queries, tagIDs map[string]int64, now time.Time, location *time.Location, createdAt int64) error {
+	for _, rule := range dayRules {
+		tagID, ok := tagIDs[rule.Tag]
+		if !ok {
+			return fmt.Errorf("seed: day rule: the dataset has no Tag %q", rule.Tag)
+		}
+
+		params := store.SeedInsertDayRuleParams{
+			TagID:     tagID,
+			Weekdays:  rule.Weekdays,
+			CreatedAt: createdAt,
+			UpdatedAt: createdAt,
+		}
+
+		if rule.StartDays != nil {
+			params.StartDate = sql.NullString{String: localDate(now, location, *rule.StartDays), Valid: true}
+		}
+
+		if rule.EndDays != nil {
+			params.EndDate = sql.NullString{String: localDate(now, location, *rule.EndDays), Valid: true}
+		}
+
+		if rule.Capacity != nil {
+			params.CapacityMinutes = sql.NullInt64{Int64: int64(*rule.Capacity), Valid: true}
+		}
+
+		if err := queries.SeedInsertDayRule(ctx, params); err != nil {
+			return fmt.Errorf("seed: the day rule of %q: %w", rule.Tag, err)
+		}
 	}
 
 	return nil

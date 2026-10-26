@@ -59,17 +59,25 @@ func RenderDue(it ReminderItem, today, publicURL string) OutMessage {
 	return reminderMessage(it, text, publicURL, true)
 }
 
-// RenderDigest builds the daily Digest of P-16.2: the three sections, each with
-// at most limit lines and «и ещё N» when it is cut, and the «Открыть «Сроки»»
-// button. The limit falls by one for every section while the text is too long
-// for Telegram (A-11).
-func RenderDigest(overdue, dueToday, dueTomorrow []ReminderItem, today, publicURL string) OutMessage {
+// DigestData is the content of one Digest (P-16.2): the three Deadline
+// sections and the Titles of today's Day plan (phase C1). Tasks 058 and 062 add
+// their fields here.
+type DigestData struct {
+	Overdue, Today, Tomorrow, Plan []ReminderItem
+}
+
+// RenderDigest builds the daily Digest of P-16.2: the sections «Просрочено»,
+// «Сегодня», «Завтра» and TextPlanToday (phase C1), each with at most limit
+// lines and «и ещё N» when it is cut, and the «Открыть «Сроки»» button. The
+// limit falls by one for every section together while the text is too long for
+// Telegram (A-11).
+func RenderDigest(data DigestData, today, publicURL string) OutMessage {
 	limit := digestLineLimit
-	text := renderDigest(overdue, dueToday, dueTomorrow, today, limit)
+	text := renderDigest(data, today, limit)
 
 	for utf16Len(text) > maxMessageLength && limit > 0 {
 		limit--
-		text = renderDigest(overdue, dueToday, dueTomorrow, today, limit)
+		text = renderDigest(data, today, limit)
 	}
 
 	out := OutMessage{Text: text}
@@ -125,18 +133,26 @@ func reminderMessage(it ReminderItem, text, publicURL string, postpone bool) Out
 	return out
 }
 
+// The line forms of the Digest sections (P-16.2).
+const (
+	lineOverdue = iota // the whole Deadline
+	lineTimed          // the time of day only: the section title names the day
+	linePlan           // the Title only
+)
+
 // renderDigest joins the non-empty sections with one empty line between them
 // (P-16.2). today and tomorrow lines carry only the time of day: the section
-// title already names the day.
-func renderDigest(overdue, dueToday, dueTomorrow []ReminderItem, today string, limit int) string {
+// title already names the day. Plan section lines carry the Title only.
+func renderDigest(data DigestData, today string, limit int) string {
 	sections := []struct {
 		title string
 		items []ReminderItem
-		timed bool
+		form  int
 	}{
-		{TextOverdue, overdue, false},
-		{TextTodayOn, dueToday, true},
-		{TextTomorrowOn, dueTomorrow, true},
+		{TextOverdue, data.Overdue, lineOverdue},
+		{TextTodayOn, data.Today, lineTimed},
+		{TextTomorrowOn, data.Tomorrow, lineTimed},
+		{TextPlanToday, data.Plan, linePlan},
 	}
 
 	parts := make([]string, 0, len(sections))
@@ -150,7 +166,7 @@ func renderDigest(overdue, dueToday, dueTomorrow []ReminderItem, today string, l
 
 		shown := min(limit, len(section.items))
 		for _, item := range section.items[:shown] {
-			lines = append(lines, digestLine(item, today, section.timed))
+			lines = append(lines, digestLine(item, today, section.form))
 		}
 
 		if cut := len(section.items) - shown; cut > 0 {
@@ -181,11 +197,16 @@ func renderMissed(items []ReminderItem, today string, limit int) string {
 
 // digestLine is one Task line of a Digest section. An Overdue line names its
 // whole Deadline; Today and Tomorrow name the time of day only, and no time at
-// all for a date-only Deadline (P-16.2).
-func digestLine(it ReminderItem, today string, timed bool) string {
+// all for a date-only Deadline; a plan section line is the Title only
+// (P-16.2).
+func digestLine(it ReminderItem, today string, form int) string {
+	if form == linePlan {
+		return "• " + escapeTitle(it.Title)
+	}
+
 	line := "• " + escapeTitle(it.Title) + TextSeparator + EscapeHTML(it.ProjectName)
 
-	if timed {
+	if form == lineTimed {
 		if it.DeadlineTime != "" {
 			line += TextSeparator + it.DeadlineTime
 		}

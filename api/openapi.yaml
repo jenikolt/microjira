@@ -65,6 +65,8 @@ tags:
     description: Global Tags of Tasks and dates (P-23).
   - name: day-rules
     description: Day rules that give Tags and Day capacity to dates (P-24).
+  - name: plan
+    description: The Day plan, its Plan drafts and Conflicts (P-24, P-25, P-29).
 paths:
   /auth/login:
     post:
@@ -1632,6 +1634,98 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/Internal'
+  /plan:
+    get:
+      tags: [plan]
+      operationId: getDayPlan
+      summary: Get the Day plan of one date
+      description: >-
+        Returns the Day plan of `date` (absent = today in the Owner time
+        zone): the Tags the Day rules give to the date, in name order; its
+        Day capacity; the capacity total, which sums `workMinutes` of its
+        Tasks that are not Completed; `planned`, the Tasks whose Plan date is
+        the date, Completed ones included, in Day plan order (effective
+        Importance high first, then the Deadline moment with no Deadline
+        last, then Title); and, only when the date is today, `notDone`, the
+        Tasks from any Column that are not Completed and have a Plan date
+        before today, in the same order. Archived Tasks are in no Day plan.
+        Every row carries its Slack; a `planned` row that is not Completed
+        carries its warnings.
+        Rules: P-23, P-24.
+      parameters:
+        - name: date
+          in: query
+          required: false
+          description: The local date; absent = today.
+          schema:
+            $ref: '#/components/schemas/LocalDate'
+      responses:
+        '200':
+          description: The Day plan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayPlan'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /plan/pool:
+    get:
+      tags: [plan]
+      operationId: listPoolTasks
+      summary: List the Tasks offered for planning
+      description: >-
+        Returns the Tasks of every Pool column that are not Completed, not
+        Archived and have no Plan date, in the sidebar order of their
+        Projects, then by Position.
+        Rules: P-3, P-24.
+      responses:
+        '200':
+          description: The Pool Tasks.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PoolTask'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /plan/tasks:
+    post:
+      tags: [plan]
+      operationId: planTasks
+      summary: Set the Plan date of several Tasks
+      description: >-
+        Sets `date` as the Plan date of every listed Task in one transaction.
+        `date` must be today or later in the Owner time zone (field code
+        `out_of_range`); a repeated id gives `duplicate`. An unknown Task
+        gives 404 and an Archived one 409 `task_archived`; then nothing
+        changes. Each Task whose Plan date changes gets a new `version`.
+        Rules: P-24.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanTasksRequest'
+      responses:
+        '204':
+          description: The Plan dates are set.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
 components:
   securitySchemes:
     cookieAuth:
@@ -3161,3 +3255,249 @@ components:
             path: github.com/oapi-codegen/nullable
           x-go-type-skip-optional-pointer: true
           description: '`null` clears the own Day capacity.'
+    DayPlan:
+      type: object
+      required: [date, today, dateTagIds, dayCapacityMinutes, capacityTotalMinutes, planned, notDone]
+      properties:
+        date:
+          $ref: '#/components/schemas/LocalDate'
+        today:
+          $ref: '#/components/schemas/LocalDate'
+        dateTagIds:
+          type: array
+          description: Tags of the date, in name order.
+          items:
+            type: integer
+            format: int64
+        dayCapacityMinutes:
+          type: integer
+          format: int32
+          description: >-
+            Day capacity of the date: the smallest own value of the Day rules
+            that cover it, else the setting.
+        capacityTotalMinutes:
+          type: integer
+          format: int32
+          description: Sum of `workMinutes` of the `planned` Tasks that are not Completed.
+        planned:
+          type: array
+          description: The Tasks whose Plan date is the date, in Day plan order.
+          items:
+            $ref: '#/components/schemas/DayPlanTask'
+        notDone:
+          type: array
+          description: >-
+            Only when the date is today: the Tasks that are not Completed and
+            have a Plan date before today, in Day plan order; else empty.
+          items:
+            $ref: '#/components/schemas/DayPlanTask'
+    DayPlanTask:
+      type: object
+      required:
+        - taskId
+        - title
+        - projectId
+        - projectName
+        - projectColor
+        - columnId
+        - columnName
+        - planDate
+        - completedAt
+        - deadlineDate
+        - deadlineTime
+        - deadlineAt
+        - overdue
+        - estimateMinutes
+        - spentMinutes
+        - workMinutes
+        - slackDays
+        - effectiveImportance
+        - tagIds
+        - warnings
+        - version
+      properties:
+        taskId:
+          type: integer
+          format: int64
+        title:
+          type: string
+        projectId:
+          type: integer
+          format: int64
+        projectName:
+          type: string
+        projectColor:
+          $ref: '#/components/schemas/ProjectColor'
+        columnId:
+          type: integer
+          format: int64
+        columnName:
+          type: string
+        planDate:
+          $ref: '#/components/schemas/LocalDate'
+        completedAt:
+          type: integer
+          format: int64
+          nullable: true
+          description: When the Task became Completed; `null` = not Completed.
+        deadlineDate:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          nullable: true
+          description: Deadline local date (LocalDate); `null` = no Deadline.
+        deadlineTime:
+          type: string
+          pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+          nullable: true
+          description: Deadline local time (LocalTime); `null` = date-only or no Deadline.
+        deadlineAt:
+          type: integer
+          format: int64
+          nullable: true
+          description: Absolute Deadline moment, Unix ms (see `Card.deadlineAt`).
+        overdue:
+          type: boolean
+          description: The Task is Overdue; the Overdue label stands in place of its Slack.
+        estimateMinutes:
+          type: integer
+          format: int32
+          nullable: true
+          description: Estimate in minutes; `null` = no Estimate.
+        spentMinutes:
+          type: integer
+          format: int32
+        workMinutes:
+          type: integer
+          format: int32
+          description: >-
+            Remaining work for the capacity total: Estimate minus Spent time,
+            not below 0; 30 when the Task has no Estimate.
+        slackDays:
+          type: integer
+          format: int32
+          nullable: true
+          description: The Slack in days; `null` = no Slack (no Deadline, or Completed).
+        effectiveImportance:
+          $ref: '#/components/schemas/Importance'
+        tagIds:
+          type: array
+          description: The Task's Tags, in name order.
+          items:
+            type: integer
+            format: int64
+        warnings:
+          $ref: '#/components/schemas/PlanWarnings'
+        version:
+          type: integer
+          format: int64
+    PlanWarnings:
+      type: object
+      description: >-
+        Why the Plan date does not suit the Task. All empty and false for a
+        Completed Task and for a `notDone` row.
+      required: [missingTagIds, incompatibleTagIds, afterDeadline, exceedsDayCapacity]
+      properties:
+        missingTagIds:
+          type: array
+          description: >-
+            The Task's binding Tags, in name order, when the date carries none
+            of them; else empty.
+          items:
+            type: integer
+            format: int64
+        incompatibleTagIds:
+          type: array
+          description: >-
+            Tags of the date, in name order, whose incompatible list holds a
+            Tag of the Task.
+          items:
+            type: integer
+            format: int64
+        afterDeadline:
+          type: boolean
+          description: The Plan date is after the Deadline date.
+        exceedsDayCapacity:
+          type: boolean
+          description: '`workMinutes` is above the Day capacity of the Plan date.'
+    PoolTask:
+      type: object
+      required:
+        - taskId
+        - title
+        - projectId
+        - projectName
+        - projectColor
+        - columnId
+        - columnName
+        - deadlineDate
+        - deadlineTime
+        - deadlineAt
+        - estimateMinutes
+        - spentMinutes
+        - effectiveImportance
+        - tagIds
+        - version
+      properties:
+        taskId:
+          type: integer
+          format: int64
+        title:
+          type: string
+        projectId:
+          type: integer
+          format: int64
+        projectName:
+          type: string
+        projectColor:
+          $ref: '#/components/schemas/ProjectColor'
+        columnId:
+          type: integer
+          format: int64
+        columnName:
+          type: string
+        deadlineDate:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          nullable: true
+          description: Deadline local date (LocalDate); `null` = no Deadline.
+        deadlineTime:
+          type: string
+          pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+          nullable: true
+          description: Deadline local time (LocalTime); `null` = date-only or no Deadline.
+        deadlineAt:
+          type: integer
+          format: int64
+          nullable: true
+          description: Absolute Deadline moment, Unix ms (see `Card.deadlineAt`).
+        estimateMinutes:
+          type: integer
+          format: int32
+          nullable: true
+          description: Estimate in minutes; `null` = no Estimate.
+        spentMinutes:
+          type: integer
+          format: int32
+        effectiveImportance:
+          $ref: '#/components/schemas/Importance'
+        tagIds:
+          type: array
+          description: The Task's Tags, in name order.
+          items:
+            type: integer
+            format: int64
+        version:
+          type: integer
+          format: int64
+    PlanTasksRequest:
+      type: object
+      required: [date, taskIds]
+      properties:
+        date:
+          $ref: '#/components/schemas/LocalDate'
+        taskIds:
+          type: array
+          minItems: 1
+          items:
+            type: integer
+            format: int64

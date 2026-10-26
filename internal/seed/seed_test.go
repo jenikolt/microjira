@@ -439,6 +439,99 @@ func TestRun(t *testing.T) {
 			t.Errorf("Tasks with a moved version or updated_at: got %d, want 0", got)
 		}
 	})
+
+	// 054 AC-9 (rows): the Pool columns, the Day capacity setting, the Day rules
+	// and the Plan dates of seed.md "Planning data" (phase C1); no seed write
+	// moves a Task's version or updated_at ("Time base").
+	t.Run("day_plan", func(t *testing.T) {
+		instance := newTestInstance(t, referenceNow)
+
+		if _, err := instance.db.ExecContext(t.Context(),
+			"UPDATE settings SET day_capacity_minutes = 60 WHERE id = 1"); err != nil {
+			t.Fatalf("update the settings: %v", err)
+		}
+
+		instance.run(t)
+
+		if got := instance.count(t, "SELECT day_capacity_minutes FROM settings WHERE id = 1"); got != 240 {
+			t.Errorf("day_capacity_minutes: got %d, want 240", got)
+		}
+
+		if got := instance.count(t, `SELECT COUNT(*) FROM columns AS c JOIN projects AS p ON p.id = c.project_id
+			WHERE c.is_pool = 1 AND ((p.name = 'Дом' AND c.name = 'Сделать') OR (p.name = 'Работа' AND c.name = 'Бэклог'))`); got != 2 {
+			t.Errorf("Pool columns «Дом» · «Сделать» and «Работа» · «Бэклог»: got %d, want 2", got)
+		}
+
+		if got := instance.count(t, "SELECT COUNT(*) FROM columns WHERE is_pool = 1"); got != 2 {
+			t.Errorf("Pool columns: got %d, want 2", got)
+		}
+
+		createdAt := hoursAgo(referenceNow, createdHoursAgo)
+
+		rules := []struct {
+			tag        string
+			weekdays   int64
+			start, end sql.NullString
+			capacity   sql.NullInt64
+		}{
+			{tag: "работа", weekdays: 31},
+			{tag: "выходной", weekdays: 96, capacity: sql.NullInt64{Int64: 120, Valid: true}},
+			{tag: "дача", start: sql.NullString{String: "2026-10-16", Valid: true}, end: sql.NullString{String: "2026-10-18", Valid: true}},
+		}
+
+		if got := instance.count(t, "SELECT COUNT(*) FROM day_rules"); got != len(rules) {
+			t.Fatalf("day_rules rows: got %d, want %d", got, len(rules))
+		}
+
+		for index, want := range rules {
+			var (
+				tag              string
+				weekdays         int64
+				start, end       sql.NullString
+				capacity         sql.NullInt64
+				created, updated int64
+			)
+
+			if err := instance.db.QueryRowContext(t.Context(), `SELECT tg.name, r.weekdays, r.start_date, r.end_date,
+				r.capacity_minutes, r.created_at, r.updated_at
+				FROM day_rules AS r JOIN tags AS tg ON tg.id = r.tag_id ORDER BY r.id LIMIT 1 OFFSET ?`, index).
+				Scan(&tag, &weekdays, &start, &end, &capacity, &created, &updated); err != nil {
+				t.Fatalf("read day rule %d: %v", index+1, err)
+			}
+
+			if tag != want.tag || weekdays != want.weekdays || start != want.start || end != want.end || capacity != want.capacity {
+				t.Errorf("day rule %d: got %q %d %v %v %v, want %+v", index+1, tag, weekdays, start, end, capacity, want)
+			}
+
+			if created != createdAt || updated != createdAt {
+				t.Errorf("day rule %d: stamps %d/%d, want %d", index+1, created, updated, createdAt)
+			}
+		}
+
+		plans := map[string]string{
+			"Записаться к стоматологу":     "2026-10-13",
+			"Починить кран на кухне":       "2026-10-14",
+			"Заменить лампочку в коридоре": "2026-10-14",
+			"Подготовить отчёт за квартал": "2026-10-14",
+			"Выбрать плитку для ванной":    "2026-10-14",
+			"Покрасить стены в спальне":    "2026-10-16",
+		}
+
+		for title, date := range plans {
+			if got := instance.count(t, "SELECT COUNT(*) FROM tasks WHERE title = ? AND plan_date = ?", title, date); got != 1 {
+				t.Errorf("plan_date of %q: want %s", title, date)
+			}
+		}
+
+		if got := instance.count(t, "SELECT COUNT(*) FROM tasks WHERE plan_date IS NOT NULL"); got != len(plans) {
+			t.Errorf("Tasks with a Plan date: got %d, want %d", got, len(plans))
+		}
+
+		if got := instance.count(t, `SELECT COUNT(*) FROM tasks
+			WHERE version <> 1 OR updated_at <> MAX(created_at, COALESCE(completed_at, 0), COALESCE(archived_at, 0))`); got != 0 {
+			t.Errorf("Tasks with a moved version or updated_at: got %d, want 0", got)
+		}
+	})
 }
 
 // TestGradientPNG proves AC-5: the size, the two gradient ends and the circles.

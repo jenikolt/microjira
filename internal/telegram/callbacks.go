@@ -1,6 +1,6 @@
-// callbacks.go handles the presses on the two buttons of a Reminder (P-16.4,
-// A-11): the access check, the answer, the Task change through
-// internal/httpapi and the edit that replaces the keyboard with the result line.
+// callbacks.go handles the presses on the buttons of a Reminder (P-16.4, A-11):
+// the access check, the answer, the Task change through TaskActions and the
+// edit that replaces the keyboard with the result line.
 package telegram
 
 import (
@@ -13,16 +13,22 @@ import (
 	"github.com/go-telegram/bot/models"
 )
 
-// The two callback actions of A-11; they are the middle element of the
-// `v1:<action>:<taskId>` data the buttons carry.
+// The callback actions of A-11; they are the middle element of the
+// `v1:<action>:<taskId>` data the buttons carry. `done` and `postpone` are the
+// 026 actions, the other five come with phase T (055).
 const (
-	callbackDone     = "done"
-	callbackPostpone = "postpone"
+	callbackDone       = "done"
+	callbackPostpone   = "postpone"
+	callbackHour       = "hour"
+	callbackWeek       = "week"
+	callbackMute       = "mute"
+	callbackPlanToday  = "plantoday"
+	callbackNextColumn = "next"
 )
 
 // parseCallbackData reads one callback_data value of A-11: exactly
-// `v1:done:<id>` or `v1:postpone:<id>`, with a positive base-10 int64 id.
-// Anything else is no press of ours (P-16.4).
+// `v1:<action>:<id>` with one of the seven actions and a positive base-10
+// int64 id. Anything else is no press of ours (P-16.4).
 func parseCallbackData(data string) (action string, taskID int64, ok bool) {
 	parts := strings.Split(data, ":")
 	if len(parts) != 3 || parts[0] != "v1" {
@@ -30,7 +36,7 @@ func parseCallbackData(data string) (action string, taskID int64, ok bool) {
 	}
 
 	switch parts[1] {
-	case callbackDone, callbackPostpone:
+	case callbackDone, callbackPostpone, callbackHour, callbackWeek, callbackMute, callbackPlanToday, callbackNextColumn:
 	default:
 		return "", 0, false
 	}
@@ -104,15 +110,7 @@ func (s *Service) handleCallback(ctx context.Context, query *models.CallbackQuer
 		return
 	}
 
-	var outcome ButtonOutcome
-
-	switch action {
-	case callbackDone:
-		outcome, err = actions.CompleteFromBot(ctx, taskID)
-	case callbackPostpone:
-		outcome, err = actions.PostponeFromBot(ctx, taskID)
-	}
-
+	outcome, err := applyAction(ctx, actions, action, taskID)
 	if err != nil {
 		// The message keeps its buttons, so the Owner can press again.
 		s.logger.ErrorContext(ctx, "telegram: apply the button press",
@@ -135,17 +133,45 @@ func (s *Service) handleCallback(ctx context.Context, query *models.CallbackQuer
 	s.markHandled(chatID, messageID)
 }
 
+// applyAction dispatches one parsed action to its TaskActions method (P-16.4):
+// the three Postpone actions share one method with their step.
+func applyAction(ctx context.Context, actions TaskActions, action string, taskID int64) (ButtonOutcome, error) {
+	switch action {
+	case callbackDone:
+		return actions.CompleteFromBot(ctx, taskID)
+	case callbackPostpone:
+		return actions.PostponeFromBot(ctx, taskID, PostponeTomorrow)
+	case callbackHour:
+		return actions.PostponeFromBot(ctx, taskID, PostponeHour)
+	case callbackWeek:
+		return actions.PostponeFromBot(ctx, taskID, PostponeWeek)
+	case callbackMute:
+		return actions.MuteFromBot(ctx, taskID)
+	case callbackPlanToday:
+		return actions.PlanTodayFromBot(ctx, taskID)
+	case callbackNextColumn:
+		return actions.NextColumnFromBot(ctx, taskID)
+	default:
+		return ButtonOutcome{}, fmt.Errorf("callback action %q: unknown", action)
+	}
+}
+
 // outcomeLine words one outcome of P-16.4 for the line the edited message gets.
+// The edit sends no parse mode, so a Column name goes in as it is.
 func outcomeLine(outcome ButtonOutcome) string {
 	switch outcome.Kind {
 	case OutcomeDone:
 		return LineDone
 	case OutcomePostponed:
-		if outcome.DeadlineTime == "" {
-			return LinePostponed
-		}
-
-		return fmt.Sprintf(LinePostponedAt, outcome.DeadlineTime)
+		return fmt.Sprintf(LinePostponedTo, formatDeadline(outcome.DeadlineDate, outcome.DeadlineTime, outcome.Today))
+	case OutcomeMuted:
+		return LineMuted
+	case OutcomePlanned:
+		return LinePlanned
+	case OutcomeMoved:
+		return fmt.Sprintf(LineMovedTo, outcome.ColumnName)
+	case OutcomeLastColumn:
+		return TextLastColumn
 	case OutcomeDeleted:
 		return TextTaskDeleted
 	case OutcomeAlreadyCompleted:

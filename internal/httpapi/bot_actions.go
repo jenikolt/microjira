@@ -1,12 +1,14 @@
-// bot_actions.go implements the Task logic of the two Bot buttons of P-16.4
-// (026): a press completes a Task or moves its Deadline to tomorrow through the
-// very rules and write paths the API uses.
+// bot_actions.go implements the Task logic of the Reminder buttons of P-16.4
+// (026, 055): a press completes, postpones, mutes, plans or moves a Task
+// through the very rules and write paths the API uses.
 package httpapi
 
 import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
+	"slices"
 	"time"
 
 	"microjira/internal/apigen"
@@ -53,24 +55,22 @@ func (s *Server) CompleteFromBot(ctx context.Context, taskID int64) (telegram.Bu
 	}
 }
 
-// PostponeFromBot moves one Task's Deadline to tomorrow in the Owner time zone
-// (P-16.4, A-9). It keeps the time of day, keeps a date-only Deadline date-only
-// and gives a Task without a Deadline a date-only one; "tomorrow" is the Owner's
-// local tomorrow, not the stored date plus one. A Completed or Archived Task
-// answers OutcomeAlreadyCompleted without a write, a missing one OutcomeDeleted.
-// The Deadline gets a new `deadline_at` and `deadline_set_at = now`, so 025
-// re-arms the Reminders (P-16.5); the one write goes through 013's
-// UpdateTaskFields and bumps `version` once.
-func (s *Server) PostponeFromBot(ctx context.Context, taskID int64) (telegram.ButtonOutcome, error) {
-	// The Owner time zone is read before the transaction, so the one write
-	// transaction stays one statement per row (A-6, A-9).
+// botPress is the shared frame of the Task buttons of P-16.4 (T). It reads the
+// Owner time zone before the transaction (A-9), takes the clock once and runs
+// one transaction (A-6). Inside it the press rule comes first: no Task is
+// OutcomeDeleted, a Completed or Archived Task OutcomeAlreadyCompleted, and
+// neither writes. Then apply decides the outcome and its one write.
+func (s *Server) botPress(
+	ctx context.Context,
+	taskID int64,
+	apply func(q *store.Queries, row store.Task, location *time.Location, now time.Time) (telegram.ButtonOutcome, error),
+) (telegram.ButtonOutcome, error) {
 	location, err := s.ownerLocation(ctx)
 	if err != nil {
 		return telegram.ButtonOutcome{}, err
 	}
 
 	now := s.clock.Now()
-	nowMillis := now.UnixMilli()
 
 	var outcome telegram.ButtonOutcome
 
@@ -86,55 +86,209 @@ func (s *Server) PostponeFromBot(ctx context.Context, taskID int64) (telegram.Bu
 			return err
 		}
 
-		// A Completed or Archived Task takes no new Deadline (P-6, P-13).
+		// A Completed or Archived Task takes no change from a button (P-6, P-13).
 		if row.CompletedAt.Valid || row.ArchivedAt.Valid {
 			outcome = telegram.ButtonOutcome{Kind: telegram.OutcomeAlreadyCompleted}
 
 			return nil
 		}
 
-		tomorrow, err := tomorrowOf(location, now)
-		if err != nil {
-			return err
-		}
+		outcome, err = apply(q, row, location, now)
 
-		moment, err := tz.DeadlineAt(tomorrow, row.DeadlineTime.String, location)
-		if err != nil {
-			return err
-		}
-
-		// «На завтра» changes only the Deadline: every other column, the Plan
-		// date too (P-24), is copied from the row.
-		err = q.UpdateTaskFields(ctx, store.UpdateTaskFieldsParams{
-			Title:           row.Title,
-			Description:     row.Description,
-			SearchText:      row.SearchText,
-			DeadlineDate:    sql.NullString{String: tomorrow, Valid: true},
-			DeadlineTime:    row.DeadlineTime,
-			DeadlineAt:      sql.NullInt64{Int64: moment.UnixMilli(), Valid: true},
-			DeadlineSetAt:   sql.NullInt64{Int64: nowMillis, Valid: true},
-			EstimateMinutes: row.EstimateMinutes,
-			Muted:           row.Muted,
-			ChecklistTotal:  row.ChecklistTotal,
-			ChecklistDone:   row.ChecklistDone,
-			Importance:      row.Importance,
-			PlanDate:        row.PlanDate,
-			UpdatedAt:       nowMillis,
-			ID:              row.ID,
-		})
-		if err != nil {
-			return err
-		}
-
-		outcome = telegram.ButtonOutcome{Kind: telegram.OutcomePostponed, DeadlineTime: row.DeadlineTime.String}
-
-		return nil
+		return err
 	})
 	if err != nil {
 		return telegram.ButtonOutcome{}, err
 	}
 
 	return outcome, nil
+}
+
+// PostponeFromBot moves one Task's Deadline by one step (P-16.4, P-16.4 (T),
+// A-9): «На завтра» to the Owner's tomorrow and «Через неделю» to the Owner's
+// today + 7 days, both keeping the time of day and giving a Task without a
+// Deadline a date-only one; «Через 1 ч» to one hour after a timed Deadline, or
+// to now + 1 h when the Deadline has no time or is gone (F-9 (a)). The new
+// `deadline_at` comes from tz.DeadlineAt and `deadline_set_at = now` re-arms
+// the Reminders (P-16.5); the one write goes through UpdateTaskFields and bumps
+// `version` once.
+func (s *Server) PostponeFromBot(ctx context.Context, taskID int64, step telegram.PostponeStep) (telegram.ButtonOutcome, error) {
+	return s.botPress(ctx, taskID, func(q *store.Queries, row store.Task, location *time.Location, now time.Time) (telegram.ButtonOutcome, error) {
+		date, timeOfDay, err := postponeTarget(row, step, location, now)
+		if err != nil {
+			return telegram.ButtonOutcome{}, err
+		}
+
+		moment, err := tz.DeadlineAt(date, timeOfDay, location)
+		if err != nil {
+			return telegram.ButtonOutcome{}, err
+		}
+
+		params := taskFieldsOf(row, now.UnixMilli())
+		params.DeadlineDate = sql.NullString{String: date, Valid: true}
+		params.DeadlineTime = sql.NullString{String: timeOfDay, Valid: timeOfDay != ""}
+		params.DeadlineAt = sql.NullInt64{Int64: moment.UnixMilli(), Valid: true}
+		params.DeadlineSetAt = sql.NullInt64{Int64: now.UnixMilli(), Valid: true}
+
+		if err := q.UpdateTaskFields(ctx, params); err != nil {
+			return telegram.ButtonOutcome{}, err
+		}
+
+		return telegram.ButtonOutcome{
+			Kind:         telegram.OutcomePostponed,
+			DeadlineDate: date,
+			DeadlineTime: timeOfDay,
+			Today:        tz.LocalToday(location, now),
+		}, nil
+	})
+}
+
+// postponeTarget is the new local Deadline of one Postpone step: the date and
+// the time, "" for a date-only Deadline.
+func postponeTarget(row store.Task, step telegram.PostponeStep, location *time.Location, now time.Time) (string, string, error) {
+	switch step {
+	case telegram.PostponeTomorrow:
+		tomorrow, err := tomorrowOf(location, now)
+
+		return tomorrow, row.DeadlineTime.String, err
+	case telegram.PostponeWeek:
+		today, err := time.Parse(tz.LocalDateLayout, tz.LocalToday(location, now))
+		if err != nil {
+			return "", "", err
+		}
+
+		return today.AddDate(0, 0, 7).Format(tz.LocalDateLayout), row.DeadlineTime.String, nil
+	case telegram.PostponeHour:
+		// A timed Deadline moves by one hour of real time, so 23:30 becomes
+		// 00:30 of the next date and a DST change is crossed correctly; without
+		// a time the Deadline becomes now + 1 h (F-9 (a)).
+		base := now
+		if row.DeadlineTime.Valid && row.DeadlineAt.Valid {
+			base = time.UnixMilli(row.DeadlineAt.Int64)
+		}
+
+		local := base.Add(time.Hour).In(location)
+
+		return local.Format(tz.LocalDateLayout), local.Format("15:04"), nil
+	default:
+		return "", "", fmt.Errorf("postpone step %d: unknown", step)
+	}
+}
+
+// MuteFromBot mutes one Task from «Не напоминать» (P-16.4 (T)): `muted = 1`
+// through UpdateTaskFields with every other column copied, one `version + 1`.
+// An already Muted Task answers OutcomeMuted without a write.
+func (s *Server) MuteFromBot(ctx context.Context, taskID int64) (telegram.ButtonOutcome, error) {
+	return s.botPress(ctx, taskID, func(q *store.Queries, row store.Task, _ *time.Location, now time.Time) (telegram.ButtonOutcome, error) {
+		if row.Muted != 0 {
+			return telegram.ButtonOutcome{Kind: telegram.OutcomeMuted}, nil
+		}
+
+		params := taskFieldsOf(row, now.UnixMilli())
+		params.Muted = 1
+
+		if err := q.UpdateTaskFields(ctx, params); err != nil {
+			return telegram.ButtonOutcome{}, err
+		}
+
+		return telegram.ButtonOutcome{Kind: telegram.OutcomeMuted}, nil
+	})
+}
+
+// PlanTodayFromBot sets the Plan date of one Task to the Owner's today from «В
+// план на сегодня» (P-16.4 (T), P-24) through SetTaskPlanDate, one `version +
+// 1`. A Plan date that is today already answers OutcomePlanned without a write.
+func (s *Server) PlanTodayFromBot(ctx context.Context, taskID int64) (telegram.ButtonOutcome, error) {
+	return s.botPress(ctx, taskID, func(q *store.Queries, row store.Task, location *time.Location, now time.Time) (telegram.ButtonOutcome, error) {
+		today := tz.LocalToday(location, now)
+
+		if row.PlanDate.Valid && row.PlanDate.String == today {
+			return telegram.ButtonOutcome{Kind: telegram.OutcomePlanned}, nil
+		}
+
+		err := q.SetTaskPlanDate(ctx, store.SetTaskPlanDateParams{
+			PlanDate:  sql.NullString{String: today, Valid: true},
+			UpdatedAt: now.UnixMilli(),
+			ID:        row.ID,
+		})
+		if err != nil {
+			return telegram.ButtonOutcome{}, err
+		}
+
+		return telegram.ButtonOutcome{Kind: telegram.OutcomePlanned}, nil
+	})
+}
+
+// NextColumnFromBot moves one Task to the end of the Column right of its own
+// from «В следующую колонку» (P-16.4 (T)) through moveTaskRow, the body of
+// moveTask, so the effects of P-6 apply: a Final target makes the Task
+// Completed and answers OutcomeDone, any other target OutcomeMoved with its
+// name. A Task in the last Column answers OutcomeLastColumn without a write.
+func (s *Server) NextColumnFromBot(ctx context.Context, taskID int64) (telegram.ButtonOutcome, error) {
+	return s.botPress(ctx, taskID, func(q *store.Queries, row store.Task, _ *time.Location, now time.Time) (telegram.ButtonOutcome, error) {
+		columns, err := q.ListColumnsByProject(ctx, row.ProjectID)
+		if err != nil {
+			return telegram.ButtonOutcome{}, err
+		}
+
+		next, ok := nextColumn(columns, row.ColumnID)
+		if !ok {
+			return telegram.ButtonOutcome{Kind: telegram.OutcomeLastColumn}, nil
+		}
+
+		err = moveTaskRow(ctx, q, row, next, apigen.MoveTaskRequest{
+			ColumnId:  next.ID,
+			Placement: apigen.PlacementEnd,
+		}, now.UnixMilli())
+		if err != nil {
+			return telegram.ButtonOutcome{}, err
+		}
+
+		if next.IsFinal != 0 {
+			return telegram.ButtonOutcome{Kind: telegram.OutcomeDone}, nil
+		}
+
+		return telegram.ButtonOutcome{Kind: telegram.OutcomeMoved, ColumnName: next.Name}, nil
+	})
+}
+
+// nextColumn is the Column right of the one with columnID: the first of the
+// Project's Columns (Position order) with a higher Position.
+func nextColumn(columns []store.Column, columnID int64) (store.Column, bool) {
+	index := slices.IndexFunc(columns, func(column store.Column) bool { return column.ID == columnID })
+	if index < 0 {
+		return store.Column{}, false
+	}
+
+	for _, column := range columns[index+1:] {
+		if column.Position > columns[index].Position {
+			return column, true
+		}
+	}
+
+	return store.Column{}, false
+}
+
+// taskFieldsOf copies every column of UpdateTaskFields from the row, the
+// Importance and the Plan date too, so a Bot write changes only what it sets.
+func taskFieldsOf(row store.Task, now int64) store.UpdateTaskFieldsParams {
+	return store.UpdateTaskFieldsParams{
+		Title:           row.Title,
+		Description:     row.Description,
+		SearchText:      row.SearchText,
+		DeadlineDate:    row.DeadlineDate,
+		DeadlineTime:    row.DeadlineTime,
+		DeadlineAt:      row.DeadlineAt,
+		DeadlineSetAt:   row.DeadlineSetAt,
+		EstimateMinutes: row.EstimateMinutes,
+		Muted:           row.Muted,
+		ChecklistTotal:  row.ChecklistTotal,
+		ChecklistDone:   row.ChecklistDone,
+		Importance:      row.Importance,
+		PlanDate:        row.PlanDate,
+		UpdatedAt:       now,
+		ID:              row.ID,
+	}
 }
 
 // tomorrowOf returns the local date after today in location as `YYYY-MM-DD`

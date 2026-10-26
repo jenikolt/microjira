@@ -115,6 +115,7 @@ func (s *Server) PostponeFromBot(ctx context.Context, taskID int64) (telegram.Bu
 			Muted:           row.Muted,
 			ChecklistTotal:  row.ChecklistTotal,
 			ChecklistDone:   row.ChecklistDone,
+			Importance:      row.Importance,
 			UpdatedAt:       nowMillis,
 			ID:              row.ID,
 		})

@@ -67,6 +67,7 @@ export * from './tagPatchDefaultImportance';
 export * from './task';
 export * from './taskCreate';
 export * from './taskPatch';
+export * from './taskPatchImportance';
 export * from './telegramLink';
 export * from './telegramState';
 export * from './telegramStatus';

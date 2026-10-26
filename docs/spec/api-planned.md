@@ -196,105 +196,23 @@ Moved into `api/openapi.yaml` by task 052 Part A.
 
 Block B/5 — props of `Task` — append to its `properties`:
 
-```yaml
-        tagIds:
-          type: array
-          description: >-
-            Ids of the Task's Tags (at most 10), in name order. Always sent;
-            optional in the schema until the contract close lists it in
-            `required`.
-          items:
-            type: integer
-            format: int64
-          x-go-type-skip-optional-pointer: true
-          x-omitempty: false
-        importance:
-          allOf:
-            - $ref: '#/components/schemas/Importance'
-          nullable: true
-          x-omitempty: false
-          description: >-
-            The Task's own Importance; `null` = inherited from its Tags.
-            Always sent (planned field, as `tagIds`).
-        effectiveImportance:
-          allOf:
-            - $ref: '#/components/schemas/Importance'
-          x-go-type-skip-optional-pointer: true
-          x-omitempty: false
-          description: >-
-            The Task value when set, else the highest default Importance of
-            its Tags, else `normal` (P-23). Always sent (planned field, as
-            `tagIds`).
-```
+Moved into `api/openapi.yaml` by task 052 Part B.
 
 Block B/6 — props of `Card` — append to its `properties`:
 
-```yaml
-        tagIds:
-          type: array
-          description: >-
-            Ids of the Task's Tags, in name order. Always sent; optional in the
-            schema until the contract close lists it in `required`.
-          items:
-            type: integer
-            format: int64
-          x-go-type-skip-optional-pointer: true
-          x-omitempty: false
-        effectiveImportance:
-          allOf:
-            - $ref: '#/components/schemas/Importance'
-          x-go-type-skip-optional-pointer: true
-          x-omitempty: false
-          description: >-
-            Effective Importance (see `Task.effectiveImportance`). Always sent
-            (planned field, as `tagIds`).
-```
+Moved into `api/openapi.yaml` by task 052 Part B.
 
 Block B/7 — props of `TaskPatch` — append to its `properties`:
 
-```yaml
-        tagIds:
-          type: array
-          maxItems: 10
-          description: >-
-            Replaces the Tag set: at most 10 (field code `too_long`), each id
-            once (`duplicate`); an unknown Tag gives 404.
-          items:
-            type: integer
-            format: int64
-        importance:
-          type: string
-          enum: [low, normal, high]
-          nullable: true
-          x-go-type: nullable.Nullable[string]
-          x-go-type-import:
-            path: github.com/oapi-codegen/nullable
-          x-go-type-skip-optional-pointer: true
-          description: >-
-            The Task's own Importance (schema `Importance`); `null` makes it
-            inherit from its Tags.
-```
+Moved into `api/openapi.yaml` by task 052 Part B.
 
 Block B/8 — insert into operation `updateTask` — before its `Rules:` line; that line becomes `Rules: P-4, P-7, P-9, P-10, P-13, P-15, P-16.2, P-23.`:
 
-```yaml
-        `tagIds` replaces the Tag set and `importance` sets the Task's own
-        Importance; neither is guarded by `version`.
-```
+Moved into `api/openapi.yaml` by task 052 Part B.
 
 Block B/9 — description of property `Task.version` — replace it:
 
-```yaml
-          description: >-
-            Incremented on every change of this Task: its own fields (its Tag
-            set and Importance included), its own moves, its Completed or
-            Archived state (auto-archive included, P-13), and the Description
-            rewrite by `deleteAttachment`. Position shifts caused by moving,
-            restoring or deleting other Tasks do not increment it; neither do
-            Time entry changes, `uploadAttachment` or `deleteTag` (derived
-            values such as `spentMinutes` and `attachmentCount` do not count).
-            Send it back in `updateTask`.
-```
+Moved into `api/openapi.yaml` by task 052 Part B.
 
 ### Phase C1
 

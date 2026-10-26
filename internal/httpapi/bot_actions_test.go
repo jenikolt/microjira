@@ -296,6 +296,41 @@ func TestPostponeFromBot(t *testing.T) {
 	if outcome.Kind != telegram.OutcomeDeleted {
 		t.Errorf("unknown outcome: got %d, want %d (deleted)", outcome.Kind, telegram.OutcomeDeleted)
 	}
+
+	// Task 052 AC-7: «На завтра» changes only the Deadline, so the Importance
+	// and the Tags stay (P-16.4, P-23).
+	t.Run("keeps importance and tags", func(t *testing.T) {
+		garden := newTag(t, a, "дача")
+		task := deadlineTask(t, a, board, "Важное", "2026-10-15", "")
+		task = updatedTask(t, a, task.Id, map[string]any{
+			"version": task.Version, "importance": "high", "tagIds": []int64{garden.Id},
+		})
+
+		outcome, err := server.PostponeFromBot(t.Context(), task.Id)
+		if err != nil {
+			t.Fatalf("PostponeFromBot: %v", err)
+		}
+
+		if outcome.Kind != telegram.OutcomePostponed {
+			t.Fatalf("outcome: got %d, want %d (postponed)", outcome.Kind, telegram.OutcomePostponed)
+		}
+
+		after := getTask(t, a, task.Id)
+
+		if after.DeadlineDate == nil || *after.DeadlineDate != "2026-10-16" {
+			t.Errorf("deadlineDate: got %v, want 2026-10-16", after.DeadlineDate)
+		}
+
+		if after.Importance == nil || *after.Importance != apigen.ImportanceHigh {
+			t.Errorf("importance: got %v, want high", after.Importance)
+		}
+
+		wantIDList(t, "tagIds", after.TagIds, garden.Id)
+
+		if got, want := after.Version, task.Version+1; got != want {
+			t.Errorf("version: got %d, want %d", got, want)
+		}
+	})
 }
 
 // TestBotActionsWiring proves the app wires the one Server to the 024 Bot

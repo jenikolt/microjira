@@ -220,7 +220,8 @@ func (q *Queries) ListTagIncompatibleIDs(ctx context.Context, tagID int64) ([]in
 
 const listTags = `-- name: ListTags :many
 SELECT tg.id, tg.name, tg.name_key, tg.default_importance, tg.created_at, tg.updated_at,
-       CAST((SELECT COUNT(*) FROM task_tags WHERE tag_id = tg.id) AS INTEGER) AS task_count
+       CAST((SELECT COUNT(*) FROM task_tags WHERE tag_id = tg.id) AS INTEGER) AS task_count,
+       CAST((SELECT COUNT(*) FROM day_rules WHERE tag_id = tg.id) AS INTEGER) AS day_rule_count
 FROM tags AS tg
 ORDER BY tg.name_key, tg.id
 `
@@ -233,6 +234,7 @@ type ListTagsRow struct {
 	CreatedAt         int64
 	UpdatedAt         int64
 	TaskCount         int64
+	DayRuleCount      int64
 }
 
 func (q *Queries) ListTags(ctx context.Context) ([]ListTagsRow, error) {
@@ -252,6 +254,7 @@ func (q *Queries) ListTags(ctx context.Context) ([]ListTagsRow, error) {
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.TaskCount,
+			&i.DayRuleCount,
 		); err != nil {
 			return nil, err
 		}

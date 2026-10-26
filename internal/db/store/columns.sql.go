@@ -10,6 +10,21 @@ import (
 	"database/sql"
 )
 
+const clearProjectPool = `-- name: ClearProjectPool :exec
+UPDATE columns SET is_pool = 0, updated_at = ? WHERE project_id = ? AND is_pool = 1 AND id <> ?
+`
+
+type ClearProjectPoolParams struct {
+	UpdatedAt int64
+	ProjectID int64
+	ID        int64
+}
+
+func (q *Queries) ClearProjectPool(ctx context.Context, arg ClearProjectPoolParams) error {
+	_, err := q.db.ExecContext(ctx, clearProjectPool, arg.UpdatedAt, arg.ProjectID, arg.ID)
+	return err
+}
+
 const completeColumnTasks = `-- name: CompleteColumnTasks :exec
 UPDATE tasks SET completed_at = ?, version = version + 1, updated_at = ? WHERE column_id = ? AND completed_at IS NULL
 `
@@ -57,7 +72,7 @@ func (q *Queries) DeleteColumn(ctx context.Context, id int64) error {
 }
 
 const getColumn = `-- name: GetColumn :one
-SELECT id, project_id, name, name_key, is_final, position, created_at, updated_at FROM columns WHERE id = ?
+SELECT id, project_id, name, name_key, is_final, position, created_at, updated_at, is_pool FROM columns WHERE id = ?
 `
 
 func (q *Queries) GetColumn(ctx context.Context, id int64) (Column, error) {
@@ -72,6 +87,7 @@ func (q *Queries) GetColumn(ctx context.Context, id int64) (Column, error) {
 		&i.Position,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.IsPool,
 	)
 	return i, err
 }
@@ -95,7 +111,7 @@ func (q *Queries) GetColumnIDByNameKey(ctx context.Context, arg GetColumnIDByNam
 const insertColumn = `-- name: InsertColumn :one
 INSERT INTO columns (project_id, name, name_key, is_final, position, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?)
-RETURNING id, project_id, name, name_key, is_final, position, created_at, updated_at
+RETURNING id, project_id, name, name_key, is_final, position, created_at, updated_at, is_pool
 `
 
 type InsertColumnParams struct {
@@ -128,6 +144,7 @@ func (q *Queries) InsertColumn(ctx context.Context, arg InsertColumnParams) (Col
 		&i.Position,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.IsPool,
 	)
 	return i, err
 }
@@ -166,7 +183,7 @@ func (q *Queries) ListColumnTasksForMove(ctx context.Context, columnID int64) ([
 }
 
 const listColumnsByProject = `-- name: ListColumnsByProject :many
-SELECT id, project_id, name, name_key, is_final, position, created_at, updated_at FROM columns WHERE project_id = ? ORDER BY position
+SELECT id, project_id, name, name_key, is_final, position, created_at, updated_at, is_pool FROM columns WHERE project_id = ? ORDER BY position
 `
 
 func (q *Queries) ListColumnsByProject(ctx context.Context, projectID int64) ([]Column, error) {
@@ -187,6 +204,7 @@ func (q *Queries) ListColumnsByProject(ctx context.Context, projectID int64) ([]
 			&i.Position,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.IsPool,
 		); err != nil {
 			return nil, err
 		}
@@ -255,13 +273,14 @@ func (q *Queries) UncompleteColumnTasks(ctx context.Context, arg UncompleteColum
 }
 
 const updateColumn = `-- name: UpdateColumn :one
-UPDATE columns SET name = ?, name_key = ?, is_final = ?, updated_at = ? WHERE id = ? RETURNING id, project_id, name, name_key, is_final, position, created_at, updated_at
+UPDATE columns SET name = ?, name_key = ?, is_final = ?, is_pool = ?, updated_at = ? WHERE id = ? RETURNING id, project_id, name, name_key, is_final, position, created_at, updated_at, is_pool
 `
 
 type UpdateColumnParams struct {
 	Name      string
 	NameKey   string
 	IsFinal   int64
+	IsPool    int64
 	UpdatedAt int64
 	ID        int64
 }
@@ -271,6 +290,7 @@ func (q *Queries) UpdateColumn(ctx context.Context, arg UpdateColumnParams) (Col
 		arg.Name,
 		arg.NameKey,
 		arg.IsFinal,
+		arg.IsPool,
 		arg.UpdatedAt,
 		arg.ID,
 	)
@@ -284,6 +304,7 @@ func (q *Queries) UpdateColumn(ctx context.Context, arg UpdateColumnParams) (Col
 		&i.Position,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.IsPool,
 	)
 	return i, err
 }

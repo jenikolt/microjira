@@ -58,4 +58,10 @@ export interface TaskPatch {
      * @nullable
      */
   importance?: TaskPatchImportance;
+  /**
+     * Plan date (LocalDate); `null` clears it. A changed Plan date must be today or later in the Owner time zone (field code `out_of_range`).
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  planDate?: string | null;
 }

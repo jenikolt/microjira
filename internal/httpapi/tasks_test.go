@@ -608,6 +608,101 @@ func TestUpdateTaskImportance(t *testing.T) {
 	})
 }
 
+// wantPlanDate proves the `planDate` of an answered Task or Card; "" is `null`.
+func wantPlanDate(t *testing.T, what string, got *string, want string) {
+	t.Helper()
+
+	switch {
+	case want == "" && got != nil:
+		t.Errorf("%s planDate: got %q, want null", what, *got)
+	case want != "" && got == nil:
+		t.Errorf("%s planDate: got null, want %q", what, want)
+	case want != "" && *got != want:
+		t.Errorf("%s planDate: got %q, want %q", what, *got, want)
+	}
+}
+
+// setPlanDate writes the Plan date of one Task row by SQL, past dates too.
+func setPlanDate(t *testing.T, a *testAPI, id int64, date string) {
+	t.Helper()
+
+	if _, err := a.db.ExecContext(t.Context(), `UPDATE tasks SET plan_date = ? WHERE id = ?`, date, id); err != nil {
+		t.Fatalf("set plan_date of task %d: %v", id, err)
+	}
+}
+
+// TestUpdateTaskPlanDate is task 053 AC-2: a Plan date set by hand is a real
+// date, today or later in the Owner time zone (P-24, A-9); the stored value
+// passes, also when it lies in the past.
+func TestUpdateTaskPlanDate(t *testing.T) {
+	a := newTestAPI(t)
+
+	setTimeZone(t, a, "Europe/Moscow")
+
+	board := getBoard(t, a, newProject(t, a, map[string]any{"name": "Дом"}).Id)
+	task := newTask(t, a, board, "Покрасить забор")
+
+	wantPlanDate(t, "createTask", task.PlanDate, "")
+
+	planned := updatedTask(t, a, task.Id, map[string]any{"version": task.Version, "planDate": "2026-10-14"})
+
+	wantPlanDate(t, "updateTask", planned.PlanDate, "2026-10-14")
+
+	if got, want := planned.Version, task.Version+1; got != want {
+		t.Errorf("version: got %d, want %d", got, want)
+	}
+
+	wantPlanDate(t, "card", getBoard(t, a, board.Project.Id).Cards[0].PlanDate, "2026-10-14")
+
+	t.Run("yesterday", func(t *testing.T) {
+		wantValidation(t, patchTask(a, task.Id, map[string]any{"version": planned.Version, "planDate": "2026-10-13"}),
+			map[string]apigen.FieldCode{"planDate": apigen.FieldCodeOutOfRange})
+	})
+
+	t.Run("not a real date", func(t *testing.T) {
+		wantValidation(t, patchTask(a, task.Id, map[string]any{"version": planned.Version, "planDate": "2026-02-30"}),
+			map[string]apigen.FieldCode{"planDate": apigen.FieldCodeInvalidFormat})
+	})
+
+	cleared := updatedTask(t, a, task.Id, map[string]any{"version": planned.Version, "planDate": nil})
+
+	wantPlanDate(t, "cleared", cleared.PlanDate, "")
+
+	t.Run("today of the Owner time zone", func(t *testing.T) {
+		// 2026-10-14T21:30:00Z is 15 Oct 00:30 in Moscow.
+		a.clock.Set(time.Date(2026, 10, 14, 21, 30, 0, 0, time.UTC))
+		t.Cleanup(func() { a.clock.Set(testNow) })
+
+		wantValidation(t, patchTask(a, task.Id, map[string]any{"version": cleared.Version, "planDate": "2026-10-14"}),
+			map[string]apigen.FieldCode{"planDate": apigen.FieldCodeOutOfRange})
+	})
+
+	t.Run("a stored past date passes", func(t *testing.T) {
+		setPlanDate(t, a, task.Id, "2026-10-13")
+
+		renamed := updatedTask(t, a, task.Id, map[string]any{"version": cleared.Version, "title": "Новое"})
+
+		wantPlanDate(t, "after the title", renamed.PlanDate, "2026-10-13")
+
+		same := updatedTask(t, a, task.Id, map[string]any{"version": renamed.Version, "planDate": "2026-10-13"})
+
+		wantPlanDate(t, "the same date", same.PlanDate, "2026-10-13")
+	})
+
+	t.Run("archived", func(t *testing.T) {
+		archived := newTask(t, a, board, "В архиве")
+		done := a.clock.Now().UnixMilli()
+
+		if _, err := a.db.ExecContext(t.Context(),
+			`UPDATE tasks SET completed_at = ?, archived_at = ? WHERE id = ?`, done, done, archived.Id); err != nil {
+			t.Fatalf("archive task %d: %v", archived.Id, err)
+		}
+
+		wantConflict(t, patchTask(a, archived.Id, map[string]any{"version": archived.Version, "planDate": "2026-10-15"}),
+			apigen.ErrorCodeTaskArchived)
+	})
+}
+
 // TestCreateTask is AC-2 and AC-3.
 func TestCreateTask(t *testing.T) {
 	t.Run("end_of_column", func(t *testing.T) {

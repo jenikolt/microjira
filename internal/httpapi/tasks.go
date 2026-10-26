@@ -13,6 +13,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/oapi-codegen/nullable"
+
 	"microjira/internal/apigen"
 	"microjira/internal/db/store"
 	"microjira/internal/markdown"
@@ -99,6 +101,7 @@ func taskView(ctx context.Context, q *store.Queries, id int64) (apigen.Task, err
 		TagIds:              tagIDs,
 		Importance:          importanceOf(row.Importance),
 		EffectiveImportance: effectiveImportance(row.Importance, tagIDs, tags),
+		PlanDate:            nullableString(row.PlanDate),
 	}, nil
 }
 
@@ -220,12 +223,12 @@ func (s *Server) UpdateTask(ctx context.Context, request apigen.UpdateTaskReques
 		patch = *request.Body
 	}
 
-	// The Owner time zone is only needed when a Deadline may move. It is read
-	// before the transaction, so the one write transaction stays one statement
-	// per row (A-6, A-9).
+	// The Owner time zone is only needed when a Deadline may move or a Plan
+	// date is set (its "today", P-24). It is read before the transaction, so
+	// the one write transaction stays one statement per row (A-6, A-9).
 	var location *time.Location
 
-	if patch.DeadlineDate.IsSpecified() || patch.DeadlineTime.IsSpecified() {
+	if patch.DeadlineDate.IsSpecified() || patch.DeadlineTime.IsSpecified() || patch.PlanDate.IsSpecified() {
 		loaded, err := s.ownerLocation(ctx)
 		if err != nil {
 			return nil, s.tasksError(ctx, err)
@@ -443,6 +446,8 @@ func mergeTaskPatch(
 		}
 	}
 
+	planDate := mergePlanDate(patch.PlanDate, row.PlanDate, location, now, fields)
+
 	if len(fields) > 0 {
 		return store.UpdateTaskFieldsParams{}, false, Validation(fields)
 	}
@@ -504,7 +509,7 @@ func mergeTaskPatch(
 	changed := nextTitle != row.Title || nextDescription != row.Description ||
 		deadlineDate != row.DeadlineDate || deadlineTime != row.DeadlineTime ||
 		estimate != row.EstimateMinutes || muted != row.Muted ||
-		importance != row.Importance || tags.setChanged
+		importance != row.Importance || tags.setChanged || planDate != row.PlanDate
 
 	total, done := markdown.CountChecklist(nextDescription)
 
@@ -521,9 +526,49 @@ func mergeTaskPatch(
 		ChecklistTotal:  int64(total),
 		ChecklistDone:   int64(done),
 		Importance:      importance,
+		PlanDate:        planDate,
 		UpdatedAt:       now,
 		ID:              row.ID,
 	}, changed, nil
+}
+
+// mergePlanDate merges the Plan date a PATCH carries over the stored one
+// (P-24) and adds its field error: `null` clears it, a value must be a real
+// date (`invalid_format`; the contract pattern accepts `2026-02-30`), and a
+// value that differs from the stored one must be today or later in the Owner
+// time zone (`out_of_range`, A-9). The stored value passes unchanged, also when
+// it lies in the past, so a past Plan date never blocks other edits. location
+// is required as soon as the field is specified.
+func mergePlanDate(
+	value nullable.Nullable[string],
+	stored sql.NullString,
+	location *time.Location,
+	now int64,
+	fields map[string]apigen.FieldCode,
+) sql.NullString {
+	if !value.IsSpecified() {
+		return stored
+	}
+
+	if value.IsNull() {
+		return sql.NullString{}
+	}
+
+	date := value.MustGet()
+	merged := sql.NullString{String: date, Valid: true}
+
+	if _, err := time.Parse(tz.LocalDateLayout, date); err != nil {
+		fields["planDate"] = apigen.FieldCodeInvalidFormat
+
+		return merged
+	}
+
+	// Both sides are `YYYY-MM-DD`, so the string order is the date order.
+	if merged != stored && date < tz.LocalToday(location, time.UnixMilli(now)) {
+		fields["planDate"] = apigen.FieldCodeOutOfRange
+	}
+
+	return merged
 }
 
 // DeleteTask answers DELETE /api/v1/tasks/{taskId} (P-4, P-13) with 204: the row

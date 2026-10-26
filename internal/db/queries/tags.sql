@@ -1,6 +1,7 @@
 -- name: ListTags :many
 SELECT tg.id, tg.name, tg.name_key, tg.default_importance, tg.created_at, tg.updated_at,
-       CAST((SELECT COUNT(*) FROM task_tags WHERE tag_id = tg.id) AS INTEGER) AS task_count
+       CAST((SELECT COUNT(*) FROM task_tags WHERE tag_id = tg.id) AS INTEGER) AS task_count,
+       CAST((SELECT COUNT(*) FROM day_rules WHERE tag_id = tg.id) AS INTEGER) AS day_rule_count
 FROM tags AS tg
 ORDER BY tg.name_key, tg.id;
 

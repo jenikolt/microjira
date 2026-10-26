@@ -220,393 +220,73 @@ Moved into `api/openapi.yaml` by task 052 Part B.
 
 Block C1/1 — props of `Column` — append to its `properties`:
 
-```yaml
-        isPool:
-          type: boolean
-          x-go-type-skip-optional-pointer: true
-          x-omitempty: false
-          description: >-
-            A Pool column: the Plan page offers its Tasks for planning. At most
-            one per Project, never a Final column. Always sent; optional in the
-            schema until the contract close lists it in `required`.
-```
+Moved into `api/openapi.yaml` by task 053 Part A.
 
 Block C1/2 — props of `ColumnPatch` — append to its `properties`:
 
-```yaml
-        isPool:
-          type: boolean
-          description: >-
-            `true` makes this Column the Pool column of its Project and takes
-            the flag off the other Column; `false` clears it.
-```
+Moved into `api/openapi.yaml` by task 053 Part A.
 
 Block C1/3 — description of operation `updateColumn` — replace its whole `description` block:
 
-```yaml
-      description: >-
-        Merges the given fields into the Column. A new name must be unique
-        within the Project, ignoring case (409 `name_taken`). A change of
-        `isFinal` applies P-6 to every Task of the Column in one transaction:
-        setting it makes them Completed (`completedAt` = now); clearing it
-        clears `completedAt`, and Archived Tasks lose `archivedAt` and return
-        to the Board. `isPool` `true` makes the Column the Pool column of its
-        Project and clears the flag on the other Column in the same
-        transaction. A Column is never a Pool column and a Final column at
-        once: `isPool` `true` on a Final column, or `isFinal` `true` on a Pool
-        column (in the request or stored), gives 400 `validation_failed` with
-        field code `invalid_format` on that field.
-        Rules: P-3, P-6.
-```
+Moved into `api/openapi.yaml` by task 053 Part A.
 
 Block C1/4 — props of `Task` — append to its `properties`:
 
-```yaml
-        planDate:
-          type: string
-          pattern: '^\d{4}-\d{2}-\d{2}$'
-          nullable: true
-          x-omitempty: false
-          description: >-
-            Plan date (LocalDate): the local date the Owner intends to work on
-            the Task; `null` = not planned. Always sent; optional in the schema
-            until the contract close lists it in `required`.
-```
+Moved into `api/openapi.yaml` by task 053 Part A.
 
 Block C1/5 — props of `Card` — append to its `properties`:
 
-```yaml
-        planDate:
-          type: string
-          pattern: '^\d{4}-\d{2}-\d{2}$'
-          nullable: true
-          x-omitempty: false
-          description: >-
-            Plan date (LocalDate); `null` = not planned. Always sent (planned
-            field, as `Task.planDate`).
-```
+Moved into `api/openapi.yaml` by task 053 Part A.
 
 Block C1/6 — props of `TaskPatch` — append to its `properties`:
 
-```yaml
-        planDate:
-          type: string
-          pattern: '^\d{4}-\d{2}-\d{2}$'
-          nullable: true
-          x-go-type: nullable.Nullable[string]
-          x-go-type-import:
-            path: github.com/oapi-codegen/nullable
-          x-go-type-skip-optional-pointer: true
-          description: >-
-            Plan date (LocalDate); `null` clears it. A changed Plan date must
-            be today or later in the Owner time zone (field code
-            `out_of_range`).
-```
+Moved into `api/openapi.yaml` by task 053 Part A.
 
 Block C1/7 — insert into operation `updateTask` — before its `Rules:` line; that line becomes `Rules: P-4, P-7, P-9, P-10, P-13, P-15, P-16.2, P-23, P-24.`:
 
-```yaml
-        `planDate` must be a real date; when it changes it must be today or
-        later in the Owner time zone (field code `out_of_range`). The Plan
-        date never changes by itself: completion and moves keep it.
-```
+Moved into `api/openapi.yaml` by task 053 Part A.
 
 #### Task 053 Part B
 
 Block C1/8 — tags — append to the top-level `tags:` list:
 
-```yaml
-  - name: day-rules
-    description: Day rules that give Tags and Day capacity to dates (P-24).
-```
+Moved into `api/openapi.yaml` by task 053 Part B.
 
 Block C1/9 — paths — append at the end of `paths:`:
 
-```yaml
-  /day-rules:
-    get:
-      tags: [day-rules]
-      operationId: listDayRules
-      summary: List the Day rules
-      description: >-
-        Returns every Day rule in creation order.
-        Rules: P-24.
-      responses:
-        '200':
-          description: All Day rules in creation order.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/DayRule'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '500':
-          $ref: '#/components/responses/Internal'
-    post:
-      tags: [day-rules]
-      operationId: createDayRule
-      summary: Create a Day rule
-      description: >-
-        Creates a Day rule that gives one Tag to a set of dates: some
-        weekdays, a date range, or both (then the chosen weekdays inside the
-        range). Weekdays or a `startDate` is required (else field code
-        `required` on `weekdays`); `endDate` needs a `startDate` (field code
-        `required` on `startDate`) and is not before it (`out_of_range` on
-        `endDate`); a repeated weekday gives `duplicate`. `capacityMinutes`
-        is the rule's own Day capacity, 0 to 1440. An unknown `tagId` gives
-        404.
-        Rules: P-23, P-24.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DayRuleCreate'
-      responses:
-        '201':
-          description: The new Day rule.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DayRule'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/Internal'
-  /day-rules/{ruleId}:
-    parameters:
-      - $ref: '#/components/parameters/RuleId'
-    patch:
-      tags: [day-rules]
-      operationId: updateDayRule
-      summary: Change a Day rule
-      description: >-
-        Merges the given fields into the Day rule and applies the checks of
-        `createDayRule` to the merged rule. `null` clears `startDate`,
-        `endDate` or `capacityMinutes`.
-        Rules: P-23, P-24.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DayRulePatch'
-      responses:
-        '200':
-          description: The Day rule after the change.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DayRule'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/Internal'
-    delete:
-      tags: [day-rules]
-      operationId: deleteDayRule
-      summary: Delete a Day rule
-      description: >-
-        Deletes the Day rule.
-        Rules: P-24.
-      responses:
-        '204':
-          description: The Day rule is deleted.
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/Internal'
-```
+Moved into `api/openapi.yaml` by task 053 Part B.
 
 Block C1/10 — parameters — append at the end of `components/parameters`:
 
-```yaml
-    RuleId:
-      name: ruleId
-      in: path
-      required: true
-      description: Day rule id.
-      schema:
-        type: integer
-        format: int64
-```
+Moved into `api/openapi.yaml` by task 053 Part B.
 
 Block C1/11 — schemas — append at the end of `components/schemas`:
 
-```yaml
-    IsoWeekday:
-      type: integer
-      format: int32
-      minimum: 1
-      maximum: 7
-      description: An ISO weekday, 1 = Monday to 7 = Sunday.
-    DayRule:
-      type: object
-      required: [id, tagId, weekdays, startDate, endDate, capacityMinutes, createdAt, updatedAt]
-      properties:
-        id:
-          type: integer
-          format: int64
-        tagId:
-          type: integer
-          format: int64
-          description: The Tag the rule gives to the dates it covers.
-        weekdays:
-          type: array
-          description: Covered weekdays, ascending; empty = any weekday inside the range.
-          items:
-            $ref: '#/components/schemas/IsoWeekday'
-        startDate:
-          type: string
-          pattern: '^\d{4}-\d{2}-\d{2}$'
-          nullable: true
-          description: First date of the range (LocalDate); `null` = no range.
-        endDate:
-          type: string
-          pattern: '^\d{4}-\d{2}-\d{2}$'
-          nullable: true
-          description: Last date of the range (LocalDate); `null` with a `startDate` = an open range.
-        capacityMinutes:
-          type: integer
-          format: int32
-          nullable: true
-          description: The rule's own Day capacity, 0 to 1440; `null` = the setting applies.
-        createdAt:
-          type: integer
-          format: int64
-        updatedAt:
-          type: integer
-          format: int64
-    DayRuleCreate:
-      type: object
-      required: [tagId]
-      properties:
-        tagId:
-          type: integer
-          format: int64
-        weekdays:
-          type: array
-          maxItems: 7
-          items:
-            $ref: '#/components/schemas/IsoWeekday'
-        startDate:
-          $ref: '#/components/schemas/LocalDate'
-        endDate:
-          $ref: '#/components/schemas/LocalDate'
-        capacityMinutes:
-          type: integer
-          format: int32
-          minimum: 0
-          maximum: 1440
-    DayRulePatch:
-      type: object
-      description: Fields to change; an absent field stays unchanged.
-      properties:
-        tagId:
-          type: integer
-          format: int64
-        weekdays:
-          type: array
-          maxItems: 7
-          items:
-            $ref: '#/components/schemas/IsoWeekday'
-        startDate:
-          type: string
-          pattern: '^\d{4}-\d{2}-\d{2}$'
-          nullable: true
-          x-go-type: nullable.Nullable[string]
-          x-go-type-import:
-            path: github.com/oapi-codegen/nullable
-          x-go-type-skip-optional-pointer: true
-          description: LocalDate; `null` removes the date range (and `endDate`).
-        endDate:
-          type: string
-          pattern: '^\d{4}-\d{2}-\d{2}$'
-          nullable: true
-          x-go-type: nullable.Nullable[string]
-          x-go-type-import:
-            path: github.com/oapi-codegen/nullable
-          x-go-type-skip-optional-pointer: true
-          description: LocalDate; `null` makes the range open.
-        capacityMinutes:
-          type: integer
-          format: int32
-          minimum: 0
-          maximum: 1440
-          nullable: true
-          x-go-type: nullable.Nullable[int32]
-          x-go-type-import:
-            path: github.com/oapi-codegen/nullable
-          x-go-type-skip-optional-pointer: true
-          description: '`null` clears the own Day capacity.'
-```
+Moved into `api/openapi.yaml` by task 053 Part B.
 
 Block C1/12 — props of `Settings` — append to its `properties`:
 
-```yaml
-        dayCapacityMinutes:
-          type: integer
-          format: int32
-          x-go-type-skip-optional-pointer: true
-          x-omitempty: false
-          description: >-
-            Day capacity setting in minutes, 1 to 1440 (P-24). Always sent;
-            optional in the schema until the contract close lists it in
-            `required`.
-```
+Moved into `api/openapi.yaml` by task 053 Part B.
 
 Block C1/13 — props of `SettingsPatch` — append to its `properties`:
 
-```yaml
-        dayCapacityMinutes:
-          type: integer
-          format: int32
-          minimum: 1
-          maximum: 1440
-```
+Moved into `api/openapi.yaml` by task 053 Part B.
 
 Block C1/14 — props of `Tag` — append to its `properties`:
 
-```yaml
-        dayRuleCount:
-          type: integer
-          format: int32
-          x-go-type-skip-optional-pointer: true
-          x-omitempty: false
-          description: >-
-            Number of Day rules that give the Tag. Always sent; optional in the
-            schema until the contract close lists it in `required`.
-```
+Moved into `api/openapi.yaml` by task 053 Part B.
 
 Block C1/15 — insert into operation `deleteTag` — before its `Rules:` line; that line becomes `Rules: P-23, P-24.`:
 
-```yaml
-        The Day rules that give the Tag are deleted with it.
-```
+Moved into `api/openapi.yaml` by task 053 Part B.
 
 Block C1/16 — insert into operation `getSettings` — before its `Rules:` line; that line becomes `Rules: P-7, P-13, P-16.2, P-18, P-21, P-24.`:
 
-```yaml
-        It also returns the Day capacity setting (P-24).
-```
+Moved into `api/openapi.yaml` by task 053 Part B.
 
 Block C1/17 — insert into operation `updateSettings` — before its `Rules:` line; that line becomes `Rules: P-7, P-13, P-16.2, P-18, P-24.`:
 
-```yaml
-        `dayCapacityMinutes` is 1 to 1440 (P-24).
-```
+Moved into `api/openapi.yaml` by task 053 Part B.
 
 #### Task 054 Part B
 

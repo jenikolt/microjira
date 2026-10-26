@@ -90,6 +90,22 @@ func wantPositions(t *testing.T, a *testAPI, projectID, columnID int64, want []i
 
 // TestMoveTaskToProject is AC-1 to AC-6.
 func TestMoveTaskToProject(t *testing.T) {
+	// Task 053 AC-3: moving to another Project keeps the Plan date (P-24
+	// lifecycle).
+	t.Run("keeps_the_Plan_date", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		home := newBoardProject(t, a, "Дом")
+		work := newBoardProject(t, a, "Работа")
+
+		task := newTask(t, a, home, "Покрасить забор")
+		task = updatedTask(t, a, task.Id, map[string]any{"version": task.Version, "planDate": "2026-10-15"})
+
+		moved := movedToProject(t, a, task.Id, map[string]any{"projectId": work.Project.Id, "columnId": work.Columns[1].Id})
+
+		wantPlanDate(t, "moveTaskToProject", moved.PlanDate, "2026-10-15")
+	})
+
 	t.Run("moves_to_end_of_target_column", func(t *testing.T) {
 		a := newTestAPI(t)
 

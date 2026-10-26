@@ -70,7 +70,7 @@ export const getGetSettingsUrl = () => {
 }
 
 /**
- * Returns the settings stored in the database: Owner time zone, public URL, notification settings, Quiet hours, the auto-archive setting and the time of the last automatic backup. The password and the bot token are never returned. Rules: P-7, P-13, P-16.2, P-18, P-21.
+ * Returns the settings stored in the database: Owner time zone, public URL, notification settings, Quiet hours, the auto-archive setting and the time of the last automatic backup. The password and the bot token are never returned. It also returns the Day capacity setting (P-24). Rules: P-7, P-13, P-16.2, P-18, P-21, P-24.
  * @summary Get the Instance settings
  */
 export const getSettings = async ( options?: Parameters<typeof customFetch>[1]): Promise<Settings> => {
@@ -171,7 +171,7 @@ export const getUpdateSettingsUrl = () => {
 }
 
 /**
- * Merges the given fields into the settings. `timeZone` must be a known IANA name and cannot be cleared; a change recomputes the absolute moment of every Deadline in one transaction (wall-clock date and time stay). `publicUrl` must be an absolute `http`/`https` URL without query or fragment; a trailing slash is removed; `null` clears it. A change of `autoArchiveDays` takes effect at the next local midnight. Rules: P-7, P-13, P-16.2, P-18.
+ * Merges the given fields into the settings. `timeZone` must be a known IANA name and cannot be cleared; a change recomputes the absolute moment of every Deadline in one transaction (wall-clock date and time stay). `publicUrl` must be an absolute `http`/`https` URL without query or fragment; a trailing slash is removed; `null` clears it. A change of `autoArchiveDays` takes effect at the next local midnight. `dayCapacityMinutes` is 1 to 1440 (P-24). Rules: P-7, P-13, P-16.2, P-18, P-24.
  * @summary Change the Instance settings
  */
 export const updateSettings = async (settingsPatch: SettingsPatch, options?: Parameters<typeof customFetch>[1]): Promise<Settings> => {

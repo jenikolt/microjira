@@ -351,7 +351,7 @@ export const useUpdateTag = <TError = ErrorType<BadRequestResponse | Unauthorize
 }
 
 /**
- * Deletes the Tag permanently. It is removed from every Task, Archived ones included (the Tasks keep their `version`), and from every incompatible list. Rules: P-23.
+ * Deletes the Tag permanently. It is removed from every Task, Archived ones included (the Tasks keep their `version`), and from every incompatible list. The Day rules that give the Tag are deleted with it. Rules: P-23, P-24.
  * @summary Delete a Tag
  */
 export const deleteTag = async (tagId: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {

@@ -279,7 +279,7 @@ ALTER TABLE tasks ADD COLUMN importance TEXT CHECK (importance IS NULL OR import
 
 ### 00011 day_plan (phase C1)
 
-Status: planned (task 053 Part A). File: `internal/db/migrations/00011_day_plan.sql`.
+Status: built (task 053). File: `internal/db/migrations/00011_day_plan.sql`.
 
 ```sql
 -- Pool column (P-3): at most one per Project (columns_pool), never a Final column (CHECK).

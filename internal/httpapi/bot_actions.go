@@ -103,6 +103,8 @@ func (s *Server) PostponeFromBot(ctx context.Context, taskID int64) (telegram.Bu
 			return err
 		}
 
+		// «На завтра» changes only the Deadline: every other column, the Plan
+		// date too (P-24), is copied from the row.
 		err = q.UpdateTaskFields(ctx, store.UpdateTaskFieldsParams{
 			Title:           row.Title,
 			Description:     row.Description,
@@ -116,6 +118,7 @@ func (s *Server) PostponeFromBot(ctx context.Context, taskID int64) (telegram.Bu
 			ChecklistTotal:  row.ChecklistTotal,
 			ChecklistDone:   row.ChecklistDone,
 			Importance:      row.Importance,
+			PlanDate:        row.PlanDate,
 			UpdatedAt:       nowMillis,
 			ID:              row.ID,
 		})

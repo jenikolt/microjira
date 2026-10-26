@@ -29,6 +29,18 @@ type Column struct {
 	Position  int64
 	CreatedAt int64
 	UpdatedAt int64
+	IsPool    int64
+}
+
+type DayRule struct {
+	ID              int64
+	TagID           int64
+	Weekdays        int64
+	StartDate       sql.NullString
+	EndDate         sql.NullString
+	CapacityMinutes sql.NullInt64
+	CreatedAt       int64
+	UpdatedAt       int64
 }
 
 type Project struct {
@@ -81,6 +93,7 @@ type Setting struct {
 	UpdatedAt            int64
 	AutoArchiveDays      int64
 	LastAutoArchiveDate  sql.NullString
+	DayCapacityMinutes   int64
 }
 
 type Tag struct {
@@ -119,6 +132,7 @@ type Task struct {
 	CreatedAt       int64
 	UpdatedAt       int64
 	Importance      sql.NullString
+	PlanDate        sql.NullString
 }
 
 type TaskTag struct {

@@ -106,6 +106,7 @@ func toAPICard(
 		Muted:               row.Muted != 0,
 		CompletedAt:         nullableInt64(row.CompletedAt),
 		Version:             row.Version,
+		PlanDate:            nullableString(row.PlanDate),
 	}
 }
 

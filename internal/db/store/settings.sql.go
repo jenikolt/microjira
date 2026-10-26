@@ -11,7 +11,7 @@ import (
 )
 
 const getSettings = `-- name: GetSettings :one
-SELECT id, instance_id, time_zone, public_url, notifications_enabled, digest_time, reminder_lead_minutes, quiet_enabled, quiet_from, quiet_to, password_fingerprint, password_salt, last_digest_date, last_backup_at, updated_at FROM settings WHERE id = 1
+SELECT id, instance_id, time_zone, public_url, notifications_enabled, digest_time, reminder_lead_minutes, quiet_enabled, quiet_from, quiet_to, password_fingerprint, password_salt, last_digest_date, last_backup_at, updated_at, auto_archive_days, last_auto_archive_date FROM settings WHERE id = 1
 `
 
 func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
@@ -33,6 +33,8 @@ func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
 		&i.LastDigestDate,
 		&i.LastBackupAt,
 		&i.UpdatedAt,
+		&i.AutoArchiveDays,
+		&i.LastAutoArchiveDate,
 	)
 	return i, err
 }
@@ -71,7 +73,8 @@ func (q *Queries) UpdatePasswordFingerprint(ctx context.Context, arg UpdatePassw
 const updateSettings = `-- name: UpdateSettings :exec
 UPDATE settings
 SET time_zone = ?, public_url = ?, notifications_enabled = ?, digest_time = ?,
-    reminder_lead_minutes = ?, quiet_enabled = ?, quiet_from = ?, quiet_to = ?, updated_at = ?
+    reminder_lead_minutes = ?, quiet_enabled = ?, quiet_from = ?, quiet_to = ?,
+    auto_archive_days = ?, updated_at = ?
 WHERE id = 1
 `
 
@@ -84,6 +87,7 @@ type UpdateSettingsParams struct {
 	QuietEnabled         int64
 	QuietFrom            string
 	QuietTo              string
+	AutoArchiveDays      int64
 	UpdatedAt            int64
 }
 
@@ -97,6 +101,7 @@ func (q *Queries) UpdateSettings(ctx context.Context, arg UpdateSettingsParams) 
 		arg.QuietEnabled,
 		arg.QuietFrom,
 		arg.QuietTo,
+		arg.AutoArchiveDays,
 		arg.UpdatedAt,
 	)
 	return err

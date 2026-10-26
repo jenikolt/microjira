@@ -20,6 +20,7 @@ export * from './archivePage';
 export * from './attachment';
 export * from './attachmentContentType';
 export * from './attachmentUpload';
+export * from './autoArchiveDays';
 export * from './badGatewayResponse';
 export * from './badRequestResponse';
 export * from './board';

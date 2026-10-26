@@ -93,7 +93,7 @@ func (i *testInstance) count(t *testing.T, query string, args ...any) int {
 	return count
 }
 
-// TestRun proves AC-1 to AC-4.
+// TestRun proves AC-1 to AC-4, and AC-3 of task 051.
 func TestRun(t *testing.T) {
 	t.Run("fills_an_empty_database", func(t *testing.T) {
 		instance := newTestInstance(t, referenceNow)
@@ -321,6 +321,7 @@ func TestRun(t *testing.T) {
 			QuietEnabled:         1,
 			QuietFrom:            "23:00",
 			QuietTo:              "08:00",
+			AutoArchiveDays:      7,
 			UpdatedAt:            now.UnixMilli(),
 		}
 
@@ -334,6 +335,23 @@ func TestRun(t *testing.T) {
 			time.Date(2026, 10, 12, 22, 0, 0, 0, time.UTC).UnixMilli())
 		wantDeadline(t, instance, "Починить кран на кухне", "2026-10-13", "18:00",
 			time.Date(2026, 10, 13, 16, 0, 0, 0, time.UTC).UnixMilli())
+	})
+
+	// 051 AC-3: the command writes «Через 7 дней» over any stored value
+	// (seed.md "Settings written by the command", P-13).
+	t.Run("writes_auto_archive_days", func(t *testing.T) {
+		instance := newTestInstance(t, referenceNow)
+
+		if _, err := instance.db.ExecContext(t.Context(),
+			"UPDATE settings SET auto_archive_days = 30 WHERE id = 1"); err != nil {
+			t.Fatalf("update the settings: %v", err)
+		}
+
+		instance.run(t)
+
+		if got := readSettings(t, instance.db).AutoArchiveDays; got != 7 {
+			t.Errorf("auto_archive_days: got %d, want 7", got)
+		}
 	})
 }
 
@@ -419,6 +437,7 @@ type settingsRow struct {
 	QuietEnabled         int64
 	QuietFrom            string
 	QuietTo              string
+	AutoArchiveDays      int64
 	UpdatedAt            int64
 }
 
@@ -434,10 +453,10 @@ func readSettings(t *testing.T, db *sql.DB) settingsRow {
 
 	err := db.QueryRowContext(t.Context(),
 		`SELECT time_zone, public_url, notifications_enabled, digest_time, reminder_lead_minutes,
-		        quiet_enabled, quiet_from, quiet_to, updated_at
+		        quiet_enabled, quiet_from, quiet_to, auto_archive_days, updated_at
 		 FROM settings WHERE id = 1`).
 		Scan(&zone, &public, &row.NotificationsEnabled, &row.DigestTime, &row.ReminderLeadMinutes,
-			&row.QuietEnabled, &row.QuietFrom, &row.QuietTo, &row.UpdatedAt)
+			&row.QuietEnabled, &row.QuietFrom, &row.QuietTo, &row.AutoArchiveDays, &row.UpdatedAt)
 	if err != nil {
 		t.Fatalf("read the settings: %v", err)
 	}

@@ -11,6 +11,7 @@
  * Every operation needs a session cookie (security scheme `cookieAuth`), except `login`. `GET /healthz` is outside this contract.
  * OpenAPI spec version: 1.0.0
  */
+import type { AutoArchiveDays } from './autoArchiveDays';
 import type { LocalTime } from './localTime';
 import type { ReminderLead } from './reminderLead';
 
@@ -38,4 +39,6 @@ export interface Settings {
      * @nullable
      */
   lastBackupAt: number | null;
+  /** Auto-archive setting (P-13). Always sent; optional in the schema until the contract close lists it in `required`. */
+  autoArchiveDays?: AutoArchiveDays;
 }

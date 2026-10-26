@@ -48,22 +48,29 @@ function dayMonth(date: string, currentYear: number): string {
  * Timesheet week label («16–18 окт.», «28 сент. – 4 окт.»), or «с 16 окт.».
  */
 function rangeText(rule: DayRule, currentYear: number): string | null {
-  if (rule.startDate === null) {
-    return null;
+  return rule.startDate === null
+    ? null
+    : periodRangeText(rule.startDate, rule.endDate, currentYear);
+}
+
+/**
+ * periodRangeText is a date range as the Timesheet week label, or «с 16 окт.»
+ * without an end (brief 9.17); (phase D) also a Cycle date row (brief 10.5).
+ */
+export function periodRangeText(start: string, end: string | null, currentYear: number): string {
+  if (end === null) {
+    return t('plan.openRange', { date: dayMonth(start, currentYear) });
   }
-  if (rule.endDate === null) {
-    return t('plan.openRange', { date: dayMonth(rule.startDate, currentYear) });
-  }
-  if (rule.endDate === rule.startDate) {
-    return dayMonth(rule.startDate, currentYear);
+  if (end === start) {
+    return dayMonth(start, currentYear);
   }
 
-  const first = dayjs(rule.startDate);
-  const last = dayjs(rule.endDate);
+  const first = dayjs(start);
+  const last = dayjs(end);
   if (first.year() === last.year() && first.month() === last.month()) {
-    return `${first.format('D')}–${dayMonth(rule.endDate, currentYear)}`;
+    return `${first.format('D')}–${dayMonth(end, currentYear)}`;
   }
-  return `${dayMonth(rule.startDate, currentYear)} – ${dayMonth(rule.endDate, currentYear)}`;
+  return `${dayMonth(start, currentYear)} – ${dayMonth(end, currentYear)}`;
 }
 
 /** The details of a rule row: weekdays, then the dates, then its own Day capacity, « · » between. */

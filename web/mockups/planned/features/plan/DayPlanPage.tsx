@@ -26,6 +26,7 @@ import {
   ChevronRight,
   ListPlus,
   Sparkles,
+  TriangleAlert,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import {
@@ -34,15 +35,18 @@ import {
   buildPlanDraft,
   type DayPlan,
   getGetDayPlanQueryKey,
+  type PlanConflict,
   type PlanDraft,
   planTasks,
   removePlanDraftItem,
   useGetDayPlan,
+  useListPlanConflicts,
 } from '../../api/plan';
 import { tagNames, useListTags } from '../../api/tags';
 import tagClasses from '../../src/features/board/CardTags.module.css';
 import { t } from '../../src/i18n/t';
 import { AddFromPoolDialog } from './AddFromPoolDialog';
+import { ConflictRow } from './ConflictRow';
 import { DayPlanRow } from './DayPlanRow';
 import { DayRulesDialog } from './DayRulesDialog';
 import { PlanDraftRow } from './PlanDraftRow';
@@ -54,16 +58,18 @@ const CONTENT_WIDTH = 1008;
  * DayPlanPage is «План» at `/plan` (P-24, brief 10.7; phase C1, task 047): one
  * date at a time, today first. The toolbar steps the date and opens
  * «Правила дней» (9.17); (phase C2, task 049) «Предложить план» builds the
- * Plan draft of the date (P-25). Under the day header with the date's Tags and
- * the capacity bar come the Plan draft (phase C2), «Не сделано раньше (N)»
- * (today only) and «План (N)» with «Добавить из пула» (9.16); a date without
- * Tasks or a draft shows the `EmptyState`.
+ * Plan draft of the date (P-25). Under the day header with the date's Tags
+ * (phase D: and its predicted Cycle Tags) and the capacity bar come the
+ * Conflicts on every date (phase D, task 050), the Plan draft (phase C2),
+ * «Не сделано раньше (N)» (today only) and «План (N)» with «Добавить из пула»
+ * (9.16); a date without any of them shows the `EmptyState`.
  */
 export function DayPlanPage() {
   const tz = useOwnerTimeZone();
   const today = todayLocal(tz, Date.now());
   const [date, setDate] = useState(today);
   const plan = useGetDayPlan(date);
+  const conflicts = useListPlanConflicts();
   const tags = useListTags();
   const names = tagNames(tags.data);
   const openTask = useOpenTask();
@@ -94,13 +100,14 @@ export function DayPlanPage() {
         onSuggest={() => void suggest()}
         onRules={rules.open}
       />
-      {plan.data === undefined ? (
+      {plan.data === undefined || conflicts.data === undefined ? (
         <Center mt={32}>
           <Loader size="sm" />
         </Center>
       ) : (
         <DayPlanBody
           plan={plan.data}
+          conflicts={conflicts.data}
           names={names}
           tz={tz}
           past={past}
@@ -200,6 +207,8 @@ function DayToolbar({ label, past, onStep, onSuggest, onRules }: DayToolbarProps
 
 interface DayPlanBodyProps {
   plan: DayPlan;
+  /** Phase D: the Conflicts, shown on every date. */
+  conflicts: PlanConflict[];
   names: Map<number, string>;
   tz: string;
   past: boolean;
@@ -208,10 +217,22 @@ interface DayPlanBodyProps {
 }
 
 /** Everything under the toolbar: the day header, then the blocks or the empty state. */
-function DayPlanBody({ plan, names, tz, past, onOpen, onAddFromPool }: DayPlanBodyProps) {
+function DayPlanBody({
+  plan,
+  conflicts,
+  names,
+  tz,
+  past,
+  onOpen,
+  onAddFromPool,
+}: DayPlanBodyProps) {
   const toToday = (taskIds: number[]) => void planTasks({ date: plan.today, taskIds });
   const draft = plan.draft ?? null;
-  const empty = plan.planned.length === 0 && plan.notDone.length === 0 && draft === null;
+  const empty =
+    plan.planned.length === 0 &&
+    plan.notDone.length === 0 &&
+    draft === null &&
+    conflicts.length === 0;
 
   return (
     <>
@@ -232,6 +253,31 @@ function DayPlanBody({ plan, names, tz, past, onOpen, onAddFromPool }: DayPlanBo
         </EmptyState>
       ) : (
         <Stack gap={16} mt={16}>
+          {conflicts.length === 0 ? null : (
+            <PlanGroup
+              title={t('plan.conflicts', { n: conflicts.length })}
+              icon={<TriangleAlert size={14} />}
+              fill="var(--mantine-color-orange-light)"
+              color="var(--mantine-color-orange-text)"
+            >
+              {conflicts.map((conflict) => (
+                <ConflictRow
+                  key={conflict.taskId}
+                  conflict={conflict}
+                  tagNames={names}
+                  tz={tz}
+                  onOpen={onOpen}
+                  onMove={(row) =>
+                    row.suggestedDate === null
+                      ? undefined
+                      : void planTasks({ date: row.suggestedDate, taskIds: [row.taskId] })
+                  }
+                  onToPool={() => undefined}
+                  onCancel={() => undefined}
+                />
+              ))}
+            </PlanGroup>
+          )}
           {draft === null ? null : (
             <PlanDraftGroup draft={draft} today={plan.today} names={names} onOpen={onOpen} />
           )}
@@ -284,10 +330,13 @@ function DayPlanBody({ plan, names, tz, past, onOpen, onAddFromPool }: DayPlanBo
 
 /**
  * The day header of brief 10.7, 12 px under the toolbar: the date's Tags as
- * Tag chips (7.3) in name order and the capacity «3 ч 30 мин из 4 ч», red over
- * capacity; 8 px under it the capacity bar as the Task modal bar (8.1).
+ * Tag chips (7.3) in name order, then (phase D) the predicted Cycle Tags as
+ * «≈ нет сил», and the capacity «3 ч 30 мин из 4 ч», red over capacity; 8 px
+ * under it the capacity bar as the Task modal bar (8.1).
  */
 function DayHeader({ plan, names }: { plan: DayPlan; names: Map<number, string> }) {
+  const predicted = plan.predictedTagIds ?? [];
+  const own = plan.dateTagIds.filter((id) => !predicted.includes(id));
   const total = plan.capacityTotalMinutes;
   const capacity = plan.dayCapacityMinutes;
   const over = total > capacity;
@@ -305,9 +354,14 @@ function DayHeader({ plan, names }: { plan: DayPlan; names: Map<number, string> 
     <Box mt={12}>
       <Group h={28} gap={8} wrap="nowrap" align="center">
         <Group gap={4} wrap="nowrap" style={{ flex: 1, minWidth: 0 }}>
-          {plan.dateTagIds.map((id) => (
+          {own.map((id) => (
             <span key={id} className={tagClasses.tag}>
               {names.get(id)}
+            </span>
+          ))}
+          {predicted.map((id) => (
+            <span key={id} className={tagClasses.tag}>
+              {t('plan.predictedTag', { tag: names.get(id) ?? '' })}
             </span>
           ))}
         </Group>
@@ -395,12 +449,14 @@ interface PlanGroupProps {
   icon?: ReactNode;
   /** The header bar fill; default `--mj-column-bg`. */
   fill?: string;
+  /** (phase D) The color of the icon and the title; default the text color. */
+  color?: string;
   action?: ReactNode;
   children: ReactNode;
 }
 
 /** A group of brief §10: the 32 px header bar with its title and an optional Button at the right. */
-function PlanGroup({ title, icon, fill, action, children }: PlanGroupProps) {
+function PlanGroup({ title, icon, fill, color, action, children }: PlanGroupProps) {
   return (
     <Box data-testid="plan-group">
       <Group
@@ -412,9 +468,9 @@ function PlanGroup({ title, icon, fill, action, children }: PlanGroupProps) {
         bg={fill ?? 'var(--mj-column-bg)'}
         bdrs="sm"
       >
-        <Group gap={6} wrap="nowrap" align="center">
+        <Group gap={6} wrap="nowrap" align="center" style={{ color }}>
           {icon}
-          <Text fz={13} lh="20px" fw={600}>
+          <Text fz={13} lh="20px" fw={600} c={color === undefined ? undefined : 'inherit'}>
             {title}
           </Text>
         </Group>

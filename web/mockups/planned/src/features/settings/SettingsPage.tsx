@@ -46,6 +46,7 @@ import {
   updateTag,
   useListTags,
 } from '../../../api/tags';
+import { CycleSection } from '../../../features/settings/CycleSection';
 import { ru } from '../../i18n/ru';
 import { format, type MessageKey, t } from '../../i18n/t';
 import { TelegramSection } from './TelegramSection';
@@ -65,8 +66,8 @@ const narrowQuery = '(max-width: 47.99em)';
  * The planned Settings page (ADR 0008): the product page of `web/src` plus the
  * planned sections in the P-18 order. Phase A (task 045) adds «Архив» after the
  * notifications; phase B (task 046) adds «Теги» before it; phase T (task 048)
- * extends the Telegram section in its own override; phase D (050) changes the
- * page here too.
+ * extends the Telegram section in its own override; phase D (task 050) adds
+ * «Цикл» after «Архив».
  * The siblings come from `@product/`: once one of them has an override, this
  * page imports it by its relative path instead.
  */
@@ -86,7 +87,7 @@ const controlMaxWidth = 400;
 /**
  * SettingsPage is the `/settings` page of P-18 and brief §10.5: the sections in
  * the P-18 order — general, Telegram, notifications, (phase B) Tags, (phase A)
- * archive, backups, security, about.
+ * archive, (phase D) Cycle, backups, security, about.
  */
 export function SettingsPage() {
   const { settingsMaxWidth, pagePadding, pagePaddingMobile } = useMantineTheme()
@@ -108,6 +109,7 @@ export function SettingsPage() {
         <NotificationsSection settings={data} />
         <TagsSection />
         <ArchiveSection settings={data} />
+        <CycleSection />
         <BackupSection lastBackupAt={data.lastBackupAt} timeZone={data.timeZone ?? 'UTC'} />
         <SecuritySection />
         <AboutSection />

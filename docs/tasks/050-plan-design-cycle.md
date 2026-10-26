@@ -76,3 +76,54 @@ Global DoD in AGENTS.md. No product code: no file under `web/src/`. Every accept
 - The ±1/±2 day band of the prediction gives no Tags (planning decision Q34); that keeps 19 as drawn: «Перенести на 18 окт.» is a band day.
 - Conflicts come only from a Cycle change (planning decision Q33); a Day rule edit shows only as the warning line of a Day plan row.
 - Never put real Cycle data into the mockup: the frame 85 data of brief 10.5 is the only source.
+
+## Report
+
+### What changed (one Part, commit `feat(mockups): Cycle and Conflicts frames, closing check [task-050]`)
+
+- Planned API (`web/mockups/planned/api/`): `cycle.ts` holds the Cycle types and requests of blocks D/2 and D/4. `plan.ts` adds `predictedTagIds` (D/7), `PlanConflict` and `listPlanConflicts` (D/10, D/11).
+- Planned data (`web/mockups/planned/data/`): `cycle.ts` holds the seed Cycle (off, no data) and the frame 85 Cycle. `plan.ts` holds the design-only data of frame 19 (brief 10.7: predicted «нет сил» on 14–17 Oct, the design-only Plan dates and Tag, the row warnings, the two Conflicts). `index.ts` connects them: phase D on `/plan`, and `getCycle` for every frame.
+- Day plan override: the Conflicts group bar (`--mantine-color-orange-light`, triangle-alert 14, `--mantine-color-orange-text`) is the first block on every date while a Conflict exists. A new `ConflictRow` gives Project · Title with the warning line · Plan date · «Перенести на …», «Вернуть в пул», «Отменить». The day header shows the predicted Tags as «≈ нет сил».
+- Settings: a new `CycleSection` (`planned/features/settings/`) comes after «Архив» in the Settings page override. A new sheet `CycleSheet` serves frame 85 in the 81 format.
+- Registry: 19-plan-conflicts (D/L, route `/plan`, phases C1, C2, D), 85-settings-cycle (D/L, `element`, override `getCycle` = frame 85 data); phase D added to 80, 82, 83.
+- Pending strings: the phase D keys in `planned/src/i18n/ru.ts` (`plan.*`, `settings.cycle.*`).
+- Docs: README §1 has the rows 19 and 85 and an updated row 80; README §3 has deviations 28–32. In brief.md the phase D **pending** marks are removed (9.21, 10.5 «Цикл», 10.7 Conflicts), the 12.2 sentence now reads approved, the approval line «(task 050)» is added, the §13 "Mockup order" bullet says the order is done, and the frame 85 July value reads «июля».
+
+### Decisions
+
+- The Owner approved the frames and every phase D string and value shown on 2026-10-26, together with the 9.21 title «Удалить все данные цикла?» (no frame).
+- Option (a) on the API gap: `PlanConflict` has no warnings, so a Conflict row reads them from `getDayPlan` of its Plan date (README §3 29).
+- Frame 19 is design-only but has a route, not an `element` (rule 6 allows it): the phase D planned data gives `/plan` the frame 19 data, and no other `/plan` frame lists phase D (README §3 28).
+- Phase D has no seed data, so `getCycle` answers the seed state (off, empty) for every frame, and frame 85 uses an override.
+
+### Deviations
+
+- README §3 28–32: the phase D data scope; the Conflict warnings from the Day plan; «июля» instead of «июл.» (P-7 of the product); the `TagsInput` field min-width of 40 px; a Cycle date deleted without a confirm, with its pencil and trash on hover.
+- Budget: one commit holds 18 hand-written files and about 1,200 hand-written lines. The task has no Parts and its Files table lists these paths; the new code is one section, one row and the planned types and data.
+
+### Closing check (steps 4 and 6)
+
+- Registry: the 84 PNGs of `go tool task mockups:shots` equal the 84 variants of the brief §13 Variants column, one per variant. No variant is missing and none is extra, so there was nothing to fix.
+- README §1 has 64 rows and brief §13 has 64 IDs, in the same order (script compare; `registry.test.ts` passes).
+- brief: the awk line prints only 16 (the mark definition, §1 Marks), 1117 (the §12 intro), 1406 (rule 11 text) and two historical v1 marks, 838 («**pending** copy» of the Agenda without Projects) and 896 (the «Telegram» title). Those two were approved on 2026-10-13; awk prints them only because the same line has a phase remark. The Owner kept no phase value open.
+- 12.2 «Every string below is **pending**» now reads «Every string below is approved … none stays open».
+
+### Follow-ups
+
+- The web task of phase D moves these into the product: `planned/api/cycle.ts` and the phase D part of `planned/api/plan.ts` (from `web/src/api/gen` once 061/062 are built); `ConflictRow.tsx`, and the Conflicts block and predicted Tags of `DayPlanPage.tsx`; `periodRangeText` of `DayRulesDialog.tsx`; `CycleSection.tsx` and its place in `SettingsPage.tsx`; the phase D keys of `planned/src/i18n/ru.ts`.
+- Not drawn, but from product.md for the web task: the P-23 part «настройках цикла» of the Tag delete text (`usedByCycle`, D/5); the 9.21 dialog (no frame, text approved).
+- Optional for the contract (task 062): `warnings: PlanWarnings` on `PlanConflict`, which saves one `getDayPlan` per Conflict Plan date (README §3 29).
+- In the gallery, the play steps of the frames 48, 54, 57 and 58 failed while 82 cells loaded at once. Each frame passes alone and in `mockups:shots`.
+
+### Acceptance criteria
+
+| ID | Oracle and evidence |
+|---|---|
+| AC-1 | brief 10.7, P-29; the Owner approved 19-plan-conflicts D light on 2026-10-26 at this commit. PNG `docs/tasks/050-screens/19-plan-conflicts D light.png`. |
+| AC-2 | brief 10.5; the Owner approved 85-settings-cycle D light and 80-settings D light, D dark, M light, M dark on 2026-10-26 at this commit. PNGs `docs/tasks/050-screens/85-settings-cycle D light.png`, `80-settings {D,M} {light,dark}.png` (82, 83 too). |
+| AC-3 | The PNG list of `go tool task mockups:shots` (84 files) equals the brief §13 Variants column (84 variants). |
+| AC-4 | 64 README §1 rows vs 64 §13 IDs, same order; `registry.test.ts` passes in `go tool task verify`. |
+| AC-5 | The Verify awk line prints 16, 838, 896, 1117, 1406 only: definitions and the two historical v1 marks listed above; no phase value kept open. |
+| AC-6 | `go tool task mockups:shots` exit 0, writes `19-plan-conflicts D light.png` and `85-settings-cycle D light.png`, no `[mockups]` warning. |
+
+Verify: `go tool task verify` exit 0; `go tool task mockups:shots` exit 0 (84 PNGs); the awk output is above. The review PNGs stay in the git-ignored `docs/tasks/050-screens/`.

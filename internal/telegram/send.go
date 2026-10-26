@@ -64,7 +64,7 @@ func (s *Service) Send(ctx context.Context, out OutMessage) (SendResult, error) 
 		return SendResult{}, ErrNotLinked
 	}
 
-	params := sendParams(chatID, out.Text, out.Silent, keyboard(out.CallbackButtons, out.URLButtons))
+	params := sendParams(chatID, out.Text, out.Silent, keyboard(out.Keyboard))
 
 	var sent *models.Message
 
@@ -82,7 +82,7 @@ func (s *Service) Send(ctx context.Context, out OutMessage) (SendResult, error) 
 		return SendResult{}, s.markBlocked(ctx, chatID, err)
 	}
 
-	if errors.Is(err, bot.ErrorBadRequest) && len(out.URLButtons) > 0 {
+	if errors.Is(err, bot.ErrorBadRequest) && hasURLButton(out.Keyboard) {
 		return s.sendWithTextLinks(ctx, chatID, out)
 	}
 
@@ -104,21 +104,32 @@ func (s *Service) SendTest(ctx context.Context, publicURL string) (SendResult, e
 	out := OutMessage{Text: TextLinked}
 
 	if publicURL != "" {
-		out.URLButtons = []Button{{Text: ButtonOpenAgenda, Data: publicURL + "/"}}
+		out.Keyboard = [][]Button{{{Text: ButtonOpenAgenda, URL: publicURL + "/"}}}
 	}
 
 	return s.Send(ctx, out)
 }
 
-// sendWithTextLinks resends a message whose URL buttons Telegram rejected: the
-// callback buttons stay, and every URL arrives as escaped text (P-16.5).
+// sendWithTextLinks resends a message whose URL buttons Telegram rejected
+// (P-16.5): every URL button is dropped, the callback buttons stay in their
+// order, re-flowed 2 per row, and every URL arrives as escaped text.
 func (s *Service) sendWithTextLinks(ctx context.Context, chatID int64, out OutMessage) (SendResult, error) {
 	text := out.Text
-	for _, button := range out.URLButtons {
-		text += "\n\n" + EscapeHTML(button.Data)
+	callbacks := make([]Button, 0)
+
+	for _, row := range out.Keyboard {
+		for _, button := range row {
+			if button.URL != "" {
+				text += "\n\n" + EscapeHTML(button.URL)
+
+				continue
+			}
+
+			callbacks = append(callbacks, button)
+		}
 	}
 
-	params := sendParams(chatID, text, out.Silent, keyboard(out.CallbackButtons, nil))
+	params := sendParams(chatID, text, out.Silent, keyboard(inRows(callbacks)))
 
 	var sent *models.Message
 
@@ -176,22 +187,54 @@ func sendParams(chatID int64, text string, silent bool, replyMarkup models.Reply
 	}
 }
 
-// keyboard builds the one row of the inline keyboard (A-11): callback buttons
-// first, then URL buttons. No button means no keyboard at all.
-func keyboard(callbacks, urls []Button) models.ReplyMarkup {
-	buttons := make([]models.InlineKeyboardButton, 0, len(callbacks)+len(urls))
-
-	for _, button := range callbacks {
-		buttons = append(buttons, models.InlineKeyboardButton{Text: button.Text, CallbackData: button.Data})
-	}
-
-	for _, button := range urls {
-		buttons = append(buttons, models.InlineKeyboardButton{Text: button.Text, URL: button.Data})
-	}
-
-	if len(buttons) == 0 {
+// keyboard builds the inline keyboard of A-11 with the rows as given: a button
+// carries its callback data or its URL. No row means no keyboard at all.
+func keyboard(rows [][]Button) models.ReplyMarkup {
+	if len(rows) == 0 {
 		return nil
 	}
 
-	return &models.InlineKeyboardMarkup{InlineKeyboard: [][]models.InlineKeyboardButton{buttons}}
+	inline := make([][]models.InlineKeyboardButton, 0, len(rows))
+
+	for _, row := range rows {
+		buttons := make([]models.InlineKeyboardButton, 0, len(row))
+
+		for _, button := range row {
+			buttons = append(buttons, models.InlineKeyboardButton{
+				Text:         button.Text,
+				CallbackData: button.Data,
+				URL:          button.URL,
+			})
+		}
+
+		inline = append(inline, buttons)
+	}
+
+	return &models.InlineKeyboardMarkup{InlineKeyboard: inline}
+}
+
+// inRows lays buttons out 2 per row in their order (P-26.3); no button gives
+// no row.
+func inRows(buttons []Button) [][]Button {
+	rows := make([][]Button, 0, (len(buttons)+1)/2)
+
+	for start := 0; start < len(buttons); start += 2 {
+		rows = append(rows, buttons[start:min(start+2, len(buttons))])
+	}
+
+	return rows
+}
+
+// hasURLButton reports whether a keyboard holds a URL button, the case the 400
+// fallback of P-16.5 handles.
+func hasURLButton(rows [][]Button) bool {
+	for _, row := range rows {
+		for _, button := range row {
+			if button.URL != "" {
+				return true
+			}
+		}
+	}
+
+	return false
 }

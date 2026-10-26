@@ -323,7 +323,7 @@ func hasRepeatedButton(buttons []apigen.ReminderButton) bool {
 }
 
 // joinButtons stores a button list as its ids joined with `,` in list order;
-// an empty list is ” (no button, P-26.3).
+// an empty list is the empty string (no button, P-26.3).
 func joinButtons(buttons []apigen.ReminderButton) string {
 	ids := make([]string, len(buttons))
 
@@ -334,8 +334,8 @@ func joinButtons(buttons []apigen.ReminderButton) string {
 	return strings.Join(ids, ",")
 }
 
-// splitButtons reads a stored button list: ” is the empty list, never [""].
-// The list is never nil, so it is sent as `[]`.
+// splitButtons reads a stored button list: the empty string is the empty
+// list, never [""]. The list is never nil, so it is sent as `[]`.
 func splitButtons(stored string) []apigen.ReminderButton {
 	buttons := []apigen.ReminderButton{}
 

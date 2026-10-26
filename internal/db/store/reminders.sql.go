@@ -23,6 +23,7 @@ const getReminderTask = `-- name: GetReminderTask :one
 SELECT t.id, t.title, t.deadline_date, t.deadline_time, t.deadline_at, t.deadline_set_at,
        p.name AS project_name, c.name AS column_name,
        CAST(EXISTS (SELECT 1 FROM columns AS f WHERE f.project_id = t.project_id AND f.is_final = 1) AS INTEGER) AS has_final_column,
+       CAST(EXISTS (SELECT 1 FROM columns AS n WHERE n.project_id = t.project_id AND n.position > c.position) AS INTEGER) AS has_next_column,
        t.completed_at, t.archived_at, t.muted
 FROM tasks AS t
 JOIN projects AS p ON p.id = t.project_id
@@ -40,6 +41,7 @@ type GetReminderTaskRow struct {
 	ProjectName    string
 	ColumnName     string
 	HasFinalColumn int64
+	HasNextColumn  int64
 	CompletedAt    sql.NullInt64
 	ArchivedAt     sql.NullInt64
 	Muted          int64
@@ -58,6 +60,7 @@ func (q *Queries) GetReminderTask(ctx context.Context, id int64) (GetReminderTas
 		&i.ProjectName,
 		&i.ColumnName,
 		&i.HasFinalColumn,
+		&i.HasNextColumn,
 		&i.CompletedAt,
 		&i.ArchivedAt,
 		&i.Muted,
@@ -161,7 +164,8 @@ func (q *Queries) ListDigestTasks(ctx context.Context, tomorrow sql.NullString) 
 const listReminderCandidates = `-- name: ListReminderCandidates :many
 SELECT t.id, t.title, t.deadline_date, t.deadline_time, t.deadline_at, t.deadline_set_at,
        p.name AS project_name, c.name AS column_name,
-       CAST(EXISTS (SELECT 1 FROM columns AS f WHERE f.project_id = t.project_id AND f.is_final = 1) AS INTEGER) AS has_final_column
+       CAST(EXISTS (SELECT 1 FROM columns AS f WHERE f.project_id = t.project_id AND f.is_final = 1) AS INTEGER) AS has_final_column,
+       CAST(EXISTS (SELECT 1 FROM columns AS n WHERE n.project_id = t.project_id AND n.position > c.position) AS INTEGER) AS has_next_column
 FROM tasks AS t
 JOIN projects AS p ON p.id = t.project_id
 JOIN columns AS c ON c.id = t.column_id
@@ -182,6 +186,7 @@ type ListReminderCandidatesRow struct {
 	ProjectName    string
 	ColumnName     string
 	HasFinalColumn int64
+	HasNextColumn  int64
 }
 
 func (q *Queries) ListReminderCandidates(ctx context.Context, horizon sql.NullInt64) ([]ListReminderCandidatesRow, error) {
@@ -203,6 +208,7 @@ func (q *Queries) ListReminderCandidates(ctx context.Context, horizon sql.NullIn
 			&i.ProjectName,
 			&i.ColumnName,
 			&i.HasFinalColumn,
+			&i.HasNextColumn,
 		); err != nil {
 			return nil, err
 		}

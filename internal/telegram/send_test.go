@@ -77,10 +77,12 @@ func TestSendFallbackAndBlocked(t *testing.T) {
 		fixture := newLinkedTestService(t)
 
 		result, err := fixture.svc.Send(context.Background(), OutMessage{
-			Text:            "Срок: <b>План</b>",
-			Silent:          true,
-			CallbackButtons: []Button{{Text: "Готово", Data: "v1:done:7"}},
-			URLButtons:      []Button{{Text: ButtonOpenAgenda, Data: "http://nas.local:8080/tasks/7"}},
+			Text:   "Срок: <b>План</b>",
+			Silent: true,
+			Keyboard: [][]Button{{
+				{Text: "Готово", Data: "v1:done:7"},
+				{Text: ButtonOpenAgenda, URL: "http://nas.local:8080/tasks/7"},
+			}},
 		})
 		if err != nil {
 			t.Fatalf("Send: %v", err)
@@ -159,9 +161,11 @@ func TestSendFallbackAndBlocked(t *testing.T) {
 		fixture.api.SendErrs = []error{fmt.Errorf("%w, %s", bot.ErrorBadRequest, "BUTTON_URL_INVALID")}
 
 		result, err := fixture.svc.Send(context.Background(), OutMessage{
-			Text:            "Пока сервер был недоступен",
-			CallbackButtons: []Button{{Text: "Готово", Data: "v1:done:7"}},
-			URLButtons:      []Button{{Text: ButtonOpenAgenda, Data: "http://nas.local/a?x=1&y=2"}},
+			Text: "Пока сервер был недоступен",
+			Keyboard: [][]Button{{
+				{Text: "Готово", Data: "v1:done:7"},
+				{Text: ButtonOpenAgenda, URL: "http://nas.local/a?x=1&y=2"},
+			}},
 		})
 		if err != nil {
 			t.Fatalf("Send: %v", err)
@@ -335,8 +339,8 @@ func TestSendSpacing(t *testing.T) {
 		fixture.api.SendErrs = []error{fmt.Errorf("%w, %s", bot.ErrorBadRequest, "BUTTON_URL_INVALID")}
 
 		_, err := fixture.svc.Send(context.Background(), OutMessage{
-			Text:       "text",
-			URLButtons: []Button{{Text: ButtonOpenAgenda, Data: "http://nas.local:8080/"}},
+			Text:     "text",
+			Keyboard: [][]Button{{{Text: ButtonOpenAgenda, URL: "http://nas.local:8080/"}}},
 		})
 		if err != nil {
 			t.Fatalf("Send: %v", err)
@@ -379,6 +383,124 @@ func TestSendSpacing(t *testing.T) {
 		waits := fixture.sleeps.waits()
 		if len(waits) != 1 || waits[0] != 1100*time.Millisecond {
 			t.Fatalf("waits: got %v, want the one wait the cancel ended", waits)
+		}
+	})
+}
+
+// inlineTexts returns the labels of a sent keyboard, a row as `a|b` and the rows
+// joined by ` / `.
+func inlineTexts(t *testing.T, markup models.ReplyMarkup) string {
+	t.Helper()
+
+	inline, ok := markup.(*models.InlineKeyboardMarkup)
+	if !ok {
+		t.Fatalf("replyMarkup: got %T, want an inline keyboard", markup)
+	}
+
+	rows := make([]string, 0, len(inline.InlineKeyboard))
+
+	for _, row := range inline.InlineKeyboard {
+		texts := make([]string, 0, len(row))
+		for _, button := range row {
+			texts = append(texts, button.Text)
+		}
+
+		rows = append(rows, strings.Join(texts, "|"))
+	}
+
+	return strings.Join(rows, " / ")
+}
+
+// TestSendKeyboardRows is 055 AC-3, send half: the rows go out as given, and a
+// 400 on a keyboard with a URL button resends the callback buttons re-flowed 2
+// per row, with the link as text (P-16.5, A-11).
+func TestSendKeyboardRows(t *testing.T) {
+	due := RenderDue(testItem(), defaultDue, testToday, "http://nas.local:8080")
+
+	t.Run("rows as given", func(t *testing.T) {
+		fixture := newLinkedTestService(t)
+
+		if _, err := fixture.svc.Send(context.Background(), due); err != nil {
+			t.Fatalf("Send: %v", err)
+		}
+
+		sent := fixture.api.SentMessages()
+
+		if got := inlineTexts(t, sent[0].ReplyMarkup); got != "Готово|На завтра / Открыть" {
+			t.Errorf("keyboard: got %q, want «Готово|На завтра / Открыть»", got)
+		}
+
+		inline := sent[0].ReplyMarkup.(*models.InlineKeyboardMarkup)
+		if got := inline.InlineKeyboard[1][0]; got.URL != "http://nas.local:8080/tasks/7" || got.CallbackData != "" {
+			t.Errorf("«Открыть»: got %+v, want the URL button only", got)
+		}
+
+		if got := inline.InlineKeyboard[0][1]; got.CallbackData != "v1:postpone:7" || got.URL != "" {
+			t.Errorf("«На завтра»: got %+v, want the callback button only", got)
+		}
+	})
+
+	t.Run("a 400 resends the callback buttons with the link as text", func(t *testing.T) {
+		fixture := newLinkedTestService(t)
+		fixture.api.SendErrs = []error{fmt.Errorf("%w, %s", bot.ErrorBadRequest, "BUTTON_URL_INVALID")}
+
+		result, err := fixture.svc.Send(context.Background(), due)
+		if err != nil {
+			t.Fatalf("Send: %v", err)
+		}
+
+		if result.URLButtonAccepted {
+			t.Error("urlButtonAccepted: got true, want false")
+		}
+
+		sent := fixture.api.SentMessages()
+		if len(sent) != 2 {
+			t.Fatalf("SendMessage calls: got %d, want 2", len(sent))
+		}
+
+		if want := due.Text + "\n\nhttp://nas.local:8080/tasks/7"; sent[1].Text != want {
+			t.Errorf("second text: got %q, want %q", sent[1].Text, want)
+		}
+
+		if got := inlineTexts(t, sent[1].ReplyMarkup); got != "Готово|На завтра" {
+			t.Errorf("second keyboard: got %q, want «Готово|На завтра»", got)
+		}
+	})
+
+	t.Run("a mixed row re-flows 2 per row", func(t *testing.T) {
+		fixture := newLinkedTestService(t)
+		fixture.api.SendErrs = []error{fmt.Errorf("%w, %s", bot.ErrorBadRequest, "BUTTON_URL_INVALID")}
+
+		_, err := fixture.svc.Send(context.Background(), OutMessage{
+			Text: "text",
+			Keyboard: [][]Button{
+				{{Text: "a", Data: "v1:done:1"}, {Text: "url", URL: "http://x/1"}},
+				{{Text: "b", Data: "v1:mute:1"}, {Text: "c", Data: "v1:week:1"}},
+			},
+		})
+		if err != nil {
+			t.Fatalf("Send: %v", err)
+		}
+
+		sent := fixture.api.SentMessages()
+
+		if got := inlineTexts(t, sent[1].ReplyMarkup); got != "a|b / c" {
+			t.Errorf("second keyboard: got %q, want «a|b / c»", got)
+		}
+	})
+
+	t.Run("only URL buttons resend without a keyboard", func(t *testing.T) {
+		fixture := newLinkedTestService(t)
+		fixture.api.SendErrs = []error{fmt.Errorf("%w, %s", bot.ErrorBadRequest, "BUTTON_URL_INVALID")}
+
+		out := RenderDigest(DigestData{Today: []ReminderItem{testItem()}}, testToday, "http://nas.local:8080")
+
+		if _, err := fixture.svc.Send(context.Background(), out); err != nil {
+			t.Fatalf("Send: %v", err)
+		}
+
+		if sent := fixture.api.SentMessages(); sent[1].ReplyMarkup != nil {
+			t.Errorf("second replyMarkup: got %#v, want nil", sent[1].ReplyMarkup)
 		}
 	})
 }

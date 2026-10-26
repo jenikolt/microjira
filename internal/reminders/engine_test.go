@@ -772,3 +772,141 @@ func TestQuietHours(t *testing.T) {
 		})
 	}
 }
+
+// keyboardRows lists the button texts of one sent message, a row as `a|b` and
+// the rows joined by ` / `; "" is a message without a keyboard.
+func keyboardRows(t *testing.T, params *bot.SendMessageParams) string {
+	t.Helper()
+
+	markup, ok := params.ReplyMarkup.(*models.InlineKeyboardMarkup)
+	if !ok {
+		return ""
+	}
+
+	rows := make([]string, 0, len(markup.InlineKeyboard))
+
+	for _, row := range markup.InlineKeyboard {
+		texts := make([]string, 0, len(row))
+		for _, button := range row {
+			texts = append(texts, button.Text)
+		}
+
+		rows = append(rows, strings.Join(texts, "|"))
+	}
+
+	return strings.Join(rows, " / ")
+}
+
+// TestReminderButtons is 055 AC-3, engine half: the keyboard of a before and a
+// due Reminder follows «Кнопки в напоминаниях» (P-16.3 (T), P-26.3), 2 per row,
+// and the buttons hidden at send time are dropped (P-16.4).
+func TestReminderButtons(t *testing.T) {
+	// beforeAt and dueAt are the before and due moments of the 18:00 Deadline of
+	// 2026-10-14 in Europe/Moscow (lead 60).
+	beforeAt := time.Date(2026, 10, 14, 14, 0, 10, 0, time.UTC)
+	dueAt := time.Date(2026, 10, 14, 15, 0, 10, 0, time.UTC)
+
+	// one sends the one Reminder of a Task in the given Column at the moment and
+	// answers its keyboard.
+	one := func(t *testing.T, e *env, project, column int64, at time.Time) string {
+		t.Helper()
+
+		e.task(project, column, "Починить кран на кухне", "2026-10-14", "18:00", testDeadlineSetAt)
+
+		e.clock.Set(at)
+		e.tick()
+
+		sent := e.sent()
+		if len(sent) != 1 {
+			t.Fatalf("sends: got %d, want 1", len(sent))
+		}
+
+		return keyboardRows(t, sent[0])
+	}
+
+	t.Run("defaults keep the 025/026 buttons", func(t *testing.T) {
+		for _, at := range []time.Time{beforeAt, dueAt} {
+			e := newEnv(t, testMorning)
+			e.link()
+
+			project := e.project("Дом")
+			column := e.column(project, "В работе", false, 0)
+			e.column(project, "Готово", true, 1)
+
+			want := "Готово|Открыть"
+			if at.Equal(dueAt) {
+				want = "Готово|На завтра / Открыть"
+			}
+
+			if got := one(t, e, project, column, at); got != want {
+				t.Errorf("at %s: got %q, want %q", at.Format(time.RFC3339), got, want)
+			}
+		}
+	})
+
+	t.Run("the last Column hides next_column", func(t *testing.T) {
+		e := newEnv(t, testMorning)
+		e.link()
+		e.exec(`UPDATE settings SET reminder_buttons_due = 'next_column,plus_hour,mute' WHERE id = 1`)
+
+		project := e.project("Дом")
+		e.column(project, "Сделать", false, 0)
+		last := e.column(project, "В работе", false, 1)
+
+		if got := one(t, e, project, last, dueAt); got != "Через 1 ч|Не напоминать" {
+			t.Errorf("keyboard: got %q, want «Через 1 ч|Не напоминать»", got)
+		}
+	})
+
+	t.Run("a Column on the right shows next_column", func(t *testing.T) {
+		e := newEnv(t, testMorning)
+		e.link()
+		e.exec(`UPDATE settings SET reminder_buttons_due = 'next_column,plus_hour,mute' WHERE id = 1`)
+
+		project := e.project("Дом")
+		first := e.column(project, "Сделать", false, 0)
+		e.column(project, "В работе", false, 1)
+
+		if got := one(t, e, project, first, dueAt); got != "В следующую колонку|Через 1 ч / Не напоминать" {
+			t.Errorf("keyboard: got %q, want «В следующую колонку|Через 1 ч / Не напоминать»", got)
+		}
+	})
+
+	t.Run("no Final column and no public URL drop done and open", func(t *testing.T) {
+		e := newEnv(t, testMorning)
+		e.link()
+		e.settingsRow("Europe/Moscow", "", localDate(e.location, testMorning))
+		e.exec(`UPDATE settings SET reminder_buttons_before = 'done,open,week,bogus,mute' WHERE id = 1`)
+
+		project := e.project("Дом")
+		column := e.column(project, "Сделать", false, 0)
+
+		if got := one(t, e, project, column, beforeAt); got != "Через неделю|Не напоминать" {
+			t.Errorf("keyboard: got %q, want «Через неделю|Не напоминать»", got)
+		}
+	})
+
+	t.Run("an empty list sends no keyboard", func(t *testing.T) {
+		e := newEnv(t, testMorning)
+		e.link()
+		e.exec(`UPDATE settings SET reminder_buttons_due = '' WHERE id = 1`)
+
+		project := e.project("Дом")
+		column := e.column(project, "В работе", false, 0)
+		e.column(project, "Готово", true, 1)
+
+		e.task(project, column, "Починить кран на кухне", "2026-10-14", "18:00", testDeadlineSetAt)
+
+		e.clock.Set(dueAt)
+		e.tick()
+
+		sent := e.sent()
+		if len(sent) != 1 {
+			t.Fatalf("sends: got %d, want 1", len(sent))
+		}
+
+		if sent[0].ReplyMarkup != nil {
+			t.Errorf("replyMarkup: got %#v, want nil", sent[0].ReplyMarkup)
+		}
+	})
+}

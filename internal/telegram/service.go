@@ -80,20 +80,21 @@ type Link struct {
 	ExpiresAt int64
 }
 
-// Button is one inline keyboard button: Data is callback data or a URL (A-11).
-// The zero Data is never sent.
+// Button is one inline keyboard button (A-11): exactly one of Data (callback
+// data) and URL is set.
 type Button struct {
 	Text string
 	Data string
+	URL  string
 }
 
 // OutMessage is one outgoing message of the Instance (A-11). 025 sends
-// Reminders and the Digest through it, 026 supplies the callback buttons.
+// Reminders and the Digest through it. Keyboard holds the button rows as they
+// are shown, 2 per row (P-26.3); no row means no keyboard.
 type OutMessage struct {
-	Text            string
-	Silent          bool
-	CallbackButtons []Button
-	URLButtons      []Button
+	Text     string
+	Silent   bool
+	Keyboard [][]Button
 }
 
 // SendResult reports what Telegram accepted (P-16.5): the id of the message, and

@@ -50,6 +50,7 @@ type candidate struct {
 	DeadlineSetAt  int64
 	HasDeadlineSet bool
 	HasFinalColumn bool
+	HasNextColumn  bool
 }
 
 // candidateFromList converts the ListReminderCandidates row of sqlc.
@@ -65,6 +66,7 @@ func candidateFromList(row store.ListReminderCandidatesRow) candidate {
 		DeadlineSetAt:  row.DeadlineSetAt.Int64,
 		HasDeadlineSet: row.DeadlineSetAt.Valid,
 		HasFinalColumn: row.HasFinalColumn != 0,
+		HasNextColumn:  row.HasNextColumn != 0,
 	}
 }
 
@@ -78,6 +80,7 @@ func (c candidate) item() telegram.ReminderItem {
 		DeadlineDate:   c.DeadlineDate,
 		DeadlineTime:   c.DeadlineTime,
 		HasFinalColumn: c.HasFinalColumn,
+		HasNextColumn:  c.HasNextColumn,
 	}
 }
 

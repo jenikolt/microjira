@@ -297,7 +297,7 @@ func (e *Engine) plan(ctx context.Context, settings store.Setting, now int64, to
 			key:        piece.Key,
 			fireAt:     piece.At,
 			deadlineAt: piece.DeadlineAt,
-			out:        reminderMessage(entry.task, piece, settings, today),
+			out:        e.reminderMessage(ctx, entry.task, piece, settings, today),
 		})
 	}
 
@@ -326,13 +326,26 @@ func skippedRow(piece moment, now int64) store.InsertReminderLogParams {
 	}
 }
 
-// reminderMessage renders one Reminder of a Task (P-16.3).
-func reminderMessage(task candidate, piece moment, settings store.Setting, today string) telegram.OutMessage {
+// reminderMessage renders one Reminder of a Task (P-16.3) with the buttons of
+// «Кнопки в напоминаниях» for its kind (P-26.3): `reminder_buttons_before` for
+// a before Reminder, `reminder_buttons_due` for a due one. An id outside the
+// eight is skipped and logged.
+func (e *Engine) reminderMessage(ctx context.Context, task candidate, piece moment, settings store.Setting, today string) telegram.OutMessage {
+	stored := settings.ReminderButtonsDue
 	if piece.Kind == kindBefore {
-		return telegram.RenderBefore(task.item(), settings.ReminderLeadMinutes, today, settings.PublicUrl.String)
+		stored = settings.ReminderButtonsBefore
 	}
 
-	return telegram.RenderDue(task.item(), today, settings.PublicUrl.String)
+	buttons, unknown := telegram.ParseReminderButtons(stored)
+	if len(unknown) > 0 {
+		e.logger.WarnContext(ctx, "reminders: unknown reminder buttons skipped", "kind", piece.Kind, "ids", unknown)
+	}
+
+	if piece.Kind == kindBefore {
+		return telegram.RenderBefore(task.item(), buttons, settings.ReminderLeadMinutes, today, settings.PublicUrl.String)
+	}
+
+	return telegram.RenderDue(task.item(), buttons, today, settings.PublicUrl.String)
 }
 
 // recordSkipped writes the rows of the moments the pass did not send.

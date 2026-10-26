@@ -6,12 +6,15 @@ package httpapi_test
 
 import (
 	"net/http"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"microjira/internal/apigen"
 	"microjira/internal/db/store"
+	"microjira/internal/seed"
 )
 
 // defaultSettingsJSON is the fresh-Instance answer of Contracts → API: a NULL
@@ -19,7 +22,77 @@ import (
 // come back (A-7).
 const defaultSettingsJSON = `{"autoArchiveDays":7,"dayCapacityMinutes":240,"digestTime":"09:00","lastBackupAt":null,"notificationsEnabled":true,` +
 	`"publicUrl":null,"quietEnabled":true,"quietFrom":"23:00","quietTo":"08:00",` +
-	`"reminderLeadMinutes":60,"timeZone":null}`
+	`"reminderButtonsBefore":["done","open"],"reminderButtonsDue":["done","tomorrow","open"],` +
+	`"reminderLeadMinutes":60,"telegramCaptureColumnId":null,"telegramCaptureProjectId":null,"timeZone":null}`
+
+// seededSettingsAPI is the harness Instance with the demo dataset of seed.md,
+// written at the reference now (Wed 2026-10-14 11:00 Europe/Moscow).
+func seededSettingsAPI(t *testing.T) *testAPI {
+	t.Helper()
+
+	a := newTestAPI(t)
+
+	root, err := os.OpenRoot(a.dataDir)
+	if err != nil {
+		t.Fatalf("open the data dir root: %v", err)
+	}
+
+	t.Cleanup(func() {
+		if err := root.Close(); err != nil {
+			t.Errorf("close the data dir root: %v", err)
+		}
+	})
+
+	if _, err := seed.Run(t.Context(), a.db, root, a.clock); err != nil {
+		t.Fatalf("seed.Run: %v", err)
+	}
+
+	return a
+}
+
+// seededColumn finds one Column of a seeded Project by the two names, through
+// the API: ids are never assumed.
+func seededColumn(t *testing.T, a *testAPI, projectName, columnName string) apigen.Column {
+	t.Helper()
+
+	for _, project := range decodeJSON[[]apigen.Project](t, a.do(http.MethodGet, "/api/v1/projects", nil)) {
+		if project.Name != projectName {
+			continue
+		}
+
+		for _, column := range getBoard(t, a, project.Id).Columns {
+			if column.Name == columnName {
+				return column
+			}
+		}
+	}
+
+	t.Fatalf("no Column %q in Project %q", columnName, projectName)
+
+	return apigen.Column{}
+}
+
+// wantCaptureTarget proves the two resolved ids of «Задачи из Telegram».
+func wantCaptureTarget(t *testing.T, settings apigen.Settings, column *apigen.Column) {
+	t.Helper()
+
+	if column == nil {
+		if settings.TelegramCaptureProjectId != nil || settings.TelegramCaptureColumnId != nil {
+			t.Errorf("capture target: got %v / %v, want null / null",
+				settings.TelegramCaptureProjectId, settings.TelegramCaptureColumnId)
+		}
+
+		return
+	}
+
+	if got := settings.TelegramCaptureProjectId; got == nil || *got != column.ProjectId {
+		t.Errorf("telegramCaptureProjectId: got %v, want %d", got, column.ProjectId)
+	}
+
+	if got := settings.TelegramCaptureColumnId; got == nil || *got != column.Id {
+		t.Errorf("telegramCaptureColumnId: got %v, want %d (%s)", got, column.Id, column.Name)
+	}
+}
 
 // storedSettings reads the one settings row of the Instance.
 func storedSettings(t *testing.T, a *testAPI) store.Setting {
@@ -70,6 +143,40 @@ func TestGetSettings(t *testing.T) {
 	// 053 AC-5: the DEFAULT of migration 00011, 4 ч (P-24).
 	if got, want := settings.DayCapacityMinutes, int32(240); got != want {
 		t.Errorf("dayCapacityMinutes: got %d, want %d", got, want)
+	}
+
+	// 055 AC-1: on the seeded Instance the capture target is the Pool column
+	// «Сделать» of «Дом», the first Project (P-26.1, seed.md), and the button
+	// lists are the defaults of migration 00012 (P-16.3).
+	t.Run("seeded", func(t *testing.T) {
+		a := seededSettingsAPI(t)
+
+		res := a.do(http.MethodGet, "/api/v1/settings", nil)
+
+		if res.Status != http.StatusOK {
+			t.Fatalf("status: got %d, want %d (body %q)", res.Status, http.StatusOK, res.Body)
+		}
+
+		settings := decodeJSON[apigen.Settings](t, res)
+		pool := seededColumn(t, a, "Дом", "Сделать")
+
+		if !pool.IsPool {
+			t.Errorf("«Сделать» of «Дом»: isPool false, want the Pool column")
+		}
+
+		wantCaptureTarget(t, settings, &pool)
+
+		wantButtons(t, "reminderButtonsBefore", settings.ReminderButtonsBefore, "done", "open")
+		wantButtons(t, "reminderButtonsDue", settings.ReminderButtonsDue, "done", "tomorrow", "open")
+	})
+}
+
+// wantButtons proves one button list of the settings answer, in order.
+func wantButtons(t *testing.T, name string, got []apigen.ReminderButton, want ...apigen.ReminderButton) {
+	t.Helper()
+
+	if got == nil || !slices.Equal(got, want) {
+		t.Errorf("%s: got %v, want %v", name, got, want)
 	}
 }
 
@@ -322,6 +429,144 @@ func TestUpdateSettings(t *testing.T) {
 		if got := storedSettings(t, a).DayCapacityMinutes; got != 1440 {
 			t.Errorf("day_capacity_minutes: got %d, want 1440", got)
 		}
+	})
+
+	// 055 AC-2: at most 6 buttons, each once, 0 allowed (P-26.3).
+	t.Run("reminder_buttons", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		before := storedSettings(t, a)
+
+		a.clock.Advance(time.Hour)
+
+		seven := []string{"done", "tomorrow", "plus_hour", "week", "mute", "plan_today", "next_column"}
+		res := a.do(http.MethodPatch, "/api/v1/settings", map[string]any{"reminderButtonsDue": seven})
+
+		wantValidation(t, res, map[string]apigen.FieldCode{"reminderButtonsDue": apigen.FieldCodeTooLong})
+
+		res = a.do(http.MethodPatch, "/api/v1/settings", map[string]any{
+			"reminderButtonsBefore": []string{"done", "done"},
+			"reminderButtonsDue":    []string{"open", "mute", "open"},
+			"timeZone":              "Nope/Zone",
+		})
+
+		wantValidation(t, res, map[string]apigen.FieldCode{
+			"reminderButtonsBefore": apigen.FieldCodeDuplicate,
+			"reminderButtonsDue":    apigen.FieldCodeDuplicate,
+			"timeZone":              apigen.FieldCodeInvalidFormat,
+		})
+
+		if after := storedSettings(t, a); after.UpdatedAt != before.UpdatedAt ||
+			after.ReminderButtonsBefore != "done,open" || after.ReminderButtonsDue != "done,tomorrow,open" {
+			t.Errorf("after the rejected PATCHes: got %+v, want the defaults unchanged", after)
+		}
+
+		res = a.do(http.MethodPatch, "/api/v1/settings", map[string]any{
+			"reminderButtonsBefore": []string{},
+			"reminderButtonsDue":    []string{"next_column", "plus_hour", "mute"},
+		})
+
+		if res.Status != http.StatusOK {
+			t.Fatalf("PATCH lists: got %d, want %d (body %q)", res.Status, http.StatusOK, res.Body)
+		}
+
+		if !strings.Contains(string(res.Body), `"reminderButtonsBefore":[]`) {
+			t.Errorf("empty list on the wire: body %s, want []", res.Body)
+		}
+
+		settings := decodeJSON[apigen.Settings](t, res)
+		wantButtons(t, "reminderButtonsBefore", settings.ReminderButtonsBefore)
+		wantButtons(t, "reminderButtonsDue", settings.ReminderButtonsDue, "next_column", "plus_hour", "mute")
+
+		row := storedSettings(t, a)
+
+		if row.ReminderButtonsBefore != "" || row.ReminderButtonsDue != "next_column,plus_hour,mute" {
+			t.Errorf("stored lists: got %q / %q, want \"\" / \"next_column,plus_hour,mute\"",
+				row.ReminderButtonsBefore, row.ReminderButtonsDue)
+		}
+
+		// A PATCH of another field keeps both stored lists.
+		res = a.do(http.MethodPatch, "/api/v1/settings", map[string]any{"digestTime": "08:00"})
+
+		settings = decodeJSON[apigen.Settings](t, res)
+		wantButtons(t, "reminderButtonsBefore", settings.ReminderButtonsBefore)
+		wantButtons(t, "reminderButtonsDue", settings.ReminderButtonsDue, "next_column", "plus_hour", "mute")
+	})
+
+	// 055 AC-2: «Задачи из Telegram» (P-26.1): an unknown Column is 404 and
+	// writes nothing, a chosen Column wins, `null` and a deleted Column return
+	// to the default.
+	t.Run("capture_column", func(t *testing.T) {
+		a := seededSettingsAPI(t)
+
+		pool := seededColumn(t, a, "Дом", "Сделать")
+		work := seededColumn(t, a, "Работа", "В работе")
+
+		before := storedSettings(t, a)
+
+		a.clock.Advance(time.Hour)
+
+		res := a.do(http.MethodPatch, "/api/v1/settings", map[string]any{
+			"telegramCaptureColumnId": 999999,
+			"digestTime":              "06:00",
+		})
+
+		wantProblem(t, res, http.StatusNotFound, apigen.ErrorCodeNotFound)
+
+		if after := storedSettings(t, a); after.CaptureColumnID.Valid || after.DigestTime != before.DigestTime ||
+			after.UpdatedAt != before.UpdatedAt {
+			t.Errorf("after the 404: got %+v, want the row unchanged", after)
+		}
+
+		res = a.do(http.MethodPatch, "/api/v1/settings", map[string]any{"telegramCaptureColumnId": work.Id})
+
+		if res.Status != http.StatusOK {
+			t.Fatalf("choose «В работе»: got %d, want %d (body %q)", res.Status, http.StatusOK, res.Body)
+		}
+
+		wantCaptureTarget(t, decodeJSON[apigen.Settings](t, res), &work)
+		wantCaptureTarget(t, decodeJSON[apigen.Settings](t, a.do(http.MethodGet, "/api/v1/settings", nil)), &work)
+
+		res = a.do(http.MethodPatch, "/api/v1/settings", map[string]any{"telegramCaptureColumnId": nil})
+
+		if res.Status != http.StatusOK {
+			t.Fatalf("clear: got %d, want %d (body %q)", res.Status, http.StatusOK, res.Body)
+		}
+
+		wantCaptureTarget(t, decodeJSON[apigen.Settings](t, res), &pool)
+
+		if storedSettings(t, a).CaptureColumnID.Valid {
+			t.Errorf("clear: capture_column_id is set, want NULL")
+		}
+
+		// A chosen Column that is deleted gives the default again (ON DELETE SET NULL).
+		extra := createColumn(t, a, work.ProjectId, map[string]any{"name": "Входящие"})
+
+		res = a.do(http.MethodPatch, "/api/v1/settings", map[string]any{"telegramCaptureColumnId": extra.Id})
+		wantCaptureTarget(t, decodeJSON[apigen.Settings](t, res), &extra)
+
+		wantNoContent(t, a.do(http.MethodDelete, deleteColumnURL(extra.Id, nil), nil))
+
+		wantCaptureTarget(t, decodeJSON[apigen.Settings](t, a.do(http.MethodGet, "/api/v1/settings", nil)), &pool)
+	})
+
+	// 055 AC-2: with no Project the capture target is null / null (P-26.1).
+	t.Run("capture_without_project", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		res := a.do(http.MethodPatch, "/api/v1/settings", map[string]any{"telegramCaptureColumnId": nil})
+
+		if res.Status != http.StatusOK {
+			t.Fatalf("status: got %d, want %d (body %q)", res.Status, http.StatusOK, res.Body)
+		}
+
+		wantCaptureTarget(t, decodeJSON[apigen.Settings](t, res), nil)
+
+		// A Project without a Pool column gives its Column at Position 0.
+		project := newProject(t, a, map[string]any{"name": "Дом"})
+		first := getBoard(t, a, project.Id).Columns[0]
+
+		wantCaptureTarget(t, decodeJSON[apigen.Settings](t, a.do(http.MethodGet, "/api/v1/settings", nil)), &first)
 	})
 
 	t.Run("public_url_rejected", func(t *testing.T) {

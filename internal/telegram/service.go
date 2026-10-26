@@ -80,20 +80,21 @@ type Link struct {
 	ExpiresAt int64
 }
 
-// Button is one inline keyboard button: Data is callback data or a URL (A-11).
-// The zero Data is never sent.
+// Button is one inline keyboard button (A-11): exactly one of Data (callback
+// data) and URL is set.
 type Button struct {
 	Text string
 	Data string
+	URL  string
 }
 
 // OutMessage is one outgoing message of the Instance (A-11). 025 sends
-// Reminders and the Digest through it, 026 supplies the callback buttons.
+// Reminders and the Digest through it. Keyboard holds the button rows as they
+// are shown, 2 per row (P-26.3); no row means no keyboard.
 type OutMessage struct {
-	Text            string
-	Silent          bool
-	CallbackButtons []Button
-	URLButtons      []Button
+	Text     string
+	Silent   bool
+	Keyboard [][]Button
 }
 
 // SendResult reports what Telegram accepted (P-16.5): the id of the message, and
@@ -103,14 +104,26 @@ type SendResult struct {
 	URLButtonAccepted bool
 }
 
-// OutcomeKind is what one Bot button press did (P-16.4). The five values are the
-// outcomes the Bot names in the line it appends to the message.
+// PostponeStep is how far one Postpone button moves a Deadline (P-16.4 (T)).
+type PostponeStep int
+
+const (
+	// PostponeTomorrow is «На завтра»: the Owner's tomorrow, the time kept.
+	PostponeTomorrow PostponeStep = iota + 1
+	// PostponeHour is «Через 1 ч»: one hour after a timed Deadline.
+	PostponeHour
+	// PostponeWeek is «Через неделю»: the Owner's today + 7 days, the time kept.
+	PostponeWeek
+)
+
+// OutcomeKind is what one Bot button press did (P-16.4). Each value is an
+// outcome the Bot names in the line it appends to the message.
 type OutcomeKind int
 
 const (
-	// OutcomeDone means the Task moved to the end of the leftmost Final column.
+	// OutcomeDone means the Task moved to a Final column and is Completed.
 	OutcomeDone OutcomeKind = iota + 1
-	// OutcomePostponed means the Deadline moved to tomorrow (Postpone).
+	// OutcomePostponed means the Deadline moved (a Postpone step).
 	OutcomePostponed
 	// OutcomeDeleted means the Task no longer exists.
 	OutcomeDeleted
@@ -118,24 +131,42 @@ const (
 	OutcomeAlreadyCompleted
 	// OutcomeNoFinalColumn means the Project has no Final column (P-16.4).
 	OutcomeNoFinalColumn
+	// OutcomeMuted means the Task is Muted (phase T).
+	OutcomeMuted
+	// OutcomePlanned means the Task's Plan date is today (phase T).
+	OutcomePlanned
+	// OutcomeMoved means the Task moved to the next Column, not a Final one
+	// (phase T).
+	OutcomeMoved
+	// OutcomeLastColumn means the Task is in the last Column already (phase T).
+	OutcomeLastColumn
 )
 
-// ButtonOutcome is the result of one TaskActions call (P-16.4). DeadlineTime is
-// the local `HH:mm` a Postpone kept; it is empty for a date-only Deadline and
-// for every other outcome.
+// ButtonOutcome is the result of one TaskActions call (P-16.4). The Deadline
+// fields and Today are set for OutcomePostponed only, ColumnName for
+// OutcomeMoved only.
 type ButtonOutcome struct {
 	Kind         OutcomeKind
-	DeadlineTime string
+	DeadlineDate string // the new local date of a Postpone
+	DeadlineTime string // the new local time of a Postpone, "" when date-only
+	Today        string // the Owner's local date at the press
+	ColumnName   string // the target Column of OutcomeMoved
 }
 
-// TaskActions is the Task logic behind the two buttons of a Reminder (P-16.4).
-// 026 implements it on the HTTP server, so a press applies the same rules as the
-// API and internal/telegram never imports internal/httpapi.
+// TaskActions is the Task logic behind the buttons of a Reminder (P-16.4).
+// The HTTP server implements it (026, 055), so a press applies the same rules
+// as the API and internal/telegram never imports internal/httpapi.
 type TaskActions interface {
-	// CompleteFromBot completes one Task from a button press.
+	// CompleteFromBot completes one Task from «Готово».
 	CompleteFromBot(ctx context.Context, taskID int64) (ButtonOutcome, error)
-	// PostponeFromBot postpones one Task's Deadline to tomorrow.
-	PostponeFromBot(ctx context.Context, taskID int64) (ButtonOutcome, error)
+	// PostponeFromBot moves one Task's Deadline by one step.
+	PostponeFromBot(ctx context.Context, taskID int64, step PostponeStep) (ButtonOutcome, error)
+	// MuteFromBot mutes one Task from «Не напоминать».
+	MuteFromBot(ctx context.Context, taskID int64) (ButtonOutcome, error)
+	// PlanTodayFromBot sets one Task's Plan date to today.
+	PlanTodayFromBot(ctx context.Context, taskID int64) (ButtonOutcome, error)
+	// NextColumnFromBot moves one Task to the end of the next Column.
+	NextColumnFromBot(ctx context.Context, taskID int64) (ButtonOutcome, error)
 }
 
 // Options are the dependencies of a Service. Configured is false when the

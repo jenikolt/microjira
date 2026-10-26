@@ -76,24 +76,27 @@ type Session struct {
 }
 
 type Setting struct {
-	ID                   int64
-	InstanceID           string
-	TimeZone             sql.NullString
-	PublicUrl            sql.NullString
-	NotificationsEnabled int64
-	DigestTime           string
-	ReminderLeadMinutes  int64
-	QuietEnabled         int64
-	QuietFrom            string
-	QuietTo              string
-	PasswordFingerprint  sql.NullString
-	PasswordSalt         []byte
-	LastDigestDate       sql.NullString
-	LastBackupAt         sql.NullInt64
-	UpdatedAt            int64
-	AutoArchiveDays      int64
-	LastAutoArchiveDate  sql.NullString
-	DayCapacityMinutes   int64
+	ID                    int64
+	InstanceID            string
+	TimeZone              sql.NullString
+	PublicUrl             sql.NullString
+	NotificationsEnabled  int64
+	DigestTime            string
+	ReminderLeadMinutes   int64
+	QuietEnabled          int64
+	QuietFrom             string
+	QuietTo               string
+	PasswordFingerprint   sql.NullString
+	PasswordSalt          []byte
+	LastDigestDate        sql.NullString
+	LastBackupAt          sql.NullInt64
+	UpdatedAt             int64
+	AutoArchiveDays       int64
+	LastAutoArchiveDate   sql.NullString
+	DayCapacityMinutes    int64
+	CaptureColumnID       sql.NullInt64
+	ReminderButtonsBefore string
+	ReminderButtonsDue    string
 }
 
 type Tag struct {
@@ -141,15 +144,16 @@ type TaskTag struct {
 }
 
 type TelegramLink struct {
-	ID               int64
-	ChatID           sql.NullInt64
-	UserID           sql.NullInt64
-	DisplayName      sql.NullString
-	State            string
-	PendingCodeHash  []byte
-	PendingExpiresAt sql.NullInt64
-	LinkedAt         sql.NullInt64
-	UpdatedAt        int64
+	ID                   int64
+	ChatID               sql.NullInt64
+	UserID               sql.NullInt64
+	DisplayName          sql.NullString
+	State                string
+	PendingCodeHash      []byte
+	PendingExpiresAt     sql.NullInt64
+	LinkedAt             sql.NullInt64
+	UpdatedAt            int64
+	LastCaptureMessageID sql.NullInt64
 }
 
 type TimeEntry struct {

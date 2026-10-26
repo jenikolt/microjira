@@ -46,9 +46,39 @@ func (f *fakeActions) CompleteFromBot(_ context.Context, taskID int64) (ButtonOu
 	return f.outcome, f.err
 }
 
-// PostponeFromBot records the call and answers the scripted outcome.
-func (f *fakeActions) PostponeFromBot(_ context.Context, taskID int64) (ButtonOutcome, error) {
-	f.api.Record(fmt.Sprintf("PostponeFromBot(%d)", taskID))
+// stepNames spell the Postpone steps in the recorded calls; «На завтра» keeps
+// the 026 form `PostponeFromBot(<id>)`.
+var stepNames = map[PostponeStep]string{PostponeHour: "hour", PostponeWeek: "week"}
+
+// PostponeFromBot records the call with its step and answers the scripted
+// outcome.
+func (f *fakeActions) PostponeFromBot(_ context.Context, taskID int64, step PostponeStep) (ButtonOutcome, error) {
+	if step == PostponeTomorrow {
+		f.api.Record(fmt.Sprintf("PostponeFromBot(%d)", taskID))
+	} else {
+		f.api.Record(fmt.Sprintf("PostponeFromBot(%d, %s)", taskID, stepNames[step]))
+	}
+
+	return f.outcome, f.err
+}
+
+// MuteFromBot records the call and answers the scripted outcome.
+func (f *fakeActions) MuteFromBot(_ context.Context, taskID int64) (ButtonOutcome, error) {
+	f.api.Record(fmt.Sprintf("MuteFromBot(%d)", taskID))
+
+	return f.outcome, f.err
+}
+
+// PlanTodayFromBot records the call and answers the scripted outcome.
+func (f *fakeActions) PlanTodayFromBot(_ context.Context, taskID int64) (ButtonOutcome, error) {
+	f.api.Record(fmt.Sprintf("PlanTodayFromBot(%d)", taskID))
+
+	return f.outcome, f.err
+}
+
+// NextColumnFromBot records the call and answers the scripted outcome.
+func (f *fakeActions) NextColumnFromBot(_ context.Context, taskID int64) (ButtonOutcome, error) {
+	f.api.Record(fmt.Sprintf("NextColumnFromBot(%d)", taskID))
 
 	return f.outcome, f.err
 }
@@ -221,7 +251,9 @@ func TestCallbackDone(t *testing.T) {
 func TestCallbackPostpone(t *testing.T) {
 	t.Run("timed_deadline", func(t *testing.T) {
 		fixture, actions := newCallbackService(t)
-		actions.outcome = ButtonOutcome{Kind: OutcomePostponed, DeadlineTime: "18:00"}
+		actions.outcome = ButtonOutcome{
+			Kind: OutcomePostponed, DeadlineDate: "2026-10-15", DeadlineTime: "18:00", Today: "2026-10-14",
+		}
 
 		deliver(fixture, callbackUpdate(fmt.Sprintf(CallbackPostpone, 42)))
 
@@ -231,12 +263,12 @@ func TestCallbackPostpone(t *testing.T) {
 
 	t.Run("date_only_deadline", func(t *testing.T) {
 		fixture, actions := newCallbackService(t)
-		actions.outcome = ButtonOutcome{Kind: OutcomePostponed}
+		actions.outcome = ButtonOutcome{Kind: OutcomePostponed, DeadlineDate: "2026-10-15", Today: "2026-10-14"}
 
 		deliver(fixture, callbackUpdate(fmt.Sprintf(CallbackPostpone, 42)))
 
 		wantCalls(t, fixture, "AnswerCallbackQuery", "PostponeFromBot(42)", "EditMessageText")
-		wantEdit(t, fixture, LinePostponed)
+		wantEdit(t, fixture, "➡️ Перенесено на завтра")
 	})
 }
 
@@ -306,6 +338,25 @@ func TestCallbackAccess(t *testing.T) {
 			t.Fatalf("edits: got %d, want none", len(edited))
 		}
 	})
+
+	// 055 AC-6: a press on a new button from user 777 in chat 556 gets the one
+	// answer «Нет доступа», and neither an action call nor an edit follows.
+	for _, format := range []string{CallbackHour, CallbackWeek, CallbackMute, CallbackPlanToday, CallbackNextColumn} {
+		t.Run("another_chat_"+format, func(t *testing.T) {
+			fixture, _ := newCallbackService(t)
+			query := callbackUpdate(fmt.Sprintf(format, 42))
+			query.CallbackQuery.Message.Message.Chat.ID = 556
+
+			deliver(fixture, query)
+
+			wantCalls(t, fixture, "AnswerCallbackQuery")
+			wantAnswered(t, fixture, TextNoAccessButton)
+
+			if edited := fixture.api.EditedMessages(); len(edited) != 0 {
+				t.Fatalf("edits: got %d, want none", len(edited))
+			}
+		})
+	}
 
 	t.Run("no_linked_chat", func(t *testing.T) {
 		fixture, _ := newUnlinkedCallbackService(t)
@@ -428,4 +479,100 @@ func TestCallbackEdgeCases(t *testing.T) {
 		wantCalls(t, fixture, "AnswerCallbackQuery")
 		wantAnswered(t, fixture, TextNoAccessButton)
 	})
+}
+
+// TestCallbackNewActions is 055 AC-4 to AC-6, Bot half: the five actions of
+// phase T reach their TaskActions method, and each outcome appends its line of
+// P-16.4 (T) to the edited message.
+func TestCallbackNewActions(t *testing.T) {
+	cases := []struct {
+		name    string
+		data    string
+		call    string
+		outcome ButtonOutcome
+		line    string
+	}{
+		{
+			name: "hour", data: CallbackHour, call: "PostponeFromBot(42, hour)",
+			outcome: ButtonOutcome{Kind: OutcomePostponed, DeadlineDate: "2026-10-14", DeadlineTime: "19:00", Today: "2026-10-14"},
+			line:    "➡️ Перенесено на сегодня, 19:00",
+		},
+		{
+			name: "hour_past_midnight", data: CallbackHour, call: "PostponeFromBot(42, hour)",
+			outcome: ButtonOutcome{Kind: OutcomePostponed, DeadlineDate: "2026-10-15", DeadlineTime: "00:30", Today: "2026-10-14"},
+			line:    "➡️ Перенесено на завтра, 00:30",
+		},
+		{
+			name: "week", data: CallbackWeek, call: "PostponeFromBot(42, week)",
+			outcome: ButtonOutcome{Kind: OutcomePostponed, DeadlineDate: "2026-10-21", DeadlineTime: "18:00", Today: "2026-10-14"},
+			line:    "➡️ Перенесено на 21 окт., 18:00",
+		},
+		{
+			name: "week_date_only", data: CallbackWeek, call: "PostponeFromBot(42, week)",
+			outcome: ButtonOutcome{Kind: OutcomePostponed, DeadlineDate: "2026-10-21", Today: "2026-10-14"},
+			line:    "➡️ Перенесено на 21 окт.",
+		},
+		{
+			name: "mute", data: CallbackMute, call: "MuteFromBot(42)",
+			outcome: ButtonOutcome{Kind: OutcomeMuted}, line: "🔕 Напоминания выключены",
+		},
+		{
+			name: "plan_today", data: CallbackPlanToday, call: "PlanTodayFromBot(42)",
+			outcome: ButtonOutcome{Kind: OutcomePlanned}, line: "📅 Добавлено в план на сегодня",
+		},
+		{
+			name: "next_moved", data: CallbackNextColumn, call: "NextColumnFromBot(42)",
+			outcome: ButtonOutcome{Kind: OutcomeMoved, ColumnName: "В работе"}, line: "➡️ Перемещено в колонку «В работе»",
+		},
+		{
+			name: "next_name_as_is", data: CallbackNextColumn, call: "NextColumnFromBot(42)",
+			outcome: ButtonOutcome{Kind: OutcomeMoved, ColumnName: "A & <B>"}, line: "➡️ Перемещено в колонку «A & <B>»",
+		},
+		{
+			name: "next_final", data: CallbackNextColumn, call: "NextColumnFromBot(42)",
+			outcome: ButtonOutcome{Kind: OutcomeDone}, line: "✅ Выполнено",
+		},
+		{
+			name: "next_last_column", data: CallbackNextColumn, call: "NextColumnFromBot(42)",
+			outcome: ButtonOutcome{Kind: OutcomeLastColumn}, line: "Задача уже в последней колонке",
+		},
+	}
+
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			fixture, actions := newCallbackService(t)
+			actions.outcome = test.outcome
+
+			deliver(fixture, callbackUpdate(fmt.Sprintf(test.data, 42)))
+
+			wantCalls(t, fixture, "AnswerCallbackQuery", test.call, "EditMessageText")
+			wantAnswered(t, fixture, "")
+			wantEdit(t, fixture, test.line)
+		})
+	}
+
+	// 055 AC-6: a deleted, Completed or Archived Task gets the 026 lines from
+	// every new button.
+	calls := map[string]string{
+		CallbackHour: "PostponeFromBot(42, hour)", CallbackWeek: "PostponeFromBot(42, week)",
+		CallbackMute: "MuteFromBot(42)", CallbackPlanToday: "PlanTodayFromBot(42)",
+		CallbackNextColumn: "NextColumnFromBot(42)",
+	}
+
+	for format, call := range calls {
+		for kind, line := range map[OutcomeKind]string{
+			OutcomeDeleted:          "Задача удалена",
+			OutcomeAlreadyCompleted: "Уже выполнена",
+		} {
+			t.Run(fmt.Sprintf("%s_%d", call, kind), func(t *testing.T) {
+				fixture, actions := newCallbackService(t)
+				actions.outcome = ButtonOutcome{Kind: kind}
+
+				deliver(fixture, callbackUpdate(fmt.Sprintf(format, 42)))
+
+				wantCalls(t, fixture, "AnswerCallbackQuery", call, "EditMessageText")
+				wantEdit(t, fixture, line)
+			})
+		}
+	}
 }

@@ -36,6 +36,14 @@ const (
 	ButtonTomorrow = "На завтра"
 	ButtonOpen     = "Открыть"
 
+	// The five Reminder buttons of phase T (P-26.3); the Owner picks them in
+	// «Кнопки в напоминаниях».
+	ButtonPlusHour   = "Через 1 ч"
+	ButtonWeek       = "Через неделю"
+	ButtonMute       = "Не напоминать"
+	ButtonPlanToday  = "В план на сегодня"
+	ButtonNextColumn = "В следующую колонку"
+
 	// TextOverdue, TextTodayOn and TextTomorrowOn are the Digest sections
 	// (P-16.2). They are named apart from the relative day words of P-7 so the
 	// two sets of copy cannot drift into each other.
@@ -79,11 +87,21 @@ const (
 const (
 	// LineDone is the line of a completed Task (P-16.4).
 	LineDone = "✅ Выполнено"
-	// LinePostponed is the line of a Postponed date-only Deadline; P-16.4 gives
-	// the timed form only and brief §12.2 approves this one.
-	LinePostponed = "➡️ Перенесено на завтра"
-	// LinePostponedAt is the line of a Postponed timed Deadline (P-16.4).
-	LinePostponedAt = "➡️ Перенесено на завтра, %s"
+	// LinePostponedTo is the line of every Postpone (P-16.4 (T)): the verb takes
+	// the new Deadline as P-7 words it in lower case (formatDeadline), so the
+	// 026 lines «➡️ Перенесено на завтра, 18:00» and «➡️ Перенесено на
+	// завтра» come out unchanged.
+	LinePostponedTo = "➡️ Перенесено на %s"
+	// LineMuted is the line of «Не напоминать» (P-16.4 (T)).
+	LineMuted = "🔕 Напоминания выключены"
+	// LinePlanned is the line of «В план на сегодня» (P-16.4 (T)).
+	LinePlanned = "📅 Добавлено в план на сегодня"
+	// LineMovedTo is the line of «В следующую колонку» to a Column that is not
+	// Final; the verb takes the Column name as it is (P-16.4 (T)).
+	LineMovedTo = "➡️ Перемещено в колонку «%s»"
+	// TextLastColumn is the line of «В следующую колонку» on a Task in the last
+	// Column (P-16.4 (T)).
+	TextLastColumn = "Задача уже в последней колонке"
 	// TextTaskDeleted is the line of a press on a deleted Task (P-16.4).
 	TextTaskDeleted = "Задача удалена"
 	// TextAlreadyCompleted is the line of a press on a Completed Task (P-16.4).
@@ -111,6 +129,13 @@ const (
 	CallbackDone = "v1:done:%d"
 	// CallbackPostpone is the «На завтра» button data of P-16.4.
 	CallbackPostpone = "v1:postpone:%d"
+	// CallbackHour, CallbackWeek, CallbackMute, CallbackPlanToday and
+	// CallbackNextColumn are the button data of phase T (A-11).
+	CallbackHour       = "v1:hour:%d"
+	CallbackWeek       = "v1:week:%d"
+	CallbackMute       = "v1:mute:%d"
+	CallbackPlanToday  = "v1:plantoday:%d"
+	CallbackNextColumn = "v1:next:%d"
 	// TaskURLFormat is the «Открыть» target of A-11.
 	TaskURLFormat = "%s/tasks/%d"
 )

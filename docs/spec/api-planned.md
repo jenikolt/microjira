@@ -308,107 +308,27 @@ Moved into `api/openapi.yaml` by task 054 Part B.
 
 Block T/1 — schemas — append at the end of `components/schemas`:
 
-```yaml
-    ReminderButton:
-      type: string
-      enum: [done, tomorrow, plus_hour, week, mute, plan_today, next_column, open]
-      description: >-
-        A Reminder button (P-26.3): `done` completes the Task; `tomorrow`,
-        `plus_hour` and `week` postpone it to tomorrow, by one hour, or to
-        today + 7 days; `mute` mutes it; `plan_today` sets its Plan date to
-        today; `next_column` moves it to the next Column; `open` opens it in
-        the web app.
-```
+Moved into `api/openapi.yaml` by task 055 Part A.
 
 Block T/2 — props of `Settings` — append to its `properties`:
 
-```yaml
-        telegramCaptureProjectId:
-          type: integer
-          format: int64
-          nullable: true
-          x-omitempty: false
-          description: >-
-            Project of `telegramCaptureColumnId`; `null` when no Project exists.
-            Always sent; optional in the schema until the contract close lists
-            it in `required`.
-        telegramCaptureColumnId:
-          type: integer
-          format: int64
-          nullable: true
-          x-omitempty: false
-          description: >-
-            The Column that quick capture writes to: the chosen one, else the
-            Pool column of the first Project in sidebar order, else that
-            Project's first Column; `null` when no Project exists. Always sent
-            (planned field, as `telegramCaptureProjectId`).
-        reminderButtonsBefore:
-          type: array
-          description: >-
-            Buttons of a before Reminder, in order, at most 6 (shown 2 per
-            row). Always sent (planned field, as `telegramCaptureProjectId`).
-          items:
-            $ref: '#/components/schemas/ReminderButton'
-          x-go-type-skip-optional-pointer: true
-          x-omitempty: false
-        reminderButtonsDue:
-          type: array
-          description: >-
-            Buttons of a due Reminder, in order, at most 6 (shown 2 per row).
-            Always sent (planned field, as `telegramCaptureProjectId`).
-          items:
-            $ref: '#/components/schemas/ReminderButton'
-          x-go-type-skip-optional-pointer: true
-          x-omitempty: false
-```
+Moved into `api/openapi.yaml` by task 055 Part A.
 
 Block T/3 — props of `SettingsPatch` — append to its `properties`:
 
-```yaml
-        telegramCaptureColumnId:
-          type: integer
-          format: int64
-          nullable: true
-          x-go-type: nullable.Nullable[int64]
-          x-go-type-import:
-            path: github.com/oapi-codegen/nullable
-          x-go-type-skip-optional-pointer: true
-          description: >-
-            An existing Column (else 404) that quick capture writes to;
-            `null` returns to the default.
-        reminderButtonsBefore:
-          type: array
-          maxItems: 6
-          description: At most 6 (field code `too_long`), each once (`duplicate`).
-          items:
-            $ref: '#/components/schemas/ReminderButton'
-        reminderButtonsDue:
-          type: array
-          maxItems: 6
-          description: At most 6 (field code `too_long`), each once (`duplicate`).
-          items:
-            $ref: '#/components/schemas/ReminderButton'
-```
+Moved into `api/openapi.yaml` by task 055 Part A.
 
 Block T/4 — insert into operation `getSettings` — before its `Rules:` line; that line becomes `Rules: P-7, P-13, P-16.2, P-18, P-21, P-24, P-26.`:
 
-```yaml
-        It also returns the quick capture target and the Reminder buttons
-        (P-26.1, P-26.3).
-```
+Moved into `api/openapi.yaml` by task 055 Part A.
 
 Block T/5 — insert into operation `updateSettings` — before its `Rules:` line; that line becomes `Rules: P-7, P-13, P-16.2, P-18, P-24, P-26.`:
 
-```yaml
-        A `telegramCaptureColumnId` that names no Column gives 404.
-```
+Moved into `api/openapi.yaml` by task 055 Part A.
 
 Block T/6 — response of operation `updateSettings` — insert after the `'401'` response:
 
-```yaml
-        '404':
-          $ref: '#/components/responses/NotFound'
-```
+Moved into `api/openapi.yaml` by task 055 Part A.
 
 ### Phase P
 

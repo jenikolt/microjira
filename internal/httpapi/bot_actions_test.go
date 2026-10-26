@@ -1,6 +1,7 @@
-// bot_actions_test.go proves the Task logic of the two Bot buttons of P-16.4
-// over a real database (AC-7, AC-8): the completion through the body of
-// CompleteTask and the Postpone through 013's UpdateTaskFields.
+// bot_actions_test.go proves the Task logic of the Bot buttons of P-16.4 over a
+// real database: the completion through the body of CompleteTask and the
+// Postpone through 013's UpdateTaskFields (026 AC-7, AC-8), and the buttons of
+// phase T (055 AC-4 to AC-6).
 package httpapi_test
 
 import (
@@ -49,9 +50,9 @@ func wantPostponed(
 ) {
 	t.Helper()
 
-	if outcome.Kind != telegram.OutcomePostponed || outcome.DeadlineTime != clock {
-		t.Errorf("outcome: got kind %d and time %q, want %d and %q",
-			outcome.Kind, outcome.DeadlineTime, telegram.OutcomePostponed, clock)
+	if outcome.Kind != telegram.OutcomePostponed || outcome.DeadlineDate != date || outcome.DeadlineTime != clock {
+		t.Errorf("outcome: got kind %d, date %q and time %q, want %d, %q and %q",
+			outcome.Kind, outcome.DeadlineDate, outcome.DeadlineTime, telegram.OutcomePostponed, date, clock)
 	}
 
 	after := readStoredTask(t, a, id)
@@ -210,7 +211,7 @@ func TestPostponeFromBot(t *testing.T) {
 		task := deadlineTask(t, a, board, "Созвон", "2026-10-14", "18:00")
 		task = updatedTask(t, a, task.Id, map[string]any{"version": task.Version, "planDate": "2026-10-15"})
 
-		if _, err := botServer(a).PostponeFromBot(t.Context(), task.Id); err != nil {
+		if _, err := botServer(a).PostponeFromBot(t.Context(), task.Id, telegram.PostponeTomorrow); err != nil {
 			t.Fatalf("PostponeFromBot: %v", err)
 		}
 
@@ -222,6 +223,9 @@ func TestPostponeFromBot(t *testing.T) {
 			t.Errorf("deadlineDate: got %v, want 2026-10-15", after.DeadlineDate)
 		}
 	})
+
+	// 055 AC-4: «Через 1 ч» and «Через неделю» (P-16.4 (T), F-9 (a)).
+	t.Run("phase_T_steps", testPostponeSteps)
 
 	a := newTestAPI(t)
 	setTimeZone(t, a, "Europe/Moscow")
@@ -236,7 +240,7 @@ func TestPostponeFromBot(t *testing.T) {
 	timed := deadlineTask(t, a, board, "Созвон", "2026-10-14", "18:00")
 	before := readStoredTask(t, a, timed.Id)
 
-	outcome, err := server.PostponeFromBot(t.Context(), timed.Id)
+	outcome, err := server.PostponeFromBot(t.Context(), timed.Id, telegram.PostponeTomorrow)
 	if err != nil {
 		t.Fatalf("PostponeFromBot: %v", err)
 	}
@@ -249,7 +253,7 @@ func TestPostponeFromBot(t *testing.T) {
 	dateOnly := deadlineTask(t, a, board, "Купить краску", "2026-10-14", "")
 	before = readStoredTask(t, a, dateOnly.Id)
 
-	outcome, err = server.PostponeFromBot(t.Context(), dateOnly.Id)
+	outcome, err = server.PostponeFromBot(t.Context(), dateOnly.Id, telegram.PostponeTomorrow)
 	if err != nil {
 		t.Fatalf("PostponeFromBot of a date-only Deadline: %v", err)
 	}
@@ -261,7 +265,7 @@ func TestPostponeFromBot(t *testing.T) {
 	noDeadline := newTask(t, a, board, "Без срока")
 	before = readStoredTask(t, a, noDeadline.Id)
 
-	outcome, err = server.PostponeFromBot(t.Context(), noDeadline.Id)
+	outcome, err = server.PostponeFromBot(t.Context(), noDeadline.Id, telegram.PostponeTomorrow)
 	if err != nil {
 		t.Fatalf("PostponeFromBot of a Task without a Deadline: %v", err)
 	}
@@ -277,7 +281,7 @@ func TestPostponeFromBot(t *testing.T) {
 	late := deadlineTask(t, a, board, "Поздний созвон", "2026-10-15", "18:00")
 	before = readStoredTask(t, a, late.Id)
 
-	outcome, err = server.PostponeFromBot(t.Context(), late.Id)
+	outcome, err = server.PostponeFromBot(t.Context(), late.Id, telegram.PostponeTomorrow)
 	if err != nil {
 		t.Fatalf("PostponeFromBot after midnight: %v", err)
 	}
@@ -291,7 +295,7 @@ func TestPostponeFromBot(t *testing.T) {
 
 	completedRow := readTask(t, a.db, completed.Id)
 
-	outcome, err = server.PostponeFromBot(t.Context(), completed.Id)
+	outcome, err = server.PostponeFromBot(t.Context(), completed.Id, telegram.PostponeTomorrow)
 	if err != nil {
 		t.Fatalf("PostponeFromBot of a Completed Task: %v", err)
 	}
@@ -310,7 +314,7 @@ func TestPostponeFromBot(t *testing.T) {
 	}
 
 	// An unknown Task is the deleted case of P-16.4.
-	outcome, err = server.PostponeFromBot(t.Context(), 999)
+	outcome, err = server.PostponeFromBot(t.Context(), 999, telegram.PostponeTomorrow)
 	if err != nil {
 		t.Fatalf("PostponeFromBot of an unknown Task: %v", err)
 	}
@@ -328,7 +332,7 @@ func TestPostponeFromBot(t *testing.T) {
 			"version": task.Version, "importance": "high", "tagIds": []int64{garden.Id},
 		})
 
-		outcome, err := server.PostponeFromBot(t.Context(), task.Id)
+		outcome, err := server.PostponeFromBot(t.Context(), task.Id, telegram.PostponeTomorrow)
 		if err != nil {
 			t.Fatalf("PostponeFromBot: %v", err)
 		}
@@ -397,5 +401,377 @@ func TestBotActionsWiring(t *testing.T) {
 
 	if edited := fake.EditedMessages(); len(edited) != 1 {
 		t.Fatalf("edits: got %d, want 1", len(edited))
+	}
+}
+
+// testPostponeSteps is 055 AC-4: the steps «Через 1 ч» and «Через неделю» in
+// Europe/Moscow, each with `deadline_set_at = now` and one `version + 1`
+// (P-16.4 (T), P-16.5, A-9). «Через 1 ч» moves a timed Deadline, not the press
+// time, and a Deadline without a time becomes now + 1 h (F-9 (a)).
+func testPostponeSteps(t *testing.T) {
+	cases := []struct {
+		name      string
+		now       time.Time // the press
+		date      string    // the Deadline before the press; "" = none
+		clock     string
+		step      telegram.PostponeStep
+		wantDate  string
+		wantClock string
+		wantAt    time.Time
+	}{
+		{
+			name: "hour", now: time.Date(2026, 10, 14, 15, 0, 10, 0, time.UTC),
+			date: "2026-10-14", clock: "18:00", step: telegram.PostponeHour,
+			wantDate: "2026-10-14", wantClock: "19:00", wantAt: time.Date(2026, 10, 14, 16, 0, 0, 0, time.UTC),
+		},
+		{
+			name: "hour_from_a_later_press", now: time.Date(2026, 10, 14, 15, 20, 10, 0, time.UTC),
+			date: "2026-10-14", clock: "18:00", step: telegram.PostponeHour,
+			wantDate: "2026-10-14", wantClock: "19:00", wantAt: time.Date(2026, 10, 14, 16, 0, 0, 0, time.UTC),
+		},
+		{
+			name: "hour_past_midnight", now: time.Date(2026, 10, 14, 20, 30, 10, 0, time.UTC),
+			date: "2026-10-14", clock: "23:30", step: telegram.PostponeHour,
+			wantDate: "2026-10-15", wantClock: "00:30", wantAt: time.Date(2026, 10, 14, 21, 30, 0, 0, time.UTC),
+		},
+		{
+			name: "hour_date_only", now: time.Date(2026, 10, 14, 15, 0, 10, 0, time.UTC),
+			date: "2026-10-14", step: telegram.PostponeHour,
+			wantDate: "2026-10-14", wantClock: "19:00", wantAt: time.Date(2026, 10, 14, 16, 0, 0, 0, time.UTC),
+		},
+		{
+			name: "hour_no_deadline", now: time.Date(2026, 10, 14, 15, 0, 10, 0, time.UTC),
+			step:     telegram.PostponeHour,
+			wantDate: "2026-10-14", wantClock: "19:00", wantAt: time.Date(2026, 10, 14, 16, 0, 0, 0, time.UTC),
+		},
+		{
+			name: "week", now: time.Date(2026, 10, 14, 15, 0, 10, 0, time.UTC),
+			date: "2026-10-14", clock: "18:00", step: telegram.PostponeWeek,
+			wantDate: "2026-10-21", wantClock: "18:00", wantAt: time.Date(2026, 10, 21, 15, 0, 0, 0, time.UTC),
+		},
+		{
+			name: "week_date_only", now: time.Date(2026, 10, 14, 15, 0, 10, 0, time.UTC),
+			date: "2026-10-10", step: telegram.PostponeWeek,
+			wantDate: "2026-10-21", wantAt: time.Date(2026, 10, 21, 21, 0, 0, 0, time.UTC),
+		},
+		{
+			name: "week_no_deadline", now: time.Date(2026, 10, 14, 15, 0, 10, 0, time.UTC),
+			step:     telegram.PostponeWeek,
+			wantDate: "2026-10-21", wantAt: time.Date(2026, 10, 21, 21, 0, 0, 0, time.UTC),
+		},
+	}
+
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			a := newTestAPI(t)
+			setTimeZone(t, a, "Europe/Moscow")
+
+			board := getBoard(t, a, newProject(t, a, map[string]any{"name": "Работа"}).Id)
+
+			// The Deadline is set ten seconds before the press, so the new
+			// `deadline_set_at` is visibly the press time.
+			a.clock.Set(test.now.Add(-10 * time.Second))
+
+			task := newTask(t, a, board, "Созвон")
+			if test.date != "" {
+				task = deadlineTask(t, a, board, "Созвон", test.date, test.clock)
+			}
+
+			task = updatedTask(t, a, task.Id, map[string]any{"version": task.Version, "planDate": "2026-10-20"})
+			before := readStoredTask(t, a, task.Id)
+
+			a.clock.Set(test.now)
+
+			outcome, err := botServer(a).PostponeFromBot(t.Context(), task.Id, test.step)
+			if err != nil {
+				t.Fatalf("PostponeFromBot: %v", err)
+			}
+
+			wantPostponed(t, a, task.Id, before, test.wantDate, test.wantClock, test.wantAt,
+				test.now.UnixMilli(), task.Version+1, outcome)
+
+			// The Owner's today at the press words the line (P-7).
+			if outcome.Today != "2026-10-14" {
+				t.Errorf("outcome today: got %q, want 2026-10-14", outcome.Today)
+			}
+
+			wantPlanDate(t, "after the Postpone", getTask(t, a, task.Id).PlanDate, "2026-10-20")
+		})
+	}
+}
+
+// wantUnchanged proves that a press wrote nothing: the stored row is equal,
+// `version` included.
+func wantUnchanged(t *testing.T, a *testAPI, id int64, before storedTask) {
+	t.Helper()
+
+	if after := readStoredTask(t, a, id); after != before {
+		t.Errorf("row: got %+v, want the unchanged %+v", after, before)
+	}
+}
+
+// TestMuteFromBot is 055 AC-5: «Не напоминать» sets `muted = 1` with one
+// `version + 1` and keeps every other field; a second press writes nothing.
+func TestMuteFromBot(t *testing.T) {
+	a := newTestAPI(t)
+	setTimeZone(t, a, "Europe/Moscow")
+
+	server := botServer(a)
+	board := getBoard(t, a, newProject(t, a, map[string]any{"name": "Работа"}).Id)
+
+	task := deadlineTask(t, a, board, "Созвон", "2026-10-14", "18:00")
+	task = updatedTask(t, a, task.Id, map[string]any{"version": task.Version, "planDate": "2026-10-15", "importance": "high"})
+	before := readStoredTask(t, a, task.Id)
+
+	a.clock.Advance(time.Minute)
+
+	outcome, err := server.MuteFromBot(t.Context(), task.Id)
+	if err != nil {
+		t.Fatalf("MuteFromBot: %v", err)
+	}
+
+	if outcome.Kind != telegram.OutcomeMuted {
+		t.Errorf("outcome: got %d, want %d (muted)", outcome.Kind, telegram.OutcomeMuted)
+	}
+
+	after := readStoredTask(t, a, task.Id)
+
+	want := before
+	want.Muted = 1
+	want.Version = before.Version + 1
+	want.UpdatedAt = a.clock.Now().UnixMilli()
+
+	if after != want {
+		t.Errorf("muted row: got %+v, want %+v", after, want)
+	}
+
+	read := getTask(t, a, task.Id)
+	wantPlanDate(t, "after the mute", read.PlanDate, "2026-10-15")
+
+	if read.Importance == nil || *read.Importance != apigen.ImportanceHigh {
+		t.Errorf("importance: got %v, want high", read.Importance)
+	}
+
+	outcome, err = server.MuteFromBot(t.Context(), task.Id)
+	if err != nil {
+		t.Fatalf("second MuteFromBot: %v", err)
+	}
+
+	if outcome.Kind != telegram.OutcomeMuted {
+		t.Errorf("second outcome: got %d, want %d (muted)", outcome.Kind, telegram.OutcomeMuted)
+	}
+
+	wantUnchanged(t, a, task.Id, after)
+}
+
+// TestPlanTodayFromBot is 055 AC-5: «В план на сегодня» sets the Plan date to
+// the Owner's today (P-24) with one `version + 1`; a Plan date that is today
+// already writes nothing.
+func TestPlanTodayFromBot(t *testing.T) {
+	a := newTestAPI(t)
+	setTimeZone(t, a, "Europe/Moscow")
+
+	server := botServer(a)
+	board := getBoard(t, a, newProject(t, a, map[string]any{"name": "Работа"}).Id)
+
+	for _, planDate := range []any{nil, "2026-10-16"} {
+		a.clock.Set(testNow)
+
+		task := newTask(t, a, board, "Созвон")
+		task = updatedTask(t, a, task.Id, map[string]any{"version": task.Version, "planDate": planDate})
+
+		// 2026-10-14T20:30Z is 23:30 in Europe/Moscow, still the 14th.
+		a.clock.Set(time.Date(2026, 10, 14, 20, 30, 0, 0, time.UTC))
+
+		outcome, err := server.PlanTodayFromBot(t.Context(), task.Id)
+		if err != nil {
+			t.Fatalf("PlanTodayFromBot: %v", err)
+		}
+
+		if outcome.Kind != telegram.OutcomePlanned {
+			t.Errorf("outcome: got %d, want %d (planned)", outcome.Kind, telegram.OutcomePlanned)
+		}
+
+		after := getTask(t, a, task.Id)
+		wantPlanDate(t, "after «В план на сегодня»", after.PlanDate, "2026-10-14")
+
+		if got, want := after.Version, task.Version+1; got != want {
+			t.Errorf("version: got %d, want %d", got, want)
+		}
+
+		stored := readStoredTask(t, a, task.Id)
+
+		outcome, err = server.PlanTodayFromBot(t.Context(), task.Id)
+		if err != nil {
+			t.Fatalf("second PlanTodayFromBot: %v", err)
+		}
+
+		if outcome.Kind != telegram.OutcomePlanned {
+			t.Errorf("second outcome: got %d, want %d (planned)", outcome.Kind, telegram.OutcomePlanned)
+		}
+
+		wantUnchanged(t, a, task.Id, stored)
+	}
+}
+
+// TestNextColumnFromBot is 055 AC-5: «В следующую колонку» on the seeded Board
+// «Работа» («Бэклог», «Сделать», «В работе», «На проверке», «Готово» Final,
+// «Отменено» Final) moves to the end of the Column on the right with the
+// effects of P-6, and the last Column writes nothing.
+func TestNextColumnFromBot(t *testing.T) {
+	a := seededSettingsAPI(t)
+	server := botServer(a)
+
+	todo := seededColumn(t, a, "Работа", "Сделать")
+	doing := seededColumn(t, a, "Работа", "В работе")
+	review := seededColumn(t, a, "Работа", "На проверке")
+	done := seededColumn(t, a, "Работа", "Готово")
+
+	// titlesOf lists the Titles of one Column in Position order.
+	titlesOf := func(columnID int64) []string {
+		names := []string{}
+
+		for _, row := range columnRows(t, a, columnID) {
+			names = append(names, row.Title)
+		}
+
+		return names
+	}
+
+	t.Run("to_a_Column_that_is_not_Final", func(t *testing.T) {
+		task := createTask(t, a, map[string]any{"projectId": todo.ProjectId, "columnId": todo.Id, "title": "Дальше"})
+		want := append(titlesOf(doing.Id), "Дальше")
+
+		outcome, err := server.NextColumnFromBot(t.Context(), task.Id)
+		if err != nil {
+			t.Fatalf("NextColumnFromBot: %v", err)
+		}
+
+		if outcome.Kind != telegram.OutcomeMoved || outcome.ColumnName != "В работе" {
+			t.Errorf("outcome: got %+v, want moved to «В работе»", outcome)
+		}
+
+		wantColumnOrder(t, a, doing.Id, want)
+
+		if row := readTask(t, a.db, task.Id); row.Version != task.Version+1 || row.CompletedAt.Valid {
+			t.Errorf("moved row: got %+v, want version %d and not Completed", row, task.Version+1)
+		}
+	})
+
+	t.Run("to_a_Final_column", func(t *testing.T) {
+		task := createTask(t, a, map[string]any{"projectId": review.ProjectId, "columnId": review.Id, "title": "Проверено"})
+		want := append(titlesOf(done.Id), "Проверено")
+
+		a.clock.Advance(time.Minute)
+		now := a.clock.Now().UnixMilli()
+
+		outcome, err := server.NextColumnFromBot(t.Context(), task.Id)
+		if err != nil {
+			t.Fatalf("NextColumnFromBot: %v", err)
+		}
+
+		if outcome.Kind != telegram.OutcomeDone {
+			t.Errorf("outcome: got %+v, want done", outcome)
+		}
+
+		wantColumnOrder(t, a, done.Id, want)
+
+		if row := readTask(t, a.db, task.Id); !row.CompletedAt.Valid || row.CompletedAt.Int64 != now {
+			t.Errorf("completedAt: got %v, want %d", row.CompletedAt, now)
+		}
+	})
+
+	t.Run("from_the_last_Column", func(t *testing.T) {
+		home := getBoard(t, a, newProject(t, a, map[string]any{"name": "Дача"}).Id)
+		last := home.Columns[len(home.Columns)-1]
+
+		updateColumn(t, a, last.Id, map[string]any{"isFinal": false})
+
+		task := createTask(t, a, map[string]any{"projectId": home.Project.Id, "columnId": last.Id, "title": "Последняя"})
+		before := readStoredTask(t, a, task.Id)
+
+		outcome, err := server.NextColumnFromBot(t.Context(), task.Id)
+		if err != nil {
+			t.Fatalf("NextColumnFromBot: %v", err)
+		}
+
+		if outcome.Kind != telegram.OutcomeLastColumn {
+			t.Errorf("outcome: got %+v, want the last Column", outcome)
+		}
+
+		wantUnchanged(t, a, task.Id, before)
+
+		if row := readTask(t, a.db, task.Id); row.ColumnID != last.Id {
+			t.Errorf("column: got %d, want %d", row.ColumnID, last.Id)
+		}
+	})
+}
+
+// TestButtonOutcomesFromBot is 055 AC-6: each new button on a deleted Task is
+// OutcomeDeleted, and on a Completed or an Archived Task OutcomeAlreadyCompleted
+// with the row unchanged (P-16.4, "Other outcomes").
+func TestButtonOutcomesFromBot(t *testing.T) {
+	a := newTestAPI(t)
+	setTimeZone(t, a, "Europe/Moscow")
+
+	server := botServer(a)
+	board := getBoard(t, a, newProject(t, a, map[string]any{"name": "Работа"}).Id)
+	done := board.Columns[2]
+
+	presses := map[string]func(id int64) (telegram.ButtonOutcome, error){
+		"hour": func(id int64) (telegram.ButtonOutcome, error) {
+			return server.PostponeFromBot(t.Context(), id, telegram.PostponeHour)
+		},
+		"week": func(id int64) (telegram.ButtonOutcome, error) {
+			return server.PostponeFromBot(t.Context(), id, telegram.PostponeWeek)
+		},
+		"mute":      func(id int64) (telegram.ButtonOutcome, error) { return server.MuteFromBot(t.Context(), id) },
+		"plantoday": func(id int64) (telegram.ButtonOutcome, error) { return server.PlanTodayFromBot(t.Context(), id) },
+		"next":      func(id int64) (telegram.ButtonOutcome, error) { return server.NextColumnFromBot(t.Context(), id) },
+	}
+
+	earlier := a.clock.Now().UnixMilli()
+
+	completed := deadlineTask(t, a, board, "Сделанное", "2026-10-14", "18:00")
+	completeTask(t, a, completed.Id)
+
+	archived := insertTask(t, a.db, taskFixture{
+		ProjectID: board.Project.Id, ColumnID: done.Id, Position: 5, Title: "В архиве",
+		CompletedAt: &earlier, ArchivedAt: &earlier,
+	})
+
+	a.clock.Advance(time.Minute)
+
+	for name, press := range presses {
+		t.Run(name, func(t *testing.T) {
+			outcome, err := press(999)
+			if err != nil {
+				t.Fatalf("deleted: %v", err)
+			}
+
+			if outcome.Kind != telegram.OutcomeDeleted {
+				t.Errorf("deleted: got %d, want %d", outcome.Kind, telegram.OutcomeDeleted)
+			}
+
+			for label, id := range map[string]int64{"completed": completed.Id, "archived": archived} {
+				before := readStoredTask(t, a, id)
+				placed := readTask(t, a.db, id)
+
+				outcome, err := press(id)
+				if err != nil {
+					t.Fatalf("%s: %v", label, err)
+				}
+
+				if outcome.Kind != telegram.OutcomeAlreadyCompleted {
+					t.Errorf("%s: got %d, want %d", label, outcome.Kind, telegram.OutcomeAlreadyCompleted)
+				}
+
+				wantUnchanged(t, a, id, before)
+
+				if after := readTask(t, a.db, id); after != placed {
+					t.Errorf("%s: got %+v, want the unchanged %+v", label, after, placed)
+				}
+			}
+		})
 	}
 }

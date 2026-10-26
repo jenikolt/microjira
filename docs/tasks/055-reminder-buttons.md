@@ -300,3 +300,49 @@ Global DoD in AGENTS.md, plus:
 - «Через 1 ч» moves the Deadline, not the press time: 18:00 becomes 19:00 even when the press comes at 18:20 (P-16.4 phase T: "moves a timed Deadline one hour later").
 - Do not add web UI, the capture handler or Digest buttons here.
 - Work the Parts in order, one commit each; do not ask before starting them.
+
+## Report
+
+### What changed
+
+- Part A (`f351e4a`): migration `00012_telegram_settings.sql` (the DDL of data-model.md 00012, byte-identical); blocks T/1…T/6 moved into `api/openapi.yaml` (byte-identical, checked by a script that searches each `api-planned.md` block of `main` in the spec), each block in `api-planned.md` now only has its heading and the "Moved into …" line; `UpdateSettings` writes `capture_column_id`, `reminder_buttons_before` and `reminder_buttons_due`; `internal/httpapi/capture_target.go` holds `resolveCaptureTarget`; `settings.go` answers the four new fields on every answer (`readSettings`: the row and the resolved target, read inside the transaction for the answer of `updateSettings`), stores the lists as comma-joined ids (`''` ↔ `[]`), sends `duplicate` with the other handler field errors, and gives 404 with no write for an unknown Column.
+- Part B (`bbe1ae3`): `Button{Text, Data, URL}`, `OutMessage.Keyboard [][]Button`; `keyboard(rows)`; the 400 fallback drops the URL buttons, puts the remaining callback buttons in rows of 2 in their order (`inRows`) and adds every URL to the text; `SendTest` and `RenderDigest` put «Открыть «Сроки»» into `Keyboard`; `telegram.ReminderButton` (8 ids), `ParseReminderButtons`, `ReminderItem.HasNextColumn`; `RenderBefore`/`RenderDue` take the button list and make rows of 2, and they skip the hidden buttons; `has_next_column` in `ListReminderCandidates` and `GetReminderTask`; the engine passes `reminder_buttons_before` / `reminder_buttons_due` and logs unknown ids at warn.
+- Part C: `PostponeStep`, four new `OutcomeKind` values, the extended `ButtonOutcome`, the extended `TaskActions`; the parser accepts `hour`, `week`, `mute`, `plantoday`, `next`; `applyAction` sends each action to its method; `outcomeLine` uses `LinePostponedTo` + `formatDeadline` and the new lines; `bot_actions.go` has `PostponeFromBot(step)`, `MuteFromBot`, `PlanTodayFromBot` and `NextColumnFromBot` over one `botPress` frame (owner zone before the transaction, one clock read, one `inTx`, the press rule first); the marks of data-model.md and architecture.md now say `built`.
+
+### Acceptance criteria and oracles
+
+| AC | Oracle (independent of this session) | Regression proof |
+|---|---|---|
+| AC-1 | seed.md "Settings written by the command" (capture default = the Pool column «Сделать» of «Дом»); P-16.3 default sets; data-model.md 00012 DEFAULTs (`'done,open'`, `'done,tomorrow,open'`) | `TestGetSettings/seeded`, and the fresh-Instance JSON in `TestGetSettings` |
+| AC-2 | the generated validator from `api/openapi.yaml` T/3 (`maxItems: 6` → `too_long`, the enum); blocks T/2, T/3, T/6 (`duplicate`, 404 `not_found`, `null` = default); P-26.1, P-26.3; data-model.md 00012 `ON DELETE SET NULL` | `TestUpdateSettings/reminder_buttons`, `/capture_column`, `/capture_without_project` |
+| AC-3 | P-16.3 (T), P-16.4 (hidden at send time), P-26.3 ("2 per row"), P-16.5 and A-11 (the fallback drops only the URL buttons) | `TestRenderReminderButtons`, `TestSendKeyboardRows`, `TestReminderButtons`; the 025 tests still pass with the same labels in the same order |
+| AC-4 | P-16.4 (T) result line, P-7 display (the `formatDeadline` words of 004), P-16.5 (`deadline_set_at`), A-9 (`tz.DeadlineAt`), F-9 (a) as the Owner settled it on 2026-10-24 | `TestPostponeFromBot/phase_T_steps/*`, `TestCallbackNewActions/hour*` and `/week*`, `TestCallbackPostpone` (026 lines unchanged) |
+| AC-5 | P-16.4 (T) lines, P-6 (completion on a move into a Final column), P-24 (Plan date = today); the seed.md Board «Работа» | `TestMuteFromBot`, `TestPlanTodayFromBot`, `TestNextColumnFromBot`, `TestCallbackNewActions` |
+| AC-6 | P-16.4 "Other outcomes" and "Linked chat only"; the A-11 press flow | `TestButtonOutcomesFromBot`, `TestCallbackNewActions` (deleted / already-completed lines), `TestCallbackAccess/another_chat_v1:*` |
+
+This executor wrote the regression tests together with the code. They are not the acceptance proof. The oracles above are the proof. The task-reviewer runs on this model and is not listed as an oracle. No criterion is visual, so there are no screenshots.
+
+### Decisions
+
+- Internal names: `readSettings`, `hasRepeatedButton`, `joinButtons`, `splitButtons` (settings.go); `ReminderButtonDone` … `ReminderButtonOpen`, `ParseReminderButtons(stored) (buttons, unknown)`, `reminderKeyboard`, `inRows`, `hasURLButton` (telegram); `botPress`, `postponeTarget`, `nextColumn`, `taskFieldsOf` (bot_actions.go); `applyAction` (callbacks.go).
+- `reminders.reminderMessage` is now a method of `*Engine`, so the warning for an unknown id can go to the engine logger with the context. It logs once for each rendered Reminder, not once for each Tick.
+- `resolveCaptureTarget` reads the settings row itself, so the same call works for `getSettings`, for the answer of `updateSettings` (inside its transaction) and for 056. A chosen Column that no longer exists falls back to the default. A Project without any Column returns the Project id and a nil Column. This case is a guard only, because P-3 gives a Project 1–20 Columns.
+- «Через 1 ч» without a time (F-9 (a)): the new Deadline is now + 1 h, cut to the minute (`HH:mm`), and `deadline_at` is recomputed from that date and time. Example: a press at 18:00:10 gives 19:00. A timed Deadline at an ambiguous DST wall time takes the earlier moment, as `tz.DeadlineAt` always does.
+- The callback test fake records «На завтра» as `PostponeFromBot(<id>)`, the 026 form, so the 026 call expectations stay as they were. It records the other steps as `PostponeFromBot(<id>, hour|week)`.
+- `SendResult.URLButtonAccepted` keeps its 025 meaning: true when the first send succeeds, false after the fallback.
+- `seededSettingsAPI` and `seededColumn` (settings_test.go) are shared with `TestNextColumnFromBot`. That test uses the seeded Board «Работа», which has the shape the AC asks for.
+
+### Deviations
+
+- Budget: the hand-written diff of each Part is larger than the estimate of about 500 lines. The excess is tests (Part A +246, Part B +431, Part C +543 test lines). Production code stays near the estimate. No file outside the Files table was changed, except `docs/tasks/README.md` (the status) and this task file.
+- `gofmt` rewrites `''` in a Go doc comment to `”`. In Part A this happened to two comments in `settings.go`. Part B reworded them ("the empty string") and fixed them.
+
+### Follow-ups
+
+- 056 calls `resolveCaptureTarget` and uses `telegram_link.last_capture_message_id`.
+- 073 (web): the Settings UI of «Задачи из Telegram» and «Кнопки в напоминаниях». The recorded mockup fixtures (`web/mockups/fixtures/recorded/*/get_settings.json`) were made before 053 and 055 and do not have the new Settings fields. To get them, re-record with `go tool task mockups:fixtures` in a web task. This task changes no web file except `web/src/api/gen`.
+- 057 and 059 add the Recurrence copy and the Final column kinds behind «Готово» and «В следующую колонку».
+
+### Verify (last run, Part C)
+
+`go tool task test:go:one PKG=./internal/telegram RUN=TestCallback` pass; `go tool task test:go:one PKG=./internal/httpapi RUN=FromBot` pass; `go tool task verify` pass. Parts A and B passed their own Verify lines before their commits.

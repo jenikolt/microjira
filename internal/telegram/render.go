@@ -24,8 +24,9 @@ const (
 
 // ReminderItem is the Task data one line of a Reminder, the Digest or the missed
 // message needs. DeadlineDate is a local date, DeadlineTime is a local time or
-// "" for a date-only Deadline (P-7); HasFinalColumn says whether the Project has
-// a Final column right now, which hides «Готово» (P-16.4).
+// "" for a date-only Deadline (P-7). HasFinalColumn says whether the Project has
+// a Final column right now, which hides «Готово»; HasNextColumn whether a Column
+// right of the Task's own exists, which hides «В следующую колонку» (P-16.4).
 type ReminderItem struct {
 	TaskID         int64
 	Title          string
@@ -34,29 +35,81 @@ type ReminderItem struct {
 	DeadlineDate   string
 	DeadlineTime   string
 	HasFinalColumn bool
+	HasNextColumn  bool
+}
+
+// ReminderButton is one id of «Кнопки в напоминаниях» (P-26.3), spelled as the
+// API schema `ReminderButton` and the settings columns store it.
+type ReminderButton string
+
+// The eight Reminder buttons of P-26.3.
+const (
+	ReminderButtonDone       ReminderButton = "done"
+	ReminderButtonTomorrow   ReminderButton = "tomorrow"
+	ReminderButtonPlusHour   ReminderButton = "plus_hour"
+	ReminderButtonWeek       ReminderButton = "week"
+	ReminderButtonMute       ReminderButton = "mute"
+	ReminderButtonPlanToday  ReminderButton = "plan_today"
+	ReminderButtonNextColumn ReminderButton = "next_column"
+	ReminderButtonOpen       ReminderButton = "open"
+)
+
+// reminderCallbacks are the label and callback data format of each callback
+// button (A-11); «Открыть» is the one URL button and is built apart.
+var reminderCallbacks = map[ReminderButton][2]string{
+	ReminderButtonDone:       {ButtonDone, CallbackDone},
+	ReminderButtonTomorrow:   {ButtonTomorrow, CallbackPostpone},
+	ReminderButtonPlusHour:   {ButtonPlusHour, CallbackHour},
+	ReminderButtonWeek:       {ButtonWeek, CallbackWeek},
+	ReminderButtonMute:       {ButtonMute, CallbackMute},
+	ReminderButtonPlanToday:  {ButtonPlanToday, CallbackPlanToday},
+	ReminderButtonNextColumn: {ButtonNextColumn, CallbackNextColumn},
+}
+
+// ParseReminderButtons reads a stored button list (P-26.3): the ids joined with
+// `,` in order, the empty string for no button. An id outside the eight is
+// returned apart in unknown, so the caller can log it; it never reaches a
+// keyboard.
+func ParseReminderButtons(stored string) (buttons []ReminderButton, unknown []string) {
+	if stored == "" {
+		return nil, nil
+	}
+
+	for _, id := range strings.Split(stored, ",") {
+		button := ReminderButton(id)
+
+		if _, ok := reminderCallbacks[button]; ok || button == ReminderButtonOpen {
+			buttons = append(buttons, button)
+		} else {
+			unknown = append(unknown, id)
+		}
+	}
+
+	return buttons, unknown
 }
 
 // RenderBefore builds the before Reminder of P-16.3: the lead, the Title, the
-// Project and Column, and the Deadline. publicURL "" means no URL button.
-func RenderBefore(it ReminderItem, leadMinutes int64, today, publicURL string) OutMessage {
+// Project and Column, the Deadline, and the buttons of «Кнопки в напоминаниях»
+// for a before Reminder. publicURL "" means no URL button.
+func RenderBefore(it ReminderItem, buttons []ReminderButton, leadMinutes int64, today, publicURL string) OutMessage {
 	text := strings.Join([]string{
 		fmt.Sprintf(TextBefore, leadLabel(leadMinutes), escapeTitle(it.Title)),
 		projectLine(it),
 		fmt.Sprintf(TextDeadlineLine, formatDeadline(it.DeadlineDate, it.DeadlineTime, today)),
 	}, "\n")
 
-	return reminderMessage(it, text, publicURL, false)
+	return OutMessage{Text: text, Keyboard: reminderKeyboard(it, buttons, publicURL)}
 }
 
 // RenderDue builds the due Reminder of P-16.3: the Title, the Project and
-// Column, and the buttons «Готово», «На завтра» and «Открыть».
-func RenderDue(it ReminderItem, today, publicURL string) OutMessage {
+// Column, and the buttons of «Кнопки в напоминаниях» for a due Reminder.
+func RenderDue(it ReminderItem, buttons []ReminderButton, today, publicURL string) OutMessage {
 	text := strings.Join([]string{
 		fmt.Sprintf(TextDue, escapeTitle(it.Title)),
 		projectLine(it),
 	}, "\n")
 
-	return reminderMessage(it, text, publicURL, true)
+	return OutMessage{Text: text, Keyboard: reminderKeyboard(it, buttons, publicURL)}
 }
 
 // DigestData is the content of one Digest (P-16.2): the three Deadline
@@ -82,7 +135,7 @@ func RenderDigest(data DigestData, today, publicURL string) OutMessage {
 
 	out := OutMessage{Text: text}
 	if publicURL != "" {
-		out.URLButtons = []Button{{Text: ButtonOpenAgenda, Data: publicURL + "/"}}
+		out.Keyboard = [][]Button{{{Text: ButtonOpenAgenda, URL: publicURL + "/"}}}
 	}
 
 	return out
@@ -103,34 +156,36 @@ func RenderMissed(items []ReminderItem, today string) OutMessage {
 	return OutMessage{Text: text}
 }
 
-// reminderMessage adds the buttons of a single Reminder (P-16.4): «Готово» only
-// while the Project has a Final column, «На завтра» only on a due Reminder, and
-// «Открыть» only with a public URL.
-func reminderMessage(it ReminderItem, text, publicURL string, postpone bool) OutMessage {
-	out := OutMessage{Text: text}
+// reminderKeyboard builds the keyboard of one Reminder (P-16.3 (T), P-16.4):
+// one button per id, in list order, 2 per row (P-26.3). A button hidden at send
+// time is skipped and leaves no hole: «Готово» without a Final column, «В
+// следующую колонку» without a Column right of the Task's own, «Открыть»
+// without a public URL. An unknown id is skipped too.
+func reminderKeyboard(it ReminderItem, ids []ReminderButton, publicURL string) [][]Button {
+	buttons := make([]Button, 0, len(ids))
 
-	if it.HasFinalColumn {
-		out.CallbackButtons = append(out.CallbackButtons, Button{
-			Text: ButtonDone,
-			Data: fmt.Sprintf(CallbackDone, it.TaskID),
-		})
+	for _, id := range ids {
+		switch {
+		case id == ReminderButtonDone && !it.HasFinalColumn,
+			id == ReminderButtonNextColumn && !it.HasNextColumn:
+			continue
+		case id == ReminderButtonOpen:
+			if publicURL != "" {
+				buttons = append(buttons, Button{Text: ButtonOpen, URL: fmt.Sprintf(TaskURLFormat, publicURL, it.TaskID)})
+			}
+
+			continue
+		}
+
+		callback, ok := reminderCallbacks[id]
+		if !ok {
+			continue
+		}
+
+		buttons = append(buttons, Button{Text: callback[0], Data: fmt.Sprintf(callback[1], it.TaskID)})
 	}
 
-	if postpone {
-		out.CallbackButtons = append(out.CallbackButtons, Button{
-			Text: ButtonTomorrow,
-			Data: fmt.Sprintf(CallbackPostpone, it.TaskID),
-		})
-	}
-
-	if publicURL != "" {
-		out.URLButtons = append(out.URLButtons, Button{
-			Text: ButtonOpen,
-			Data: fmt.Sprintf(TaskURLFormat, publicURL, it.TaskID),
-		})
-	}
-
-	return out
+	return inRows(buttons)
 }
 
 // The line forms of the Digest sections (P-16.2).

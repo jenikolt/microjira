@@ -64,6 +64,7 @@ export * from './project';
 export * from './projectColor';
 export * from './projectCreate';
 export * from './projectPatch';
+export * from './reminderButton';
 export * from './reminderLead';
 export * from './searchResult';
 export * from './searchTasksParams';

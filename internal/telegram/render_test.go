@@ -26,15 +26,42 @@ func testItem() ReminderItem {
 	}
 }
 
-// buttonTexts returns the texts of one button row, so a test compares copy
-// without the data of each button.
-func buttonTexts(buttons []Button) []string {
-	texts := make([]string, 0, len(buttons))
-	for _, button := range buttons {
-		texts = append(texts, button.Text)
+// The default button lists of migration 00012 (P-16.3).
+var (
+	defaultBefore = []ReminderButton{ReminderButtonDone, ReminderButtonOpen}
+	defaultDue    = []ReminderButton{ReminderButtonDone, ReminderButtonTomorrow, ReminderButtonOpen}
+)
+
+// keyboardTexts returns the labels of a keyboard, a row as `a|b` and the rows
+// joined by ` / `, so a test compares copy and layout without the data.
+func keyboardTexts(rows [][]Button) string {
+	parts := make([]string, 0, len(rows))
+
+	for _, row := range rows {
+		texts := make([]string, 0, len(row))
+		for _, button := range row {
+			texts = append(texts, button.Text)
+		}
+
+		parts = append(parts, strings.Join(texts, "|"))
 	}
 
-	return texts
+	return strings.Join(parts, " / ")
+}
+
+// equalKeyboard compares two keyboards by rows, copy, data and URL.
+func equalKeyboard(got, want [][]Button) bool {
+	if len(got) != len(want) {
+		return false
+	}
+
+	for index := range got {
+		if !equalButtons(got[index], want[index]) {
+			return false
+		}
+	}
+
+	return true
 }
 
 // TestRenderReminders proves the Reminder texts and buttons of AC-11: the exact
@@ -42,7 +69,7 @@ func buttonTexts(buttons []Button) []string {
 // rules that drop buttons.
 func TestRenderReminders(t *testing.T) {
 	t.Run("before matches AC-1", func(t *testing.T) {
-		out := RenderBefore(testItem(), 60, testToday, testPublicURL)
+		out := RenderBefore(testItem(), defaultBefore, 60, testToday, testPublicURL)
 
 		want := "⏰ Через 1 ч срок: <b>Починить кран на кухне</b>\n" +
 			"Дом · В работе\n" +
@@ -51,37 +78,29 @@ func TestRenderReminders(t *testing.T) {
 			t.Errorf("text:\n got %q\nwant %q", out.Text, want)
 		}
 
-		wantCallbacks := []Button{
+		wantKeyboard := [][]Button{{
 			{Text: "Готово", Data: "v1:done:7"},
-		}
-		if !equalButtons(out.CallbackButtons, wantCallbacks) {
-			t.Errorf("callback buttons: got %+v, want %+v", out.CallbackButtons, wantCallbacks)
-		}
-
-		wantURLs := []Button{
-			{Text: "Открыть", Data: "http://192.168.1.10:8080/tasks/7"},
-		}
-		if !equalButtons(out.URLButtons, wantURLs) {
-			t.Errorf("url buttons: got %+v, want %+v", out.URLButtons, wantURLs)
+			{Text: "Открыть", URL: "http://192.168.1.10:8080/tasks/7"},
+		}}
+		if !equalKeyboard(out.Keyboard, wantKeyboard) {
+			t.Errorf("keyboard: got %+v, want %+v", out.Keyboard, wantKeyboard)
 		}
 	})
 
 	t.Run("due matches AC-1", func(t *testing.T) {
-		out := RenderDue(testItem(), testToday, testPublicURL)
+		out := RenderDue(testItem(), defaultDue, testToday, testPublicURL)
 
 		want := "⚠️ Срок наступил: <b>Починить кран на кухне</b>\nДом · В работе"
 		if out.Text != want {
 			t.Errorf("text:\n got %q\nwant %q", out.Text, want)
 		}
 
-		gotCallbacks := buttonTexts(out.CallbackButtons)
-		wantCallbacks := []string{"Готово", "На завтра"}
-		if strings.Join(gotCallbacks, "|") != strings.Join(wantCallbacks, "|") {
-			t.Errorf("callback buttons: got %v, want %v", gotCallbacks, wantCallbacks)
+		wantKeyboard := [][]Button{
+			{{Text: "Готово", Data: "v1:done:7"}, {Text: "На завтра", Data: "v1:postpone:7"}},
+			{{Text: "Открыть", URL: "http://192.168.1.10:8080/tasks/7"}},
 		}
-
-		if len(out.CallbackButtons) != 2 || out.CallbackButtons[1].Data != "v1:postpone:7" {
-			t.Errorf("postpone button: got %+v, want v1:postpone:7", out.CallbackButtons)
+		if !equalKeyboard(out.Keyboard, wantKeyboard) {
+			t.Errorf("keyboard: got %+v, want %+v", out.Keyboard, wantKeyboard)
 		}
 	})
 
@@ -91,7 +110,7 @@ func TestRenderReminders(t *testing.T) {
 		item.ProjectName = "A&B"
 		item.ColumnName = "C<D>"
 
-		out := RenderBefore(item, 60, testToday, "")
+		out := RenderBefore(item, defaultBefore, 60, testToday, "")
 
 		want := "⏰ Через 1 ч срок: <b>a &lt;b&gt;&amp;&lt;/b&gt;</b>\n" +
 			"A&amp;B · C&lt;D&gt;\n" +
@@ -105,7 +124,7 @@ func TestRenderReminders(t *testing.T) {
 		item := testItem()
 		item.Title = strings.Repeat("я", 250)
 
-		out := RenderBefore(item, 60, testToday, "")
+		out := RenderBefore(item, defaultBefore, 60, testToday, "")
 
 		start := strings.Index(out.Text, "<b>")
 		end := strings.Index(out.Text, "</b>")
@@ -139,7 +158,7 @@ func TestRenderReminders(t *testing.T) {
 				item.DeadlineDate = testCase.date
 				item.DeadlineTime = testCase.time
 
-				out := RenderBefore(item, 60, testToday, "")
+				out := RenderBefore(item, defaultBefore, 60, testToday, "")
 				if !strings.Contains(out.Text, "\n"+testCase.want) {
 					t.Errorf("text %q does not contain %q", out.Text, testCase.want)
 				}
@@ -156,7 +175,7 @@ func TestRenderReminders(t *testing.T) {
 		}
 
 		for lead, prefix := range cases {
-			if out := RenderBefore(testItem(), lead, testToday, ""); !strings.HasPrefix(out.Text, prefix) {
+			if out := RenderBefore(testItem(), defaultBefore, lead, testToday, ""); !strings.HasPrefix(out.Text, prefix) {
 				t.Errorf("lead %d: text %q does not start with %q", lead, out.Text, prefix)
 			}
 		}
@@ -166,25 +185,25 @@ func TestRenderReminders(t *testing.T) {
 		item := testItem()
 		item.HasFinalColumn = false
 
-		before := RenderBefore(item, 60, testToday, testPublicURL)
-		if len(before.CallbackButtons) != 0 {
-			t.Errorf("before callbacks: got %+v, want none", before.CallbackButtons)
+		before := RenderBefore(item, defaultBefore, 60, testToday, testPublicURL)
+		if got := keyboardTexts(before.Keyboard); got != "Открыть" {
+			t.Errorf("before keyboard: got %q, want «Открыть» only", got)
 		}
 
-		due := RenderDue(item, testToday, testPublicURL)
-		if got := buttonTexts(due.CallbackButtons); strings.Join(got, "|") != "На завтра" {
-			t.Errorf("due callbacks: got %v, want «На завтра» only", got)
+		due := RenderDue(item, defaultDue, testToday, testPublicURL)
+		if got := keyboardTexts(due.Keyboard); got != "На завтра|Открыть" {
+			t.Errorf("due keyboard: got %q, want «На завтра», «Открыть»", got)
 		}
 	})
 
 	t.Run("no public URL hides the URL buttons", func(t *testing.T) {
 		for name, out := range map[string]OutMessage{
-			"before": RenderBefore(testItem(), 60, testToday, ""),
-			"due":    RenderDue(testItem(), testToday, ""),
+			"before": RenderBefore(testItem(), defaultBefore, 60, testToday, ""),
+			"due":    RenderDue(testItem(), defaultDue, testToday, ""),
 			"digest": RenderDigest(DigestData{Overdue: []ReminderItem{testItem()}}, testToday, ""),
 		} {
-			if len(out.URLButtons) != 0 {
-				t.Errorf("%s url buttons: got %+v, want none", name, out.URLButtons)
+			if hasURLButton(out.Keyboard) {
+				t.Errorf("%s keyboard: got %+v, want no URL button", name, out.Keyboard)
 			}
 		}
 	})
@@ -238,9 +257,9 @@ func TestRenderDigestLimits(t *testing.T) {
 			t.Errorf("text %q does not start with the Overdue section", out.Text)
 		}
 
-		want := []Button{{Text: "Открыть «Сроки»", Data: testPublicURL + "/"}}
-		if !equalButtons(out.URLButtons, want) {
-			t.Errorf("url buttons: got %+v, want %+v", out.URLButtons, want)
+		want := [][]Button{{{Text: "Открыть «Сроки»", URL: testPublicURL + "/"}}}
+		if !equalKeyboard(out.Keyboard, want) {
+			t.Errorf("keyboard: got %+v, want %+v", out.Keyboard, want)
 		}
 	})
 
@@ -326,8 +345,8 @@ func TestRenderDigestLimits(t *testing.T) {
 			t.Errorf("missed message is %d UTF-16 units, want <= %d", got, maxMessageLength)
 		}
 
-		if len(out.CallbackButtons) != 0 || len(out.URLButtons) != 0 {
-			t.Errorf("missed buttons: got %+v / %+v, want none", out.CallbackButtons, out.URLButtons)
+		if len(out.Keyboard) != 0 {
+			t.Errorf("missed keyboard: got %+v, want none", out.Keyboard)
 		}
 	})
 }
@@ -353,8 +372,8 @@ func TestRenderDigestPlan(t *testing.T) {
 			t.Errorf("text: got %q, want %q", out.Text, want)
 		}
 
-		if len(out.URLButtons) != 1 || out.URLButtons[0].Text != "Открыть «Сроки»" {
-			t.Errorf("url buttons: got %+v, want «Открыть «Сроки»»", out.URLButtons)
+		if got := keyboardTexts(out.Keyboard); got != "Открыть «Сроки»" {
+			t.Errorf("keyboard: got %q, want «Открыть «Сроки»»", got)
 		}
 	})
 
@@ -412,6 +431,101 @@ func TestRenderDigestPlan(t *testing.T) {
 
 		if strings.Contains(sections[1], strings.Repeat("Ж", 201)) {
 			t.Error("a plan Title is longer than 200 runes")
+		}
+	})
+}
+
+// TestRenderReminderButtons is 055 AC-3, render half: the keyboard follows
+// «Кнопки в напоминаниях» in list order, 2 per row (P-26.3), and a button
+// hidden at send time leaves no hole (P-16.4).
+func TestRenderReminderButtons(t *testing.T) {
+	t.Run("defaults keep the 025/026 buttons", func(t *testing.T) {
+		before, _ := ParseReminderButtons("done,open")
+		due, _ := ParseReminderButtons("done,tomorrow,open")
+
+		if got := keyboardTexts(RenderBefore(testItem(), before, 60, testToday, testPublicURL).Keyboard); got != "Готово|Открыть" {
+			t.Errorf("before: got %q, want «Готово|Открыть»", got)
+		}
+
+		if got := keyboardTexts(RenderDue(testItem(), due, testToday, testPublicURL).Keyboard); got != "Готово|На завтра / Открыть" {
+			t.Errorf("due: got %q, want «Готово|На завтра / Открыть»", got)
+		}
+	})
+
+	t.Run("every button with its data, 2 per row", func(t *testing.T) {
+		item := testItem()
+		item.HasNextColumn = true
+
+		buttons, unknown := ParseReminderButtons("week,plus_hour,mute,plan_today,next_column,tomorrow,done,open")
+		if len(unknown) != 0 {
+			t.Fatalf("unknown: got %v, want none", unknown)
+		}
+
+		want := [][]Button{
+			{{Text: "Через неделю", Data: "v1:week:7"}, {Text: "Через 1 ч", Data: "v1:hour:7"}},
+			{{Text: "Не напоминать", Data: "v1:mute:7"}, {Text: "В план на сегодня", Data: "v1:plantoday:7"}},
+			{{Text: "В следующую колонку", Data: "v1:next:7"}, {Text: "На завтра", Data: "v1:postpone:7"}},
+			{{Text: "Готово", Data: "v1:done:7"}, {Text: "Открыть", URL: testPublicURL + "/tasks/7"}},
+		}
+
+		if got := RenderDue(item, buttons, testToday, testPublicURL).Keyboard; !equalKeyboard(got, want) {
+			t.Errorf("keyboard:\n got %+v\nwant %+v", got, want)
+		}
+
+		for _, row := range want {
+			for _, button := range row {
+				if len(button.Data) > 64 {
+					t.Errorf("%s: callback data %q is longer than 64 bytes", button.Text, button.Data)
+				}
+			}
+		}
+	})
+
+	t.Run("last Column hides next_column", func(t *testing.T) {
+		buttons, _ := ParseReminderButtons("next_column,plus_hour,mute")
+
+		want := [][]Button{{{Text: "Через 1 ч", Data: "v1:hour:7"}, {Text: "Не напоминать", Data: "v1:mute:7"}}}
+
+		if got := RenderDue(testItem(), buttons, testToday, testPublicURL).Keyboard; !equalKeyboard(got, want) {
+			t.Errorf("keyboard: got %+v, want %+v", got, want)
+		}
+	})
+
+	t.Run("hidden buttons leave no hole", func(t *testing.T) {
+		item := testItem()
+		item.HasFinalColumn = false
+
+		buttons, _ := ParseReminderButtons("done,open,mute,week,tomorrow")
+
+		if got := keyboardTexts(RenderBefore(item, buttons, 60, testToday, "").Keyboard); got != "Не напоминать|Через неделю / На завтра" {
+			t.Errorf("keyboard: got %q, want «Не напоминать|Через неделю / На завтра»", got)
+		}
+	})
+
+	t.Run("no button sends no keyboard", func(t *testing.T) {
+		buttons, unknown := ParseReminderButtons("")
+		if len(buttons) != 0 || len(unknown) != 0 {
+			t.Errorf("parse '': got %v / %v, want nothing", buttons, unknown)
+		}
+
+		if out := RenderDue(testItem(), buttons, testToday, testPublicURL); len(out.Keyboard) != 0 {
+			t.Errorf("keyboard: got %+v, want none", out.Keyboard)
+		}
+
+		if keyboard(nil) != nil {
+			t.Error("keyboard(nil): got a markup, want none")
+		}
+	})
+
+	t.Run("an unknown id is returned apart", func(t *testing.T) {
+		buttons, unknown := ParseReminderButtons("done,snooze,open")
+
+		if len(buttons) != 2 || buttons[0] != ReminderButtonDone || buttons[1] != ReminderButtonOpen {
+			t.Errorf("buttons: got %v, want [done open]", buttons)
+		}
+
+		if len(unknown) != 1 || unknown[0] != "snooze" {
+			t.Errorf("unknown: got %v, want [snooze]", unknown)
 		}
 	})
 }

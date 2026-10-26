@@ -13,6 +13,7 @@
  */
 import type { AutoArchiveDays } from './autoArchiveDays';
 import type { LocalTime } from './localTime';
+import type { ReminderButton } from './reminderButton';
 import type { ReminderLead } from './reminderLead';
 
 /**
@@ -43,4 +44,19 @@ export interface SettingsPatch {
      * @maximum 1440
      */
   dayCapacityMinutes?: number;
+  /**
+     * An existing Column (else 404) that quick capture writes to; `null` returns to the default.
+     * @nullable
+     */
+  telegramCaptureColumnId?: number | null;
+  /**
+     * At most 6 (field code `too_long`), each once (`duplicate`).
+     * @maxItems 6
+     */
+  reminderButtonsBefore?: ReminderButton[];
+  /**
+     * At most 6 (field code `too_long`), each once (`duplicate`).
+     * @maxItems 6
+     */
+  reminderButtonsDue?: ReminderButton[];
 }

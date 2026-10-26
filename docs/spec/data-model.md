@@ -312,7 +312,7 @@ The Pool CHECK sits on the added column and names `is_final`; together with `col
 
 ### 00012 telegram_settings (phase T)
 
-Status: planned (task 055 Part A). File: `internal/db/migrations/00012_telegram_settings.sql`.
+Status: built (task 055). File: `internal/db/migrations/00012_telegram_settings.sql`.
 
 ```sql
 -- «Задачи из Telegram» (P-26.1): the Column quick capture writes to; NULL = the default, the Pool

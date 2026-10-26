@@ -239,7 +239,10 @@ Part B — the loop:
 
 ### Deviations
 
-None. Manual archive (`ArchiveTaskRow`, `ArchiveColumnTasks`, `restoreTask`) is unchanged; no web file changed except the regenerated `web/src/api/gen`.
+- Commit budget overrun in Part B (`e852881`). The commit adds 737 hand-written lines (794 with this Report; the generated `internal/db/store/archive.sql.go` is excluded): `internal/autoarchive/autoarchive_test.go` 445, `internal/autoarchive/autoarchive.go` 162, `internal/planning/archive.go` + `archive_test.go` 104, the other files 26. The AGENTS.md "Budget" limit is about 500 lines; the Parts table estimated about 450. The cause is `autoarchive_test.go`: the SQL fixtures (Board, Columns, Tasks with set `updated_at`, `archived_at` and `version`, the settings row with the time zone, `auto_archive_days` and the marker) and the row-reading helpers that AC-4, AC-5, AC-7 and AC-8 need. The Parts rule (one commit per Part) does not allow a split of Part B, so the Owner accepts or rejects the overrun.
+- Repair (attempt 2): the first Report said "None" here and did not give the overrun above; this entry replaces it. No code changed in the repair.
+
+Manual archive (`ArchiveTaskRow`, `ArchiveColumnTasks`, `restoreTask`) is unchanged; no web file changed except the regenerated `web/src/api/gen`.
 
 ### Follow-ups
 

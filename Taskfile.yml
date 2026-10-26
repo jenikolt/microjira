@@ -169,6 +169,13 @@ tasks:
       - task: build
       - npx playwright test
 
+  screenshots:
+    desc: Build bin/microjira, then write one PNG per built brief §13 frame variant into web/e2e/__screens__
+    dir: web
+    cmds:
+      - task: build
+      - npx playwright test e2e/screenshots.spec.ts
+
   verify:
     desc: The gate for every task (gen:check, lint, test, build)
     cmds:

@@ -8,6 +8,7 @@ export * from './columns/columns';
 export * from './meta/meta';
 export * from './projects/projects';
 export * from './settings/settings';
+export * from './tags/tags';
 export * from './tasks/tasks';
 export * from './telegram/telegram';
 export * from './time-entries/time-entries';

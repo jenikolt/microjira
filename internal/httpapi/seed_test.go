@@ -369,6 +369,140 @@ func TestSeedDerivedValues(t *testing.T) {
 			}
 		}
 	})
+
+	// 052 AC-8 (API): seed.md "Card Tag chips", "Importance" and "Tag use"
+	// (phase B). Tags are found by name and Tasks by Title.
+	t.Run("tags", func(t *testing.T) {
+		tags := listTags(t, a)
+
+		wantNames := []string{"выходной", "дача", "дом", "здоровье", "нет сил", "работа", "спорт", "тяжёлое"}
+		wantCounts := []int32{1, 1, 5, 1, 0, 6, 0, 3}
+
+		if len(tags) != len(wantNames) {
+			t.Fatalf("tags: got %d, want %d", len(tags), len(wantNames))
+		}
+
+		names := make(map[int64]string, len(tags))
+		ids := make(map[string]int64, len(tags))
+
+		for index, tag := range tags {
+			names[tag.Id] = tag.Name
+			ids[tag.Name] = tag.Id
+
+			if tag.Name != wantNames[index] {
+				t.Errorf("tags[%d].name = %q, want %q", index, tag.Name, wantNames[index])
+			}
+
+			if tag.TaskCount != wantCounts[index] {
+				t.Errorf("%s: taskCount = %d, want %d", tag.Name, tag.TaskCount, wantCounts[index])
+			}
+
+			high := tag.DefaultImportance != nil && *tag.DefaultImportance == apigen.ImportanceHigh
+
+			if tag.Name == "здоровье" && !high || tag.Name != "здоровье" && tag.DefaultImportance != nil {
+				t.Errorf("%s: defaultImportance = %v, want high only on «здоровье»", tag.Name, tag.DefaultImportance)
+			}
+		}
+
+		for _, tag := range tags {
+			var want []int64
+			if tag.Name == "нет сил" {
+				want = []int64{ids["спорт"], ids["тяжёлое"]}
+			}
+
+			wantIDList(t, tag.Name+" incompatibleTagIds", tag.IncompatibleTagIds, want...)
+		}
+
+		chips := map[string][]string{
+			"Оплатить коммунальные услуги":     {"дом"},
+			"Купить продукты на неделю":        {"дом"},
+			"Записаться к стоматологу":         {"здоровье"},
+			"Разобрать балкон":                 {"выходной", "дом", "тяжёлое"},
+			"Починить кран на кухне":           {"дом"},
+			"Заменить лампочку в коридоре":     {"дом"},
+			"Созвон с подрядчиком":             {"работа"},
+			"Написать ТЗ на лендинг":           {"работа"},
+			"Подготовить отчёт за квартал":     {"работа"},
+			"Обновить презентацию для клиента": {"работа"},
+			"Перейти на новую CRM":             {"работа"},
+			"Покрасить стены в спальне":        {"дача", "тяжёлое"},
+			"Демонтаж старой плитки":           {"тяжёлое"},
+			"Разобрать входящую почту за сентябрь и ответить на письма от бухгалтерии, юристов и отдела закупок": {"работа"},
+		}
+
+		effective := map[string]apigen.Importance{
+			"Записаться к стоматологу":         apigen.ImportanceHigh,
+			"Подготовить отчёт за квартал":     apigen.ImportanceHigh,
+			"Обновить презентацию для клиента": apigen.ImportanceHigh,
+			"Заменить лампочку в коридоре":     apigen.ImportanceLow,
+		}
+
+		own := map[string]apigen.Importance{
+			"Подготовить отчёт за квартал":     apigen.ImportanceHigh,
+			"Обновить презентацию для клиента": apigen.ImportanceHigh,
+			"Заменить лампочку в коридоре":     apigen.ImportanceLow,
+		}
+
+		cards := 0
+
+		for _, name := range []string{"Дом", "Работа", "Ремонт"} {
+			for _, card := range seedBoard(t, a, name).Cards {
+				cards++
+
+				var got []string
+				for _, id := range card.TagIds {
+					got = append(got, names[id])
+				}
+
+				if strings.Join(got, ", ") != strings.Join(chips[card.Title], ", ") {
+					t.Errorf("%q: tags = %v, want %v", card.Title, got, chips[card.Title])
+				}
+
+				if len(card.TagIds) > 3 {
+					t.Errorf("%q: %d Tags, want at most 3 (no «+N»)", card.Title, len(card.TagIds))
+				}
+
+				wantEffective := apigen.ImportanceNormal
+				if value, ok := effective[card.Title]; ok {
+					wantEffective = value
+				}
+
+				if card.EffectiveImportance != wantEffective {
+					t.Errorf("%q: card effectiveImportance = %q, want %q", card.Title, card.EffectiveImportance, wantEffective)
+				}
+
+				task := getTask(t, a, card.Id)
+
+				if task.EffectiveImportance != wantEffective {
+					t.Errorf("%q: task effectiveImportance = %q, want %q", card.Title, task.EffectiveImportance, wantEffective)
+				}
+
+				if want, ok := own[card.Title]; ok != (task.Importance != nil) || (ok && *task.Importance != want) {
+					t.Errorf("%q: importance = %v, want %q (empty = null)", card.Title, task.Importance, want)
+				}
+			}
+		}
+
+		if cards != 19 {
+			t.Errorf("cards: got %d, want the 19 non-Archived Tasks", cards)
+		}
+
+		// The Archived Task has no Tag and no Importance (seed.md).
+		page, _ := seedArchive(t, a, seedProject(t, a, "Дом").Id)
+
+		if len(page.Items) != 1 {
+			t.Fatalf("archive of «Дом»: got %d items, want 1", len(page.Items))
+		}
+
+		for _, item := range page.Items {
+			task := getTask(t, a, item.Id)
+
+			if len(task.TagIds) != 0 || task.Importance != nil || task.EffectiveImportance != apigen.ImportanceNormal {
+				t.Errorf("Archived %q: tags %v, importance %v, effective %q; want none, null, normal",
+					task.Title, task.TagIds, task.Importance, task.EffectiveImportance)
+			}
+		}
+	})
 }
 
 // seedProject answers the Project of one name through listProjects.

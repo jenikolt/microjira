@@ -178,329 +178,41 @@ Moved into `api/openapi.yaml` by task 051 Part A.
 
 Block B/1 — tags — append to the top-level `tags:` list:
 
-```yaml
-  - name: tags
-    description: Global Tags of Tasks and dates (P-23).
-```
+Moved into `api/openapi.yaml` by task 052 Part A.
 
 Block B/2 — paths — append at the end of `paths:`:
 
-```yaml
-  /tags:
-    get:
-      tags: [tags]
-      operationId: listTags
-      summary: List all Tags
-      description: >-
-        Returns every Tag in name order (case-insensitive name, then id) with
-        its default Importance, its incompatible Tags and the number of Tasks
-        that have it, Archived Tasks included.
-        Rules: P-23.
-      responses:
-        '200':
-          description: All Tags in name order.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Tag'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '500':
-          $ref: '#/components/responses/Internal'
-    post:
-      tags: [tags]
-      operationId: createTag
-      summary: Create a Tag
-      description: >-
-        Creates a Tag. The name is trimmed, 1 to 40 characters, and unique
-        among Tags ignoring case (409 `name_taken`). `incompatibleTagIds`
-        names existing Tags (an unknown id gives 404), each once (field code
-        `duplicate`).
-        Rules: P-23.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TagCreate'
-      responses:
-        '201':
-          description: The new Tag.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Tag'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/Internal'
-  /tags/{tagId}:
-    parameters:
-      - $ref: '#/components/parameters/TagId'
-    patch:
-      tags: [tags]
-      operationId: updateTag
-      summary: Change a Tag
-      description: >-
-        Merges the given fields into the Tag. A new name must be unique among
-        Tags ignoring case (409 `name_taken`); a change of the case of its own
-        name is allowed. `null` clears `defaultImportance`.
-        `incompatibleTagIds` replaces the list: existing Tags only (an unknown
-        id gives 404), each once (field code `duplicate`), never the Tag
-        itself (field code `invalid_format`).
-        Rules: P-23.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TagPatch'
-      responses:
-        '200':
-          description: The Tag after the change.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Tag'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/Internal'
-    delete:
-      tags: [tags]
-      operationId: deleteTag
-      summary: Delete a Tag
-      description: >-
-        Deletes the Tag permanently. It is removed from every Task, Archived
-        ones included (the Tasks keep their `version`), and from every
-        incompatible list.
-        Rules: P-23.
-      responses:
-        '204':
-          description: The Tag is deleted.
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/Internal'
-```
+Moved into `api/openapi.yaml` by task 052 Part A.
 
 Block B/3 — parameters — append at the end of `components/parameters`:
 
-```yaml
-    TagId:
-      name: tagId
-      in: path
-      required: true
-      description: Tag id.
-      schema:
-        type: integer
-        format: int64
-```
+Moved into `api/openapi.yaml` by task 052 Part A.
 
 Block B/4 — schemas — append at the end of `components/schemas`:
 
-```yaml
-    Importance:
-      type: string
-      enum: [low, normal, high]
-      description: The Owner's rating of how much a Task matters (P-23).
-    Tag:
-      type: object
-      required: [id, name, defaultImportance, incompatibleTagIds, taskCount, createdAt, updatedAt]
-      properties:
-        id:
-          type: integer
-          format: int64
-        name:
-          type: string
-          description: 1 to 40 characters, unique among Tags ignoring case.
-        defaultImportance:
-          allOf:
-            - $ref: '#/components/schemas/Importance'
-          nullable: true
-          description: >-
-            The Importance a Task without its own value inherits from this
-            Tag; `null` = none.
-        incompatibleTagIds:
-          type: array
-          description: >-
-            Tags of Tasks that a date carrying this Tag does not suit (the
-            direction is date Tag to Task Tags), in name order.
-          items:
-            type: integer
-            format: int64
-        taskCount:
-          type: integer
-          format: int32
-          description: Number of Tasks that have the Tag, Archived Tasks included.
-        createdAt:
-          type: integer
-          format: int64
-        updatedAt:
-          type: integer
-          format: int64
-    TagCreate:
-      type: object
-      required: [name]
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 40
-        defaultImportance:
-          allOf:
-            - $ref: '#/components/schemas/Importance'
-          nullable: true
-          description: Absent or `null` = none.
-        incompatibleTagIds:
-          type: array
-          items:
-            type: integer
-            format: int64
-    TagPatch:
-      type: object
-      description: Fields to change; an absent field stays unchanged.
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 40
-        defaultImportance:
-          type: string
-          enum: [low, normal, high]
-          nullable: true
-          x-go-type: nullable.Nullable[string]
-          x-go-type-import:
-            path: github.com/oapi-codegen/nullable
-          x-go-type-skip-optional-pointer: true
-          description: An Importance value (schema `Importance`); `null` clears it.
-        incompatibleTagIds:
-          type: array
-          description: Replaces the list.
-          items:
-            type: integer
-            format: int64
-```
+Moved into `api/openapi.yaml` by task 052 Part A.
 
 #### Task 052 Part B
 
 Block B/5 — props of `Task` — append to its `properties`:
 
-```yaml
-        tagIds:
-          type: array
-          description: >-
-            Ids of the Task's Tags (at most 10), in name order. Always sent;
-            optional in the schema until the contract close lists it in
-            `required`.
-          items:
-            type: integer
-            format: int64
-          x-go-type-skip-optional-pointer: true
-          x-omitempty: false
-        importance:
-          allOf:
-            - $ref: '#/components/schemas/Importance'
-          nullable: true
-          x-omitempty: false
-          description: >-
-            The Task's own Importance; `null` = inherited from its Tags.
-            Always sent (planned field, as `tagIds`).
-        effectiveImportance:
-          allOf:
-            - $ref: '#/components/schemas/Importance'
-          x-go-type-skip-optional-pointer: true
-          x-omitempty: false
-          description: >-
-            The Task value when set, else the highest default Importance of
-            its Tags, else `normal` (P-23). Always sent (planned field, as
-            `tagIds`).
-```
+Moved into `api/openapi.yaml` by task 052 Part B.
 
 Block B/6 — props of `Card` — append to its `properties`:
 
-```yaml
-        tagIds:
-          type: array
-          description: >-
-            Ids of the Task's Tags, in name order. Always sent; optional in the
-            schema until the contract close lists it in `required`.
-          items:
-            type: integer
-            format: int64
-          x-go-type-skip-optional-pointer: true
-          x-omitempty: false
-        effectiveImportance:
-          allOf:
-            - $ref: '#/components/schemas/Importance'
-          x-go-type-skip-optional-pointer: true
-          x-omitempty: false
-          description: >-
-            Effective Importance (see `Task.effectiveImportance`). Always sent
-            (planned field, as `tagIds`).
-```
+Moved into `api/openapi.yaml` by task 052 Part B.
 
 Block B/7 — props of `TaskPatch` — append to its `properties`:
 
-```yaml
-        tagIds:
-          type: array
-          maxItems: 10
-          description: >-
-            Replaces the Tag set: at most 10 (field code `too_long`), each id
-            once (`duplicate`); an unknown Tag gives 404.
-          items:
-            type: integer
-            format: int64
-        importance:
-          type: string
-          enum: [low, normal, high]
-          nullable: true
-          x-go-type: nullable.Nullable[string]
-          x-go-type-import:
-            path: github.com/oapi-codegen/nullable
-          x-go-type-skip-optional-pointer: true
-          description: >-
-            The Task's own Importance (schema `Importance`); `null` makes it
-            inherit from its Tags.
-```
+Moved into `api/openapi.yaml` by task 052 Part B.
 
 Block B/8 — insert into operation `updateTask` — before its `Rules:` line; that line becomes `Rules: P-4, P-7, P-9, P-10, P-13, P-15, P-16.2, P-23.`:
 
-```yaml
-        `tagIds` replaces the Tag set and `importance` sets the Task's own
-        Importance; neither is guarded by `version`.
-```
+Moved into `api/openapi.yaml` by task 052 Part B.
 
 Block B/9 — description of property `Task.version` — replace it:
 
-```yaml
-          description: >-
-            Incremented on every change of this Task: its own fields (its Tag
-            set and Importance included), its own moves, its Completed or
-            Archived state (auto-archive included, P-13), and the Description
-            rewrite by `deleteAttachment`. Position shifts caused by moving,
-            restoring or deleting other Tasks do not increment it; neither do
-            Time entry changes, `uploadAttachment` or `deleteTag` (derived
-            values such as `spentMinutes` and `attachmentCount` do not count).
-            Send it back in `updateTask`.
-```
+Moved into `api/openapi.yaml` by task 052 Part B.
 
 ### Phase C1
 

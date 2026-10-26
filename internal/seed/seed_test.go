@@ -353,6 +353,92 @@ func TestRun(t *testing.T) {
 			t.Errorf("auto_archive_days: got %d, want 7", got)
 		}
 	})
+
+	// 052 AC-8 (rows): the Tags of seed.md "Tags (phase B)", their incompatible
+	// pairs, the Task Tags and the Task Importance of "Tasks (phases B, C1, P)";
+	// no seed write moves a Task's version or updated_at ("Time base").
+	t.Run("tags", func(t *testing.T) {
+		instance := newTestInstance(t, referenceNow)
+		instance.run(t)
+
+		for table, want := range map[string]int{"tags": 8, "tag_incompatibilities": 2, "task_tags": 17} {
+			if got := instance.count(t, "SELECT COUNT(*) FROM "+table); got != want {
+				t.Errorf("%s rows: got %d, want %d", table, got, want)
+			}
+		}
+
+		createdAt := hoursAgo(referenceNow, createdHoursAgo)
+
+		var names []string
+
+		rows, err := instance.db.QueryContext(t.Context(),
+			"SELECT name, name_key, COALESCE(default_importance, ''), created_at, updated_at FROM tags ORDER BY id")
+		if err != nil {
+			t.Fatalf("read the tags: %v", err)
+		}
+
+		defer func() { _ = rows.Close() }()
+
+		for rows.Next() {
+			var (
+				name, key, importance string
+				created, updated      int64
+			)
+
+			if err := rows.Scan(&name, &key, &importance, &created, &updated); err != nil {
+				t.Fatalf("scan a tag: %v", err)
+			}
+
+			names = append(names, name)
+
+			if key != name {
+				t.Errorf("tag %q: name_key %q, want the name", name, key)
+			}
+
+			if want := map[bool]string{true: "high", false: ""}[name == "здоровье"]; importance != want {
+				t.Errorf("tag %q: default_importance %q, want %q", name, importance, want)
+			}
+
+			if created != createdAt || updated != createdAt {
+				t.Errorf("tag %q: stamps %d/%d, want %d", name, created, updated, createdAt)
+			}
+		}
+
+		if err := rows.Err(); err != nil {
+			t.Fatalf("read the tags: %v", err)
+		}
+
+		if want := []string{"выходной", "дача", "дом", "здоровье", "нет сил", "работа", "спорт", "тяжёлое"}; fmt.Sprint(names) != fmt.Sprint(want) {
+			t.Errorf("tags: got %v, want %v", names, want)
+		}
+
+		if got := instance.count(t, `SELECT COUNT(*) FROM tag_incompatibilities AS ti
+			JOIN tags AS a ON a.id = ti.tag_id JOIN tags AS b ON b.id = ti.incompatible_tag_id
+			WHERE a.name = 'нет сил' AND b.name IN ('спорт', 'тяжёлое')`); got != 2 {
+			t.Errorf("incompatible pairs of «нет сил»: got %d, want спорт and тяжёлое", got)
+		}
+
+		for title, want := range map[string]string{
+			"Подготовить отчёт за квартал":     "high",
+			"Обновить презентацию для клиента": "high",
+			"Заменить лампочку в коридоре":     "low",
+		} {
+			if got := instance.count(t, "SELECT COUNT(*) FROM tasks WHERE title = ? AND importance = ?", title, want); got != 1 {
+				t.Errorf("importance of %q: want %q", title, want)
+			}
+		}
+
+		if got := instance.count(t, "SELECT COUNT(*) FROM tasks WHERE importance IS NOT NULL"); got != 3 {
+			t.Errorf("Tasks with an Importance: got %d, want 3", got)
+		}
+
+		// version 1 and updated_at = the latest of created, completed and
+		// archived on every Task.
+		if got := instance.count(t, `SELECT COUNT(*) FROM tasks
+			WHERE version <> 1 OR updated_at <> MAX(created_at, COALESCE(completed_at, 0), COALESCE(archived_at, 0))`); got != 0 {
+			t.Errorf("Tasks with a moved version or updated_at: got %d, want 0", got)
+		}
+	})
 }
 
 // TestGradientPNG proves AC-5: the size, the two gradient ends and the circles.

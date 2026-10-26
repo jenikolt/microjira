@@ -83,6 +83,20 @@ type Setting struct {
 	LastAutoArchiveDate  sql.NullString
 }
 
+type Tag struct {
+	ID                int64
+	Name              string
+	NameKey           string
+	DefaultImportance sql.NullString
+	CreatedAt         int64
+	UpdatedAt         int64
+}
+
+type TagIncompatibility struct {
+	TagID             int64
+	IncompatibleTagID int64
+}
+
 type Task struct {
 	ID              int64
 	ProjectID       int64
@@ -104,6 +118,12 @@ type Task struct {
 	Version         int64
 	CreatedAt       int64
 	UpdatedAt       int64
+	Importance      sql.NullString
+}
+
+type TaskTag struct {
+	TaskID int64
+	TagID  int64
 }
 
 type TelegramLink struct {

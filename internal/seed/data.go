@@ -55,27 +55,32 @@ var dataset = []projectSpec{
 			{
 				Column:       "Сделать",
 				Title:        "Оплатить коммунальные услуги",
+				Tags:         []string{"дом"},
 				DeadlineDays: days(-1),
 			},
 			{
 				Column:       "Сделать",
 				Title:        "Купить продукты на неделю",
+				Tags:         []string{"дом"},
 				DeadlineDays: days(1),
 				Description:  descriptionA,
 			},
 			{
 				Column: "Сделать",
 				Title:  "Записаться к стоматологу",
+				Tags:   []string{"здоровье"},
 			},
 			{
 				Column:       "Сделать",
 				Title:        "Разобрать балкон",
+				Tags:         []string{"выходной", "дом", "тяжёлое"},
 				DeadlineDays: days(5),
 				Estimate:     240,
 			},
 			{
 				Column:       "В работе",
 				Title:        "Починить кран на кухне",
+				Tags:         []string{"дом"},
 				DeadlineDays: days(0),
 				DeadlineTime: "18:00",
 				Estimate:     60,
@@ -88,6 +93,8 @@ var dataset = []projectSpec{
 			{
 				Column:            "Готово",
 				Title:             "Заменить лампочку в коридоре",
+				Tags:              []string{"дом"},
+				Importance:        "low",
 				DeadlineDays:      days(-2),
 				Estimate:          15,
 				Entries:           []entrySpec{{Days: -2, Minutes: 10}},
@@ -118,6 +125,7 @@ var dataset = []projectSpec{
 			{
 				Column: "Бэклог",
 				Title:  "Разобрать входящую почту за сентябрь и ответить на письма от бухгалтерии, юристов и отдела закупок",
+				Tags:   []string{"работа"},
 			},
 			{
 				Column:       "Бэклог",
@@ -128,12 +136,14 @@ var dataset = []projectSpec{
 			{
 				Column:       "Сделать",
 				Title:        "Созвон с подрядчиком",
+				Tags:         []string{"работа"},
 				DeadlineDays: days(0),
 				Estimate:     30,
 			},
 			{
 				Column:       "Сделать",
 				Title:        "Написать ТЗ на лендинг",
+				Tags:         []string{"работа"},
 				DeadlineDays: days(1),
 				DeadlineTime: "10:00",
 				Estimate:     180,
@@ -147,6 +157,8 @@ var dataset = []projectSpec{
 			{
 				Column:       "В работе",
 				Title:        "Подготовить отчёт за квартал",
+				Tags:         []string{"работа"},
+				Importance:   "high",
 				DeadlineDays: days(3),
 				DeadlineTime: "12:00",
 				Estimate:     360,
@@ -158,6 +170,8 @@ var dataset = []projectSpec{
 			{
 				Column:       "На проверке",
 				Title:        "Обновить презентацию для клиента",
+				Tags:         []string{"работа"},
+				Importance:   "high",
 				DeadlineDays: days(-1),
 				DeadlineTime: "15:00",
 				Estimate:     120,
@@ -175,6 +189,7 @@ var dataset = []projectSpec{
 			{
 				Column:            "Отменено",
 				Title:             "Перейти на новую CRM",
+				Tags:              []string{"работа"},
 				CompletedHoursAgo: 120,
 			},
 		},
@@ -212,6 +227,7 @@ var dataset = []projectSpec{
 			{
 				Column:       "Работы",
 				Title:        "Покрасить стены в спальне",
+				Tags:         []string{"дача", "тяжёлое"},
 				DeadlineDays: days(4),
 				Estimate:     480,
 				Entries: []entrySpec{
@@ -222,6 +238,7 @@ var dataset = []projectSpec{
 			{
 				Column:            "Готово",
 				Title:             "Демонтаж старой плитки",
+				Tags:              []string{"тяжёлое"},
 				DeadlineDays:      days(-6),
 				Estimate:          300,
 				Entries:           []entrySpec{{Days: -6, Minutes: 330}},
@@ -229,6 +246,27 @@ var dataset = []projectSpec{
 			},
 		},
 	},
+}
+
+// tags are the Tags of seed.md "Tags (phase B)" in its order, which is name
+// order.
+var tags = []tagSpec{
+	{Name: "выходной"},
+	{Name: "дача"},
+	{Name: "дом"},
+	{Name: "здоровье", Default: "high"},
+	{Name: "нет сил", Incompatible: []string{"спорт", "тяжёлое"}},
+	{Name: "работа"},
+	{Name: "спорт"},
+	{Name: "тяжёлое"},
+}
+
+// tagSpec is one Tag of the dataset: its name, its default Importance ("" is
+// the "—" cell) and the names of its incompatible Tags (P-23).
+type tagSpec struct {
+	Name         string
+	Default      string
+	Incompatible []string
 }
 
 // projectSpec is one Project of the dataset with its Columns and Tasks.
@@ -259,6 +297,11 @@ type taskSpec struct {
 	CompletedHoursAgo int
 	ArchivedHoursAgo  int
 	Muted             bool
+	// Tags are the Tag names of the Task in name order (phase B).
+	Tags []string
+	// Importance is the Task's own Importance; "" is the "—" cell (NULL,
+	// «По тегам», phase B).
+	Importance string
 }
 
 // entrySpec is one Time entry of a Task: the local date `D+Days`, the minutes

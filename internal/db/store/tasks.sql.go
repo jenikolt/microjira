@@ -19,6 +19,15 @@ func (q *Queries) DeleteTask(ctx context.Context, id int64) error {
 	return err
 }
 
+const deleteTaskTags = `-- name: DeleteTaskTags :exec
+DELETE FROM task_tags WHERE task_id = ?
+`
+
+func (q *Queries) DeleteTaskTags(ctx context.Context, taskID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteTaskTags, taskID)
+	return err
+}
+
 const getLeftmostFinalColumn = `-- name: GetLeftmostFinalColumn :one
 SELECT id, project_id, name, name_key, is_final, position, created_at, updated_at FROM columns WHERE project_id = ? AND is_final = 1 ORDER BY position LIMIT 1
 `
@@ -40,7 +49,7 @@ func (q *Queries) GetLeftmostFinalColumn(ctx context.Context, projectID int64) (
 }
 
 const getTask = `-- name: GetTask :one
-SELECT id, project_id, column_id, position, title, description, search_text, deadline_date, deadline_time, deadline_at, deadline_set_at, estimate_minutes, muted, checklist_total, checklist_done, completed_at, archived_at, version, created_at, updated_at FROM tasks WHERE id = ?
+SELECT id, project_id, column_id, position, title, description, search_text, deadline_date, deadline_time, deadline_at, deadline_set_at, estimate_minutes, muted, checklist_total, checklist_done, completed_at, archived_at, version, created_at, updated_at, importance FROM tasks WHERE id = ?
 `
 
 func (q *Queries) GetTask(ctx context.Context, id int64) (Task, error) {
@@ -67,6 +76,7 @@ func (q *Queries) GetTask(ctx context.Context, id int64) (Task, error) {
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Importance,
 	)
 	return i, err
 }
@@ -75,6 +85,7 @@ const getTaskView = `-- name: GetTaskView :one
 SELECT t.id, t.project_id, t.column_id, t.position, t.title, t.description, t.deadline_date,
        t.deadline_time, t.deadline_at, t.estimate_minutes, t.muted, t.checklist_total,
        t.checklist_done, t.completed_at, t.archived_at, t.version, t.created_at, t.updated_at,
+       t.importance,
        p.name AS project_name, p.color AS project_color,
        c.name AS column_name, c.is_final AS column_is_final,
        CAST(EXISTS (SELECT 1 FROM columns AS f WHERE f.project_id = t.project_id AND f.is_final = 1) AS INTEGER) AS has_final_column
@@ -103,6 +114,7 @@ type GetTaskViewRow struct {
 	Version         int64
 	CreatedAt       int64
 	UpdatedAt       int64
+	Importance      sql.NullString
 	ProjectName     string
 	ProjectColor    string
 	ColumnName      string
@@ -132,6 +144,7 @@ func (q *Queries) GetTaskView(ctx context.Context, id int64) (GetTaskViewRow, er
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Importance,
 		&i.ProjectName,
 		&i.ProjectColor,
 		&i.ColumnName,
@@ -172,6 +185,20 @@ func (q *Queries) InsertTask(ctx context.Context, arg InsertTaskParams) (int64, 
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const insertTaskTag = `-- name: InsertTaskTag :exec
+INSERT INTO task_tags (task_id, tag_id) VALUES (?, ?)
+`
+
+type InsertTaskTagParams struct {
+	TaskID int64
+	TagID  int64
+}
+
+func (q *Queries) InsertTaskTag(ctx context.Context, arg InsertTaskTagParams) error {
+	_, err := q.db.ExecContext(ctx, insertTaskTag, arg.TaskID, arg.TagID)
+	return err
 }
 
 const listColumnTaskIDs = `-- name: ListColumnTaskIDs :many
@@ -234,6 +261,41 @@ func (q *Queries) ListTaskDeadlines(ctx context.Context) ([]ListTaskDeadlinesRow
 	return items, nil
 }
 
+const listTaskTagIDs = `-- name: ListTaskTagIDs :many
+SELECT tt.tag_id, tg.default_importance
+FROM task_tags AS tt JOIN tags AS tg ON tg.id = tt.tag_id
+WHERE tt.task_id = ?
+ORDER BY tg.name_key, tg.id
+`
+
+type ListTaskTagIDsRow struct {
+	TagID             int64
+	DefaultImportance sql.NullString
+}
+
+func (q *Queries) ListTaskTagIDs(ctx context.Context, taskID int64) ([]ListTaskTagIDsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listTaskTagIDs, taskID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTaskTagIDsRow
+	for rows.Next() {
+		var i ListTaskTagIDsRow
+		if err := rows.Scan(&i.TagID, &i.DefaultImportance); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setTaskDeadlineAt = `-- name: SetTaskDeadlineAt :exec
 UPDATE tasks SET deadline_at = ? WHERE id = ?
 `
@@ -265,7 +327,7 @@ func (q *Queries) SetTaskPosition(ctx context.Context, arg SetTaskPositionParams
 const updateTaskFields = `-- name: UpdateTaskFields :exec
 UPDATE tasks SET title = ?, description = ?, search_text = ?, deadline_date = ?, deadline_time = ?,
        deadline_at = ?, deadline_set_at = ?, estimate_minutes = ?, muted = ?, checklist_total = ?,
-       checklist_done = ?, version = version + 1, updated_at = ?
+       checklist_done = ?, importance = ?, version = version + 1, updated_at = ?
 WHERE id = ?
 `
 
@@ -281,6 +343,7 @@ type UpdateTaskFieldsParams struct {
 	Muted           int64
 	ChecklistTotal  int64
 	ChecklistDone   int64
+	Importance      sql.NullString
 	UpdatedAt       int64
 	ID              int64
 }
@@ -298,6 +361,7 @@ func (q *Queries) UpdateTaskFields(ctx context.Context, arg UpdateTaskFieldsPara
 		arg.Muted,
 		arg.ChecklistTotal,
 		arg.ChecklistDone,
+		arg.Importance,
 		arg.UpdatedAt,
 		arg.ID,
 	)

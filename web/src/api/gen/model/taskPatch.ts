@@ -11,6 +11,7 @@
  * Every operation needs a session cookie (security scheme `cookieAuth`), except `login`. `GET /healthz` is outside this contract.
  * OpenAPI spec version: 1.0.0
  */
+import type { TaskPatchImportance } from './taskPatchImportance';
 
 /**
  * Fields to change; an absent field stays unchanged and `null` clears a nullable field. `version` is always required.
@@ -47,4 +48,14 @@ export interface TaskPatch {
      */
   estimateMinutes?: number | null;
   muted?: boolean;
+  /**
+     * Replaces the Tag set: at most 10 (field code `too_long`), each id once (`duplicate`); an unknown Tag gives 404.
+     * @maxItems 10
+     */
+  tagIds?: number[];
+  /**
+     * The Task's own Importance (schema `Importance`); `null` makes it inherit from its Tags.
+     * @nullable
+     */
+  importance?: TaskPatchImportance;
 }

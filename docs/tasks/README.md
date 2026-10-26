@@ -64,7 +64,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 049 | [Planning design: the Plan draft and Statistics](049-plan-design-draft-stats.md) | 048 | 2 | done | Phase C2: 16; phase E: sidebar «Статистика», the chart variables, 72, 73 and the Final kinds in 28. With the Owner (`/design-mockup-task`), never in a runner. |
 | 050 | [Planning design: the Cycle and Conflicts, closing check](050-plan-design-cycle.md) | 049 | 1 | done | Phase D: 19, 85 and «Цикл» in 80; every §13 variant registered in the mockup app and in the README. With the Owner (`/design-mockup-task`), never in a runner. |
 | 051 | [Auto-archive](051-auto-archive.md) | 021, 028, 032, 033, 034 | 2 | done | (phase A) `autoArchiveDays` setting, the midnight loop, the P-15 order in the contract. |
-| 052 | [Tags and Importance on the server](052-tags-server.md) | 051 | 3 | todo | (phase B) Tag CRUD, Task Tags and Importance, effective Importance, seed Tags. |
+| 052 | [Tags and Importance on the server](052-tags-server.md) | 051 | 3 | review | (phase B) Tag CRUD, Task Tags and Importance, effective Importance, seed Tags. |
 | 053 | [Pool columns, Plan date and Day rules](053-day-plan-data.md) | 052 | 2 | todo | (phase C1) Pool flag, Plan date, Day capacity setting, Day rule CRUD. |
 | 054 | [The Day plan read and its Digest section](054-day-plan-read.md) | 053 | 3 | todo | (phase C1) Pure planning rules, `getDayPlan`, `listPoolTasks`, `planTasks`, Digest «План на сегодня», seed C1. |
 | 055 | [Reminder buttons from the settings](055-reminder-buttons.md) | 054 | 3 | todo | (phase T) Capture target and button settings, keyboards 2 per row, five new Bot buttons. |

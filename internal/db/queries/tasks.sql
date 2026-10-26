@@ -2,6 +2,7 @@
 SELECT t.id, t.project_id, t.column_id, t.position, t.title, t.description, t.deadline_date,
        t.deadline_time, t.deadline_at, t.estimate_minutes, t.muted, t.checklist_total,
        t.checklist_done, t.completed_at, t.archived_at, t.version, t.created_at, t.updated_at,
+       t.importance,
        p.name AS project_name, p.color AS project_color,
        c.name AS column_name, c.is_final AS column_is_final,
        CAST(EXISTS (SELECT 1 FROM columns AS f WHERE f.project_id = t.project_id AND f.is_final = 1) AS INTEGER) AS has_final_column
@@ -21,8 +22,20 @@ RETURNING id;
 -- name: UpdateTaskFields :exec
 UPDATE tasks SET title = ?, description = ?, search_text = ?, deadline_date = ?, deadline_time = ?,
        deadline_at = ?, deadline_set_at = ?, estimate_minutes = ?, muted = ?, checklist_total = ?,
-       checklist_done = ?, version = version + 1, updated_at = ?
+       checklist_done = ?, importance = ?, version = version + 1, updated_at = ?
 WHERE id = ?;
+
+-- name: ListTaskTagIDs :many
+SELECT tt.tag_id, tg.default_importance
+FROM task_tags AS tt JOIN tags AS tg ON tg.id = tt.tag_id
+WHERE tt.task_id = ?
+ORDER BY tg.name_key, tg.id;
+
+-- name: DeleteTaskTags :exec
+DELETE FROM task_tags WHERE task_id = ?;
+
+-- name: InsertTaskTag :exec
+INSERT INTO task_tags (task_id, tag_id) VALUES (?, ?);
 
 -- name: DeleteTask :exec
 DELETE FROM tasks WHERE id = ?;

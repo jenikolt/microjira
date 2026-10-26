@@ -6,6 +6,7 @@ package httpapi_test
 
 import (
 	"database/sql"
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -426,6 +427,185 @@ func TestUpdateTaskArchivedBeforeVersion(t *testing.T) {
 		t.Errorf("stored row: got title %q, version %d, updated_at %d; want %q, 3, %d",
 			row.Title, row.Version, row.UpdatedAt, "Демонтаж плитки", done)
 	}
+}
+
+// TestUpdateTaskTags is task 052 AC-4: the Tag set of `updateTask` (P-4, P-23):
+// at most 10, each once, existing Tags only; a changed set joins the one
+// `version` bump of the request and the stored set changes nothing.
+func TestUpdateTaskTags(t *testing.T) {
+	a := newTestAPI(t)
+
+	board := getBoard(t, a, newProject(t, a, map[string]any{"name": "Дом"}).Id)
+	task := newTask(t, a, board, "Покрасить забор")
+
+	garden := newTag(t, a, "дача")
+	house := newTag(t, a, "дом")
+	work := newTag(t, a, "работа")
+
+	t.Run("more than 10", func(t *testing.T) {
+		ids := []int64{garden.Id, house.Id, work.Id}
+		for id := int64(100); len(ids) < 11; id++ {
+			ids = append(ids, id)
+		}
+
+		res := patchTask(a, task.Id, map[string]any{"version": task.Version, "tagIds": ids})
+		wantValidation(t, res, map[string]apigen.FieldCode{"tagIds": apigen.FieldCodeTooLong})
+	})
+
+	t.Run("duplicate", func(t *testing.T) {
+		res := patchTask(a, task.Id, map[string]any{"version": task.Version, "tagIds": []int64{house.Id, house.Id}})
+		wantValidation(t, res, map[string]apigen.FieldCode{"tagIds": apigen.FieldCodeDuplicate})
+	})
+
+	t.Run("unknown tag", func(t *testing.T) {
+		before := readStoredTask(t, a, task.Id)
+
+		wantNotFound(t, patchTask(a, task.Id, map[string]any{
+			"version": task.Version, "title": "Другое", "importance": "high", "tagIds": []int64{house.Id, 9999},
+		}))
+
+		after := getTask(t, a, task.Id)
+		stored := readStoredTask(t, a, task.Id)
+
+		if after.Title != "Покрасить забор" || after.Importance != nil || stored.Version != before.Version ||
+			stored.UpdatedAt != before.UpdatedAt {
+			t.Errorf("task: got title %q, importance %v, version %d, updated_at %d; want it unchanged",
+				after.Title, after.Importance, stored.Version, stored.UpdatedAt)
+		}
+
+		wantIDList(t, "tagIds", after.TagIds)
+	})
+
+	a.clock.Advance(time.Minute)
+
+	updated := updatedTask(t, a, task.Id, map[string]any{
+		"version": task.Version, "title": "Новое", "tagIds": []int64{house.Id, garden.Id},
+	})
+
+	wantIDList(t, "tagIds", updated.TagIds, garden.Id, house.Id)
+
+	if got, want := updated.Version, task.Version+1; got != want {
+		t.Errorf("version: got %d, want %d (one bump per request)", got, want)
+	}
+
+	if got, want := updated.UpdatedAt, a.clock.Now().UnixMilli(); got != want {
+		t.Errorf("updatedAt: got %d, want %d", got, want)
+	}
+
+	t.Run("same set changes nothing", func(t *testing.T) {
+		a.clock.Advance(time.Minute)
+
+		same := updatedTask(t, a, task.Id, map[string]any{"version": updated.Version, "tagIds": []int64{garden.Id, house.Id}})
+
+		if same.Version != updated.Version || same.UpdatedAt != updated.UpdatedAt {
+			t.Errorf("version/updatedAt: got %d/%d, want %d/%d", same.Version, same.UpdatedAt, updated.Version, updated.UpdatedAt)
+		}
+	})
+
+	t.Run("not guarded by version", func(t *testing.T) {
+		stale := updatedTask(t, a, task.Id, map[string]any{"version": task.Version, "tagIds": []int64{work.Id}})
+
+		wantIDList(t, "tagIds", stale.TagIds, work.Id)
+
+		if got, want := stale.Version, updated.Version+1; got != want {
+			t.Errorf("version: got %d, want %d", got, want)
+		}
+
+		cleared := updatedTask(t, a, task.Id, map[string]any{"version": task.Version, "tagIds": []int64{}})
+
+		wantIDList(t, "tagIds", cleared.TagIds)
+
+		if got := countRows(t, a, `SELECT COUNT(*) FROM task_tags WHERE task_id = ?`, task.Id); got != 0 {
+			t.Errorf("task_tags: got %d rows, want 0", got)
+		}
+	})
+}
+
+// TestUpdateTaskImportance is task 052 AC-5 through the API: the Task value
+// wins, else the highest default of its Tags, else normal (P-23).
+func TestUpdateTaskImportance(t *testing.T) {
+	a := newTestAPI(t)
+
+	board := getBoard(t, a, newProject(t, a, map[string]any{"name": "Дом"}).Id)
+
+	res := a.do(http.MethodPost, tasksURL, map[string]any{
+		"projectId": board.Project.Id, "columnId": board.Columns[0].Id, "title": "Без тегов",
+	})
+
+	if res.Status != http.StatusCreated {
+		t.Fatalf("create task: status %d (body %q)", res.Status, res.Body)
+	}
+
+	// The raw body proves the three members are on the wire.
+	var raw map[string]json.RawMessage
+
+	if err := json.Unmarshal(res.Body, &raw); err != nil {
+		t.Fatalf("decode %q: %v", res.Body, err)
+	}
+
+	for member, want := range map[string]string{"tagIds": "[]", "importance": "null", "effectiveImportance": `"normal"`} {
+		if got := string(raw[member]); got != want {
+			t.Errorf("createTask %s: got %s, want %s", member, got, want)
+		}
+	}
+
+	tagA := createTag(t, a, map[string]any{"name": "A", "defaultImportance": "high"})
+	tagB := createTag(t, a, map[string]any{"name": "B", "defaultImportance": "low"})
+
+	task := decodeJSON[apigen.Task](t, res)
+
+	want := func(task apigen.Task, own *apigen.Importance, effective apigen.Importance) {
+		t.Helper()
+
+		if (own == nil) != (task.Importance == nil) || (own != nil && *own != *task.Importance) {
+			t.Errorf("importance: got %v, want %v", task.Importance, own)
+		}
+
+		if task.EffectiveImportance != effective {
+			t.Errorf("effectiveImportance: got %q, want %q", task.EffectiveImportance, effective)
+		}
+	}
+
+	low := apigen.ImportanceLow
+
+	task = updatedTask(t, a, task.Id, map[string]any{"version": task.Version, "tagIds": []int64{tagA.Id, tagB.Id}})
+	want(task, nil, apigen.ImportanceHigh)
+
+	task = updatedTask(t, a, task.Id, map[string]any{"version": task.Version, "tagIds": []int64{tagB.Id}})
+	want(task, nil, apigen.ImportanceLow)
+
+	task = updatedTask(t, a, task.Id, map[string]any{"version": task.Version, "tagIds": []int64{}})
+	want(task, nil, apigen.ImportanceNormal)
+
+	before := task.Version
+
+	task = updatedTask(t, a, task.Id, map[string]any{"version": task.Version, "importance": "low", "tagIds": []int64{tagA.Id}})
+	want(task, &low, apigen.ImportanceLow)
+
+	if got, want := task.Version, before+1; got != want {
+		t.Errorf("version: got %d, want %d (one bump for Importance and Tags)", got, want)
+	}
+
+	// The same value changes nothing.
+	same := updatedTask(t, a, task.Id, map[string]any{"version": task.Version, "importance": "low"})
+	if same.Version != task.Version {
+		t.Errorf("version after the same importance: got %d, want %d", same.Version, task.Version)
+	}
+
+	task = updatedTask(t, a, task.Id, map[string]any{"version": task.Version, "importance": nil})
+	want(task, nil, apigen.ImportanceHigh)
+
+	if got := getTask(t, a, task.Id); got.EffectiveImportance != apigen.ImportanceHigh || got.Importance != nil {
+		t.Errorf("getTask: got importance %v, effective %q; want null, high", got.Importance, got.EffectiveImportance)
+	}
+
+	t.Run("invalid value", func(t *testing.T) {
+		res := patchTask(a, task.Id, map[string]any{"version": task.Version, "importance": "urgent"})
+
+		if res.Status != http.StatusBadRequest {
+			t.Errorf("status: got %d, want 400 (body %q)", res.Status, res.Body)
+		}
+	})
 }
 
 // TestCreateTask is AC-2 and AC-3.

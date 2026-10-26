@@ -11,6 +11,7 @@
  * Every operation needs a session cookie (security scheme `cookieAuth`), except `login`. `GET /healthz` is outside this contract.
  * OpenAPI spec version: 1.0.0
  */
+import type { Importance } from './importance';
 
 /**
  * The compact view of a Task on the Board.
@@ -61,4 +62,8 @@ export interface Card {
      */
   completedAt: number | null;
   version: number;
+  /** Ids of the Task's Tags, in name order. Always sent; optional in the schema until the contract close lists it in `required`. */
+  tagIds?: number[];
+  /** Effective Importance (see `Task.effectiveImportance`). Always sent (planned field, as `tagIds`). */
+  effectiveImportance?: Importance;
 }

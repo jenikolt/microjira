@@ -5,7 +5,9 @@
 package httpapi_test
 
 import (
+	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -208,4 +210,82 @@ func TestGetBoard(t *testing.T) {
 			t.Errorf("cards of the second Project: got %d, want 0", got)
 		}
 	})
+}
+
+// TestGetBoardTags is task 052 AC-6: every Card carries its Tag ids in name
+// order and its effective Importance (P-4, P-23); a Card without a Tag answers
+// `tagIds: []` and `normal`. The Tags of all Cards come from one query per
+// Board (ListProjectTaskTags in GetBoard).
+func TestGetBoardTags(t *testing.T) {
+	a := newTestAPI(t)
+
+	board := getBoard(t, a, newProject(t, a, map[string]any{"name": "Дом"}).Id)
+	other := getBoard(t, a, newProject(t, a, map[string]any{"name": "Работа"}).Id)
+
+	garden := newTag(t, a, "дача")
+	house := createTag(t, a, map[string]any{"name": "дом", "defaultImportance": "high"})
+	work := createTag(t, a, map[string]any{"name": "работа", "defaultImportance": "low"})
+
+	tagged := newTask(t, a, board, "Покрасить забор")
+	tagged = updatedTask(t, a, tagged.Id, map[string]any{"version": tagged.Version, "tagIds": []int64{house.Id, garden.Id}})
+
+	own := newTask(t, a, board, "Своя важность")
+	updatedTask(t, a, own.Id, map[string]any{"version": own.Version, "importance": "low", "tagIds": []int64{house.Id}})
+
+	plain := newTask(t, a, board, "Без тегов")
+
+	// A Task of another Project with Tags stays off this Board.
+	foreign := newTask(t, a, other, "Отчёт")
+	updatedTask(t, a, foreign.Id, map[string]any{"version": foreign.Version, "tagIds": []int64{work.Id}})
+
+	res := a.do(http.MethodGet, boardURL(board.Project.Id), nil)
+
+	if res.Status != http.StatusOK {
+		t.Fatalf("get board: status %d (body %q)", res.Status, res.Body)
+	}
+
+	got := decodeJSON[apigen.Board](t, res)
+
+	card := cardOf(t, got, tagged.Id)
+	wantIDList(t, "tagged tagIds", card.TagIds, garden.Id, house.Id)
+
+	if card.EffectiveImportance != tagged.EffectiveImportance || card.EffectiveImportance != apigen.ImportanceHigh {
+		t.Errorf("tagged effectiveImportance: got %q, want the Task's %q (high)", card.EffectiveImportance, tagged.EffectiveImportance)
+	}
+
+	if card := cardOf(t, got, own.Id); card.EffectiveImportance != apigen.ImportanceLow {
+		t.Errorf("own effectiveImportance: got %q, want low (the Task value wins)", card.EffectiveImportance)
+	}
+
+	card = cardOf(t, got, plain.Id)
+	wantIDList(t, "plain tagIds", card.TagIds)
+
+	if card.EffectiveImportance != apigen.ImportanceNormal {
+		t.Errorf("plain effectiveImportance: got %q, want normal", card.EffectiveImportance)
+	}
+
+	// The wire carries `[]`, never `null`, for a Card without a Tag.
+	var raw struct {
+		Cards []map[string]json.RawMessage `json:"cards"`
+	}
+
+	if err := json.Unmarshal(res.Body, &raw); err != nil {
+		t.Fatalf("decode %q: %v", res.Body, err)
+	}
+
+	for _, card := range raw.Cards {
+		if string(card["id"]) == strconv.FormatInt(plain.Id, 10) {
+			if got := string(card["tagIds"]); got != "[]" {
+				t.Errorf("plain tagIds on the wire: got %s, want []", got)
+			}
+
+			if got := string(card["effectiveImportance"]); got != `"normal"` {
+				t.Errorf("plain effectiveImportance on the wire: got %s, want \"normal\"", got)
+			}
+		}
+	}
+
+	if card := cardOf(t, getBoard(t, a, other.Project.Id), foreign.Id); card.EffectiveImportance != apigen.ImportanceLow {
+		t.Errorf("foreign effectiveImportance: got %q, want low", card.EffectiveImportance)
+	}
 }

@@ -13,7 +13,7 @@ import (
 const listBoardCards = `-- name: ListBoardCards :many
 SELECT t.id, t.project_id, t.column_id, t.position, t.title, t.deadline_date, t.deadline_time,
        t.deadline_at, t.estimate_minutes, t.checklist_total, t.checklist_done, t.muted,
-       t.completed_at, t.version
+       t.completed_at, t.version, t.importance
 FROM tasks AS t JOIN columns AS c ON c.id = t.column_id
 WHERE t.project_id = ? AND t.archived_at IS NULL
 ORDER BY c.position, t.position
@@ -34,6 +34,7 @@ type ListBoardCardsRow struct {
 	Muted           int64
 	CompletedAt     sql.NullInt64
 	Version         int64
+	Importance      sql.NullString
 }
 
 func (q *Queries) ListBoardCards(ctx context.Context, projectID int64) ([]ListBoardCardsRow, error) {
@@ -60,6 +61,7 @@ func (q *Queries) ListBoardCards(ctx context.Context, projectID int64) ([]ListBo
 			&i.Muted,
 			&i.CompletedAt,
 			&i.Version,
+			&i.Importance,
 		); err != nil {
 			return nil, err
 		}
@@ -98,6 +100,44 @@ func (q *Queries) ListColumnTaskCounts(ctx context.Context, projectID int64) ([]
 	for rows.Next() {
 		var i ListColumnTaskCountsRow
 		if err := rows.Scan(&i.ColumnID, &i.TaskCount, &i.ArchivedCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProjectTaskTags = `-- name: ListProjectTaskTags :many
+SELECT tt.task_id, tt.tag_id, tg.default_importance
+FROM task_tags AS tt
+JOIN tasks AS t ON t.id = tt.task_id
+JOIN tags AS tg ON tg.id = tt.tag_id
+WHERE t.project_id = ? AND t.archived_at IS NULL
+ORDER BY tt.task_id, tg.name_key, tg.id
+`
+
+type ListProjectTaskTagsRow struct {
+	TaskID            int64
+	TagID             int64
+	DefaultImportance sql.NullString
+}
+
+func (q *Queries) ListProjectTaskTags(ctx context.Context, projectID int64) ([]ListProjectTaskTagsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listProjectTaskTags, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListProjectTaskTagsRow
+	for rows.Next() {
+		var i ListProjectTaskTagsRow
+		if err := rows.Scan(&i.TaskID, &i.TagID, &i.DefaultImportance); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

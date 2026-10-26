@@ -11,6 +11,7 @@
  * Every operation needs a session cookie (security scheme `cookieAuth`), except `login`. `GET /healthz` is outside this contract.
  * OpenAPI spec version: 1.0.0
  */
+import type { Importance } from './importance';
 import type { ProjectColor } from './projectColor';
 
 export interface Task {
@@ -71,8 +72,14 @@ export interface Task {
      * @nullable
      */
   archivedAt: number | null;
-  /** Incremented on every change of this Task: its own fields, its own moves, its Completed or Archived state (auto-archive included, P-13), and the Description rewrite by `deleteAttachment`. Position shifts caused by moving, restoring or deleting other Tasks do not increment it; neither do Time entry changes or `uploadAttachment` (derived values such as `spentMinutes` and `attachmentCount` do not count). Send it back in `updateTask`. */
+  /** Incremented on every change of this Task: its own fields (its Tag set and Importance included), its own moves, its Completed or Archived state (auto-archive included, P-13), and the Description rewrite by `deleteAttachment`. Position shifts caused by moving, restoring or deleting other Tasks do not increment it; neither do Time entry changes, `uploadAttachment` or `deleteTag` (derived values such as `spentMinutes` and `attachmentCount` do not count). Send it back in `updateTask`. */
   version: number;
   createdAt: number;
   updatedAt: number;
+  /** Ids of the Task's Tags (at most 10), in name order. Always sent; optional in the schema until the contract close lists it in `required`. */
+  tagIds?: number[];
+  /** The Task's own Importance; `null` = inherited from its Tags. Always sent (planned field, as `tagIds`). */
+  importance?: Importance | null;
+  /** The Task value when set, else the highest default Importance of its Tags, else `normal` (P-23). Always sent (planned field, as `tagIds`). */
+  effectiveImportance?: Importance;
 }

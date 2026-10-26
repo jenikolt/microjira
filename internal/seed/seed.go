@@ -158,6 +158,11 @@ func writeDataset(ctx context.Context, queries *store.Queries, root *os.Root, no
 	summary := Summary{}
 	var dirs []int64
 
+	tagIDs, err := insertTags(ctx, queries, createdAt)
+	if err != nil {
+		return Summary{}, dirs, err
+	}
+
 	for projectIndex, project := range dataset {
 		projectID, err := queries.SeedInsertProject(ctx, store.SeedInsertProjectParams{
 			Name:      project.Name,
@@ -208,6 +213,10 @@ func writeDataset(ctx context.Context, queries *store.Queries, root *os.Root, no
 
 			positions[task.Column]++
 			summary.Tasks++
+
+			if err := setTaskPlanning(ctx, queries, taskID, task, tagIDs); err != nil {
+				return Summary{}, dirs, err
+			}
 
 			for _, entry := range task.Entries {
 				if err := queries.SeedInsertTimeEntry(ctx, store.SeedInsertTimeEntryParams{
@@ -287,6 +296,85 @@ func insertTask(ctx context.Context, queries *store.Queries, projectID, columnID
 	}
 
 	return taskID, nil
+}
+
+// insertTags writes the Tags of seed.md "Tags (phase B)" in its order, then
+// their incompatible pairs (date Tag → Task Tags, P-23), and answers the Tag id
+// of every name. seed.md gives Tags no stamp, so they take the `createdAt` of
+// the Projects and Columns.
+func insertTags(ctx context.Context, queries *store.Queries, createdAt int64) (map[string]int64, error) {
+	ids := make(map[string]int64, len(tags))
+
+	for _, tag := range tags {
+		id, err := queries.SeedInsertTag(ctx, store.SeedInsertTagParams{
+			Name:              tag.Name,
+			NameKey:           nameKey(tag.Name),
+			DefaultImportance: nullableString(tag.Default),
+			CreatedAt:         createdAt,
+			UpdatedAt:         createdAt,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("seed: tag %q: %w", tag.Name, err)
+		}
+
+		ids[tag.Name] = id
+	}
+
+	for _, tag := range tags {
+		for _, name := range tag.Incompatible {
+			other, ok := ids[name]
+			if !ok {
+				return nil, fmt.Errorf("seed: tag %q: the dataset has no Tag %q", tag.Name, name)
+			}
+
+			if err := queries.SeedInsertTagIncompatibility(ctx, store.SeedInsertTagIncompatibilityParams{
+				TagID:             ids[tag.Name],
+				IncompatibleTagID: other,
+			}); err != nil {
+				return nil, fmt.Errorf("seed: the incompatible tag %q of %q: %w", name, tag.Name, err)
+			}
+		}
+	}
+
+	return ids, nil
+}
+
+// setTaskPlanning writes the Tags and the Importance of one Task (seed.md
+// "Tasks (phases B, C1, P)"). Neither write touches `version` or `updated_at`
+// (seed.md "Time base").
+func setTaskPlanning(ctx context.Context, queries *store.Queries, taskID int64, task taskSpec, tagIDs map[string]int64) error {
+	for _, name := range task.Tags {
+		tagID, ok := tagIDs[name]
+		if !ok {
+			return fmt.Errorf("seed: task %q: the dataset has no Tag %q", task.Title, name)
+		}
+
+		if err := queries.SeedInsertTaskTag(ctx, store.SeedInsertTaskTagParams{TaskID: taskID, TagID: tagID}); err != nil {
+			return fmt.Errorf("seed: the tag %q of %q: %w", name, task.Title, err)
+		}
+	}
+
+	if task.Importance == "" {
+		return nil
+	}
+
+	if err := queries.SeedSetTaskImportance(ctx, store.SeedSetTaskImportanceParams{
+		Importance: nullableString(task.Importance),
+		ID:         taskID,
+	}); err != nil {
+		return fmt.Errorf("seed: the importance of %q: %w", task.Title, err)
+	}
+
+	return nil
+}
+
+// nullableString is a dataset text whose "" means "not set".
+func nullableString(value string) sql.NullString {
+	if value == "" {
+		return sql.NullString{}
+	}
+
+	return sql.NullString{String: value, Valid: true}
 }
 
 // insertAttachments inserts the Attachment rows of one Task in seed.md order and

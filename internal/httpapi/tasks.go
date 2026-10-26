@@ -16,6 +16,7 @@ import (
 	"microjira/internal/apigen"
 	"microjira/internal/db/store"
 	"microjira/internal/markdown"
+	"microjira/internal/planning"
 	"microjira/internal/tz"
 )
 
@@ -24,15 +25,16 @@ import (
 const (
 	taskTitleMaxLength       = 200
 	taskDescriptionMaxLength = 100000
+	// taskTagsMax is the P-23 limit of the Tag set of one Task.
+	taskTagsMax = 10
 )
 
 // taskView reads one Task the way every operation that answers a Task answers
 // it (A-7): the fields of the Task, the Project and Column names with the two
-// taskView reads one Task the way every operation that answers a Task answers
-// it (A-7): the fields of the Task, the Project and Column names with the two
-// derived flags, and the three derived counts. attachmentCount is the number of
-// Attachment rows (017) and spentMinutes and timeEntryCount come from
-// taskTimeTotals (P-9). An unknown id is the 404 of A-7.
+// derived flags, the three derived counts and the Tags with the effective
+// Importance. attachmentCount is the number of Attachment rows (017),
+// spentMinutes and timeEntryCount come from taskTimeTotals (P-9), and the Tag
+// ids come in name order (P-23). An unknown id is the 404 of A-7.
 func taskView(ctx context.Context, q *store.Queries, id int64) (apigen.Task, error) {
 	row, err := q.GetTaskView(ctx, id)
 	if err != nil {
@@ -53,34 +55,69 @@ func taskView(ctx context.Context, q *store.Queries, id int64) (apigen.Task, err
 		return apigen.Task{}, err
 	}
 
+	tagRows, err := q.ListTaskTagIDs(ctx, id)
+	if err != nil {
+		return apigen.Task{}, err
+	}
+
+	// make, never nil: a Task without a Tag answers `tagIds: []` (A-7).
+	tagIDs := make([]int64, 0, len(tagRows))
+	tags := make(planning.Tags, len(tagRows))
+
+	for _, tag := range tagRows {
+		tagIDs = append(tagIDs, tag.TagID)
+		tags[tag.TagID] = planning.TagInfo{Default: planning.Importance(tag.DefaultImportance.String)}
+	}
+
 	return apigen.Task{
-		Id:              row.ID,
-		ProjectId:       row.ProjectID,
-		ProjectName:     row.ProjectName,
-		ProjectColor:    apigen.ProjectColor(row.ProjectColor),
-		ColumnId:        row.ColumnID,
-		ColumnName:      row.ColumnName,
-		ColumnIsFinal:   row.ColumnIsFinal != 0,
-		HasFinalColumn:  row.HasFinalColumn != 0,
-		Position:        int32(row.Position),
-		Title:           row.Title,
-		Description:     row.Description,
-		DeadlineDate:    nullableString(row.DeadlineDate),
-		DeadlineTime:    nullableString(row.DeadlineTime),
-		DeadlineAt:      nullableInt64(row.DeadlineAt),
-		EstimateMinutes: nullableInt32(row.EstimateMinutes),
-		SpentMinutes:    totals.spent,
-		ChecklistTotal:  int32(row.ChecklistTotal),
-		ChecklistDone:   int32(row.ChecklistDone),
-		AttachmentCount: int32(attachments),
-		TimeEntryCount:  totals.count,
-		Muted:           row.Muted != 0,
-		CompletedAt:     nullableInt64(row.CompletedAt),
-		ArchivedAt:      nullableInt64(row.ArchivedAt),
-		Version:         row.Version,
-		CreatedAt:       row.CreatedAt,
-		UpdatedAt:       row.UpdatedAt,
+		Id:                  row.ID,
+		ProjectId:           row.ProjectID,
+		ProjectName:         row.ProjectName,
+		ProjectColor:        apigen.ProjectColor(row.ProjectColor),
+		ColumnId:            row.ColumnID,
+		ColumnName:          row.ColumnName,
+		ColumnIsFinal:       row.ColumnIsFinal != 0,
+		HasFinalColumn:      row.HasFinalColumn != 0,
+		Position:            int32(row.Position),
+		Title:               row.Title,
+		Description:         row.Description,
+		DeadlineDate:        nullableString(row.DeadlineDate),
+		DeadlineTime:        nullableString(row.DeadlineTime),
+		DeadlineAt:          nullableInt64(row.DeadlineAt),
+		EstimateMinutes:     nullableInt32(row.EstimateMinutes),
+		SpentMinutes:        totals.spent,
+		ChecklistTotal:      int32(row.ChecklistTotal),
+		ChecklistDone:       int32(row.ChecklistDone),
+		AttachmentCount:     int32(attachments),
+		TimeEntryCount:      totals.count,
+		Muted:               row.Muted != 0,
+		CompletedAt:         nullableInt64(row.CompletedAt),
+		ArchivedAt:          nullableInt64(row.ArchivedAt),
+		Version:             row.Version,
+		CreatedAt:           row.CreatedAt,
+		UpdatedAt:           row.UpdatedAt,
+		TagIds:              tagIDs,
+		Importance:          importanceOf(row.Importance),
+		EffectiveImportance: effectiveImportance(row.Importance, tagIDs, tags),
 	}, nil
+}
+
+// importanceOf maps a nullable Importance column to the pointer the Task
+// schema uses: NULL is `null` («По тегам», P-23).
+func importanceOf(value sql.NullString) *apigen.Importance {
+	if !value.Valid {
+		return nil
+	}
+
+	importance := apigen.Importance(value.String)
+
+	return &importance
+}
+
+// effectiveImportance answers the effective Importance of a Task (P-23) from
+// its own column, its Tag ids and the defaults of those Tags.
+func effectiveImportance(own sql.NullString, tagIDs []int64, tags planning.Tags) apigen.Importance {
+	return apigen.Importance(planning.EffectiveImportance(planning.Importance(own.String), tagIDs, tags))
 }
 
 // CreateTask answers POST /api/v1/tasks (P-4, P-6): the Task goes to the end of
@@ -171,10 +208,11 @@ func (s *Server) GetTask(ctx context.Context, request apigen.GetTaskRequestObjec
 }
 
 // UpdateTask answers PATCH /api/v1/tasks/{taskId} (P-4, P-7, P-9, P-10, P-13,
-// P-15, P-16.2, A-7): the autosave merge of the Task modal. The checks keep the
-// order of the contract — the Task (404), its Archived state (409), the fields
-// (400) and the `version` of a changed Title or Description (409) — and the
-// merge, the derived `deadline_at` and the write are one transaction (A-6).
+// P-15, P-16.2, P-23, A-7): the autosave merge of the Task modal. The checks
+// keep the order of the contract — the Task (404), its Archived state (409), the
+// fields (400), the unknown Tag ids (404) and the `version` of a changed Title
+// or Description (409) — and the merge, the derived `deadline_at`, the write
+// and the rewrite of the Tag set are one transaction (A-6).
 func (s *Server) UpdateTask(ctx context.Context, request apigen.UpdateTaskRequestObject) (apigen.UpdateTaskResponseObject, error) {
 	var patch apigen.TaskPatch
 
@@ -211,13 +249,24 @@ func (s *Server) UpdateTask(ctx context.Context, request apigen.UpdateTaskReques
 			return Conflict(apigen.ErrorCodeTaskArchived)
 		}
 
-		fields, changed, err := mergeTaskPatch(&patch, row, location, now)
+		tags, err := readTagPatch(ctx, q, patch.TagIds, row.ID)
+		if err != nil {
+			return err
+		}
+
+		fields, changed, err := mergeTaskPatch(&patch, row, tags, location, now)
 		if err != nil {
 			return err
 		}
 
 		if changed {
 			if err := q.UpdateTaskFields(ctx, fields); err != nil {
+				return err
+			}
+		}
+
+		if tags.setChanged {
+			if err := writeTaskTags(ctx, q, row.ID, *patch.TagIds); err != nil {
 				return err
 			}
 		}
@@ -233,19 +282,116 @@ func (s *Server) UpdateTask(ctx context.Context, request apigen.UpdateTaskReques
 	return apigen.UpdateTask200JSONResponse(task), nil
 }
 
+// tagPatch is what UpdateTask reads from the database about the Tag set a
+// PATCH carries, so mergeTaskPatch stays pure: whether one id names no Tag and
+// whether the set differs from the stored one.
+type tagPatch struct {
+	unknownID  bool
+	setChanged bool
+}
+
+// readTagPatch reads the tagPatch of ids (nil = not in the request) for the
+// Task taskID. A list that fails the field checks (too long, a repeat) is not
+// looked up: mergeTaskPatch answers its 400 first.
+func readTagPatch(ctx context.Context, q *store.Queries, ids *[]int64, taskID int64) (tagPatch, error) {
+	if ids == nil {
+		return tagPatch{}, nil
+	}
+
+	fields := make(map[string]apigen.FieldCode)
+
+	checkTaskTags(*ids, fields)
+
+	if len(fields) > 0 {
+		return tagPatch{}, nil
+	}
+
+	var result tagPatch
+
+	if err := requireTags(ctx, q, *ids); err != nil {
+		var apiErr *Error
+		if !errors.As(err, &apiErr) {
+			return tagPatch{}, err
+		}
+
+		result.unknownID = true
+	}
+
+	stored, err := q.ListTaskTagIDs(ctx, taskID)
+	if err != nil {
+		return tagPatch{}, err
+	}
+
+	storedIDs := make([]int64, 0, len(stored))
+
+	for _, tag := range stored {
+		storedIDs = append(storedIDs, tag.TagID)
+	}
+
+	result.setChanged = !sameIDSet(storedIDs, *ids)
+
+	return result, nil
+}
+
+// writeTaskTags replaces the Tag set of one Task (P-23).
+func writeTaskTags(ctx context.Context, q *store.Queries, taskID int64, ids []int64) error {
+	if err := q.DeleteTaskTags(ctx, taskID); err != nil {
+		return err
+	}
+
+	for _, id := range ids {
+		if err := q.InsertTaskTag(ctx, store.InsertTaskTagParams{TaskID: taskID, TagID: id}); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// checkTaskTags adds the field error of a Tag set (P-23): more than 10 ids is
+// `too_long`, an id given twice is `duplicate`.
+func checkTaskTags(ids []int64, fields map[string]apigen.FieldCode) {
+	if len(ids) > taskTagsMax {
+		fields["tagIds"] = apigen.FieldCodeTooLong
+
+		return
+	}
+
+	checkIDList("tagIds", ids, 0, fields)
+}
+
 // mergeTaskPatch merges the fields a PATCH carries into the stored Task (A-7)
 // and answers the row to write plus whether it differs from the stored one. It
-// reports every bad field together as the 400 of A-7 and applies the version
-// rule: only a changed Title or Description needs the `version` the client last
-// saw. location is the Owner time zone, and it is required as soon as the
-// Deadline pair may change.
+// reports every bad field together as the 400 of A-7, then an unknown Tag id as
+// the 404 (tags), and applies the version rule: only a changed Title or
+// Description needs the `version` the client last saw. A changed Tag set or
+// Importance is a change of the Task's own fields that `version` does not
+// guard (P-23). location is the Owner time zone, and it is required as soon as
+// the Deadline pair may change.
 func mergeTaskPatch(
 	patch *apigen.TaskPatch,
 	row store.Task,
+	tags tagPatch,
 	location *time.Location,
 	now int64,
 ) (store.UpdateTaskFieldsParams, bool, error) {
 	fields := make(map[string]apigen.FieldCode)
+
+	if patch.TagIds != nil {
+		checkTaskTags(*patch.TagIds, fields)
+	}
+
+	importance := row.Importance
+
+	if patch.Importance.IsSpecified() {
+		importance = sql.NullString{}
+
+		if !patch.Importance.IsNull() {
+			importance = sql.NullString{String: patch.Importance.MustGet(), Valid: true}
+		}
+
+		checkImportance("importance", importance, fields)
+	}
 
 	var title *string
 
@@ -301,6 +447,10 @@ func mergeTaskPatch(
 		return store.UpdateTaskFieldsParams{}, false, Validation(fields)
 	}
 
+	if tags.unknownID {
+		return store.UpdateTaskFieldsParams{}, false, NotFound()
+	}
+
 	nextTitle := row.Title
 	if title != nil {
 		nextTitle = *title
@@ -353,7 +503,8 @@ func mergeTaskPatch(
 
 	changed := nextTitle != row.Title || nextDescription != row.Description ||
 		deadlineDate != row.DeadlineDate || deadlineTime != row.DeadlineTime ||
-		estimate != row.EstimateMinutes || muted != row.Muted
+		estimate != row.EstimateMinutes || muted != row.Muted ||
+		importance != row.Importance || tags.setChanged
 
 	total, done := markdown.CountChecklist(nextDescription)
 
@@ -369,6 +520,7 @@ func mergeTaskPatch(
 		Muted:           muted,
 		ChecklistTotal:  int64(total),
 		ChecklistDone:   int64(done),
+		Importance:      importance,
 		UpdatedAt:       now,
 		ID:              row.ID,
 	}, changed, nil

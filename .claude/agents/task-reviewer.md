@@ -40,7 +40,7 @@ Bash is for read-only git and inspection: `git log`, `git diff`, `git show`, `gi
 7. `CONTEXT.md` terms are used; no _Avoid_ word stands in for its term.
 8. The `## Report` exists with Decisions, deviations, follow-ups and an oracle per criterion. When `Executors` contains `task-executor-complex`, no criterion names the reviewer as an oracle, because you run on that model.
 9. The status cell of the task in `docs/tasks/README.md` on the branch says `review`, and the executor's commits change no other row of the index.
-10. The budget holds: about 15 hand-written files and 500 hand-written lines per commit, at most 3 hand-written files beyond the Files table; a `## Parts` task has one commit per Part with the message its file names, and the Report and status may come in one more commit after the last Part.
+10. The budget holds (AGENTS.md, Ambiguity): at most 3 hand-written files beyond the Files table; a Part commit with more than about 1 000 production lines (tests, generated code and moved contract text not counted) has its counts in the Report; a line count alone is not a finding; a `## Parts` task has one commit per Part with the message its file names, and the Report and status may come in one more commit after the last Part.
 11. Nothing forbidden happened: no change to the API contract or the schema beyond the task's Contracts, no data deletion, no committed screenshot, no commit outside the branch.
 
 An item you cannot judge from the sources gets one line saying so; an unjudged item is not a finding by itself.

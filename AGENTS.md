@@ -72,7 +72,7 @@ Stop and ask when a gap or conflict touches the API contract, the database schem
 
 For any other gap (internal names, file split, helper shape), choose the most conservative option consistent with the specs and record it under Decisions in the Report.
 
-Budget: one commit holds at most about 15 hand-written files and 500 hand-written lines (generated code and lockfiles excluded). A larger task is already split into `## Parts` by its task file; work them without asking. Stop and propose a split only when the work needs more than 3 hand-written files beyond the task's Files table.
+Budget: a Part is sized at about 15 hand-written files and 500 hand-written production lines. Tests, generated code, lockfiles and contract text moved byte-identical from `api-planned.md` are not counted. The budget is how a task file splits work into `## Parts`, not a gate: work the Parts without asking, and never split a Part or stop over its line count. When a Part commit has more than about 1 000 production lines, give its counts (production lines, test lines, files) under Deviations in the Report. Stop and propose a split only when the work needs more than 3 hand-written files beyond the task's Files table.
 
 ## Environment notes
 

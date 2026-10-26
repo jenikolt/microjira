@@ -37,8 +37,9 @@ the Lead already ran `go tool task verify` in the lane's worktree, and the evide
 5. Dependency versions equal A-2 exactly.
 6. `CONTEXT.md` terms are used; an _Avoid_ word is not standing in for its term.
 7. The `## Report` exists, records Decisions and deviations, and the status cell says `review`.
-8. The hand-written budget: about 15 files and 500 lines, and at most 3 hand-written files beyond the
-   task's Files table.
+8. The budget (AGENTS.md, Ambiguity): at most 3 hand-written files beyond the task's Files table; a
+   Part commit with more than about 1 000 production lines (tests, generated code and moved contract
+   text not counted) has its counts in the Report. A line count alone is not a finding.
 9. Nothing forbidden happened: no push, no merge into `main`, no contract or schema change made to
    pass a test, no data deletion.
 

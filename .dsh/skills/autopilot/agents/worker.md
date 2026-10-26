@@ -48,9 +48,11 @@ worktree, the branch, the base ref and the task file. Read this file first, then
   after you finish, so a skipped or `|| true` gate is a failed run.
 - If a command fails on missing dependencies in a fresh worktree, run `go tool task setup` once,
   then retry.
-- Keep the run inside the budget: about 15 hand-written files and 500 hand-written lines (generated
-  code and lockfiles excluded). More than 3 hand-written files beyond the task's Files table is a
-  scope problem: stop and report it instead of guessing.
+- The budget (AGENTS.md, Ambiguity) sizes Parts at about 15 hand-written files and 500 production
+  lines; tests, generated code, lockfiles and moved contract text are not counted. It is not a gate:
+  never split a Part or stop over its line count. A Part commit with more than about 1 000 production
+  lines gets its counts under Deviations in the Report. More than 3 hand-written files beyond the
+  task's Files table is a scope problem: stop and report it instead of guessing.
 - Append `## Report` to your task file: what changed, Decisions, deviations from the task file,
   follow-ups, and screenshots for visual criteria. Status cell: change only your own cell in
   `docs/tasks/README.md` — `in-progress` in your first commit (the first Part commit, or the single

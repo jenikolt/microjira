@@ -117,6 +117,47 @@ func (q *Queries) SeedInsertProject(ctx context.Context, arg SeedInsertProjectPa
 	return id, err
 }
 
+const seedInsertTag = `-- name: SeedInsertTag :one
+INSERT INTO tags (name, name_key, default_importance, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?)
+RETURNING id
+`
+
+type SeedInsertTagParams struct {
+	Name              string
+	NameKey           string
+	DefaultImportance sql.NullString
+	CreatedAt         int64
+	UpdatedAt         int64
+}
+
+func (q *Queries) SeedInsertTag(ctx context.Context, arg SeedInsertTagParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, seedInsertTag,
+		arg.Name,
+		arg.NameKey,
+		arg.DefaultImportance,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const seedInsertTagIncompatibility = `-- name: SeedInsertTagIncompatibility :exec
+INSERT INTO tag_incompatibilities (tag_id, incompatible_tag_id) VALUES (?, ?)
+`
+
+type SeedInsertTagIncompatibilityParams struct {
+	TagID             int64
+	IncompatibleTagID int64
+}
+
+func (q *Queries) SeedInsertTagIncompatibility(ctx context.Context, arg SeedInsertTagIncompatibilityParams) error {
+	_, err := q.db.ExecContext(ctx, seedInsertTagIncompatibility, arg.TagID, arg.IncompatibleTagID)
+	return err
+}
+
 const seedInsertTask = `-- name: SeedInsertTask :one
 INSERT INTO tasks (project_id, column_id, position, title, description, search_text,
                    deadline_date, deadline_time, deadline_at, deadline_set_at,
@@ -167,6 +208,20 @@ func (q *Queries) SeedInsertTask(ctx context.Context, arg SeedInsertTaskParams) 
 	return id, err
 }
 
+const seedInsertTaskTag = `-- name: SeedInsertTaskTag :exec
+INSERT INTO task_tags (task_id, tag_id) VALUES (?, ?)
+`
+
+type SeedInsertTaskTagParams struct {
+	TaskID int64
+	TagID  int64
+}
+
+func (q *Queries) SeedInsertTaskTag(ctx context.Context, arg SeedInsertTaskTagParams) error {
+	_, err := q.db.ExecContext(ctx, seedInsertTaskTag, arg.TaskID, arg.TagID)
+	return err
+}
+
 const seedInsertTimeEntry = `-- name: SeedInsertTimeEntry :exec
 INSERT INTO time_entries (task_id, work_date, minutes, note, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?)
@@ -214,6 +269,20 @@ func (q *Queries) SeedSetTaskDescription(ctx context.Context, arg SeedSetTaskDes
 		arg.ChecklistDone,
 		arg.ID,
 	)
+	return err
+}
+
+const seedSetTaskImportance = `-- name: SeedSetTaskImportance :exec
+UPDATE tasks SET importance = ? WHERE id = ?
+`
+
+type SeedSetTaskImportanceParams struct {
+	Importance sql.NullString
+	ID         int64
+}
+
+func (q *Queries) SeedSetTaskImportance(ctx context.Context, arg SeedSetTaskImportanceParams) error {
+	_, err := q.db.ExecContext(ctx, seedSetTaskImportance, arg.Importance, arg.ID)
 	return err
 }
 

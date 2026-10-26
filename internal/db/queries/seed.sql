@@ -41,3 +41,17 @@ VALUES (?, ?, ?, ?, ?, ?);
 INSERT INTO attachments (task_id, file_name, content_type, ext, size_bytes, width, height, created_at)
 VALUES (?, ?, 'image/png', 'png', ?, 1200, 800, ?)
 RETURNING id;
+
+-- name: SeedInsertTag :one
+INSERT INTO tags (name, name_key, default_importance, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?)
+RETURNING id;
+
+-- name: SeedInsertTagIncompatibility :exec
+INSERT INTO tag_incompatibilities (tag_id, incompatible_tag_id) VALUES (?, ?);
+
+-- name: SeedInsertTaskTag :exec
+INSERT INTO task_tags (task_id, tag_id) VALUES (?, ?);
+
+-- name: SeedSetTaskImportance :exec
+UPDATE tasks SET importance = ? WHERE id = ?;

@@ -253,3 +253,73 @@ Global DoD in AGENTS.md, plus:
 - The blocks moved from `api-planned.md` are copied contract text, not hand-written lines: they do not count in the budget, and their oracle is the byte-identical move. Part A moves ≈ 202 YAML lines, Part B ≈ 77 (each appears twice in the diff).
 - `mergeTaskPatch` stays pure: the Tag id checks that need the database (`ListTagIDs`, `ListTaskTagIDs`) run in `UpdateTask` inside the transaction, around it.
 - Work the Parts in order, one commit each; do not ask before starting them.
+
+## Report
+
+### What changed
+
+Part A — Tags (`50cd6e0`):
+
+- `api/openapi.yaml`: blocks B/1…B/4 moved from `docs/spec/api-planned.md`, each where its heading says, byte-identical (checked by a script: the text of every block of the original "Task 052 Part A" section is a substring of the new `openapi.yaml`). `api-planned.md` keeps each heading and the line "Moved into `api/openapi.yaml` by task 052 Part A.".
+- `internal/db/migrations/00010_tags.sql`: `-- +goose Up` plus the 00010 block of `data-model.md`, written by extracting the block; `diff` against the spec is empty.
+- `internal/db/queries/tags.sql`: the Part A queries of Contracts (sqlc accepts `sqlc.slice`, so `ListTagIDs` is generated) plus `GetTagTaskCount` and `ListTagIncompatibleIDs` (Decisions).
+- `internal/httpapi/tags.go`: `ListTags`, `CreateTag`, `UpdateTag`, `DeleteTag`, `tagView`, `toAPITag`, `tagsError`, and the shared checks `checkTagName`, `checkImportance`, `checkIDList`, `requireTags`, `checkTagNameFree`, `sameIDSet`.
+- `internal/httpapi/tags_test.go`: `TestTagCreate`, `TestTagList`, `TestTagUpdate`, `TestTagDelete`.
+- data-model.md 00010: "Status: built (task 052)". architecture.md has no mark that names task 052.
+
+Part B — Task Tags and Importance (`ef2a2d3`):
+
+- `api/openapi.yaml`: blocks B/5…B/9 moved byte-identical (same script); B/8 inserted before the `Rules:` line of `updateTask`, which became `Rules: P-4, P-7, P-9, P-10, P-13, P-15, P-16.2, P-23.`; B/9 replaced the `Task.version` description.
+- Queries: `GetTaskView`, `UpdateTaskFields`, `ListBoardCards` gained `importance`; new `ListTaskTagIDs`, `DeleteTaskTags`, `InsertTaskTag`, `ListProjectTaskTags`.
+- `internal/planning/importance.go`: `Importance` (+ `ImportanceLow/Normal/High`), `TagInfo`, `Tags`, `EffectiveImportance`; `importance_test.go` `TestEffectiveImportance`.
+- `internal/httpapi/tasks.go`: `taskView` sets `TagIds` (non-nil), `Importance`, `EffectiveImportance`. `UpdateTask` calls `readTagPatch` (unknown id, changed set) inside the transaction; `mergeTaskPatch` (still pure) checks `tagIds` and `importance`, answers the 404 of an unknown Tag after the 400 and before `version_conflict`, merges `importance`, and counts both in `changed`; `writeTaskTags` rewrites the set after the one `UpdateTaskFields`.
+- `internal/httpapi/board.go`: `projectTaskTags` (one `ListProjectTaskTags` per Board); `toAPICard` takes the Card's Tag ids and the Board's `planning.Tags`.
+- `internal/httpapi/bot_actions.go`: `PostponeFromBot` copies `Importance: row.Importance`.
+- Tests: `TestUpdateTaskTags`, `TestUpdateTaskImportance`, `TestGetBoardTags`, `TestPostponeFromBot/keeps_importance_and_tags`.
+
+Part C — seed:
+
+- `internal/db/queries/seed.sql`: `SeedInsertTag`, `SeedInsertTagIncompatibility`, `SeedInsertTaskTag`, `SeedSetTaskImportance` (writes only `importance`).
+- `internal/seed/data.go`: `var tags []tagSpec` in seed.md order; `taskSpec.Tags`, `taskSpec.Importance` filled from seed.md "Tasks (phases B, C1, P)".
+- `internal/seed/seed.go`: `insertTags` (before the first Project, then the incompatible pairs), `setTaskPlanning` after each `insertTask`, `nullableString`. `Summary` and the CLI line are unchanged.
+- Tests: `TestRun/tags`, `TestSeedDerivedValues/tags`.
+
+### Decisions
+
+- Two queries beyond the Contracts table: `GetTagTaskCount` and `ListTagIncompatibleIDs` (one Tag's count and its incompatible ids in name order), used by `tagView` for the single-Tag answers of `createTag` and `updateTag`. `listTags` uses `ListTags` and `ListTagIncompatibilities` as listed.
+- `updateTag` writes the row (and `updated_at`) only when the name, the default Importance or the incompatible set differs from the stored one; the incompatible rows are rewritten only when the set differs. A no-op PATCH answers the stored Tag, as `updateProject` does.
+- In `checkIDList` the Tag's own id wins over a repeat: a list with both answers `invalid_format`.
+- `defaultImportance` and `importance` are also checked in Go (`invalid_format`) after the request validator, so the database CHECK can never surface as a 500.
+- `readTagPatch` skips the database lookup when the Tag list already fails the field checks (more than 10, a repeat): the 400 comes first either way.
+- The request validator applies `maxLength: 40` to the untrimmed name, so a 40-character name with surrounding spaces answers 400 `too_long` (contract behavior; the test of a 40-character name sends it without spaces).
+- Seed Tags take `created_at = updated_at = now − 240 h`, as the Projects and Columns (seed.md gives Tags no stamp).
+- Internal names of the task file matched the code. New test helpers: `tagURL`, `createTag`, `newTag`, `updatedTag`, `listTags`, `wantIDList`, `countRows`.
+
+### Deviations
+
+- Budget: Part A has about 860 hand-written lines (`tags.go` 434, `tags_test.go` 348) and Part B about 690 (with the `gofmt` realignment of two struct literals), above the 500-line guide of AGENTS.md. The files stay inside the Files table; tests are about half of each Part.
+
+### Follow-ups
+
+- The recorded mockup fixtures (`web/mockups/fixtures/recorded/**`) predate this task, so their Task and Card answers lack `tagIds`, `importance` and `effectiveImportance`. This task changes no web file; the phase B web task re-records them with `go tool task mockups:fixtures`.
+
+### Oracles
+
+| AC | Oracle (independent of this session) | Regression proof |
+|---|---|---|
+| AC-1 | P-23 (name trimmed, 1–40, unique ignoring case); blocks B/2 and B/4 in `api/openapi.yaml` and the generated validator (`maxLength: 40` answers `too_long`); the Owner | `TestTagCreate`, `TestTagList` |
+| AC-2 | block B/2 (`updateTag` description: `duplicate`, `invalid_format` for itself, 404, case change allowed, `null` clears) and B/4 (`incompatibleTagIds` in name order); P-23 | `TestTagUpdate` |
+| AC-3 | data-model.md 00010 (`ON DELETE CASCADE` on `task_tags` and on both sides of `tag_incompatibilities`); data-model.md Planned changes ("No bump: a Tag delete"); block B/9 (`deleteTag` does not increment `Task.version`) | `TestTagDelete` |
+| AC-4 | block B/7 (`maxItems: 10`, `too_long`, `duplicate`, 404) and B/8 (not guarded by `version`); data-model.md Planned changes (one bump per request); P-4, P-23 | `TestUpdateTaskTags` |
+| AC-5 | P-23 effective Importance formula; block B/5 (`effectiveImportance` description) | `TestEffectiveImportance`, `TestUpdateTaskImportance` |
+| AC-6 | block B/6 (`Card.tagIds` in name order, `effectiveImportance`, always sent); A-7 (lists are `[]`); "one query per Board": the Owner reads `GetBoard` (one `ListProjectTaskTags` call, no query inside the Card loop) | `TestGetBoardTags` |
+| AC-7 | P-16.4 («На завтра» changes only the Deadline); data-model.md Planned changes ("A Bot action that edits fields … copies every other field from the row") | `TestPostponeFromBot/keeps_importance_and_tags` |
+| AC-8 | seed.md "Tags (phase B)", "Tasks (phases B, C1, P)" and "Expected derived values" ("Card Tag chips", "Importance", "Tag use") | `TestRun/tags`, `TestSeedDerivedValues/tags` |
+
+Task DoD: the migration DDL equals data-model.md 00010 (`diff` empty); `api-planned.md` keeps only the B/1…B/9 headings and the "Moved into" lines, and `api/openapi.yaml` holds the blocks byte-identical (script); no web file changed except `web/src/api/gen`; `grep -nE 'planned(: | \()task 052' docs/spec/data-model.md docs/spec/architecture.md` finds nothing; `internal/planning` imports none of `database/sql`, `internal/db/…`, `internal/clock`.
+
+No visual criterion, so no screenshots.
+
+### Verify
+
+For all three Parts, `go tool task gen:check`, the Part's `test:go:one` lines and `go tool task verify` pass.

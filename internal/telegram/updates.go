@@ -20,6 +20,10 @@ import (
 // username Telegram appends in a group.
 const startCommand = "/start"
 
+// todayCommand is the day list command of P-26.2, with or without the bot
+// username.
+const todayCommand = "/today"
+
 // HandleUpdate handles one update of the Bot (P-16.1, A-11). The *bot.Bot
 // argument of the library is ignored: every call goes through the API of the
 // service, which a test replaces.
@@ -39,8 +43,8 @@ func (s *Service) HandleUpdate(ctx context.Context, _ *bot.Bot, update *models.U
 }
 
 // handleMessage routes one message of a private chat (P-16.1, P-26.1, A-11): a
-// text whose first word starts with `/` is a command, and only `/start` has an
-// answer; any other text from the Linked chat and its user is a quick capture.
+// text whose first word starts with `/` is a command, and only `/start` and
+// `/today` have an answer; any other text from the Linked chat and its user is a quick capture.
 // Every other message is ignored, and so is a message without text (a photo, a
 // caption: P-1).
 func (s *Service) handleMessage(ctx context.Context, message *models.Message) {
@@ -65,8 +69,17 @@ func (s *Service) handleMessage(ctx context.Context, message *models.Message) {
 }
 
 // handleCommand answers the commands of the Bot (P-26.1): `/start` keeps the
-// linking flow of P-16.1; any other command gets no answer.
+// linking flow of P-16.1, `/today` answers the Linked chat (P-26.2), and any
+// other command gets no answer.
 func (s *Service) handleCommand(ctx context.Context, message *models.Message, fields []string) {
+	if isTodayCommand(fields[0]) {
+		if s.fromLinkedChat(ctx, message) {
+			s.replyToday(ctx)
+		}
+
+		return
+	}
+
 	if !isStartCommand(fields[0]) {
 		return
 	}
@@ -78,6 +91,33 @@ func (s *Service) handleCommand(ctx context.Context, message *models.Message, fi
 	}
 
 	s.startWithoutCode(ctx, message)
+}
+
+// isTodayCommand reports whether the first word is `/today` or `/today@<bot>`
+// (A-11).
+func isTodayCommand(word string) bool {
+	return word == todayCommand || strings.HasPrefix(word, todayCommand+"@")
+}
+
+// replyToday answers `/today` with the two lists of TodaySource (P-26.2), sent
+// like the capture reply: no «Уведомления» check, silent inside the Quiet
+// hours.
+func (s *Service) replyToday(ctx context.Context) {
+	source := s.todaySource()
+	if source == nil {
+		s.logger.ErrorContext(ctx, "telegram: the /today lists are not wired")
+
+		return
+	}
+
+	plan, dueToday, today, err := source.TodayLists(ctx)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "telegram: read the /today lists", "err", err)
+
+		return
+	}
+
+	s.answer(ctx, RenderToday(plan, dueToday, today))
 }
 
 // fromLinkedChat reports whether a message comes from the Linked chat and its

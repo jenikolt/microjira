@@ -1138,3 +1138,77 @@ func testCaptureRelink(t *testing.T) {
 		t.Errorf("tasks after the new link: got %d, want 1", got)
 	}
 }
+
+// TestTodayWiring proves the wiring of NewServices (056 Part B): the Bot service
+// the app builds reads `/today` and the Quiet hours from the reminders engine.
+// Only its client is replaced by the fake; the seeded lists of AC-4 come back.
+func TestTodayWiring(t *testing.T) {
+	fake := &telegramtest.FakeAPI{}
+
+	var service *telegram.Service
+
+	a := newTestAPIWith(t, true, func(harness *harnessDeps) {
+		service = harness.Services.Telegram
+		service.SetAPI(fake)
+		service.SetSleep(func(ctx context.Context, _ time.Duration) error { return ctx.Err() })
+	})
+
+	root, err := os.OpenRoot(a.dataDir)
+	if err != nil {
+		t.Fatalf("open the data dir root: %v", err)
+	}
+
+	t.Cleanup(func() {
+		if err := root.Close(); err != nil {
+			t.Errorf("close the data dir root: %v", err)
+		}
+	})
+
+	if _, err := seed.Run(t.Context(), a.db, root, a.clock); err != nil {
+		t.Fatalf("seed.Run: %v", err)
+	}
+
+	if _, _, _, err := service.LinkedChat(t.Context()); err != nil {
+		t.Fatalf("LinkedChat: %v", err)
+	}
+
+	execSQL(t, a, "UPDATE telegram_link SET chat_id = ?, user_id = ?, state = 'linked' WHERE id = 1",
+		captureChat, captureUser)
+
+	today := func(messageID int) {
+		service.HandleUpdate(t.Context(), nil, &models.Update{Message: &models.Message{
+			ID:   messageID,
+			Chat: models.Chat{ID: captureChat, Type: models.ChatTypePrivate},
+			From: &models.User{ID: captureUser},
+			Text: "/today",
+		}})
+	}
+
+	today(200)
+
+	// 23:30 in Moscow is inside the seeded Quiet hours 23:00–08:00.
+	a.clock.Set(time.Date(2026, 10, 14, 20, 30, 0, 0, time.UTC))
+	today(201)
+
+	sent := fake.SentMessages()
+	if len(sent) != 2 {
+		t.Fatalf("replies: got %d, want 2", len(sent))
+	}
+
+	want := "<b>План на сегодня</b>\n" +
+		"• Подготовить отчёт за квартал\n" +
+		"• Починить кран на кухне\n" +
+		"• Выбрать плитку для ванной\n" +
+		"\n" +
+		"<b>Сегодня срок</b>\n" +
+		"• Починить кран на кухне · Дом · 18:00\n" +
+		"• Созвон с подрядчиком · Работа"
+	if sent[0].Text != want {
+		t.Errorf("reply: got %q, want %q", sent[0].Text, want)
+	}
+
+	if sent[0].DisableNotification || !sent[1].DisableNotification {
+		t.Errorf("DisableNotification at 11:00 and 23:30: got %t and %t, want false and true",
+			sent[0].DisableNotification, sent[1].DisableNotification)
+	}
+}

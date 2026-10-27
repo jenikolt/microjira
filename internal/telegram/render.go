@@ -125,15 +125,12 @@ type DigestData struct {
 // limit falls by one for every section together while the text is too long for
 // Telegram (A-11).
 func RenderDigest(data DigestData, today, publicURL string) OutMessage {
-	limit := digestLineLimit
-	text := renderDigest(data, today, limit)
-
-	for utf16Len(text) > maxMessageLength && limit > 0 {
-		limit--
-		text = renderDigest(data, today, limit)
-	}
-
-	out := OutMessage{Text: text}
+	out := OutMessage{Text: fitSections([]digestSection{
+		{TextOverdue, data.Overdue, lineOverdue},
+		{TextTodayOn, data.Today, lineTimed},
+		{TextTomorrowOn, data.Tomorrow, lineTimed},
+		{TextPlanToday, data.Plan, linePlan},
+	}, today)}
 	if publicURL != "" {
 		out.Keyboard = [][]Button{{{Text: ButtonOpenAgenda, URL: publicURL + "/"}}}
 	}
@@ -213,21 +210,48 @@ const (
 	linePlan           // the Title only
 )
 
-// renderDigest joins the non-empty sections with one empty line between them
-// (P-16.2). today and tomorrow lines carry only the time of day: the section
-// title already names the day. Plan section lines carry the Title only.
-func renderDigest(data DigestData, today string, limit int) string {
-	sections := []struct {
-		title string
-		items []ReminderItem
-		form  int
-	}{
-		{TextOverdue, data.Overdue, lineOverdue},
-		{TextTodayOn, data.Today, lineTimed},
-		{TextTomorrowOn, data.Tomorrow, lineTimed},
-		{TextPlanToday, data.Plan, linePlan},
+// RenderToday builds the reply to `/today` (P-26.2): the section «План на
+// сегодня» with the Titles of today's Day plan and «Сегодня срок» with the
+// lines of the Digest section «Сегодня», each cut like a Digest section; with
+// both empty, TextNothingToday. No keyboard: P-26.2 names no button.
+func RenderToday(plan, dueToday []ReminderItem, today string) OutMessage {
+	if len(plan) == 0 && len(dueToday) == 0 {
+		return OutMessage{Text: TextNothingToday}
 	}
 
+	return OutMessage{Text: fitSections([]digestSection{
+		{TextPlanToday, plan, linePlan},
+		{TextDueToday, dueToday, lineTimed},
+	}, today)}
+}
+
+// digestSection is one titled list of a Digest-style message (P-16.2): the
+// title, its Tasks and the form of its lines.
+type digestSection struct {
+	title string
+	items []ReminderItem
+	form  int
+}
+
+// fitSections renders the sections with at most 15 lines each and lowers the
+// limit by one line for every section together while the text is too long for
+// Telegram (A-11).
+func fitSections(sections []digestSection, today string) string {
+	limit := digestLineLimit
+	text := renderSections(sections, today, limit)
+
+	for utf16Len(text) > maxMessageLength && limit > 0 {
+		limit--
+		text = renderSections(sections, today, limit)
+	}
+
+	return text
+}
+
+// renderSections joins the non-empty sections with one empty line between them
+// (P-16.2). today and tomorrow lines carry only the time of day: the section
+// title already names the day. Plan section lines carry the Title only.
+func renderSections(sections []digestSection, today string, limit int) string {
 	parts := make([]string, 0, len(sections))
 
 	for _, section := range sections {

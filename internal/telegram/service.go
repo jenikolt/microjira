@@ -203,6 +203,14 @@ type QuietSource interface {
 	QuietNow(ctx context.Context) (bool, error)
 }
 
+// TodaySource answers the two lists of `/today` (P-26.2): today's Day plan and
+// the Due today Tasks, as the Digest selects them, and the Owner's local date.
+// The reminders engine implements it, so `/today` and the Digest share one
+// selection.
+type TodaySource interface {
+	TodayLists(ctx context.Context) (plan, dueToday []ReminderItem, today string, err error)
+}
+
 // Options are the dependencies of a Service. Configured is false when the
 // process started without a bot token; then the Bot is disabled (A-5).
 type Options struct {
@@ -230,6 +238,9 @@ type Service struct {
 	// quiet answers the Quiet hours of the capture and `/today` replies
 	// (P-16.2); app wiring installs the reminders engine.
 	quiet QuietSource
+	// today answers the lists of `/today` (P-26.2); app wiring installs the
+	// reminders engine.
+	today TodaySource
 	// handled remembers the messages whose press was applied, oldest first
 	// (P-16.4), so a replay cannot repeat the Task change.
 	handled     map[[2]int64]struct{}
@@ -321,6 +332,24 @@ func (s *Service) SetQuietSource(source QuietSource) {
 	defer s.mu.Unlock()
 
 	s.quiet = source
+}
+
+// SetTodaySource installs the lists of `/today` (P-26.2). internal/app calls it
+// with the reminders engine; while it is nil `/today` is logged and dropped.
+func (s *Service) SetTodaySource(source TodaySource) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.today = source
+}
+
+// todaySource returns the installed lists of `/today`, or nil before the
+// wiring.
+func (s *Service) todaySource() TodaySource {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.today
 }
 
 // quietNow is the `disable_notification` of a reply (P-16.2, A-11): true

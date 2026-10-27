@@ -124,6 +124,14 @@ const (
 	TextNoProject = "Сначала создайте проект в microjira"
 )
 
+// The reply of `/today` (P-26.2); its plan section reuses TextPlanToday.
+const (
+	// TextDueToday is the section of the Due today Tasks.
+	TextDueToday = "Сегодня срок"
+	// TextNothingToday answers `/today` when both sections are empty.
+	TextNothingToday = "На сегодня ничего нет"
+)
+
 // MonthsShort are the month abbreviations of P-7, January first. They match the
 // dayjs `ru` locale `MMM` form that 004 uses: the short form carries a full stop
 // except for May, June and July, which are written out.

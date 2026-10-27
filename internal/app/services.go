@@ -104,10 +104,11 @@ func NewServices(ctx context.Context, cfg config.Config, db *sql.DB, clk clock.C
 		return Services{}, err
 	}
 
-	// The engine owns the Quiet hours rule, so the Bot replies of P-26 read it
-	// from there (A-10, A-11).
+	// The engine owns the Quiet hours rule and the Digest selection, so the Bot
+	// replies of P-26 read both from there (A-10, A-11).
 	engine := newReminderEngine(db, botService, clk, logger)
 	botService.SetQuietSource(engine)
+	botService.SetTodaySource(engine)
 
 	return Services{
 		Auth:        authService,

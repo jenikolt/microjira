@@ -62,6 +62,11 @@ func taskView(ctx context.Context, q *store.Queries, id int64) (apigen.Task, err
 		return apigen.Task{}, err
 	}
 
+	recurrence, err := taskRecurrence(ctx, q, id)
+	if err != nil {
+		return apigen.Task{}, err
+	}
+
 	// make, never nil: a Task without a Tag answers `tagIds: []` (A-7).
 	tagIDs := make([]int64, 0, len(tagRows))
 	tags := make(planning.Tags, len(tagRows))
@@ -102,6 +107,7 @@ func taskView(ctx context.Context, q *store.Queries, id int64) (apigen.Task, err
 		Importance:          importanceOf(row.Importance),
 		EffectiveImportance: effectiveImportance(row.Importance, tagIDs, tags),
 		PlanDate:            nullableString(row.PlanDate),
+		Recurrence:          recurrenceOf(recurrence),
 	}, nil
 }
 
@@ -257,7 +263,12 @@ func (s *Server) UpdateTask(ctx context.Context, request apigen.UpdateTaskReques
 			return err
 		}
 
-		fields, changed, err := mergeTaskPatch(&patch, row, tags, location, now)
+		recurrence, err := taskRecurrence(ctx, q, row.ID)
+		if err != nil {
+			return err
+		}
+
+		fields, changed, err := mergeTaskPatch(&patch, row, tags, recurrenceChanged(patch.Recurrence, recurrence), location, now)
 		if err != nil {
 			return err
 		}
@@ -272,6 +283,12 @@ func (s *Server) UpdateTask(ctx context.Context, request apigen.UpdateTaskReques
 			if err := writeTaskTags(ctx, q, row.ID, *patch.TagIds); err != nil {
 				return err
 			}
+		}
+
+		// The Recurrence lives in its own row (data-model.md 00013); its change
+		// rode with the one UpdateTaskFields write above.
+		if err := writeRecurrence(ctx, q, row.ID, patch.Recurrence, recurrence, fields.DeadlineDate, now); err != nil {
+			return err
 		}
 
 		task, err = taskView(ctx, q, row.ID)
@@ -367,14 +384,15 @@ func checkTaskTags(ids []int64, fields map[string]apigen.FieldCode) {
 // and answers the row to write plus whether it differs from the stored one. It
 // reports every bad field together as the 400 of A-7, then an unknown Tag id as
 // the 404 (tags), and applies the version rule: only a changed Title or
-// Description needs the `version` the client last saw. A changed Tag set or
-// Importance is a change of the Task's own fields that `version` does not
-// guard (P-23). location is the Owner time zone, and it is required as soon as
+// Description needs the `version` the client last saw. A changed Tag set,
+// Importance or Recurrence (recurrenceChanged, P-27) is a change of the Task's
+// own fields that `version` does not guard (P-23). location is the Owner time zone, and it is required as soon as
 // the Deadline pair may change.
 func mergeTaskPatch(
 	patch *apigen.TaskPatch,
 	row store.Task,
 	tags tagPatch,
+	recurrenceChanged bool,
 	location *time.Location,
 	now int64,
 ) (store.UpdateTaskFieldsParams, bool, error) {
@@ -448,6 +466,10 @@ func mergeTaskPatch(
 
 	planDate := mergePlanDate(patch.PlanDate, row.PlanDate, location, now, fields)
 
+	if patch.Recurrence.IsSpecified() && !patch.Recurrence.IsNull() {
+		checkRecurrence(patch.Recurrence.MustGet(), fields)
+	}
+
 	if len(fields) > 0 {
 		return store.UpdateTaskFieldsParams{}, false, Validation(fields)
 	}
@@ -509,7 +531,8 @@ func mergeTaskPatch(
 	changed := nextTitle != row.Title || nextDescription != row.Description ||
 		deadlineDate != row.DeadlineDate || deadlineTime != row.DeadlineTime ||
 		estimate != row.EstimateMinutes || muted != row.Muted ||
-		importance != row.Importance || tags.setChanged || planDate != row.PlanDate
+		importance != row.Importance || tags.setChanged || planDate != row.PlanDate ||
+		recurrenceChanged
 
 	total, done := markdown.CountChecklist(nextDescription)
 

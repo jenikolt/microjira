@@ -29,17 +29,25 @@ var _ telegram.TaskActions = (*Server)(nil)
 // without a Final column OutcomeNoFinalColumn. Any other error goes back to the
 // caller.
 func (s *Server) CompleteFromBot(ctx context.Context, taskID int64) (telegram.ButtonOutcome, error) {
+	copies, err := s.newRecurrenceCopies(ctx)
+	if err != nil {
+		return telegram.ButtonOutcome{}, err
+	}
+
 	now := s.clock.Now().UnixMilli()
 
 	var changed bool
 
-	err := s.inTx(ctx, func(q *store.Queries) error {
+	err = s.inTx(ctx, func(q *store.Queries) error {
 		var err error
 
-		changed, err = completeTaskTx(ctx, q, taskID, now)
+		changed, err = completeTaskTx(ctx, q, copies, taskID, now)
 
 		return err
 	})
+	if err != nil {
+		copies.discard()
+	}
 
 	switch {
 	case isProblem(err, apigen.ErrorCodeNotFound):
@@ -136,6 +144,17 @@ func (s *Server) PostponeFromBot(ctx context.Context, taskID int64, step telegra
 			return telegram.ButtonOutcome{}, err
 		}
 
+		// A `monthly` Recurrence without a day number takes the day of this
+		// first Deadline (P-27); it rides with the write above.
+		recurrence, err := taskRecurrence(ctx, q, row.ID)
+		if err != nil {
+			return telegram.ButtonOutcome{}, err
+		}
+
+		if err := captureMonthDay(ctx, q, recurrence, params.DeadlineDate, now.UnixMilli()); err != nil {
+			return telegram.ButtonOutcome{}, err
+		}
+
 		return telegram.ButtonOutcome{
 			Kind:         telegram.OutcomePostponed,
 			DeadlineDate: date,
@@ -226,8 +245,14 @@ func (s *Server) PlanTodayFromBot(ctx context.Context, taskID int64) (telegram.B
 // moveTask, so the effects of P-6 apply: a Final target makes the Task
 // Completed and answers OutcomeDone, any other target OutcomeMoved with its
 // name. A Task in the last Column answers OutcomeLastColumn without a write.
+// A Task that becomes Completed gets its one Recurrence copy (P-27); its files
+// go again when the transaction rolls back.
 func (s *Server) NextColumnFromBot(ctx context.Context, taskID int64) (telegram.ButtonOutcome, error) {
-	return s.botPress(ctx, taskID, func(q *store.Queries, row store.Task, _ *time.Location, now time.Time) (telegram.ButtonOutcome, error) {
+	var copies *recurrenceCopies
+
+	outcome, err := s.botPress(ctx, taskID, func(q *store.Queries, row store.Task, location *time.Location, now time.Time) (telegram.ButtonOutcome, error) {
+		copies = &recurrenceCopies{files: s.attachments, loc: location}
+
 		columns, err := q.ListColumnsByProject(ctx, row.ProjectID)
 		if err != nil {
 			return telegram.ButtonOutcome{}, err
@@ -238,7 +263,7 @@ func (s *Server) NextColumnFromBot(ctx context.Context, taskID int64) (telegram.
 			return telegram.ButtonOutcome{Kind: telegram.OutcomeLastColumn}, nil
 		}
 
-		err = moveTaskRow(ctx, q, row, next, apigen.MoveTaskRequest{
+		err = moveTaskRow(ctx, q, copies, row, next, apigen.MoveTaskRequest{
 			ColumnId:  next.ID,
 			Placement: apigen.PlacementEnd,
 		}, now.UnixMilli())
@@ -252,6 +277,11 @@ func (s *Server) NextColumnFromBot(ctx context.Context, taskID int64) (telegram.
 
 		return telegram.ButtonOutcome{Kind: telegram.OutcomeMoved, ColumnName: next.Name}, nil
 	})
+	if err != nil {
+		copies.discard()
+	}
+
+	return outcome, err
 }
 
 // CaptureFromBot creates one Task from a quick capture message of the Linked

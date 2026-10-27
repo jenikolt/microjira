@@ -1016,3 +1016,188 @@ func TestDeleteTask(t *testing.T) {
 		t.Errorf("third position after the archived delete: got %d, want 1", got.Position)
 	}
 }
+
+// recurrenceRule is the JSON body of one Recurrence (block P/1).
+func recurrenceRule(kind string, weekdays []int, interval any) map[string]any {
+	if weekdays == nil {
+		weekdays = []int{}
+	}
+
+	return map[string]any{"kind": kind, "weekdays": weekdays, "intervalDays": interval}
+}
+
+// storedMonthDay reads `task_recurrences.month_day` of one Task; a missing row
+// fails the test.
+func storedMonthDay(t *testing.T, a *testAPI, id int64) sql.NullInt64 {
+	t.Helper()
+
+	var day sql.NullInt64
+
+	if err := a.db.QueryRowContext(t.Context(),
+		`SELECT month_day FROM task_recurrences WHERE task_id = ?`, id).Scan(&day); err != nil {
+		t.Fatalf("read month_day of task %d: %v", id, err)
+	}
+
+	return day
+}
+
+// wantMonthDay proves the stored `month_day` of one Task; 0 is NULL.
+func wantMonthDay(t *testing.T, a *testAPI, id int64, want int64, what string) {
+	t.Helper()
+
+	got := storedMonthDay(t, a, id)
+
+	if (want == 0) != !got.Valid || (want != 0 && got.Int64 != want) {
+		t.Errorf("%s: month_day got %v, want %d (0 = NULL)", what, got, want)
+	}
+}
+
+// TestUpdateTaskRecurrence is task 057 AC-1 and the updateTask half of AC-2
+// (P-27, block P/1, data-model.md 00013).
+func TestUpdateTaskRecurrence(t *testing.T) {
+	a := newTestAPI(t)
+
+	board := getBoard(t, a, newProject(t, a, map[string]any{"name": "Дом"}).Id)
+	task := newTask(t, a, board, "Полить цветы")
+
+	if task.Recurrence != nil {
+		t.Errorf("createTask recurrence: got %+v, want null", task.Recurrence)
+	}
+
+	t.Run("field checks", func(t *testing.T) {
+		for _, tc := range []struct {
+			name string
+			rule map[string]any
+			want map[string]apigen.FieldCode
+		}{
+			{
+				"weekdays without days", recurrenceRule("weekdays", nil, nil),
+				map[string]apigen.FieldCode{"recurrence.weekdays": apigen.FieldCodeRequired},
+			},
+			{
+				"daily with days", recurrenceRule("daily", []int{1}, nil),
+				map[string]apigen.FieldCode{"recurrence.weekdays": apigen.FieldCodeInvalidFormat},
+			},
+			{
+				"after completion without N", recurrenceRule("after_completion", nil, nil),
+				map[string]apigen.FieldCode{"recurrence.intervalDays": apigen.FieldCodeRequired},
+			},
+			{
+				"monthly with N", recurrenceRule("monthly", nil, 3),
+				map[string]apigen.FieldCode{"recurrence.intervalDays": apigen.FieldCodeInvalidFormat},
+			},
+			{
+				"repeated weekday", recurrenceRule("weekdays", []int{1, 1}, nil),
+				map[string]apigen.FieldCode{"recurrence.weekdays": apigen.FieldCodeDuplicate},
+			},
+			{
+				"N above 365", recurrenceRule("after_completion", nil, 366),
+				map[string]apigen.FieldCode{"recurrence.intervalDays": apigen.FieldCodeOutOfRange},
+			},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				wantValidation(t, patchTask(a, task.Id, map[string]any{"version": task.Version, "recurrence": tc.rule}), tc.want)
+			})
+		}
+
+		if got := readStoredTask(t, a, task.Id).Version; got != task.Version {
+			t.Errorf("version after the refused requests: got %d, want %d", got, task.Version)
+		}
+	})
+
+	// A rule together with a Title change bumps `version` exactly once.
+	updated := updatedTask(t, a, task.Id, map[string]any{
+		"version": task.Version, "title": "Полить цветы утром", "recurrence": recurrenceRule("weekdays", []int{4, 1}, nil),
+	})
+
+	if got, want := updated.Version, task.Version+1; got != want {
+		t.Errorf("version after title + recurrence: got %d, want %d", got, want)
+	}
+
+	read := getTask(t, a, task.Id)
+
+	if read.Recurrence == nil || read.Recurrence.Kind != apigen.RecurrenceKindWeekdays ||
+		len(read.Recurrence.Weekdays) != 2 || read.Recurrence.Weekdays[0] != 1 || read.Recurrence.Weekdays[1] != 4 ||
+		read.Recurrence.IntervalDays != nil {
+		t.Errorf("getTask recurrence: got %+v, want weekdays [1 4], intervalDays null", read.Recurrence)
+	}
+
+	if !cardOf(t, getBoard(t, a, board.Project.Id), task.Id).HasRecurrence {
+		t.Error("getBoard hasRecurrence: got false, want true")
+	}
+
+	// The same rule changes nothing.
+	same := updatedTask(t, a, task.Id, map[string]any{"version": updated.Version, "recurrence": recurrenceRule("weekdays", []int{1, 4}, nil)})
+	if same.Version != updated.Version {
+		t.Errorf("version after the same rule: got %d, want %d", same.Version, updated.Version)
+	}
+
+	// The raw answer carries the member on every Task (Always sent).
+	res := patchTask(a, task.Id, map[string]any{"version": same.Version, "recurrence": nil})
+
+	if res.Status != http.StatusOK {
+		t.Fatalf("clear recurrence: status %d (body %q)", res.Status, res.Body)
+	}
+
+	var raw map[string]json.RawMessage
+
+	if err := json.Unmarshal(res.Body, &raw); err != nil {
+		t.Fatalf("decode %q: %v", res.Body, err)
+	}
+
+	if got := string(raw["recurrence"]); got != "null" {
+		t.Errorf("recurrence after clear: got %s, want null", got)
+	}
+
+	if cleared := decodeJSON[apigen.Task](t, res); cleared.Version != same.Version+1 {
+		t.Errorf("version after clear: got %d, want %d", cleared.Version, same.Version+1)
+	}
+
+	if cardOf(t, getBoard(t, a, board.Project.Id), task.Id).HasRecurrence {
+		t.Error("getBoard hasRecurrence after clear: got true, want false")
+	}
+
+	// `null` without a row writes nothing.
+	again := getTask(t, a, task.Id)
+	if got := updatedTask(t, a, task.Id, map[string]any{"version": again.Version, "recurrence": nil}); got.Version != again.Version {
+		t.Errorf("version after null over none: got %d, want %d", got.Version, again.Version)
+	}
+
+	t.Run("after completion answers its N", func(t *testing.T) {
+		other := newTask(t, a, board, "Сменить фильтр")
+		got := updatedTask(t, a, other.Id, map[string]any{"version": other.Version, "recurrence": recurrenceRule("after_completion", nil, 7)})
+
+		if got.Recurrence == nil || got.Recurrence.IntervalDays == nil || *got.Recurrence.IntervalDays != 7 ||
+			got.Recurrence.Weekdays == nil || len(got.Recurrence.Weekdays) != 0 {
+			t.Errorf("recurrence: got %+v, want after_completion, weekdays [], intervalDays 7", got.Recurrence)
+		}
+	})
+
+	t.Run("month day", func(t *testing.T) {
+		monthly := recurrenceRule("monthly", nil, nil)
+
+		// The day of the Deadline when the Recurrence is set.
+		dated := deadlineTask(t, a, board, "Оплатить интернет", "2026-01-31", "")
+		updatedTask(t, a, dated.Id, map[string]any{"version": dated.Version, "recurrence": monthly})
+		wantMonthDay(t, a, dated.Id, 31, "monthly on 2026-01-31")
+
+		// No Deadline: NULL, then the first Deadline set gives the day, and a
+		// later Deadline change keeps it.
+		plain := newTask(t, a, board, "Оплатить свет")
+		plain = updatedTask(t, a, plain.Id, map[string]any{"version": plain.Version, "recurrence": monthly})
+		wantMonthDay(t, a, plain.Id, 0, "monthly without a Deadline")
+
+		plain = updatedTask(t, a, plain.Id, map[string]any{"version": plain.Version, "deadlineDate": "2026-11-20"})
+		wantMonthDay(t, a, plain.Id, 20, "first Deadline 2026-11-20")
+
+		plain = updatedTask(t, a, plain.Id, map[string]any{"version": plain.Version, "deadlineDate": "2026-12-05"})
+		wantMonthDay(t, a, plain.Id, 20, "later Deadline 2026-12-05")
+
+		// A change of kind and back takes the day of the current Deadline.
+		plain = updatedTask(t, a, plain.Id, map[string]any{"version": plain.Version, "recurrence": recurrenceRule("daily", nil, nil)})
+		wantMonthDay(t, a, plain.Id, 0, "daily")
+
+		updatedTask(t, a, plain.Id, map[string]any{"version": plain.Version, "recurrence": monthly})
+		wantMonthDay(t, a, plain.Id, 5, "monthly again on 2026-12-05")
+	})
+}

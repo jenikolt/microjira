@@ -336,122 +336,43 @@ Moved into `api/openapi.yaml` by task 055 Part A.
 
 Block P/1 — schemas — append at the end of `components/schemas`:
 
-```yaml
-    RecurrenceKind:
-      type: string
-      enum: [daily, weekdays, monthly, after_completion]
-      description: >-
-        `daily`: every day. `weekdays`: on the chosen weekdays. `monthly`: the
-        same day number every month (a shorter month uses its last day).
-        `after_completion`: the completion date plus `intervalDays`.
-    Recurrence:
-      type: object
-      description: >-
-        The Recurrence of a Task (P-27), in answers and in `TaskPatch`. In a
-        request, `weekdays` is not empty for `weekdays` and empty for every
-        other kind, and `intervalDays` is set for `after_completion` and
-        `null` for every other kind; else field code `required` or
-        `invalid_format` on `recurrence.weekdays` or `recurrence.intervalDays`.
-        A repeated weekday gives `duplicate`.
-      required: [kind, weekdays, intervalDays]
-      properties:
-        kind:
-          $ref: '#/components/schemas/RecurrenceKind'
-        weekdays:
-          type: array
-          maxItems: 7
-          description: The weekdays of `weekdays`, ascending; empty for every other kind.
-          items:
-            $ref: '#/components/schemas/IsoWeekday'
-        intervalDays:
-          type: integer
-          format: int32
-          minimum: 1
-          maximum: 365
-          nullable: true
-          description: The N of `after_completion`; `null` for every other kind.
-```
+Moved into `api/openapi.yaml` by task 057 Part A.
 
 Block P/2 — props of `Task` — append to its `properties`:
 
-```yaml
-        recurrence:
-          allOf:
-            - $ref: '#/components/schemas/Recurrence'
-          nullable: true
-          x-omitempty: false
-          description: >-
-            The Recurrence; `null` = none. Always sent; optional in the schema
-            until the contract close lists it in `required`.
-```
+Moved into `api/openapi.yaml` by task 057 Part A.
 
 Block P/3 — props of `Card` — append to its `properties`:
 
-```yaml
-        hasRecurrence:
-          type: boolean
-          x-go-type-skip-optional-pointer: true
-          x-omitempty: false
-          description: >-
-            The Task has a Recurrence. Always sent; optional in the schema until
-            the contract close lists it in `required`.
-```
+Moved into `api/openapi.yaml` by task 057 Part A.
 
 Block P/4 — props of `TaskPatch` — append to its `properties`:
 
-```yaml
-        recurrence:
-          allOf:
-            - $ref: '#/components/schemas/Recurrence'
-          nullable: true
-          x-go-type: nullable.Nullable[Recurrence]
-          x-go-type-import:
-            path: github.com/oapi-codegen/nullable
-          x-go-type-skip-optional-pointer: true
-          description: Sets the Recurrence; `null` clears it.
-```
+Moved into `api/openapi.yaml` by task 057 Part A.
 
 Block P/5 — insert into operation `updateTask` — before its `Rules:` line; that line becomes `Rules: P-4, P-7, P-9, P-10, P-13, P-15, P-16.2, P-23, P-24, P-27.`:
 
-```yaml
-        `recurrence` sets or clears the Recurrence; for `monthly` the day
-        number comes from the Deadline (now, or the first Deadline set later).
-```
+Moved into `api/openapi.yaml` by task 057 Part A.
 
 Block P/6a — insert into operation `moveTask` — before its `Rules:` line; that line becomes `Rules: P-5, P-6, P-27.`:
 
-```yaml
-        A Task with a Recurrence that becomes Completed here gets its one next
-        copy in the same transaction (P-27).
-```
+Moved into `api/openapi.yaml` by task 057 Part A.
 
 Block P/6b — insert into operation `completeTask` — before its `Rules:` line; that line becomes `Rules: P-6, P-8, P-16.4, P-27.`:
 
-```yaml
-        A Task with a Recurrence that becomes Completed here gets its one next
-        copy in the same transaction (P-27).
-```
+Moved into `api/openapi.yaml` by task 057 Part A.
 
 Block P/6c — insert into operation `moveTaskToProject` — before its `Rules:` line; that line becomes `Rules: P-6, P-11, P-14, P-27.`:
 
-```yaml
-        A Task with a Recurrence that becomes Completed here gets its one next
-        copy in the same transaction (P-27).
-```
+Moved into `api/openapi.yaml` by task 057 Part A.
 
 Block P/6d — insert into operation `updateColumn` — before its `Rules:` line; that line becomes `Rules: P-3, P-6, P-27.`:
 
-```yaml
-        A Task with a Recurrence that becomes Completed here gets its one next
-        copy in the same transaction (P-27).
-```
+Moved into `api/openapi.yaml` by task 057 Part A.
 
 Block P/6e — insert into operation `deleteColumn` — before its `Rules:` line; that line becomes `Rules: P-3, P-6, P-27.`:
 
-```yaml
-        A Task with a Recurrence that becomes Completed here gets its one next
-        copy in the same transaction (P-27).
-```
+Moved into `api/openapi.yaml` by task 057 Part A.
 
 ### Phase C2
 

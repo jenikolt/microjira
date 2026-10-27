@@ -238,6 +238,34 @@ func (q *Queries) SeedInsertTask(ctx context.Context, arg SeedInsertTaskParams) 
 	return id, err
 }
 
+const seedInsertTaskRecurrence = `-- name: SeedInsertTaskRecurrence :exec
+INSERT INTO task_recurrences (task_id, kind, weekdays, interval_days, month_day, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+`
+
+type SeedInsertTaskRecurrenceParams struct {
+	TaskID       int64
+	Kind         string
+	Weekdays     sql.NullInt64
+	IntervalDays sql.NullInt64
+	MonthDay     sql.NullInt64
+	CreatedAt    int64
+	UpdatedAt    int64
+}
+
+func (q *Queries) SeedInsertTaskRecurrence(ctx context.Context, arg SeedInsertTaskRecurrenceParams) error {
+	_, err := q.db.ExecContext(ctx, seedInsertTaskRecurrence,
+		arg.TaskID,
+		arg.Kind,
+		arg.Weekdays,
+		arg.IntervalDays,
+		arg.MonthDay,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	return err
+}
+
 const seedInsertTaskTag = `-- name: SeedInsertTaskTag :exec
 INSERT INTO task_tags (task_id, tag_id) VALUES (?, ?)
 `

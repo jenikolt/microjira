@@ -141,7 +141,7 @@ export const useCreateColumn = <TError = ErrorType<BadRequestResponse | Unauthor
 }
 
 /**
- * Merges the given fields into the Column. A new name must be unique within the Project, ignoring case (409 `name_taken`). A change of `isFinal` applies P-6 to every Task of the Column in one transaction: setting it makes them Completed (`completedAt` = now); clearing it clears `completedAt`, and Archived Tasks lose `archivedAt` and return to the Board. `isPool` `true` makes the Column the Pool column of its Project and clears the flag on the other Column in the same transaction. A Column is never a Pool column and a Final column at once: `isPool` `true` on a Final column, or `isFinal` `true` on a Pool column (in the request or stored), gives 400 `validation_failed` with field code `invalid_format` on that field. Rules: P-3, P-6.
+ * Merges the given fields into the Column. A new name must be unique within the Project, ignoring case (409 `name_taken`). A change of `isFinal` applies P-6 to every Task of the Column in one transaction: setting it makes them Completed (`completedAt` = now); clearing it clears `completedAt`, and Archived Tasks lose `archivedAt` and return to the Board. `isPool` `true` makes the Column the Pool column of its Project and clears the flag on the other Column in the same transaction. A Column is never a Pool column and a Final column at once: `isPool` `true` on a Final column, or `isFinal` `true` on a Pool column (in the request or stored), gives 400 `validation_failed` with field code `invalid_format` on that field. A Task with a Recurrence that becomes Completed here gets its one next copy in the same transaction (P-27). Rules: P-3, P-6, P-27.
  * @summary Rename a Column or change its Final flag
  */
 export const updateColumn = async (columnId: number,
@@ -238,7 +238,7 @@ export const useUpdateColumn = <TError = ErrorType<BadRequestResponse | Unauthor
 }
 
 /**
- * Deletes the Column. When it holds any Task (Archived ones count), `targetColumnId` is required: the Tasks move to the end of that Column of the same Project in their current order, and their Completed state is recomputed (P-6). Without a target such a Column gives 409 `column_not_empty`. The last Column of a Project cannot be deleted (409 `last_column`). A target equal to the Column itself or in another Project gives 400 `validation_failed` (field code `invalid_format` on `targetColumnId`). Rules: P-3, P-6.
+ * Deletes the Column. When it holds any Task (Archived ones count), `targetColumnId` is required: the Tasks move to the end of that Column of the same Project in their current order, and their Completed state is recomputed (P-6). Without a target such a Column gives 409 `column_not_empty`. The last Column of a Project cannot be deleted (409 `last_column`). A target equal to the Column itself or in another Project gives 400 `validation_failed` (field code `invalid_format` on `targetColumnId`). A Task with a Recurrence that becomes Completed here gets its one next copy in the same transaction (P-27). Rules: P-3, P-6, P-27.
  * @summary Delete a Column
  */
 export const deleteColumn = async (columnId: number,

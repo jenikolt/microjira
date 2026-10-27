@@ -28,12 +28,20 @@ func (s *Server) MoveTaskToProject(ctx context.Context, request apigen.MoveTaskT
 	}
 
 	body := *request.Body
+
+	copies, err := s.newRecurrenceCopies(ctx)
+	if err != nil {
+		return nil, s.tasksError(ctx, err)
+	}
+
 	now := s.clock.Now().UnixMilli()
 
-	err := s.inTx(ctx, func(q *store.Queries) error {
-		return moveTaskToProjectRow(ctx, q, request.TaskId, body, now)
+	err = s.inTx(ctx, func(q *store.Queries) error {
+		return moveTaskToProjectRow(ctx, q, copies, request.TaskId, body, now)
 	})
 	if err != nil {
+		copies.discard()
+
 		return nil, s.tasksError(ctx, err)
 	}
 
@@ -48,7 +56,8 @@ func (s *Server) MoveTaskToProject(ctx context.Context, request apigen.MoveTaskT
 // moveTaskToProjectRow is the body of the one transaction of MoveTaskToProject:
 // it reads the Task, the target Project and the target Column, counts the target
 // Column, closes the gap the Task leaves in its source Column and writes the
-// moved row with the Completed state of P-6.
+// moved row with the Completed state of P-6. A Task that becomes Completed here
+// gets its one Recurrence copy through copies (P-27), in its new Project.
 //
 // The count comes before the shift, so a Task that stays in its own Column is
 // one of the counted rows and lands on `n − 1`: the last place of that Column,
@@ -58,6 +67,7 @@ func (s *Server) MoveTaskToProject(ctx context.Context, request apigen.MoveTaskT
 func moveTaskToProjectRow(
 	ctx context.Context,
 	q *store.Queries,
+	copies *recurrenceCopies,
 	taskID int64,
 	body apigen.MoveTaskToProjectRequest,
 	now int64,
@@ -107,7 +117,7 @@ func moveTaskToProjectRow(
 	completedAt, archivedAt := completionOnMove(
 		row.ColumnIsFinal != 0, target.IsFinal != 0, row.CompletedAt, row.ArchivedAt, now)
 
-	return q.MoveTaskToProjectRow(ctx, store.MoveTaskToProjectRowParams{
+	if err := q.MoveTaskToProjectRow(ctx, store.MoveTaskToProjectRowParams{
 		ProjectID:   body.ProjectId,
 		ColumnID:    target.ID,
 		Position:    position,
@@ -115,5 +125,13 @@ func moveTaskToProjectRow(
 		ArchivedAt:  archivedAt,
 		UpdatedAt:   now,
 		ID:          taskID,
-	})
+	}); err != nil {
+		return err
+	}
+
+	if row.CompletedAt.Valid || !completedAt.Valid {
+		return nil
+	}
+
+	return copies.spawn(ctx, q, taskID, now, 0)
 }

@@ -101,12 +101,19 @@ func (s *Server) MoveTask(ctx context.Context, request apigen.MoveTaskRequestObj
 		return nil, anchorError(err)
 	}
 
+	copies, err := s.newRecurrenceCopies(ctx)
+	if err != nil {
+		return nil, s.tasksError(ctx, err)
+	}
+
 	now := s.clock.Now().UnixMilli()
 
 	err = s.inTx(ctx, func(q *store.Queries) error {
-		return moveTaskRow(ctx, q, row, target, body, now)
+		return moveTaskRow(ctx, q, copies, row, target, body, now)
 	})
 	if err != nil {
+		copies.discard()
+
 		return nil, s.tasksError(ctx, err)
 	}
 
@@ -122,10 +129,12 @@ func (s *Server) MoveTask(ctx context.Context, request apigen.MoveTaskRequestObj
 // the target Column again, places the Task, renumbers the source Column when it
 // differs, rewrites the Positions of the target and writes the moved Task with
 // the Completed state of P-6 and `version + 1`. A move that changes neither the
-// Column nor the index writes nothing.
+// Column nor the index writes nothing. A Task that becomes Completed here gets
+// its one Recurrence copy through copies (P-27).
 func moveTaskRow(
 	ctx context.Context,
 	q *store.Queries,
+	copies *recurrenceCopies,
 	row store.Task,
 	target store.Column,
 	body apigen.MoveTaskRequest,
@@ -170,14 +179,22 @@ func moveTaskRow(
 	completedAt, archivedAt := completionOnMove(
 		source.IsFinal != 0, target.IsFinal != 0, row.CompletedAt, row.ArchivedAt, now)
 
-	return q.MoveTaskRow(ctx, store.MoveTaskRowParams{
+	if err := q.MoveTaskRow(ctx, store.MoveTaskRowParams{
 		ColumnID:    target.ID,
 		Position:    index,
 		CompletedAt: completedAt,
 		ArchivedAt:  archivedAt,
 		UpdatedAt:   now,
 		ID:          row.ID,
-	})
+	}); err != nil {
+		return err
+	}
+
+	if row.CompletedAt.Valid || !completedAt.Valid {
+		return nil
+	}
+
+	return copies.spawn(ctx, q, row.ID, now, 0)
 }
 
 // CompleteTask answers POST /api/v1/tasks/{taskId}/complete (P-6, P-8, P-16.4)
@@ -188,14 +205,21 @@ func moveTaskRow(
 // and the Positions of the source are one transaction (A-6); completeTaskTx is
 // that body, shared with the Bot button of 026.
 func (s *Server) CompleteTask(ctx context.Context, request apigen.CompleteTaskRequestObject) (apigen.CompleteTaskResponseObject, error) {
+	copies, err := s.newRecurrenceCopies(ctx)
+	if err != nil {
+		return nil, s.tasksError(ctx, err)
+	}
+
 	now := s.clock.Now().UnixMilli()
 
-	err := s.inTx(ctx, func(q *store.Queries) error {
-		_, err := completeTaskTx(ctx, q, request.TaskId, now)
+	err = s.inTx(ctx, func(q *store.Queries) error {
+		_, err := completeTaskTx(ctx, q, copies, request.TaskId, now)
 
 		return err
 	})
 	if err != nil {
+		copies.discard()
+
 		return nil, s.tasksError(ctx, err)
 	}
 
@@ -209,8 +233,9 @@ func (s *Server) CompleteTask(ctx context.Context, request apigen.CompleteTaskRe
 // the *Error of the contract for a missing Task (`not_found`), an Archived one
 // (`task_archived`) and a Project without a Final column (`no_final_column`);
 // changed is false with a nil error when the Task is already Completed and
-// nothing was written.
-func completeTaskTx(ctx context.Context, q *store.Queries, taskID, now int64) (bool, error) {
+// nothing was written. A completed Task gets its one Recurrence copy through
+// copies (P-27).
+func completeTaskTx(ctx context.Context, q *store.Queries, copies *recurrenceCopies, taskID, now int64) (bool, error) {
 	row, err := q.GetTask(ctx, taskID)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -270,6 +295,10 @@ func completeTaskTx(ctx context.Context, q *store.Queries, taskID, now int64) (b
 		ID:          row.ID,
 	})
 	if err != nil {
+		return false, err
+	}
+
+	if err := copies.spawn(ctx, q, row.ID, now, 0); err != nil {
 		return false, err
 	}
 

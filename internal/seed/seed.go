@@ -228,6 +228,10 @@ func writeDataset(ctx context.Context, queries *store.Queries, root *os.Root, no
 				return Summary{}, dirs, err
 			}
 
+			if err := insertRecurrence(ctx, queries, taskID, task, now, location, createdAt); err != nil {
+				return Summary{}, dirs, err
+			}
+
 			for _, entry := range task.Entries {
 				if err := queries.SeedInsertTimeEntry(ctx, store.SeedInsertTimeEntryParams{
 					TaskID:    taskID,
@@ -391,6 +395,40 @@ func setPlanDate(ctx context.Context, queries *store.Queries, taskID int64, task
 		ID:       taskID,
 	}); err != nil {
 		return fmt.Errorf("seed: the plan date of %q: %w", task.Title, err)
+	}
+
+	return nil
+}
+
+// insertRecurrence writes the Recurrence of one Task (seed.md "Tasks (phases
+// B, C1, P)", P-27): `monthly` keeps the day of the Task's Deadline date as
+// its `month_day`, NULL without a Deadline. seed.md gives it no stamp, so it
+// takes the `createdAt` of the Projects and Columns; `version` and
+// `updated_at` of the Task stay (seed.md "Time base").
+func insertRecurrence(ctx context.Context, queries *store.Queries, taskID int64, task taskSpec, now time.Time, location *time.Location, createdAt int64) error {
+	if task.Recurrence == "" {
+		return nil
+	}
+
+	var monthDay sql.NullInt64
+
+	if task.Recurrence == recurrenceMonthly && task.DeadlineDays != nil {
+		date, err := time.Parse(tz.LocalDateLayout, localDate(now, location, *task.DeadlineDays))
+		if err != nil {
+			return fmt.Errorf("seed: the recurrence of %q: %w", task.Title, err)
+		}
+
+		monthDay = sql.NullInt64{Int64: int64(date.Day()), Valid: true}
+	}
+
+	if err := queries.SeedInsertTaskRecurrence(ctx, store.SeedInsertTaskRecurrenceParams{
+		TaskID:    taskID,
+		Kind:      task.Recurrence,
+		MonthDay:  monthDay,
+		CreatedAt: createdAt,
+		UpdatedAt: createdAt,
+	}); err != nil {
+		return fmt.Errorf("seed: the recurrence of %q: %w", task.Title, err)
 	}
 
 	return nil

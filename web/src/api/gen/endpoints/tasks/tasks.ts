@@ -264,7 +264,7 @@ export const getUpdateTaskUrl = (taskId: number,) => {
 }
 
 /**
- * Merges the given fields into the Task (autosave). `version` is required. An Archived Task is read-only: the answer is 409 `task_archived`, and this check comes before the version check, so a stale save on a Task that was archived meanwhile (by the Owner or by auto-archive) always gets `task_archived`, never `version_conflict`. When the request changes `title` or `description` and `version` is not the current one, the answer is 409 `version_conflict` with `currentVersion`; other fields apply regardless of `version`. `deadlineTime` needs a `deadlineDate` (in the request or already stored), else 400 with field code `invalid_format`. Setting `deadlineDate` to `null` also clears `deadlineTime`. A Deadline in the past is accepted. `null` clears `estimateMinutes`. Every successful change returns the full Task with the new `version`. `tagIds` replaces the Tag set and `importance` sets the Task's own Importance; neither is guarded by `version`. `planDate` must be a real date; when it changes it must be today or later in the Owner time zone (field code `out_of_range`). The Plan date never changes by itself: completion and moves keep it. Rules: P-4, P-7, P-9, P-10, P-13, P-15, P-16.2, P-23, P-24.
+ * Merges the given fields into the Task (autosave). `version` is required. An Archived Task is read-only: the answer is 409 `task_archived`, and this check comes before the version check, so a stale save on a Task that was archived meanwhile (by the Owner or by auto-archive) always gets `task_archived`, never `version_conflict`. When the request changes `title` or `description` and `version` is not the current one, the answer is 409 `version_conflict` with `currentVersion`; other fields apply regardless of `version`. `deadlineTime` needs a `deadlineDate` (in the request or already stored), else 400 with field code `invalid_format`. Setting `deadlineDate` to `null` also clears `deadlineTime`. A Deadline in the past is accepted. `null` clears `estimateMinutes`. Every successful change returns the full Task with the new `version`. `tagIds` replaces the Tag set and `importance` sets the Task's own Importance; neither is guarded by `version`. `planDate` must be a real date; when it changes it must be today or later in the Owner time zone (field code `out_of_range`). The Plan date never changes by itself: completion and moves keep it. `recurrence` sets or clears the Recurrence; for `monthly` the day number comes from the Deadline (now, or the first Deadline set later). Rules: P-4, P-7, P-9, P-10, P-13, P-15, P-16.2, P-23, P-24, P-27.
  * @summary Change Task fields
  */
 export const updateTask = async (taskId: number,
@@ -427,7 +427,7 @@ export const useDeleteTask = <TError = ErrorType<UnauthorizedResponse | NotFound
 }
 
 /**
- * Moves the Task into `columnId` (a Column of the same Project, else 400 `validation_failed`, field code `invalid_format` on `columnId`) at the start, at the end, or after the Task `afterTaskId` (required only for `after`). `after` without `afterTaskId` gives 400 `validation_failed` (field code `required`). An anchor that is not a Task of the target Column gives 409 `anchor_not_found`; the client rolls back and refetches. Completed state follows P-6. Archived Tasks cannot be moved (409 `task_archived`). Rules: P-5, P-6.
+ * Moves the Task into `columnId` (a Column of the same Project, else 400 `validation_failed`, field code `invalid_format` on `columnId`) at the start, at the end, or after the Task `afterTaskId` (required only for `after`). `after` without `afterTaskId` gives 400 `validation_failed` (field code `required`). An anchor that is not a Task of the target Column gives 409 `anchor_not_found`; the client rolls back and refetches. Completed state follows P-6. Archived Tasks cannot be moved (409 `task_archived`). A Task with a Recurrence that becomes Completed here gets its one next copy in the same transaction (P-27). Rules: P-5, P-6, P-27.
  * @summary Move a Task within its Board
  */
 export const moveTask = async (taskId: number,
@@ -516,7 +516,7 @@ export const useMoveTask = <TError = ErrorType<BadRequestResponse | Unauthorized
 }
 
 /**
- * Moves the Task to the end of `columnId` in Project `projectId` (the Column must belong to that Project, else 400 `validation_failed`). Completed state follows P-6 (Final to Final keeps `completedAt`). Time entries and Attachments move with the Task. Archived Tasks cannot be moved (409 `task_archived`). Rules: P-6, P-11, P-14.
+ * Moves the Task to the end of `columnId` in Project `projectId` (the Column must belong to that Project, else 400 `validation_failed`). Completed state follows P-6 (Final to Final keeps `completedAt`). Time entries and Attachments move with the Task. Archived Tasks cannot be moved (409 `task_archived`). A Task with a Recurrence that becomes Completed here gets its one next copy in the same transaction (P-27). Rules: P-6, P-11, P-14, P-27.
  * @summary Move a Task to another Project
  */
 export const moveTaskToProject = async (taskId: number,
@@ -605,7 +605,7 @@ export const useMoveTaskToProject = <TError = ErrorType<BadRequestResponse | Una
 }
 
 /**
- * Moves the Task to the end of the leftmost Final column of its Project (the done action of the Agenda). An Archived Task gives 409 `task_archived` (checked first). A non-Archived Task that is already Completed is returned unchanged. A Project without a Final column gives 409 `no_final_column`. Rules: P-6, P-8, P-16.4.
+ * Moves the Task to the end of the leftmost Final column of its Project (the done action of the Agenda). An Archived Task gives 409 `task_archived` (checked first). A non-Archived Task that is already Completed is returned unchanged. A Project without a Final column gives 409 `no_final_column`. A Task with a Recurrence that becomes Completed here gets its one next copy in the same transaction (P-27). Rules: P-6, P-8, P-16.4, P-27.
  * @summary Complete a Task
  */
 export const completeTask = async (taskId: number, options?: Parameters<typeof customFetch>[1]): Promise<Task> => {

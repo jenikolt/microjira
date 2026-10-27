@@ -273,6 +273,49 @@ func (s *Store) RemoveTaskDir(taskID int64) {
 	}
 }
 
+// CopyFile copies the bytes of attachments/<oldTaskID>/<oldID>.<ext> to
+// attachments/<newTaskID>/<newID>.<ext> (A-12) for the copy of a Recurrence
+// (P-27). It creates the directory of the new Task (0o700), never overwrites a
+// file, closes both files before it returns, and removes a partly written
+// target on an error.
+func (s *Store) CopyFile(oldTaskID, oldID, newTaskID, newID int64, ext string) error {
+	if err := s.root.MkdirAll(taskDir(newTaskID), 0o700); err != nil {
+		return fmt.Errorf("copy attachment %d: %w", oldID, err)
+	}
+
+	source, err := s.root.Open(fileName(oldTaskID, oldID, ext))
+	if err != nil {
+		return fmt.Errorf("copy attachment %d: %w", oldID, err)
+	}
+
+	defer func() {
+		if closeErr := source.Close(); closeErr != nil {
+			s.log.Warn("close attachment file", "id", oldID, "err", closeErr)
+		}
+	}()
+
+	name := fileName(newTaskID, newID, ext)
+
+	target, err := s.root.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return fmt.Errorf("copy attachment %d: %w", oldID, err)
+	}
+
+	_, err = io.Copy(target, source)
+
+	if closeErr := target.Close(); err == nil {
+		err = closeErr
+	}
+
+	if err != nil {
+		s.RemoveFile(newTaskID, newID, ext)
+
+		return fmt.Errorf("copy attachment %d: %w", oldID, err)
+	}
+
+	return nil
+}
+
 // Open opens the file of one Attachment for GET /api/v1/attachments/{id}. The
 // caller closes it after writing the answer.
 func (s *Store) Open(taskID, id int64, ext string) (io.ReadCloser, error) {

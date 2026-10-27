@@ -11,6 +11,7 @@
  * Every operation needs a session cookie (security scheme `cookieAuth`), except `login`. `GET /healthz` is outside this contract.
  * OpenAPI spec version: 1.0.0
  */
+import type { Recurrence } from './recurrence';
 import type { TaskPatchImportance } from './taskPatchImportance';
 
 /**
@@ -64,4 +65,6 @@ export interface TaskPatch {
      * @pattern ^\d{4}-\d{2}-\d{2}$
      */
   planDate?: string | null;
+  /** Sets the Recurrence; `null` clears it. */
+  recurrence?: Recurrence | null;
 }

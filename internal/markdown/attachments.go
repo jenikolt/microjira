@@ -84,6 +84,68 @@ func ContainsAttachmentImage(md string, id int64) bool {
 	return false
 }
 
+// ReplaceAttachmentIDs rewrites the target of every Attachment image of md
+// whose id is a key of ids to the id it maps to (P-27: the image links of a
+// Recurrence copy point at the copied Attachments). The pattern is the one of
+// RemoveAttachmentImages; images inside fenced code blocks, images of an id
+// that is not in ids and every other byte stay as they are.
+func ReplaceAttachmentIDs(md string, ids map[int64]int64) string {
+	if len(ids) == 0 {
+		return md
+	}
+
+	lines := strings.Split(md, "\n")
+	inFence := false
+
+	for index, line := range lines {
+		if togglesFence(line) {
+			inFence = !inFence
+
+			continue
+		}
+
+		if inFence {
+			continue
+		}
+
+		lines[index] = replaceAttachmentIDs(line, ids)
+	}
+
+	return strings.Join(lines, "\n")
+}
+
+// replaceAttachmentIDs rewrites the id digits of every mapped image of one line.
+func replaceAttachmentIDs(line string, ids map[int64]int64) string {
+	indexes := attachmentImagePattern.FindAllStringSubmatchIndex(line, -1)
+	if len(indexes) == 0 {
+		return line
+	}
+
+	var out strings.Builder
+
+	last := 0
+
+	for _, index := range indexes {
+		id, err := strconv.ParseInt(line[index[2]:index[3]], 10, 64)
+		if err != nil {
+			continue
+		}
+
+		next, ok := ids[id]
+		if !ok {
+			continue
+		}
+
+		out.WriteString(line[last:index[2]])
+		out.WriteString(strconv.FormatInt(next, 10))
+		last = index[3]
+	}
+
+	out.WriteString(line[last:])
+
+	return out.String()
+}
+
 // removeAttachmentImages deletes every image of id from one line and reports
 // whether the line held one.
 func removeAttachmentImages(line string, id int64) (string, bool) {

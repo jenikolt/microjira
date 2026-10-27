@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"sync"
 
+	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	nethttpmiddleware "github.com/oapi-codegen/nethttp-middleware"
 
@@ -32,6 +33,7 @@ func NewHandler(s *Server) (http.Handler, error) {
 	}
 
 	registerFileBodyDecoders()
+	widenEnumIntegerParams(spec)
 
 	validator := nethttpmiddleware.OapiRequestValidatorWithOptions(spec, &nethttpmiddleware.Options{
 		Options: openapi3filter.Options{
@@ -69,6 +71,50 @@ func NewHandler(s *Server) (http.Handler, error) {
 	// The archive download lifts its write deadline here, inside the session
 	// middleware of 007 and in front of noStore (P-21).
 	return clearWriteDeadline(noStore(pipeline)), nil
+}
+
+// widenEnumIntegerParams lets the validator accept the members of an `int32`
+// enum in a parameter, such as `weeks` of getStatistics (StatisticsPeriod
+// 4, 8, 12). kin-openapi decodes an `int32` parameter into an int32, and its
+// enum check compares only a float64, a json.Number or an int64 with the
+// float64 members, so every member would fail as `invalid_format`. The
+// validator's copy of the spec gets, for such a parameter only, a schema with
+// the same type, enum and bounds and no format: the value is decoded as int64
+// and the enum still rejects every other value. api/openapi.yaml and the
+// generated binding of the int32 stay as they are; the shared component schema
+// is not touched, so a body keeps its own check.
+func widenEnumIntegerParams(spec *openapi3.T) {
+	if spec.Paths == nil {
+		return
+	}
+
+	widen := func(params openapi3.Parameters) {
+		for _, ref := range params {
+			if ref == nil || ref.Value == nil || ref.Value.Schema == nil || ref.Value.Schema.Value == nil {
+				continue
+			}
+
+			schema := ref.Value.Schema.Value
+			if !schema.Type.Is(openapi3.TypeInteger) || schema.Format != "int32" || len(schema.Enum) == 0 {
+				continue
+			}
+
+			ref.Value.Schema = &openapi3.SchemaRef{Value: &openapi3.Schema{
+				Type: schema.Type,
+				Enum: schema.Enum,
+				Min:  schema.Min,
+				Max:  schema.Max,
+			}}
+		}
+	}
+
+	for _, item := range spec.Paths.Map() {
+		widen(item.Parameters)
+
+		for _, operation := range item.Operations() {
+			widen(operation.Parameters)
+		}
+	}
 }
 
 // noStore sets Cache-Control: no-store before the next handler runs; a handler

@@ -382,3 +382,28 @@ func TestGetAgenda(t *testing.T) {
 		}
 	})
 }
+
+// TestGetAgendaFinalKind is task 059 AC-2, Agenda half: `hasFinalColumn` of an
+// Agenda row follows the kind completion (P-6 phase E, P-8, block E/7).
+func TestGetAgendaFinalKind(t *testing.T) {
+	a := newTestAPI(t)
+	setTimeZone(t, a, "Europe/Moscow")
+
+	k, c, p := finalKindBoards(t, a)
+
+	agendaTaskIn(t, a, k, 0, "Задача K", "2026-10-14", "")
+	agendaTaskIn(t, a, c, 0, "Задача C", "2026-10-14", "")
+	agendaTaskIn(t, a, p, 0, "Задача P", "2026-10-14", "")
+
+	agenda, _ := getAgenda(t, a)
+
+	wantAgendaGroup(t, "today", agenda.Today, "Задача C", "Задача K", "Задача P")
+
+	want := map[string]bool{"Задача K": true, "Задача C": false, "Задача P": true}
+
+	for _, item := range agenda.Today {
+		if got := item.HasFinalColumn; got != want[item.Title] {
+			t.Errorf("%q hasFinalColumn: got %v, want %v", item.Title, got, want[item.Title])
+		}
+	}
+}

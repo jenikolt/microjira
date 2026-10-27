@@ -22,7 +22,7 @@ func (q *Queries) FailStaleSending(ctx context.Context, updatedAt int64) error {
 const getReminderTask = `-- name: GetReminderTask :one
 SELECT t.id, t.title, t.deadline_date, t.deadline_time, t.deadline_at, t.deadline_set_at,
        p.name AS project_name, c.name AS column_name,
-       CAST(EXISTS (SELECT 1 FROM columns AS f WHERE f.project_id = t.project_id AND f.is_final = 1) AS INTEGER) AS has_final_column,
+       CAST(EXISTS (SELECT 1 FROM columns AS f WHERE f.project_id = t.project_id AND f.is_final = 1 AND f.final_kind = 'completion') AS INTEGER) AS has_final_column,
        CAST(EXISTS (SELECT 1 FROM columns AS n WHERE n.project_id = t.project_id AND n.position > c.position) AS INTEGER) AS has_next_column,
        t.completed_at, t.archived_at, t.muted
 FROM tasks AS t
@@ -104,7 +104,7 @@ func (q *Queries) InsertReminderLog(ctx context.Context, arg InsertReminderLogPa
 const listDigestTasks = `-- name: ListDigestTasks :many
 SELECT t.id, t.title, t.deadline_date, t.deadline_time, t.deadline_at, t.deadline_set_at,
        p.name AS project_name, p.name_key AS project_name_key, c.name AS column_name,
-       CAST(EXISTS (SELECT 1 FROM columns AS f WHERE f.project_id = t.project_id AND f.is_final = 1) AS INTEGER) AS has_final_column
+       CAST(EXISTS (SELECT 1 FROM columns AS f WHERE f.project_id = t.project_id AND f.is_final = 1 AND f.final_kind = 'completion') AS INTEGER) AS has_final_column
 FROM tasks AS t
 JOIN projects AS p ON p.id = t.project_id
 JOIN columns AS c ON c.id = t.column_id
@@ -164,7 +164,7 @@ func (q *Queries) ListDigestTasks(ctx context.Context, tomorrow sql.NullString) 
 const listReminderCandidates = `-- name: ListReminderCandidates :many
 SELECT t.id, t.title, t.deadline_date, t.deadline_time, t.deadline_at, t.deadline_set_at,
        p.name AS project_name, c.name AS column_name,
-       CAST(EXISTS (SELECT 1 FROM columns AS f WHERE f.project_id = t.project_id AND f.is_final = 1) AS INTEGER) AS has_final_column,
+       CAST(EXISTS (SELECT 1 FROM columns AS f WHERE f.project_id = t.project_id AND f.is_final = 1 AND f.final_kind = 'completion') AS INTEGER) AS has_final_column,
        CAST(EXISTS (SELECT 1 FROM columns AS n WHERE n.project_id = t.project_id AND n.position > c.position) AS INTEGER) AS has_next_column
 FROM tasks AS t
 JOIN projects AS p ON p.id = t.project_id

@@ -51,14 +51,24 @@ func columnsWithCounts(ctx context.Context, q *store.Queries, projectID int64) (
 	return columns, nil
 }
 
-// toAPIColumn maps a columns row and its counts to the Column schema (A-7).
+// toAPIColumn maps a columns row and its counts to the Column schema (A-7). The
+// kind of a Final column (P-6, phase E) is `null` on a Column that is not Final,
+// although the row stores `completion` there.
 func toAPIColumn(row store.Column, taskCount, archivedCount int32) apigen.Column {
+	var finalKind *apigen.FinalKind
+
+	if row.IsFinal != 0 {
+		kind := apigen.FinalKind(row.FinalKind)
+		finalKind = &kind
+	}
+
 	return apigen.Column{
 		Id:            row.ID,
 		ProjectId:     row.ProjectID,
 		Name:          row.Name,
 		IsFinal:       row.IsFinal != 0,
 		IsPool:        row.IsPool != 0,
+		FinalKind:     finalKind,
 		Position:      int32(row.Position),
 		TaskCount:     taskCount,
 		ArchivedCount: archivedCount,
@@ -331,7 +341,9 @@ func checkColumnName(name *string, fields map[string]apigen.FieldCode) {
 // of the Final flag applies P-6 to every Task of the Column in the same
 // transaction as the write of the row (A-6). The Pool flag (P-3, phase C1)
 // moves to this Column in the same transaction, and a Column is never a Pool
-// and a Final column at once (checkColumnPool).
+// and a Final column at once (checkColumnPool). The kind of a Final column
+// (P-6, phase E) needs a Final column and follows columnFinalKind; a kind
+// change alone changes no Task, since both kinds are Completed.
 func (s *Server) UpdateColumn(ctx context.Context, request apigen.UpdateColumnRequestObject) (apigen.UpdateColumnResponseObject, error) {
 	row, err := s.q.GetColumn(ctx, request.ColumnId)
 	if err != nil {
@@ -367,11 +379,17 @@ func (s *Server) UpdateColumn(ctx context.Context, request apigen.UpdateColumnRe
 
 	checkColumnPool(patch, isFinal, isPool, fields)
 
+	// The kind of a Final column (P-6, phase E) needs a Final column after the
+	// request, also for {isFinal: false, finalKind: …}.
+	if patch.FinalKind != nil && isFinal == 0 {
+		fields["finalKind"] = apigen.FieldCodeInvalidFormat
+	}
+
 	if len(fields) > 0 {
 		return nil, Validation(fields)
 	}
 
-	if trimmedName == nil && patch.IsFinal == nil && patch.IsPool == nil {
+	if trimmedName == nil && patch.IsFinal == nil && patch.IsPool == nil && patch.FinalKind == nil {
 		stored, err := s.updatedColumn(ctx, row.ProjectID, row.ID)
 		if err != nil {
 			return nil, s.projectsError(ctx, err)
@@ -384,6 +402,8 @@ func (s *Server) UpdateColumn(ctx context.Context, request apigen.UpdateColumnRe
 	if trimmedName != nil {
 		name = *trimmedName
 	}
+
+	finalKind := columnFinalKind(row, patch, isFinal)
 
 	copies, err := s.newRecurrenceCopies(ctx)
 	if err != nil {
@@ -435,10 +455,13 @@ func (s *Server) UpdateColumn(ctx context.Context, request apigen.UpdateColumnRe
 			}
 		}
 
+		// One statement writes the Final flag and the kind, so the CHECK of
+		// data-model 00015 holds when a cancellation column stops being Final.
 		_, err = q.UpdateColumn(ctx, store.UpdateColumnParams{
 			Name:      name,
 			NameKey:   nameKey,
 			IsFinal:   isFinal,
+			FinalKind: finalKind,
 			IsPool:    isPool,
 			UpdatedAt: now,
 			ID:        row.ID,
@@ -483,6 +506,23 @@ func checkColumnPool(patch apigen.ColumnPatch, isFinal, isPool int64, fields map
 
 	if patch.IsFinal != nil && *patch.IsFinal && isPool != 0 {
 		fields["isFinal"] = apigen.FieldCodeInvalidFormat
+	}
+}
+
+// columnFinalKind is the stored kind of a Column after an updateColumn request
+// (P-6, phase E), given the merged Final flag: a Column that is not Final holds
+// `completion`, a given kind wins, a Column that becomes Final gets
+// `completion`, and otherwise the stored kind stays.
+func columnFinalKind(row store.Column, patch apigen.ColumnPatch, isFinal int64) string {
+	switch {
+	case isFinal == 0:
+		return string(apigen.FinalKindCompletion)
+	case patch.FinalKind != nil:
+		return string(*patch.FinalKind)
+	case row.IsFinal == 0:
+		return string(apigen.FinalKindCompletion)
+	default:
+		return row.FinalKind
 	}
 }
 

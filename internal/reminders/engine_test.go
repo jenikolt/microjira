@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -1111,6 +1112,98 @@ func TestMorningDraftDigest(t *testing.T) {
 
 		if got := e.draftRows("2026-10-14"); got != 0 {
 			t.Errorf("draft rows: got %d, want 0", got)
+		}
+	})
+}
+
+// cancellationColumn inserts one Final column of the kind cancellation (P-6
+// phase E, data-model 00015) and returns its id.
+func (e *env) cancellationColumn(projectID int64, name string, position int64) int64 {
+	e.t.Helper()
+
+	id := e.column(projectID, name, true, position)
+
+	e.exec(`UPDATE columns SET final_kind = 'cancellation' WHERE id = ?`, id)
+
+	return id
+}
+
+// TestReminderFinalKind is task 059 AC-2, Reminder half: the Reminder «Готово»
+// is shown only when the Project has a Final column of the kind completion
+// (P-16.4, P-6 phase E), and a Task in a cancellation column is Completed and
+// gets no Reminder.
+func TestReminderFinalKind(t *testing.T) {
+	// dueAt is the due moment of the 18:00 Deadline of 2026-10-14 in
+	// Europe/Moscow.
+	dueAt := time.Date(2026, 10, 14, 15, 0, 10, 0, time.UTC)
+
+	// due sends the due Reminder of one Task of the Column and answers the
+	// button texts of its keyboard.
+	due := func(t *testing.T, e *env, project, column int64) []string {
+		t.Helper()
+
+		e.task(project, column, "Починить кран на кухне", "2026-10-14", "18:00", testDeadlineSetAt)
+
+		e.clock.Set(dueAt)
+		e.tick()
+
+		sent := e.sent()
+		if len(sent) != 1 {
+			t.Fatalf("sends: got %d, want 1", len(sent))
+		}
+
+		return keyboardTexts(t, sent[0])
+	}
+
+	t.Run("K shows «Готово»", func(t *testing.T) {
+		e := newEnv(t, testMorning)
+		e.link()
+
+		project := e.project("K")
+		todo := e.column(project, "Сделать", false, 0)
+		e.cancellationColumn(project, "Отменено", 1)
+		e.column(project, "Готово", true, 2)
+
+		if got := due(t, e, project, todo); !slices.Contains(got, "Готово") {
+			t.Errorf("keyboard: got %q, want «Готово» in it", got)
+		}
+	})
+
+	t.Run("C hides «Готово»", func(t *testing.T) {
+		e := newEnv(t, testMorning)
+		e.link()
+
+		project := e.project("C")
+		todo := e.column(project, "Сделать", false, 0)
+		e.cancellationColumn(project, "Отменено", 1)
+
+		got := due(t, e, project, todo)
+
+		if slices.Contains(got, "Готово") {
+			t.Errorf("keyboard: got %q, want no «Готово»", got)
+		}
+
+		if !slices.Contains(got, "На завтра") {
+			t.Errorf("keyboard: got %q, want the other due buttons", got)
+		}
+	})
+
+	t.Run("a cancelled Task gets no Reminder", func(t *testing.T) {
+		e := newEnv(t, testMorning)
+		e.link()
+
+		project := e.project("K")
+		e.column(project, "Сделать", false, 0)
+		cancelled := e.cancellationColumn(project, "Отменено", 1)
+
+		task := e.task(project, cancelled, "Отменённая встреча", "2026-10-14", "18:00", testDeadlineSetAt)
+		e.exec(`UPDATE tasks SET completed_at = ? WHERE id = ?`, testDeadlineSetAt.UnixMilli(), task)
+
+		e.clock.Set(dueAt)
+		e.tick()
+
+		if got := len(e.sent()); got != 0 {
+			t.Errorf("sends: got %d, want 0", got)
 		}
 	})
 }

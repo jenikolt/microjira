@@ -24,7 +24,7 @@ export interface Task {
   columnName: string;
   /** The Task's Column is a Final column (the Task is Completed). */
   columnIsFinal: boolean;
-  /** The Project has at least one Final column. */
+  /** The Project has at least one Final column of the kind `completion`, the target of the done action. */
   hasFinalColumn: boolean;
   /** Position in the Column, 0-based (Archived Tasks included). */
   position: number;

@@ -845,3 +845,263 @@ func TestDeleteColumn(t *testing.T) {
 		})
 	})
 }
+
+// finalKindBoards builds the Projects of the AC block of task 059 through the
+// API, so the kind rules of updateColumn run (P-6, phase E):
+//   - K: «Сделать», «Отменено» (Final, cancellation), «Готово» (Final, completion);
+//   - C: «Сделать», «Отменено» (Final, cancellation) only;
+//   - P: «Сделать», «Готово» (Final, completion).
+func finalKindBoards(t *testing.T, a *testAPI) (k, c, p apigen.Board) {
+	t.Helper()
+
+	cancellation := map[string]any{"name": "Отменено", "isFinal": true, "finalKind": "cancellation"}
+
+	k = getBoard(t, a, newProject(t, a, map[string]any{"name": "K"}).Id)
+	updateColumn(t, a, k.Columns[1].Id, cancellation)
+
+	c = getBoard(t, a, newProject(t, a, map[string]any{"name": "C"}).Id)
+	wantNoContent(t, a.do(http.MethodDelete, columnURL(c.Columns[2].Id), nil))
+	updateColumn(t, a, c.Columns[1].Id, cancellation)
+
+	p = getBoard(t, a, newProject(t, a, map[string]any{"name": "P"}).Id)
+	wantNoContent(t, a.do(http.MethodDelete, columnURL(p.Columns[1].Id), nil))
+
+	k = getBoard(t, a, k.Project.Id)
+	c = getBoard(t, a, c.Project.Id)
+	p = getBoard(t, a, p.Project.Id)
+
+	wantFinalKinds(t, k.Columns, []string{"Сделать", "Отменено", "Готово"}, []string{"", "cancellation", "completion"})
+	wantFinalKinds(t, c.Columns, []string{"Сделать", "Отменено"}, []string{"", "cancellation"})
+	wantFinalKinds(t, p.Columns, []string{"Сделать", "Готово"}, []string{"", "completion"})
+
+	return k, c, p
+}
+
+// finalKindOf answers the `finalKind` of a Column as a string; "" is `null`.
+func finalKindOf(column apigen.Column) string {
+	if column.FinalKind == nil {
+		return ""
+	}
+
+	return string(*column.FinalKind)
+}
+
+// wantFinalKinds proves the names and the `finalKind` of a Column list, in
+// order; "" is `null`. A Column answers a kind exactly when it is Final.
+func wantFinalKinds(t *testing.T, columns []apigen.Column, names, kinds []string) {
+	t.Helper()
+
+	if got := columnNames(columns); !slices.Equal(got, names) {
+		t.Fatalf("columns: got %v, want %v", got, names)
+	}
+
+	for index, column := range columns {
+		if got := finalKindOf(column); got != kinds[index] {
+			t.Errorf("column %q finalKind: got %q, want %q", column.Name, got, kinds[index])
+		}
+
+		if column.IsFinal != (kinds[index] != "") {
+			t.Errorf("column %q isFinal: got %v, want %v", column.Name, column.IsFinal, kinds[index] != "")
+		}
+	}
+}
+
+// kindRow is the part of a columns row the kind rules write.
+type kindRow struct {
+	IsFinal   int64
+	FinalKind string
+	UpdatedAt int64
+}
+
+// readKindRow reads `is_final`, `final_kind` and `updated_at` of one
+// Column row (data-model 00015).
+func readKindRow(t *testing.T, a *testAPI, id int64) kindRow {
+	t.Helper()
+
+	var row kindRow
+
+	if err := a.db.QueryRowContext(t.Context(),
+		`SELECT is_final, final_kind, updated_at FROM columns WHERE id = ?`, id,
+	).Scan(&row.IsFinal, &row.FinalKind, &row.UpdatedAt); err != nil {
+		t.Fatalf("read column %d: %v", id, err)
+	}
+
+	return row
+}
+
+// TestUpdateColumnFinalKind is task 059 AC-1: the kind rules of updateColumn
+// (P-6 phase E, block E/4) and the CHECK of data-model 00015.
+func TestUpdateColumnFinalKind(t *testing.T) {
+	t.Run("kind_of_a_Final_column", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		board := getBoard(t, a, newProject(t, a, map[string]any{"name": "K"}).Id)
+		column := board.Columns[1]
+
+		// `{isFinal: true}` alone gives the kind completion.
+		final := updateColumn(t, a, column.Id, map[string]any{"name": "Отменено", "isFinal": true})
+
+		if got := finalKindOf(final); got != "completion" {
+			t.Errorf("finalKind after {isFinal: true}: got %q, want completion", got)
+		}
+
+		a.clock.Advance(time.Second)
+		now := a.clock.Now().UnixMilli()
+
+		// A body whose only field is `finalKind` is a change.
+		cancelled := updateColumn(t, a, column.Id, map[string]any{"finalKind": "cancellation"})
+
+		if got := finalKindOf(cancelled); got != "cancellation" {
+			t.Errorf("finalKind: got %q, want cancellation", got)
+		}
+
+		if !cancelled.IsFinal {
+			t.Error("isFinal: got false, want true")
+		}
+
+		if got, want := readKindRow(t, a, column.Id), (kindRow{1, "cancellation", now}); got != want {
+			t.Errorf("stored: got %+v, want %+v", got, want)
+		}
+
+		// The kind stays through a change of another field.
+		if got := finalKindOf(updateColumn(t, a, column.Id, map[string]any{"name": "Отмена"})); got != "cancellation" {
+			t.Errorf("finalKind after a rename: got %q, want cancellation", got)
+		}
+
+		if got := finalKindOf(updateColumn(t, a, column.Id, map[string]any{"isFinal": true})); got != "cancellation" {
+			t.Errorf("finalKind after {isFinal: true} on a Final column: got %q, want cancellation", got)
+		}
+	})
+
+	t.Run("not_Final_is_invalid_format", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		board := getBoard(t, a, newProject(t, a, map[string]any{"name": "K"}).Id)
+		todo, done := board.Columns[0], board.Columns[2]
+
+		beforeTodo, beforeDone := readKindRow(t, a, todo.Id), readKindRow(t, a, done.Id)
+
+		a.clock.Advance(time.Second)
+
+		wantValidation(t, a.do(http.MethodPatch, columnURL(todo.Id), map[string]any{"finalKind": "cancellation"}),
+			map[string]apigen.FieldCode{"finalKind": apigen.FieldCodeInvalidFormat})
+
+		wantValidation(t, a.do(http.MethodPatch, columnURL(todo.Id), map[string]any{"name": "Новое", "finalKind": "completion"}),
+			map[string]apigen.FieldCode{"finalKind": apigen.FieldCodeInvalidFormat})
+
+		// {isFinal: false, finalKind: …} on a Final column is refused as well.
+		wantValidation(t, a.do(http.MethodPatch, columnURL(done.Id), map[string]any{"isFinal": false, "finalKind": "cancellation"}),
+			map[string]apigen.FieldCode{"finalKind": apigen.FieldCodeInvalidFormat})
+
+		if got := readKindRow(t, a, todo.Id); got != beforeTodo {
+			t.Errorf("«Сделать» row: got %+v, want the unchanged %+v", got, beforeTodo)
+		}
+
+		if got := readKindRow(t, a, done.Id); got != beforeDone {
+			t.Errorf("«Готово» row: got %+v, want the unchanged %+v", got, beforeDone)
+		}
+
+		if got := columnNames(getBoard(t, a, board.Project.Id).Columns); !slices.Equal(got, []string{"Сделать", "В работе", "Готово"}) {
+			t.Errorf("columns: got %v", got)
+		}
+
+		// A value outside the enum is refused by the contract.
+		if res := a.do(http.MethodPatch, columnURL(done.Id), map[string]any{"finalKind": "bogus"}); res.Status != http.StatusBadRequest {
+			t.Errorf("finalKind bogus: status %d, want %d (body %q)", res.Status, http.StatusBadRequest, res.Body)
+		}
+	})
+
+	t.Run("becomes_Final_with_a_kind", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		board := getBoard(t, a, newProject(t, a, map[string]any{"name": "K"}).Id)
+		todo := board.Columns[0]
+
+		updated := updateColumn(t, a, todo.Id, map[string]any{"isFinal": true, "finalKind": "cancellation"})
+
+		if !updated.IsFinal || finalKindOf(updated) != "cancellation" {
+			t.Errorf("got isFinal %v finalKind %q, want true and cancellation", updated.IsFinal, finalKindOf(updated))
+		}
+
+		if got := readKindRow(t, a, todo.Id); got.IsFinal != 1 || got.FinalKind != "cancellation" {
+			t.Errorf("stored: got %+v, want is_final 1 and cancellation", got)
+		}
+	})
+
+	t.Run("stops_being_Final", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		k, _, _ := finalKindBoards(t, a)
+		cancelled := k.Columns[1]
+
+		task := newTask(t, a, k, "Отменённая задача")
+		moved := moveTask(t, a, task.Id, map[string]any{"columnId": cancelled.Id, "placement": "end"})
+
+		if moved.CompletedAt == nil {
+			t.Fatal("completedAt in «Отменено»: got nil, want set")
+		}
+
+		updated := updateColumn(t, a, cancelled.Id, map[string]any{"isFinal": false})
+
+		if updated.IsFinal || updated.FinalKind != nil {
+			t.Errorf("got isFinal %v finalKind %q, want false and null", updated.IsFinal, finalKindOf(updated))
+		}
+
+		if got := readKindRow(t, a, cancelled.Id); got.IsFinal != 0 || got.FinalKind != "completion" {
+			t.Errorf("stored: got %+v, want is_final 0 and completion", got)
+		}
+
+		if row := readTask(t, a.db, task.Id); row.CompletedAt.Valid {
+			t.Errorf("completedAt: got %v, want NULL (P-6)", row.CompletedAt)
+		}
+
+		// The lost kind does not come back: Final again is completion.
+		if got := finalKindOf(updateColumn(t, a, cancelled.Id, map[string]any{"isFinal": true})); got != "completion" {
+			t.Errorf("finalKind when Final again: got %q, want completion", got)
+		}
+	})
+
+	t.Run("kind_change_keeps_the_Tasks", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		board := getBoard(t, a, newProject(t, a, map[string]any{"name": "K"}).Id)
+		done := board.Columns[2]
+
+		task := createTask(t, a, map[string]any{"projectId": board.Project.Id, "columnId": done.Id, "title": "Сделано"})
+		before := readTask(t, a.db, task.Id)
+
+		if !before.CompletedAt.Valid {
+			t.Fatal("completedAt in «Готово»: got NULL, want set")
+		}
+
+		a.clock.Advance(time.Minute)
+
+		for _, kind := range []string{"cancellation", "completion"} {
+			if got := finalKindOf(updateColumn(t, a, done.Id, map[string]any{"finalKind": kind})); got != kind {
+				t.Errorf("finalKind: got %q, want %q", got, kind)
+			}
+
+			row := readTask(t, a.db, task.Id)
+
+			if row.CompletedAt != before.CompletedAt || row.Version != before.Version {
+				t.Errorf("after %s: completedAt %v version %d, want the kept %v and %d",
+					kind, row.CompletedAt, row.Version, before.CompletedAt, before.Version)
+			}
+		}
+	})
+
+	t.Run("getBoard_answers_null_off_Final", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		k, c, p := finalKindBoards(t, a)
+
+		for _, board := range []apigen.Board{k, c, p} {
+			res := a.do(http.MethodGet, boardURL(board.Project.Id), nil)
+
+			// `finalKind` is always sent: `null` on the Column «Сделать».
+			if want := `"finalKind":null`; !strings.Contains(string(res.Body), want) {
+				t.Errorf("board %q: body %q holds no %s", board.Project.Name, res.Body, want)
+			}
+		}
+	})
+}

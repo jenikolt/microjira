@@ -11,6 +11,7 @@
  * Every operation needs a session cookie (security scheme `cookieAuth`), except `login`. `GET /healthz` is outside this contract.
  * OpenAPI spec version: 1.0.0
  */
+import type { FinalKind } from './finalKind';
 
 /**
  * Fields to change; an absent field stays unchanged.
@@ -24,4 +25,5 @@ export interface ColumnPatch {
   isFinal?: boolean;
   /** `true` makes this Column the Pool column of its Project and takes the flag off the other Column; `false` clears it. */
   isPool?: boolean;
+  finalKind?: FinalKind;
 }

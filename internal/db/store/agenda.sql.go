@@ -15,7 +15,7 @@ SELECT t.id, t.title, t.project_id, p.name AS project_name, p.name_key AS projec
        p.color AS project_color, t.column_id, c.name AS column_name,
        t.deadline_date, t.deadline_time, t.deadline_at, t.estimate_minutes, t.version,
        CAST(COALESCE((SELECT SUM(te.minutes) FROM time_entries AS te WHERE te.task_id = t.id), 0) AS INTEGER) AS spent_minutes,
-       CAST((SELECT COUNT(*) FROM columns AS fc WHERE fc.project_id = t.project_id AND fc.is_final = 1) AS INTEGER) AS final_column_count
+       CAST((SELECT COUNT(*) FROM columns AS fc WHERE fc.project_id = t.project_id AND fc.is_final = 1 AND fc.final_kind = 'completion') AS INTEGER) AS final_column_count
 FROM tasks AS t
 JOIN projects AS p ON p.id = t.project_id
 JOIN columns AS c ON c.id = t.column_id

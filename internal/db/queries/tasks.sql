@@ -5,7 +5,7 @@ SELECT t.id, t.project_id, t.column_id, t.position, t.title, t.description, t.de
        t.importance, t.plan_date,
        p.name AS project_name, p.color AS project_color,
        c.name AS column_name, c.is_final AS column_is_final,
-       CAST(EXISTS (SELECT 1 FROM columns AS f WHERE f.project_id = t.project_id AND f.is_final = 1) AS INTEGER) AS has_final_column
+       CAST(EXISTS (SELECT 1 FROM columns AS f WHERE f.project_id = t.project_id AND f.is_final = 1 AND f.final_kind = 'completion') AS INTEGER) AS has_final_column
 FROM tasks AS t
 JOIN projects AS p ON p.id = t.project_id
 JOIN columns AS c ON c.id = t.column_id
@@ -53,7 +53,7 @@ SELECT id FROM tasks WHERE column_id = ? ORDER BY position;
 UPDATE tasks SET position = ? WHERE id = ?;
 
 -- name: GetLeftmostFinalColumn :one
-SELECT * FROM columns WHERE project_id = ? AND is_final = 1 ORDER BY position LIMIT 1;
+SELECT * FROM columns WHERE project_id = ? AND is_final = 1 AND final_kind = 'completion' ORDER BY position LIMIT 1;
 
 -- name: ListTaskDeadlines :many
 SELECT id, deadline_date, deadline_time FROM tasks WHERE deadline_date IS NOT NULL;

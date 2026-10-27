@@ -38,6 +38,7 @@ export * from './dayRulePatch';
 export * from './deleteColumnParams';
 export * from './errorCode';
 export * from './fieldCode';
+export * from './finalKind';
 export * from './getDayPlanParams';
 export * from './getTimesheetParams';
 export * from './importance';

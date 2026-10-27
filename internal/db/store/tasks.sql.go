@@ -29,7 +29,7 @@ func (q *Queries) DeleteTaskTags(ctx context.Context, taskID int64) error {
 }
 
 const getLeftmostFinalColumn = `-- name: GetLeftmostFinalColumn :one
-SELECT id, project_id, name, name_key, is_final, position, created_at, updated_at, is_pool FROM columns WHERE project_id = ? AND is_final = 1 ORDER BY position LIMIT 1
+SELECT id, project_id, name, name_key, is_final, position, created_at, updated_at, is_pool, final_kind FROM columns WHERE project_id = ? AND is_final = 1 AND final_kind = 'completion' ORDER BY position LIMIT 1
 `
 
 func (q *Queries) GetLeftmostFinalColumn(ctx context.Context, projectID int64) (Column, error) {
@@ -45,6 +45,7 @@ func (q *Queries) GetLeftmostFinalColumn(ctx context.Context, projectID int64) (
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.IsPool,
+		&i.FinalKind,
 	)
 	return i, err
 }
@@ -91,7 +92,7 @@ SELECT t.id, t.project_id, t.column_id, t.position, t.title, t.description, t.de
        t.importance, t.plan_date,
        p.name AS project_name, p.color AS project_color,
        c.name AS column_name, c.is_final AS column_is_final,
-       CAST(EXISTS (SELECT 1 FROM columns AS f WHERE f.project_id = t.project_id AND f.is_final = 1) AS INTEGER) AS has_final_column
+       CAST(EXISTS (SELECT 1 FROM columns AS f WHERE f.project_id = t.project_id AND f.is_final = 1 AND f.final_kind = 'completion') AS INTEGER) AS has_final_column
 FROM tasks AS t
 JOIN projects AS p ON p.id = t.project_id
 JOIN columns AS c ON c.id = t.column_id

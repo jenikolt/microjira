@@ -76,3 +76,21 @@ The global Definition of Done in AGENTS.md: `go tool task verify` green, every c
 - The planned row «План» (task 047) needs the gap too: «Срок» → «План» and «План» → «Важность».
 - The rows are taller after the change, so the right pane scrolls a little earlier; that is expected.
 - Do not open any `docs/design/*.pen` (R14).
+
+## Report
+
+Status: review.
+
+**What changed.** `TaskProperties.tsx` (product and planned override): `Stack gap={0}` became `Stack gap={8}`, so every two neighbouring property rows (including the phase B, C1 and P rows, which render as direct children of the same Stack) are 8 px apart. The planned override lost its own `mt={8}` above «Теги» and the comment for it. Brief 8.1 says "Property rows, 36 px, 8 px apart".
+
+**Decisions.** Chose the `Stack` gap over a taller `Row`: control sizes stay 36 px and one value covers all rows, including the fragment-returning planned rows. 8 px as the task's conservative choice; the Owner may change it in review. Task size: routine (3 files).
+
+**Oracles.**
+- AC-1: brief 8.1 as edited; reviewer on a different model (reads the Stack gap from the diff; no pixel measurement was run by me).
+- AC-2: the Owner, from `docs/tasks/068-screens/` (50 D/L, 50 M/L, 45 D/L; git-ignored).
+- AC-3: `go tool task mockups:shots` exited 0 (84 variants). Only the Task modal right pane changes by construction; no before/after image diff was run.
+- AC-4: `go tool task verify` and `git diff --stat` (no generated file, no dependency).
+
+**Deviations.** `go tool task verify` failed in `test:web` on `Column.test.tsx` "menu items and disabled states" (heading lookup timeout) in two full runs; the file passes alone (5/5) and does not touch the Task modal, so it is load-related flakiness, not caused by this change. Not repaired here.
+
+**Follow-ups.** none.

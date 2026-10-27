@@ -52,13 +52,15 @@ body {
 /*
  * 067: a dropdown that can hold a sub-dropdown (Menu.Sub renders it inside the
  * parent). A backdrop-filter on the element makes it the backdrop root of its
- * children, so the sub-dropdown would blur only the parent. Here the fill and
- * the filter live on a ::before layer behind the content; border and shadow
- * stay on the element.
+ * children, so the sub-dropdown would blur only the parent. Here the fill, the
+ * filter and the edge live on a ::before layer behind the content, in the order
+ * of `.mj-glass` (fill, then edge on top); the element keeps the shadow and a
+ * transparent border, so its box and padding do not change.
  */
 .mj-glass.mj-glass-layer {
   isolation: isolate;
   background: none;
+  border-color: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -68,6 +70,8 @@ body {
   position: absolute;
   inset: -1px;
   z-index: -1;
+  box-sizing: border-box;
+  border: 1px solid var(--mj-glass-edge);
   border-radius: inherit;
   pointer-events: none;
   background-color: var(--glass-fill, var(--mj-card-bg));

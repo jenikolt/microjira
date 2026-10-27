@@ -44,6 +44,7 @@ type Options struct {
 
 // Engine is the one sender goroutine of A-10.
 type Engine struct {
+	db        *sql.DB // the transaction of the morning Plan draft (rule 0)
 	q         *store.Queries
 	clock     clock.Clock
 	telegram  Sender
@@ -76,6 +77,7 @@ func New(options Options) *Engine {
 	}
 
 	return &Engine{
+		db:        options.DB,
 		q:         store.New(options.DB),
 		clock:     clk,
 		telegram:  options.Telegram,
@@ -131,8 +133,9 @@ type missedReminder struct {
 	Item telegram.ReminderItem
 }
 
-// Tick runs one pass of A-10: the checks, the Reminder plan, the missed message,
-// the Reminders by moment then Task id, and the Digest, in that order.
+// Tick runs one pass of A-10: the morning Plan draft, the checks, the Reminder
+// plan, the missed message, the Reminders by moment then Task id, and the
+// Digest, in that order.
 func (e *Engine) Tick(ctx context.Context) error {
 	nowTime := e.clock.Now()
 	now := nowTime.UnixMilli()
@@ -140,6 +143,19 @@ func (e *Engine) Tick(ctx context.Context) error {
 	settings, err := e.q.GetSettings(ctx)
 	if err != nil {
 		return fmt.Errorf("read settings: %w", err)
+	}
+
+	location, err := tz.LoadOwnerLocation(settings.TimeZone.String)
+	if err != nil {
+		return fmt.Errorf("owner time zone: %w", err)
+	}
+
+	today := tz.LocalToday(location, nowTime)
+
+	// Rule 0: the morning Plan draft (P-25) sets no Bot condition, so it runs
+	// before the checks of rule 1. Its error is logged and the pass goes on.
+	if _, err := planstore.EnsureMorningDraft(ctx, e.db, location, nowTime); err != nil && ctx.Err() == nil {
+		e.logger.ErrorContext(ctx, "reminders: morning plan draft", "err", err)
 	}
 
 	// Rule 1: notifications off or no usable Linked chat writes nothing.
@@ -155,13 +171,6 @@ func (e *Engine) Tick(ctx context.Context) error {
 	if !sendable {
 		return nil
 	}
-
-	location, err := tz.LoadOwnerLocation(settings.TimeZone.String)
-	if err != nil {
-		return fmt.Errorf("owner time zone: %w", err)
-	}
-
-	today := tz.LocalToday(location, nowTime)
 
 	plan, err := e.plan(ctx, settings, now, today)
 	if err != nil {
@@ -398,6 +407,36 @@ func planItems(tasks []planstore.DayPlanTask) []telegram.ReminderItem {
 	return items
 }
 
+// draftPlanItems answers the lines of the section «Предлагаю на сегодня» (P-16.2
+// (C2), P-25): the placed Tasks of today's Plan draft in draft order, read only
+// while today's Day plan is empty (Completed Tasks count). None means the Digest
+// keeps its plan section and its keyboard.
+func (e *Engine) draftPlanItems(ctx context.Context, inputs planstore.Inputs) ([]telegram.ReminderItem, error) {
+	dayPlan, err := e.q.ListDayPlanTasks(ctx, sql.NullString{String: inputs.Today, Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("read today's Day plan rows: %w", err)
+	}
+
+	if len(dayPlan) > 0 {
+		return nil, nil
+	}
+
+	draft, err := planstore.Draft(ctx, e.q, inputs, inputs.Today)
+	if err != nil || draft == nil {
+		return nil, err
+	}
+
+	items := make([]telegram.ReminderItem, 0, len(draft.Items))
+
+	for _, item := range draft.Items {
+		if item.Placed {
+			items = append(items, telegram.ReminderItem{TaskID: item.ID, Title: item.Title})
+		}
+	}
+
+	return items, nil
+}
+
 // sendDigest is rule 7 of Tick: the daily Digest at «Время дайджеста», at most
 // once per local date, skipped when every section is empty (the plan section
 // included, P-16.2) but still recorded as done. Today's Day plan is read through
@@ -428,19 +467,27 @@ func (e *Engine) sendDigest(ctx context.Context, settings store.Setting, locatio
 		return fmt.Errorf("read today's Day plan: %w", err)
 	}
 
+	data := telegram.DigestData{Plan: planItems(plan)}
+
+	// P-16.2 (C2): today's Plan draft stands in place of an empty Day plan.
+	suggested, err := e.draftPlanItems(ctx, inputs)
+	if err != nil {
+		return fmt.Errorf("read today's Plan draft: %w", err)
+	}
+
+	if len(suggested) > 0 {
+		data.Plan, data.PlanIsDraft, data.DraftDate = suggested, true, today
+	}
+
 	// The skip rule of P-16.2: the plan section counts as a section.
-	if len(rows) == 0 && len(plan) == 0 {
+	if len(rows) == 0 && len(data.Plan) == 0 {
 		return e.setLastDigestDate(ctx, today)
 	}
 
 	overdue, dueToday, dueTomorrow := digestSections(rows, now, today, tomorrow)
+	data.Overdue, data.Today, data.Tomorrow = digestItems(overdue), digestItems(dueToday), digestItems(dueTomorrow)
 
-	out := telegram.RenderDigest(telegram.DigestData{
-		Overdue:  digestItems(overdue),
-		Today:    digestItems(dueToday),
-		Tomorrow: digestItems(dueTomorrow),
-		Plan:     planItems(plan),
-	}, today, settings.PublicUrl.String)
+	out := telegram.RenderDigest(data, today, settings.PublicUrl.String)
 
 	fireAt, err := tz.DeadlineAt(today, settings.DigestTime, location)
 	if err != nil {

@@ -943,3 +943,174 @@ func TestQuietNow(t *testing.T) {
 		})
 	}
 }
+
+// draftMorning is 09:00:10 in Moscow on 2026-10-14: «Время дайджеста» 09:00 has
+// just passed.
+var draftMorning = time.Date(2026, 10, 14, 6, 0, 10, 0, time.UTC)
+
+// poolTasks writes the Project «Дом» with the Pool column «Сделать» and two
+// Tasks in it without a Deadline, and answers their ids.
+func (e *env) poolTasks() (first, second int64) {
+	e.t.Helper()
+
+	home := e.project("Дом")
+	todo := e.column(home, "Сделать", false, 0)
+	e.exec(`UPDATE columns SET is_pool = 1 WHERE id = ?`, todo)
+
+	return e.task(home, todo, "Первая", "", "", time.Time{}), e.task(home, todo, "Вторая", "", "", time.Time{})
+}
+
+// draftRows counts the Plan draft rows of date.
+func (e *env) draftRows(date string) int {
+	e.t.Helper()
+
+	var count int
+	if err := e.db.QueryRowContext(context.Background(),
+		`SELECT COUNT(*) FROM plan_draft_items WHERE draft_date = ?`, date).Scan(&count); err != nil {
+		e.t.Fatalf("count plan_draft_items: %v", err)
+	}
+
+	return count
+}
+
+// keyboardTargets lists the callback data or URL of every button of one sent
+// message, in order.
+func keyboardTargets(t *testing.T, params *bot.SendMessageParams) []string {
+	t.Helper()
+
+	markup, ok := params.ReplyMarkup.(*models.InlineKeyboardMarkup)
+	if !ok {
+		return nil
+	}
+
+	var targets []string
+
+	for _, row := range markup.InlineKeyboard {
+		for _, button := range row {
+			targets = append(targets, button.CallbackData+button.URL)
+		}
+	}
+
+	return targets
+}
+
+// TestMorningDraftDigest is 058 AC-4 in the engine: rule 0 builds today's Plan
+// draft also with «Уведомления» off, and the Digest of that day offers it as
+// «Предлагаю на сегодня» with «Принять план» (P-25, P-16.2 (C2), A-10).
+func TestMorningDraftDigest(t *testing.T) {
+	t.Run("rule 0 runs with Уведомления off", func(t *testing.T) {
+		e := newEnv(t, draftMorning)
+		e.poolTasks()
+		e.exec(`UPDATE settings SET notifications_enabled = 0 WHERE id = 1`)
+
+		e.tick()
+
+		if got := e.draftRows("2026-10-14"); got != 2 {
+			t.Errorf("draft rows: got %d, want 2", got)
+		}
+
+		if got := len(e.sent()); got != 0 {
+			t.Errorf("sends: got %d, want 0", got)
+		}
+	})
+
+	t.Run("the Digest offers the draft", func(t *testing.T) {
+		e := newEnv(t, draftMorning)
+		e.link()
+		e.settingsRow("Europe/Moscow", testPublicURL, "2026-10-13")
+		e.poolTasks()
+
+		e.tick()
+
+		sent := e.sent()
+		if len(sent) != 1 {
+			t.Fatalf("sends: got %d, want the one Digest", len(sent))
+		}
+
+		if want := "<b>Предлагаю на сегодня</b>\n• Первая\n• Вторая"; sent[0].Text != want {
+			t.Errorf("text: got %q, want %q", sent[0].Text, want)
+		}
+
+		if got, want := keyboardRows(t, sent[0]), "Принять план|Открыть план / Открыть «Сроки»"; got != want {
+			t.Errorf("keyboard: got %q, want %q", got, want)
+		}
+
+		got := strings.Join(keyboardTargets(t, sent[0]), " ")
+		if want := "v1:acceptplan:20261014 " + testPublicURL + "/plan " + testPublicURL + "/"; got != want {
+			t.Errorf("targets: got %q, want %q", got, want)
+		}
+	})
+
+	t.Run("without a public URL only Принять план", func(t *testing.T) {
+		e := newEnv(t, draftMorning)
+		e.link()
+		e.settingsRow("Europe/Moscow", "", "2026-10-13")
+		e.poolTasks()
+
+		e.tick()
+
+		sent := e.sent()
+		if len(sent) != 1 {
+			t.Fatalf("sends: got %d, want the one Digest", len(sent))
+		}
+
+		if got := keyboardRows(t, sent[0]); got != "Принять план" {
+			t.Errorf("keyboard: got %q, want %q", got, "Принять план")
+		}
+
+		if got := strings.Join(keyboardTargets(t, sent[0]), " "); got != "v1:acceptplan:20261014" {
+			t.Errorf("targets: got %q, want v1:acceptplan:20261014", got)
+		}
+	})
+
+	t.Run("a draft without a placed Task replaces nothing", func(t *testing.T) {
+		e := newEnv(t, draftMorning)
+		e.link()
+		e.settingsRow("Europe/Moscow", testPublicURL, "2026-10-13")
+		first, _ := e.poolTasks()
+		e.exec(`UPDATE settings SET last_morning_draft_date = '2026-10-14' WHERE id = 1`)
+		e.exec(`INSERT INTO plan_draft_items (draft_date, task_id, position, placed, created_at) VALUES ('2026-10-14', ?, 0, 0, 1)`, first)
+
+		work := e.project("Работа")
+		column := e.column(work, "Сделать", false, 0)
+		e.task(work, column, "Созвон", "2026-10-14", "", time.Time{})
+
+		e.tick()
+
+		sent := e.sent()
+		if len(sent) != 1 {
+			t.Fatalf("sends: got %d, want the one Digest", len(sent))
+		}
+
+		if want := "<b>Сегодня</b>\n• Созвон · Работа"; sent[0].Text != want {
+			t.Errorf("text: got %q, want %q", sent[0].Text, want)
+		}
+
+		if got := keyboardRows(t, sent[0]); got != "Открыть «Сроки»" {
+			t.Errorf("keyboard: got %q, want %q", got, "Открыть «Сроки»")
+		}
+	})
+
+	t.Run("a Day plan keeps План на сегодня", func(t *testing.T) {
+		e := newEnv(t, draftMorning)
+		e.link()
+		e.settingsRow("Europe/Moscow", testPublicURL, "2026-10-13")
+		first, _ := e.poolTasks()
+		e.exec(`UPDATE tasks SET plan_date = '2026-10-14' WHERE id = ?`, first)
+
+		e.tick()
+
+		sent := e.sent()
+		if len(sent) != 1 {
+			t.Fatalf("sends: got %d, want the one Digest", len(sent))
+		}
+
+		if want := "<b>План на сегодня</b>\n• Первая"; sent[0].Text != want {
+			t.Errorf("text: got %q, want %q", sent[0].Text, want)
+		}
+
+		if got := e.draftRows("2026-10-14"); got != 0 {
+			t.Errorf("draft rows: got %d, want 0", got)
+		}
+	})
+}

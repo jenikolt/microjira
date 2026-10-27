@@ -61,6 +61,21 @@ func (q *Queries) InsertSettings(ctx context.Context, arg InsertSettingsParams) 
 	return err
 }
 
+const setLastMorningDraftDate = `-- name: SetLastMorningDraftDate :exec
+UPDATE settings SET last_morning_draft_date = ?, updated_at = ? WHERE id = 1
+`
+
+type SetLastMorningDraftDateParams struct {
+	LastMorningDraftDate sql.NullString
+	UpdatedAt            int64
+}
+
+// The local date of the last morning Plan draft check (P-25).
+func (q *Queries) SetLastMorningDraftDate(ctx context.Context, arg SetLastMorningDraftDateParams) error {
+	_, err := q.db.ExecContext(ctx, setLastMorningDraftDate, arg.LastMorningDraftDate, arg.UpdatedAt)
+	return err
+}
+
 const updatePasswordFingerprint = `-- name: UpdatePasswordFingerprint :exec
 UPDATE settings SET password_fingerprint = ?, updated_at = ? WHERE id = 1
 `

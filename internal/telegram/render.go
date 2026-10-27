@@ -113,25 +113,49 @@ func RenderDue(it ReminderItem, buttons []ReminderButton, today, publicURL strin
 }
 
 // DigestData is the content of one Digest (P-16.2): the three Deadline
-// sections and the Titles of today's Day plan (phase C1). Tasks 058 and 062 add
-// their fields here.
+// sections and the Titles of today's Day plan (phase C1). PlanIsDraft marks Plan
+// as the placed Tasks of today's Plan draft, whose date is DraftDate (phase C2,
+// task 058). Task 062 adds its fields here.
 type DigestData struct {
 	Overdue, Today, Tomorrow, Plan []ReminderItem
+	PlanIsDraft                    bool
+	DraftDate                      string // YYYY-MM-DD, with PlanIsDraft
 }
 
 // RenderDigest builds the daily Digest of P-16.2: the sections «Просрочено»,
 // «Сегодня», «Завтра» and TextPlanToday (phase C1), each with at most limit
 // lines and «и ещё N» when it is cut, and the «Открыть «Сроки»» button. The
 // limit falls by one for every section together while the text is too long for
-// Telegram (A-11).
+// Telegram (A-11). With PlanIsDraft and a Plan line the plan section is titled
+// TextSuggestToday and the keyboard is «Принять план», «Открыть план» and
+// «Открыть «Сроки»», 2 per row; without a public URL only «Принять план»
+// (P-16.2 (C2)).
 func RenderDigest(data DigestData, today, publicURL string) OutMessage {
+	draft := data.PlanIsDraft && len(data.Plan) > 0
+
+	planTitle := TextPlanToday
+	if draft {
+		planTitle = TextSuggestToday
+	}
+
 	out := OutMessage{Text: fitSections([]digestSection{
 		{TextOverdue, data.Overdue, lineOverdue},
 		{TextTodayOn, data.Today, lineTimed},
 		{TextTomorrowOn, data.Tomorrow, lineTimed},
-		{TextPlanToday, data.Plan, linePlan},
+		{planTitle, data.Plan, linePlan},
 	}, today)}
-	if publicURL != "" {
+
+	switch {
+	case draft:
+		buttons := []Button{{Text: ButtonAcceptPlan, Data: fmt.Sprintf(CallbackAcceptPlan, strings.ReplaceAll(data.DraftDate, "-", ""))}}
+		if publicURL != "" {
+			buttons = append(buttons,
+				Button{Text: ButtonOpenPlan, URL: fmt.Sprintf(PlanURLFormat, publicURL)},
+				Button{Text: ButtonOpenAgenda, URL: publicURL + "/"})
+		}
+
+		out.Keyboard = inRows(buttons)
+	case publicURL != "":
 		out.Keyboard = [][]Button{{{Text: ButtonOpenAgenda, URL: publicURL + "/"}}}
 	}
 

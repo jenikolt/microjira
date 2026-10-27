@@ -298,3 +298,70 @@ Global DoD in AGENTS.md, plus:
 - `TaskActions` grows by `AcceptPlanFromBot`, so `fakeActions` gains it in Part C. `v1:acceptplan:20261014` is 22 bytes, inside the limit of 64 bytes of `callback_data`.
 - Blocks C2/1…C2/5 are copied contract text, not hand-written lines: they do not count in the ≈ lines of the Parts table and are no reason to stop (their oracle is the byte-identical move). Part B moves ≈ 260 YAML lines; each appears twice in the diff (added to `api/openapi.yaml`, removed from `docs/spec/api-planned.md`).
 - Work the Parts in order, one commit each; do not ask before starting them.
+
+## Report
+
+### What changed
+
+Part A — the pure draft (`93fd02f`):
+
+- `internal/planning/draft.go` (new): `Candidate`, `DraftItem`, `BuildDraft` (drop the candidates that do not suit the date, sort by the five keys of P-25, fill `CapacityOn(date) − plannedWork`, list a candidate larger than the whole Day capacity with `Placed` false, leave out any other that does not fit), `Reason`, `DraftReason` and the five reason constants.
+- `internal/planning/draft_test.go` (new): `TestBuildDraft` and `TestDraftReason` on the seed inputs. They reuse the seed fixtures of the 054 A tests (`seedTags`, `seedCalendar`, `seedToday`). The Slack and the effective Importance of each candidate come from `Slack` and `EffectiveImportance`, not from typed-in numbers.
+
+Part B — storage and operations (`513c024`):
+
+- `internal/db/migrations/00014_plan_drafts.sql`: `-- +goose Up` and then the 00014 block of `docs/spec/data-model.md`, byte-identical (the `diff` of the block against the file from line 2 is empty).
+- `api/openapi.yaml`: blocks C2/1…C2/5 moved from `docs/spec/api-planned.md`, each at its place and in order. The `getDayPlan` `Rules:` line became `Rules: P-23, P-24, P-25.`. A check script found each block of `main:docs/spec/api-planned.md` as a byte-identical substring of `api/openapi.yaml`. `api-planned.md` keeps each heading and the line "Moved into `api/openapi.yaml` by task 058 Part B."
+- `internal/db/queries/plan_drafts.sql` (new): the ten queries of the Contracts table. Generated code is regenerated (`internal/apigen`, `internal/db/store`, `web/src/api/gen`).
+- `internal/planstore/draft.go` (new): `BuildDraft`, `Draft`, `AcceptDraft`, `AcceptDraftItem`, `RemoveDraftItem`, `ErrNoDraft`, the read filter and the discard rules. `internal/planstore/draft_test.go` (new): `TestDraftStore`.
+- `internal/httpapi/plan_drafts.go` (new): the four handlers, `inDraftTx` (the Owner location is read before the transaction, `planstore.Load` runs inside it), `draftError` (`ErrNoDraft` → 404 `not_found`) and `toAPIPlanDraft`. `internal/httpapi/plan.go`: `getDayPlan` sets `draft` on every answer (`null` when there is none).
+- `internal/httpapi/plan_drafts_test.go` (new): `TestPlanDraftBuild`, `TestPlanDraftItems`, `TestPlanDraftNotPlaced` on a database seeded at the reference now.
+
+Part C — morning, Digest, «Принять план»:
+
+- `internal/db/queries/settings.sql`: `SetLastMorningDraftDate`.
+- `internal/planstore/morning.go` (new): `EnsureMorningDraft`. `internal/planstore/morning_test.go` (new): `TestEnsureMorningDraft`.
+- `internal/reminders/engine.go`: `Engine.db`. `Tick` reads the settings, the Owner location and today, then runs rule 0 (`EnsureMorningDraft`; an error is logged and the pass goes on), then the checks of rule 1. `sendDigest` gives the plan section the placed Tasks of today's draft while today's Day plan has no row; the skip rule counts that section.
+- `internal/telegram/render.go`: `DigestData.PlanIsDraft` and `DraftDate`. `RenderDigest` titles the section `TextSuggestToday` and builds the keyboard [«Принять план», «Открыть план»], [«Открыть «Сроки»»], or only [«Принять план»] without a public URL. `texts.go`: the seven strings of the Strings table.
+- `internal/telegram/callbacks.go`: `parseCallbackData` answers a `press` (action, Task id or draft date) and accepts `v1:acceptplan:<YYYYMMDD>` when the value is 8 digits that form a real date. `applyAction` calls `AcceptPlanFromBot`; `outcomeLine` words `LinePlanAccepted` and `LinePlanGone`. `service.go`: `OutcomePlanAccepted`, `OutcomePlanGone`, `TaskActions.AcceptPlanFromBot`.
+- `internal/httpapi/bot_actions.go`: `AcceptPlanFromBot` over `planstore.AcceptDraft` in one transaction; `ErrNoDraft` → `OutcomePlanGone`.
+- Tests: `TestMorningDraftDigest` (`internal/reminders/engine_test.go`), `fakeActions.AcceptPlanFromBot` and `TestCallbackAcceptPlan` (`internal/telegram/callbacks_test.go`), and `TestAcceptPlanFromBot` (`internal/httpapi/bot_actions_test.go`). The last one goes end to end: the engine sends the Digest, and the press from that Digest's keyboard goes through `HandleUpdate`.
+- `docs/spec/data-model.md`, `docs/spec/architecture.md`: every `(phase C2, planned: task 058)` is now `(phase C2, built: task 058)`, and the 00014 status is `Status: built (task 058).`.
+
+The DoD checks: `internal/planstore` does not import `internal/apigen`, and `internal/telegram` does not import `internal/httpapi` (grep finds only the comments that say so). No web file changed except the regenerated `web/src/api/gen`. Only `SetTaskPlanDate` inside `AcceptDraft` and `AcceptDraftItem` writes a Plan date, and only the three accept operations and «Принять план» reach those functions. The morning build writes draft rows and the marker only.
+
+### Decisions
+
+- Internal names: the read is `planstore.Draft` (the contract name), so its result type is `planstore.PlanDraft` and its rows are `planstore.DraftTask`. "No draft" and "not an item of the draft" are the one sentinel `planstore.ErrNoDraft`. `planstore.BuildDraft` answers only an error; the handler reads the result with `Draft` in the same transaction.
+- `planstore.BuildDraft` and the morning build share `draftItems` (the Day plan work from `ListDayPlanTasks`, the same sum `DayPlan` makes, and the candidates) and `storeDraft`. The morning build calls `storeDraft` only when an item is placed.
+- `EnsureMorningDraft` checks the time and the marker on a read outside the transaction, so a Tick before «Время дайджеста» takes no write lock. It checks them again inside the transaction before it writes.
+- `ListDraftItems` orders by `position`, then `task_id`. Positions are unique per build, so the second key only makes the order total.
+- `Tick` now loads the Owner location before the «Уведомления» check, because rule 0 needs it there (A-10). A stored time zone that does not load now fails the pass before that check; the settings API cannot store such a zone. An Instance without a time zone runs rule 0 in UTC, as `tz.LoadOwnerLocation` defines (A-9).
+- `parseCallbackData` answers a small `press` struct in place of three values, because `acceptplan` carries a date and not a Task id. The log lines of a press also carry `date`.
+- The paragraph under block C2/2 in `api-planned.md` (the F-12 (a) keep rule) stays. It is not part of the block, and the move rule names only the block's YAML.
+- In `RenderDigest`, the draft section and its keyboard need both `PlanIsDraft` and at least one Plan line. So a caller that sets the flag with no line gets the 054 Digest.
+
+### Deviations
+
+- None in behavior or contract. Size, hand-written production lines: Part A ≈ 180, Part B ≈ 700 (`planstore/draft.go` ≈ 390, `httpapi/plan_drafts.go` ≈ 190, the queries ≈ 80; the moved YAML is not counted), Part C ≈ 330. No Part commit is near 1 000 production lines, and every hand-written file is in the Files table.
+
+### Follow-ups
+
+- The recorded mockup fixtures (`web/mockups/fixtures/recorded/**`) do not carry `DayPlan.draft` yet. The DoD forbids web changes here, so `go tool task mockups:fixtures` did not run. The web task of phase C2 (075) or the contract close can record them again.
+- `DayPlan.draft` stays optional in the schema until the contract close (out of scope).
+
+### Acceptance criteria and oracles
+
+The task-reviewer runs on the same model as this session, so it is not an oracle here. Each criterion names its independent oracle; the test named with it is the regression pin.
+
+- AC-1: seed.md "Plan draft (phase C2)" (D+1: «Разобрать балкон» left out, five candidates, 4 ч, the order and the reason chips; D+0: only «Записаться к стоматологу», 30 мин). The Slack values (Overdue → 0, 2, 7) come from seed.md "Slack (phase C1)" and the Day rules of "Planning data". P-25 gives the order, the fill and the reason rules. Pins: `internal/planning/draft_test.go` `TestBuildDraft` (D+1, D+0, D+3 with «Разобрать балкон» not placed, 300 of 240 not placed, 60 with 30 left out, every order key) and `TestDraftReason` (the five seed reasons and the rule order).
+- AC-2: seed.md "Plan draft (phase C2)" and blocks C2/2–C2/5 of `api/openapi.yaml`: `PlanDraftItem` with its 22 required fields, `out_of_range` for a date before today, `invalid_format` through the A-7 date check, as `updateTask` checks a Deadline. Pin: `internal/httpapi/plan_drafts_test.go` `TestPlanDraftBuild` (the five items, `placed`, `reason`, `reasonDate` 2026-10-13, `reasonTagId` = «работа», `overdue` and `slackDays` 0, `workMinutes` 30/30/30/120/30, the same `draft` in `getDayPlan`, 5 rows after a second build, the two 400s, the D+0 draft in `getDayPlan`, and `draft` `null` on a date without one).
+- AC-3: P-25 (accept, «Убрать», discard), P-24 «Не помещается в день — разбейте задачу», F-12 (a) (settled by the Owner on 2026-10-24, `api-planned.md` "Open decisions"), the discard text of `docs/spec/data-model.md` 00014 and the descriptions of `acceptPlanDraft`, `acceptPlanDraftItem` and `removePlanDraftItem` in `api/openapi.yaml`. Pins: `TestPlanDraftItems` (accept one: `planDate` and `version + 1`, out of the draft, again → 404; remove one: Task unchanged; after the last placed Task `draft` is `null` and `acceptPlanDraft` → 404; `acceptPlanDraft` on a fresh draft; a row of 2026-10-13 never returned), `TestPlanDraftNotPlaced` (capacity 0: only `placed` false, kept, accept → 404 with no change, one removal keeps the rest, the last makes `draft` `null`), and `internal/planstore/draft_test.go` `TestDraftStore` (read filter, cascade, empty build, past date, discard rules).
+- AC-4: P-25 "Morning", P-16.2 (C2), A-10 rule 0 (`docs/spec/architecture.md`, now built), and data-model.md 00014 ("The morning build inserts no rows when it places no Task"). Pins: `internal/planstore/morning_test.go` `TestEnsureMorningDraft` (08:59 nothing; 09:00:10 builds and sets the marker; second call nothing; yesterday's row deleted; a Task planned for today, even a Completed one, stops it; no placed Task stores nothing and keeps the Owner's rows of today) and `internal/reminders/engine_test.go` `TestMorningDraftDigest` (rule 0 with «Уведомления» off; «Предлагаю на сегодня» with the Titles; the rows and the targets `v1:acceptplan:20261014`, `<public URL>/plan`, `<public URL>/`; only «Принять план» without a public URL; a draft without a placed Task and a non-empty Day plan keep the 054 Digest).
+- AC-5: P-16.4 (C2), A-11 (the `v1:acceptplan:<YYYYMMDD>` row of the callback table, the access check, the answer first, the duplicate guard) and F-8 (a) (settled by the Owner on 2026-10-24). Pins: `internal/httpapi/bot_actions_test.go` `TestAcceptPlanFromBot`. It covers the Digest keyboard as JSON; chat 556 → one answer «Нет доступа» and no change; `v1:acceptplan:20261340` → one empty answer and nothing else; the press → both Tasks with `planDate` 2026-10-14 and `version + 1`, the draft `null`, «✅ План принят», no keyboard; `v1:acceptplan:20261013` → one answer, no Task change, «Черновик плана уже устарел», no keyboard. The second pin is `internal/telegram/callbacks_test.go` `TestCallbackAcceptPlan`: both lines, the call `AcceptPlanFromBot(2026-10-14)`, chat 556, seven malformed values, and the 22-byte length.
+
+Visual criteria: none. The task changes no UI, and the Bot output is proven as text, so there are no screenshots.
+
+### Verify
+
+Parts A–C: every `go tool task` line of `## Verify` passes, `go tool task verify` included.

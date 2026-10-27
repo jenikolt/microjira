@@ -357,7 +357,7 @@ The `interval_days` range 1–365 is F-1 (a), settled by the Owner (`docs/spec/a
 
 ### 00014 plan_drafts (phase C2)
 
-Status: planned (task 058 Part B). File: `internal/db/migrations/00014_plan_drafts.sql`.
+Status: built (task 058). File: `internal/db/migrations/00014_plan_drafts.sql`.
 
 ```sql
 CREATE TABLE plan_draft_items (

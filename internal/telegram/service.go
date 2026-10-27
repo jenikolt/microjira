@@ -167,6 +167,48 @@ type TaskActions interface {
 	PlanTodayFromBot(ctx context.Context, taskID int64) (ButtonOutcome, error)
 	// NextColumnFromBot moves one Task to the end of the next Column.
 	NextColumnFromBot(ctx context.Context, taskID int64) (ButtonOutcome, error)
+	// CaptureFromBot creates one Task from a text message of the Linked chat
+	// (P-26.1), at most once per message id.
+	CaptureFromBot(ctx context.Context, messageID int64, text string) (CaptureOutcome, error)
+}
+
+// CaptureKind is what one quick capture message did (P-26.1).
+type CaptureKind int
+
+const (
+	// CaptureCreated means a Task was created; the Bot answers RenderCaptured.
+	CaptureCreated CaptureKind = iota + 1
+	// CaptureNoProject means no Project exists; the Bot answers TextNoProject.
+	CaptureNoProject
+	// CaptureRepeated means the message id was handled before (a redelivery);
+	// nothing is written and the Bot answers nothing.
+	CaptureRepeated
+)
+
+// CaptureOutcome is the result of CaptureFromBot (P-26.1). The Task fields are
+// set for CaptureCreated only.
+type CaptureOutcome struct {
+	Kind        CaptureKind
+	TaskID      int64
+	Title       string
+	ProjectName string
+	ColumnName  string
+}
+
+// QuietSource answers whether a message sent now falls inside the Quiet hours
+// (P-16.2). The reminders engine implements it, so the capture and `/today`
+// replies follow the one quiet rule and internal/telegram never imports
+// internal/reminders.
+type QuietSource interface {
+	QuietNow(ctx context.Context) (bool, error)
+}
+
+// TodaySource answers the two lists of `/today` (P-26.2): today's Day plan and
+// the Due today Tasks, as the Digest selects them, and the Owner's local date.
+// The reminders engine implements it, so `/today` and the Digest share one
+// selection.
+type TodaySource interface {
+	TodayLists(ctx context.Context) (plan, dueToday []ReminderItem, today string, err error)
 }
 
 // Options are the dependencies of a Service. Configured is false when the
@@ -193,6 +235,12 @@ type Service struct {
 	// actions is the Task logic of the two Reminder buttons (P-16.4); app
 	// wiring installs it once the HTTP server exists.
 	actions TaskActions
+	// quiet answers the Quiet hours of the capture and `/today` replies
+	// (P-16.2); app wiring installs the reminders engine.
+	quiet QuietSource
+	// today answers the lists of `/today` (P-26.2); app wiring installs the
+	// reminders engine.
+	today TodaySource
 	// handled remembers the messages whose press was applied, oldest first
 	// (P-16.4), so a replay cannot repeat the Task change.
 	handled     map[[2]int64]struct{}
@@ -274,6 +322,56 @@ func (s *Service) taskActions() TaskActions {
 	defer s.mu.Unlock()
 
 	return s.actions
+}
+
+// SetQuietSource installs the Quiet hours rule of the replies (P-16.2).
+// internal/app calls it with the reminders engine; while it is nil a reply is
+// sent with sound.
+func (s *Service) SetQuietSource(source QuietSource) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.quiet = source
+}
+
+// SetTodaySource installs the lists of `/today` (P-26.2). internal/app calls it
+// with the reminders engine; while it is nil `/today` is logged and dropped.
+func (s *Service) SetTodaySource(source TodaySource) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.today = source
+}
+
+// todaySource returns the installed lists of `/today`, or nil before the
+// wiring.
+func (s *Service) todaySource() TodaySource {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.today
+}
+
+// quietNow is the `disable_notification` of a reply (P-16.2, A-11): true
+// inside the Quiet hours. Without a source, or when the check fails, the reply
+// is sent with sound and the failure is logged.
+func (s *Service) quietNow(ctx context.Context) bool {
+	s.mu.Lock()
+	source := s.quiet
+	s.mu.Unlock()
+
+	if source == nil {
+		return false
+	}
+
+	quiet, err := source.QuietNow(ctx)
+	if err != nil {
+		s.logger.WarnContext(ctx, "telegram: check the quiet hours", "err", err)
+
+		return false
+	}
+
+	return quiet
 }
 
 // isHandled reports whether the press of this message was applied before

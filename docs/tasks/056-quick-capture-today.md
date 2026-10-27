@@ -216,3 +216,63 @@ Global DoD in AGENTS.md, plus:
 - The capture reply escapes the Title, the Project and the Column (HTML parse mode, A-11); the Task row stores the Title as typed.
 - No block moves from `docs/spec/api-planned.md` in this task.
 - Work the Parts in order, one commit each; do not ask before starting them.
+
+## Report
+
+### What changed
+
+Part A — quick capture (`bcb1684`):
+
+- `internal/db/queries/tasks.sql`: `InsertCapturedTask`. `internal/db/queries/telegram.sql`: `SetLastCaptureMessageID`, and `LinkTelegramChat` sets `last_capture_message_id = NULL`. The store code is regenerated.
+- `internal/telegram/capture.go`: `Capture` and the pure `ParseCapture` (Contracts → Parsing, F-7 (a)).
+- `internal/telegram/service.go`: `CaptureKind` (`CaptureCreated`, `CaptureNoProject`, `CaptureRepeated`), `CaptureOutcome`, `CaptureFromBot` in `TaskActions`, `QuietSource`, `SetQuietSource` and the `quietNow` helper (a nil source or an error gives a reply with sound; the error is logged).
+- `internal/telegram/updates.go`: `handleMessage` routes commands (`handleCommand`: `/start` unchanged, other commands ignored) and texts from the Linked chat and its user (`fromLinkedChat`) to `capture`. The reply goes through `answer` → `Service.Send` with `Silent` from `QuietSource`. There is no «Уведомления» check. The public URL comes from `GetSettings`.
+- `internal/telegram/texts.go`: `TextCaptured`, `TextNoProject`. `internal/telegram/render.go`: `RenderCaptured`.
+- `internal/httpapi/bot_actions.go`: `CaptureFromBot` runs one `inTx` and reads the clock once. Its steps: the guard on `last_capture_message_id`, `resolveCaptureTarget`, `ListTags` → `ParseCapture`, `InsertCapturedTask` at `CountColumnTasks`, the Description checklist counts and `search_text`, `completed_at` for a Final column, one `InsertTaskTag` per Tag, then `SetLastCaptureMessageID`.
+- `internal/reminders/deliver.go`: `(*Engine).QuietNow` over the existing `silent` rule. `internal/app/services.go` keeps the engine in a variable and calls `botService.SetQuietSource(engine)`.
+- `internal/telegram/callbacks_test.go`: `fakeActions.CaptureFromBot` records `CaptureFromBot(<id>, "<text>")`.
+
+Part B — `/today`:
+
+- `internal/telegram/service.go`: `TodaySource`, `SetTodaySource`. `internal/telegram/texts.go`: `TextDueToday`, `TextNothingToday`.
+- `internal/telegram/render.go`: `RenderToday`. The section code of the Digest is now shared: `digestSection`, `fitSections` (the 15-line start and the 4096 loop) and `renderSections`. `RenderDigest` builds its four sections with them, and its output is unchanged (the 025/054 Digest tests pass unchanged).
+- `internal/telegram/updates.go`: `/today` and `/today@<bot>` (`isTodayCommand`) from the Linked chat and its user → `replyToday` → `RenderToday`, sent through `answer`.
+- `internal/reminders/today.go`: `(*Engine).TodayLists`. `plan` = `planstore.TodayPlan` through `planItems`. `dueToday` = the `dueToday` part of `digestSections(ListDigestTasks(tomorrow), …)` through `digestItems`. It reads no «Уведомления» flag.
+- `internal/app/services.go`: `botService.SetTodaySource(engine)`.
+- `docs/spec/architecture.md`: the four marks `(phase T, planned: task 056)` now say `(phase T, built: task 056)`. No `Status: planned (task 056 …)` mark existed.
+
+No HTTP operation, no migration, no web change: `api/openapi.yaml`, `internal/apigen/` and `web/src/` are unchanged. `internal/telegram` imports neither `internal/httpapi` nor `internal/reminders`.
+
+### Decisions
+
+- A message is a command when its first word (`strings.Fields`) starts with `/`. 024 found `/start` the same way, so a leading space before `/start` still links.
+- `/today` is answered only when both `chat.id` and `from.id` match the link row, the same check as the capture. A message from the Linked chat by another user gets no reply.
+- A text without a non-space character is ignored in `handleMessage` before `CaptureFromBot`. As a guard, `CaptureFromBot` answers `CaptureRepeated` (no write, no reply) when the parsed Title is empty.
+- If the capture target has a Project but no Column (the guard branch of `resolveCaptureTarget`, P-3 makes it impossible), `CaptureFromBot` returns an error. The message id stays unstored and nothing is sent; the Bot logs the error.
+- A repeated matching `#tag` also leaves the Title and attaches once. A repeat does not count towards the 10 of F-7; the 11th different matching Tag stays in the Title.
+- The Description is the lines after the first line that holds a character. Blank lines before that first line belong to neither part.
+- `CaptureFromBot` reads `GetTelegramLink` inside the transaction. The row always exists on this path, because `fromLinkedChat` ensured it.
+
+### Deviations
+
+- Part B adds `TestTodayWiring` to `internal/httpapi/bot_actions_test.go`. The Files table names that file for Part A only. The test keeps the Bot service that `NewServices` built (only its client is the fake) and proves the `SetQuietSource`/`SetTodaySource` wiring end to end. `newTestAPIWithTelegram` replaces that service, so no other test reaches the wiring.
+- Size: Part A ≈ 470 hand-written production lines in 12 files, ≈ 760 test lines. Part B ≈ 190 production lines in 7 files, ≈ 330 test lines. No commit is near 1 000 production lines.
+
+### Follow-ups
+
+- None required. `UnlinkTelegram` leaves `last_capture_message_id` in place. This is harmless: no message is captured while unlinked, and the next `LinkTelegramChat` clears the id.
+
+### Acceptance criteria and oracles
+
+The task-reviewer runs on the same model as this session, so it is not an oracle here. Each criterion names its independent oracle, and the test named with it is the regression pin.
+
+- AC-1: the Owner. The P-26.1 parsing rules and F-7 (a), which the Owner settled on 2026-10-24 (`docs/spec/api-planned.md`, "Open decisions"). The expected values are those of the AC text. Pin: `internal/telegram/capture_test.go` `TestParseCapture`. Its cases: the AC message, `#дом` alone, `#Дом`, 250 → 200 runes, 11 matching Tags → 10 attach and `#t10` stays, plus repeats, blank leading lines, a Tag name with a space, a bare `#` and whitespace-only text.
+- AC-2: `docs/spec/seed.md` "Settings written by the command". The capture default resolves to «Дом» · «Сделать», whose 4 seeded Tasks put the new Task at Position 4, and Quiet hours are on, 23:00–08:00. `docs/spec/data-model.md` gives `version` default 1. The reply copy and the keyboard come from the Owner's P-26.1, and «Уведомления» is ignored per P-26. Pins: `internal/httpapi/bot_actions_test.go` `TestCaptureFromBot` ("the AC-2 message": Task, Tag, reply text, keyboard JSON, sent with `notifications_enabled` 0, silent at 23:30), `internal/telegram/capture_test.go` `TestCaptureReply`, `internal/telegram/updates_test.go` `TestCaptureRouting` and `internal/reminders/engine_test.go` `TestQuietNow` (23:30 true, 12:00 false, off false).
+- AC-3: `docs/spec/data-model.md` Planned changes 00012 (`telegram_link.last_capture_message_id`, cleared by a new link), and the Owner's P-26.1 and P-16.1. Pins: `TestCaptureFromBot` ("no project", "a redelivery, a restart and a lower id" with a second `telegram.Service` over the same database, "other chats, other users and commands", "a new link starts a new sequence" through `/start <code>`) and `TestCaptureRouting` ("everything else is ignored": 556/777, 555/778, `/help`, `/help@bot`, `/startx`, whitespace, a photo with a caption, a group).
+- AC-4: `docs/spec/seed.md` "Digest and /today": «План на сегодня» lists «Подготовить отчёт за квартал», «Починить кран на кухне» and «Выбрать плитку для ванной»; «Сегодня срок» lists «Починить кран на кухне» and «Созвон с подрядчиком», as also in the Agenda «Сегодня» (18:00, no time). The format comes from the Owner's P-26.2, P-26 and P-16.2. Pins: `internal/reminders/today_test.go` `TestTodayLists` (seeded, with «Уведомления» on and off; a passed timed Deadline of today counts as Overdue, not Due today) and `internal/telegram/updates_test.go` `TestTodayCommand`. Its cases: the exact reply for `/today` and `/today@microjira_home_bot`, «На сегодня ничего нет», 16 → 15 lines + «и ещё 1», the 4096 cut, silent in Quiet hours, no reply to chat 556, user 778, a group or `/todayx`. `TestTodayWiring` adds the seeded reply through the services that `NewServices` wires.
+
+Visual criteria: none. The task changes only Bot messages and no UI, so there are no screenshots.
+
+### Verify
+
+Part A and Part B: every `go tool task` line of `## Verify` passes, `go tool task verify` included.

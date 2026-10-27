@@ -2,6 +2,10 @@ package telegram
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -365,6 +369,366 @@ func TestMyChatMember(t *testing.T) {
 
 		if got := fixture.status(t).State; got != StateNone {
 			t.Fatalf("state: got %q, want %q", got, StateNone)
+		}
+	})
+}
+
+// fakeQuiet is the Quiet hours rule the routing tests drive (P-16.2).
+type fakeQuiet struct {
+	quiet bool
+	err   error
+	calls int
+}
+
+// QuietNow answers the scripted value.
+func (f *fakeQuiet) QuietNow(_ context.Context) (bool, error) {
+	f.calls++
+
+	return f.quiet, f.err
+}
+
+// textMessage builds one text message of a private chat with a message id.
+func textMessage(chatID, userID int64, messageID int, text string) *models.Update {
+	update := startMessage(chatID, userID, "owner", "Owner", text)
+	update.Message.ID = messageID
+
+	return update
+}
+
+// newCaptureService is the Bot of the routing tests: the Linked chat 555 and
+// the user 777, the public URL of the AC block, a fake Task logic that answers
+// a created Task and a fake Quiet hours rule.
+func newCaptureService(t *testing.T) (*testService, *fakeActions, *fakeQuiet) {
+	t.Helper()
+
+	fixture, actions := newCallbackService(t)
+	actions.capture = CaptureOutcome{
+		Kind: CaptureCreated, TaskID: 9, Title: "Позвонить маме", ProjectName: "Дом", ColumnName: "Сделать",
+	}
+
+	quiet := &fakeQuiet{}
+	fixture.svc.SetQuietSource(quiet)
+
+	if _, err := fixture.db.ExecContext(context.Background(),
+		"UPDATE settings SET public_url = 'http://192.168.1.10:8080' WHERE id = 1"); err != nil {
+		t.Fatalf("set the public url: %v", err)
+	}
+
+	return fixture, actions, quiet
+}
+
+// TestCaptureRouting proves the routing of AC-2 and AC-3 (P-26.1, P-16.1,
+// P-16.2): a text of the Linked chat and its user reaches CaptureFromBot and
+// gets its reply, silent inside the Quiet hours and sent while «Уведомления» is
+// off; every other message, every command but /start and a redelivery get
+// nothing.
+func TestCaptureRouting(t *testing.T) {
+	t.Run("a text of the linked chat is captured and answered", func(t *testing.T) {
+		fixture, _, _ := newCaptureService(t)
+
+		if _, err := fixture.db.ExecContext(context.Background(),
+			"UPDATE settings SET notifications_enabled = 0 WHERE id = 1"); err != nil {
+			t.Fatalf("turn notifications off: %v", err)
+		}
+
+		deliver(fixture, textMessage(callbackChat, callbackUser, 100, "Позвонить маме #дом"))
+
+		wantCalls(t, fixture, `CaptureFromBot(100, "Позвонить маме #дом")`, "SendMessage")
+
+		sent := fixture.api.SentMessages()[0]
+
+		if want := "✅ Создана: <b>Позвонить маме</b>\nДом · Сделать"; sent.Text != want {
+			t.Errorf("reply: got %q, want %q", sent.Text, want)
+		}
+
+		if chatID, ok := sent.ChatID.(int64); !ok || chatID != callbackChat {
+			t.Errorf("reply chat: got %v, want %d", sent.ChatID, callbackChat)
+		}
+
+		if sent.DisableNotification {
+			t.Error("DisableNotification: got true outside the quiet hours, want false")
+		}
+
+		if got, want := keyboardJSON(t, sent.ReplyMarkup),
+			`{"inline_keyboard":[[{"text":"Открыть","url":"http://192.168.1.10:8080/tasks/9"},`+
+				`{"text":"В план на сегодня","callback_data":"v1:plantoday:9"}]]}`; got != want {
+			t.Errorf("keyboard: got %s, want %s", got, want)
+		}
+	})
+
+	t.Run("inside the quiet hours the reply is silent", func(t *testing.T) {
+		fixture, _, quiet := newCaptureService(t)
+		quiet.quiet = true
+
+		deliver(fixture, textMessage(callbackChat, callbackUser, 100, "Позвонить маме"))
+
+		sent := fixture.api.SentMessages()
+		if len(sent) != 1 || !sent[0].DisableNotification {
+			t.Fatalf("replies: got %d, want 1 with DisableNotification true", len(sent))
+		}
+	})
+
+	t.Run("a failed quiet check sends with sound", func(t *testing.T) {
+		fixture, _, quiet := newCaptureService(t)
+		quiet.quiet, quiet.err = true, errors.New("settings unreadable")
+
+		deliver(fixture, textMessage(callbackChat, callbackUser, 100, "Позвонить маме"))
+
+		sent := fixture.api.SentMessages()
+		if len(sent) != 1 || sent[0].DisableNotification {
+			t.Fatalf("replies: got %d, want 1 with DisableNotification false", len(sent))
+		}
+	})
+
+	t.Run("no project", func(t *testing.T) {
+		fixture, actions, _ := newCaptureService(t)
+		actions.capture = CaptureOutcome{Kind: CaptureNoProject}
+
+		deliver(fixture, textMessage(callbackChat, callbackUser, 100, "Позвонить маме"))
+
+		if got := lastReply(t, fixture); got != TextNoProject {
+			t.Errorf("reply: got %q, want %q", got, TextNoProject)
+		}
+
+		if sent := fixture.api.SentMessages()[0]; sent.ReplyMarkup != nil {
+			t.Errorf("keyboard: got %+v, want none", sent.ReplyMarkup)
+		}
+	})
+
+	t.Run("a repeated message gets no reply", func(t *testing.T) {
+		fixture, actions, _ := newCaptureService(t)
+		actions.capture = CaptureOutcome{Kind: CaptureRepeated}
+
+		deliver(fixture, textMessage(callbackChat, callbackUser, 100, "Позвонить маме"))
+
+		wantCalls(t, fixture, `CaptureFromBot(100, "Позвонить маме")`)
+	})
+
+	t.Run("a failed capture gets no reply", func(t *testing.T) {
+		fixture, actions, _ := newCaptureService(t)
+		actions.err = errors.New("database is locked")
+
+		deliver(fixture, textMessage(callbackChat, callbackUser, 100, "Позвонить маме"))
+
+		wantCalls(t, fixture, `CaptureFromBot(100, "Позвонить маме")`)
+	})
+
+	t.Run("everything else is ignored", func(t *testing.T) {
+		fixture, _, _ := newCaptureService(t)
+
+		// The user in another chat, another user in the Linked chat (P-16.1).
+		deliver(fixture, textMessage(556, callbackUser, 100, "Позвонить маме"))
+		deliver(fixture, textMessage(callbackChat, 778, 101, "Позвонить маме"))
+		// Commands other than /start and /today (P-26.1).
+		deliver(fixture, textMessage(callbackChat, callbackUser, 102, "/help"))
+		deliver(fixture, textMessage(callbackChat, callbackUser, 103, "/help@"+testBotUsername+" me"))
+		deliver(fixture, textMessage(callbackChat, callbackUser, 104, "/startx"))
+		// A text without a character, and a photo with a caption (P-1).
+		deliver(fixture, textMessage(callbackChat, callbackUser, 105, " \n\t "))
+
+		photo := textMessage(callbackChat, callbackUser, 106, "")
+		photo.Message.Caption = "Позвонить маме"
+		photo.Message.Photo = []models.PhotoSize{{FileID: "photo-1"}}
+		deliver(fixture, photo)
+
+		// A group of the user (P-16.1).
+		deliver(fixture, groupMessage(callbackChat, callbackUser, "Позвонить маме"))
+
+		wantCalls(t, fixture)
+	})
+}
+
+// keyboardJSON is the inline keyboard of one sent message as Telegram reads
+// it.
+func keyboardJSON(t *testing.T, markup models.ReplyMarkup) string {
+	t.Helper()
+
+	raw, err := json.Marshal(markup)
+	if err != nil {
+		t.Fatalf("marshal the keyboard: %v", err)
+	}
+
+	return string(raw)
+}
+
+// fakeToday is the `/today` source the routing tests drive (P-26.2).
+type fakeToday struct {
+	plan, dueToday []ReminderItem
+	err            error
+	calls          int
+}
+
+// TodayLists answers the scripted lists for the seed.md reference date.
+func (f *fakeToday) TodayLists(_ context.Context) ([]ReminderItem, []ReminderItem, string, error) {
+	f.calls++
+
+	return f.plan, f.dueToday, "2026-10-14", f.err
+}
+
+// seededToday are the lists of seed.md "Digest and /today" at the reference
+// now (056 AC-4).
+func seededToday() *fakeToday {
+	return &fakeToday{
+		plan: []ReminderItem{
+			{TaskID: 15, Title: "Подготовить отчёт за квартал", ProjectName: "Работа"},
+			{TaskID: 5, Title: "Починить кран на кухне", ProjectName: "Дом"},
+			{TaskID: 16, Title: "Выбрать плитку для ванной", ProjectName: "Ремонт"},
+		},
+		dueToday: []ReminderItem{
+			{TaskID: 5, Title: "Починить кран на кухне", ProjectName: "Дом", DeadlineDate: "2026-10-14", DeadlineTime: "18:00"},
+			{TaskID: 10, Title: "Созвон с подрядчиком", ProjectName: "Работа", DeadlineDate: "2026-10-14"},
+		},
+	}
+}
+
+// newTodayService is the Bot of the `/today` tests: the Linked chat 555 and
+// the user 777, a fake `/today` source and a fake Quiet hours rule.
+func newTodayService(t *testing.T, source *fakeToday) (*testService, *fakeQuiet) {
+	t.Helper()
+
+	fixture, _, quiet := newCaptureService(t)
+	fixture.svc.SetTodaySource(source)
+
+	return fixture, quiet
+}
+
+// TestTodayCommand proves the `/today` reply of AC-4 (P-26.2, P-26, P-16.2):
+// the two sections, the empty answer, the cut at 15 lines, the bot username
+// form, the Linked chat only and the Quiet hours.
+func TestTodayCommand(t *testing.T) {
+	wantSeeded := "<b>План на сегодня</b>\n" +
+		"• Подготовить отчёт за квартал\n" +
+		"• Починить кран на кухне\n" +
+		"• Выбрать плитку для ванной\n" +
+		"\n" +
+		"<b>Сегодня срок</b>\n" +
+		"• Починить кран на кухне · Дом · 18:00\n" +
+		"• Созвон с подрядчиком · Работа"
+
+	for _, command := range []string{"/today", "/today@" + testBotUsername} {
+		t.Run(command, func(t *testing.T) {
+			source := seededToday()
+			fixture, _ := newTodayService(t, source)
+
+			if _, err := fixture.db.ExecContext(context.Background(),
+				"UPDATE settings SET notifications_enabled = 0 WHERE id = 1"); err != nil {
+				t.Fatalf("turn notifications off: %v", err)
+			}
+
+			deliver(fixture, textMessage(callbackChat, callbackUser, 200, command))
+
+			sent := fixture.api.SentMessages()
+			if len(sent) != 1 {
+				t.Fatalf("replies: got %d, want 1", len(sent))
+			}
+
+			if sent[0].Text != wantSeeded {
+				t.Errorf("reply: got %q, want %q", sent[0].Text, wantSeeded)
+			}
+
+			if chatID, ok := sent[0].ChatID.(int64); !ok || chatID != callbackChat {
+				t.Errorf("reply chat: got %v, want %d", sent[0].ChatID, callbackChat)
+			}
+
+			if sent[0].ReplyMarkup != nil {
+				t.Errorf("keyboard: got %+v, want none", sent[0].ReplyMarkup)
+			}
+
+			if sent[0].DisableNotification {
+				t.Error("DisableNotification: got true outside the quiet hours, want false")
+			}
+
+			// /today is a command: it never reaches the quick capture.
+			for _, call := range fixture.api.Calls {
+				if strings.HasPrefix(call, "CaptureFromBot") {
+					t.Errorf("calls: got %v, want no capture", fixture.api.Calls)
+				}
+			}
+		})
+	}
+
+	t.Run("both lists empty", func(t *testing.T) {
+		fixture, _ := newTodayService(t, &fakeToday{})
+
+		deliver(fixture, textMessage(callbackChat, callbackUser, 200, "/today"))
+
+		if got := lastReply(t, fixture); got != TextNothingToday {
+			t.Errorf("reply: got %q, want %q", got, TextNothingToday)
+		}
+	})
+
+	t.Run("16 plan items show 15 and the rest", func(t *testing.T) {
+		source := &fakeToday{}
+		for index := range 16 {
+			source.plan = append(source.plan, ReminderItem{TaskID: int64(index + 1), Title: fmt.Sprintf("Задача %d", index+1)})
+		}
+
+		fixture, _ := newTodayService(t, source)
+
+		deliver(fixture, textMessage(callbackChat, callbackUser, 200, "/today"))
+
+		lines := strings.Split(lastReply(t, fixture), "\n")
+		if len(lines) != 17 || lines[0] != "<b>План на сегодня</b>" || lines[15] != "• Задача 15" ||
+			lines[16] != fmt.Sprintf(TextMore, 1) {
+			t.Errorf("reply lines: got %q, want the title, 15 Tasks and «и ещё 1»", lines)
+		}
+	})
+
+	t.Run("a reply longer than Telegram allows is cut", func(t *testing.T) {
+		source := &fakeToday{}
+		for index := range 15 {
+			title := fmt.Sprintf("%02d %s", index, strings.Repeat("я", 200))
+			source.plan = append(source.plan, ReminderItem{TaskID: int64(index + 1), Title: title})
+			source.dueToday = append(source.dueToday, ReminderItem{
+				TaskID: int64(index + 100), Title: title, ProjectName: "Дом", DeadlineDate: "2026-10-14",
+			})
+		}
+
+		fixture, _ := newTodayService(t, source)
+
+		deliver(fixture, textMessage(callbackChat, callbackUser, 200, "/today"))
+
+		text := lastReply(t, fixture)
+		if utf16Len(text) > maxMessageLength || !strings.Contains(text, "и ещё") {
+			t.Errorf("reply: got %d UTF-16 units, want at most %d and a cut section", utf16Len(text), maxMessageLength)
+		}
+	})
+
+	t.Run("inside the quiet hours the reply is silent", func(t *testing.T) {
+		fixture, quiet := newTodayService(t, seededToday())
+		quiet.quiet = true
+
+		deliver(fixture, textMessage(callbackChat, callbackUser, 200, "/today"))
+
+		sent := fixture.api.SentMessages()
+		if len(sent) != 1 || !sent[0].DisableNotification {
+			t.Fatalf("replies: got %d, want 1 with DisableNotification true", len(sent))
+		}
+	})
+
+	t.Run("only the linked chat gets an answer", func(t *testing.T) {
+		source := seededToday()
+		fixture, _ := newTodayService(t, source)
+
+		deliver(fixture, textMessage(556, callbackUser, 200, "/today"))
+		deliver(fixture, textMessage(callbackChat, 778, 201, "/today"))
+		deliver(fixture, groupMessage(callbackChat, callbackUser, "/today"))
+		deliver(fixture, textMessage(callbackChat, callbackUser, 202, "/todayx"))
+
+		if sent := fixture.api.SentMessages(); len(sent) != 0 || source.calls != 0 {
+			t.Errorf("replies: got %d and %d reads, want none", len(sent), source.calls)
+		}
+	})
+
+	t.Run("a failed read gets no reply", func(t *testing.T) {
+		source := seededToday()
+		source.err = errors.New("database is locked")
+		fixture, _ := newTodayService(t, source)
+
+		deliver(fixture, textMessage(callbackChat, callbackUser, 200, "/today"))
+
+		if sent := fixture.api.SentMessages(); len(sent) != 0 {
+			t.Errorf("replies: got %d, want none", len(sent))
 		}
 	})
 }

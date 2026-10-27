@@ -910,3 +910,36 @@ func TestReminderButtons(t *testing.T) {
 		}
 	})
 }
+
+// TestQuietNow proves the Quiet hours answer of the Bot replies (056 AC-2,
+// P-16.2): with 23:00–08:00 on, 23:30 local is quiet and 12:00 is not; with
+// Quiet hours off nothing is; «Уведомления» off does not change the answer.
+func TestQuietNow(t *testing.T) {
+	cases := []struct {
+		name    string
+		at      time.Time // UTC; Moscow is UTC+3
+		enabled int64
+		want    bool
+	}{
+		{"23:30 local", time.Date(2026, 10, 14, 20, 30, 0, 0, time.UTC), 1, true},
+		{"12:00 local", time.Date(2026, 10, 14, 9, 0, 0, 0, time.UTC), 1, false},
+		{"23:30 local with quiet hours off", time.Date(2026, 10, 14, 20, 30, 0, 0, time.UTC), 0, false},
+	}
+
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			e := newEnv(t, test.at)
+			e.exec(`UPDATE settings SET quiet_enabled = ?, quiet_from = '23:00', quiet_to = '08:00',
+			        notifications_enabled = 0 WHERE id = 1`, test.enabled)
+
+			got, err := e.engine.QuietNow(t.Context())
+			if err != nil {
+				t.Fatalf("QuietNow: %v", err)
+			}
+
+			if got != test.want {
+				t.Errorf("QuietNow: got %t, want %t", got, test.want)
+			}
+		})
+	}
+}

@@ -1,7 +1,7 @@
 // updates.go is the one update handler of the Bot (P-16.1, A-11): the linking
-// command, the single answer to a stranger, a press on the two Reminder buttons
-// (026) and the Bot leaving a group and the my_chat_member that blocks or
-// unblocks the Linked chat.
+// command, the single answer to a stranger, the quick capture of the Linked chat
+// (P-26.1), a press on the Reminder buttons (026) and the Bot leaving a group
+// and the my_chat_member that blocks or unblocks the Linked chat.
 package telegram
 
 import (
@@ -19,6 +19,10 @@ import (
 // startCommand is the linking command of P-16.1, with or without the bot
 // username Telegram appends in a group.
 const startCommand = "/start"
+
+// todayCommand is the day list command of P-26.2, with or without the bot
+// username.
+const todayCommand = "/today"
 
 // HandleUpdate handles one update of the Bot (P-16.1, A-11). The *bot.Bot
 // argument of the library is ignored: every call goes through the API of the
@@ -38,15 +42,45 @@ func (s *Service) HandleUpdate(ctx context.Context, _ *bot.Bot, update *models.U
 	}
 }
 
-// handleMessage answers the linking command in a private chat and ignores every
-// other message (P-16.1).
+// handleMessage routes one message of a private chat (P-16.1, P-26.1, A-11): a
+// text whose first word starts with `/` is a command, and only `/start` and
+// `/today` have an answer; any other text from the Linked chat and its user is a quick capture.
+// Every other message is ignored, and so is a message without text (a photo, a
+// caption: P-1).
 func (s *Service) handleMessage(ctx context.Context, message *models.Message) {
 	if message.Chat.Type != models.ChatTypePrivate || message.From == nil {
 		return
 	}
 
 	fields := strings.Fields(message.Text)
-	if len(fields) == 0 || !isStartCommand(fields[0]) {
+	if len(fields) == 0 {
+		return
+	}
+
+	if strings.HasPrefix(fields[0], "/") {
+		s.handleCommand(ctx, message, fields)
+
+		return
+	}
+
+	if s.fromLinkedChat(ctx, message) {
+		s.capture(ctx, message)
+	}
+}
+
+// handleCommand answers the commands of the Bot (P-26.1): `/start` keeps the
+// linking flow of P-16.1, `/today` answers the Linked chat (P-26.2), and any
+// other command gets no answer.
+func (s *Service) handleCommand(ctx context.Context, message *models.Message, fields []string) {
+	if isTodayCommand(fields[0]) {
+		if s.fromLinkedChat(ctx, message) {
+			s.replyToday(ctx)
+		}
+
+		return
+	}
+
+	if !isStartCommand(fields[0]) {
 		return
 	}
 
@@ -57,6 +91,103 @@ func (s *Service) handleMessage(ctx context.Context, message *models.Message) {
 	}
 
 	s.startWithoutCode(ctx, message)
+}
+
+// isTodayCommand reports whether the first word is `/today` or `/today@<bot>`
+// (A-11).
+func isTodayCommand(word string) bool {
+	return word == todayCommand || strings.HasPrefix(word, todayCommand+"@")
+}
+
+// replyToday answers `/today` with the two lists of TodaySource (P-26.2), sent
+// like the capture reply: no «Уведомления» check, silent inside the Quiet
+// hours.
+func (s *Service) replyToday(ctx context.Context) {
+	source := s.todaySource()
+	if source == nil {
+		s.logger.ErrorContext(ctx, "telegram: the /today lists are not wired")
+
+		return
+	}
+
+	plan, dueToday, today, err := source.TodayLists(ctx)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "telegram: read the /today lists", "err", err)
+
+		return
+	}
+
+	s.answer(ctx, RenderToday(plan, dueToday, today))
+}
+
+// fromLinkedChat reports whether a message comes from the Linked chat and its
+// user (P-26.1): both ids must match the link row.
+func (s *Service) fromLinkedChat(ctx context.Context, message *models.Message) bool {
+	chatID, userID, ok, err := s.LinkedChat(ctx)
+	if err != nil {
+		s.logger.WarnContext(ctx, "telegram: read the linked chat", "err", err)
+
+		return false
+	}
+
+	return ok && chatID == message.Chat.ID && userID == message.From.ID
+}
+
+// capture creates the Task of one message through TaskActions and answers it
+// (P-26.1): RenderCaptured for a new Task, TextNoProject without a Project and
+// nothing for a redelivered message. The reply ignores «Уведомления» (P-26) and
+// is silent inside the Quiet hours (P-16.2).
+func (s *Service) capture(ctx context.Context, message *models.Message) {
+	actions := s.taskActions()
+	if actions == nil {
+		s.logger.ErrorContext(ctx, "telegram: the bot task actions are not wired", "messageId", message.ID)
+
+		return
+	}
+
+	outcome, err := actions.CaptureFromBot(ctx, int64(message.ID), message.Text)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "telegram: capture the message", "messageId", message.ID, "err", err)
+
+		return
+	}
+
+	var out OutMessage
+
+	switch outcome.Kind {
+	case CaptureCreated:
+		out = RenderCaptured(outcome, s.publicURL(ctx))
+	case CaptureNoProject:
+		out = OutMessage{Text: TextNoProject}
+	default:
+		return
+	}
+
+	s.answer(ctx, out)
+}
+
+// answer sends one reply of phase T to the Linked chat (P-26): no «Уведомления»
+// check, silent inside the Quiet hours (P-16.2), and through Send, so the 1.1 s
+// spacing, the URL fallback and the 403 rule of P-16.5 apply.
+func (s *Service) answer(ctx context.Context, out OutMessage) {
+	out.Silent = s.quietNow(ctx)
+
+	if _, err := s.Send(ctx, out); err != nil {
+		s.logger.WarnContext(ctx, "telegram: send the reply", "err", err)
+	}
+}
+
+// publicURL reads the public URL of the settings row (A-11); "" means none, and
+// so does a failed read, which is logged.
+func (s *Service) publicURL(ctx context.Context) string {
+	settings, err := s.q.GetSettings(ctx)
+	if err != nil {
+		s.logger.WarnContext(ctx, "telegram: read the public url", "err", err)
+
+		return ""
+	}
+
+	return settings.PublicUrl.String
 }
 
 // isStartCommand reports whether the first word is `/start` or `/start@<bot>`

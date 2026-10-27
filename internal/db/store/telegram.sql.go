@@ -47,7 +47,7 @@ func (q *Queries) GetTelegramLink(ctx context.Context) (TelegramLink, error) {
 const linkTelegramChat = `-- name: LinkTelegramChat :execrows
 UPDATE telegram_link
 SET chat_id = ?, user_id = ?, display_name = ?, linked_at = ?, state = 'linked',
-    pending_code_hash = NULL, pending_expires_at = NULL, updated_at = ?
+    pending_code_hash = NULL, pending_expires_at = NULL, last_capture_message_id = NULL, updated_at = ?
 WHERE id = 1
   AND state = 'pending'
   AND pending_code_hash = ?6
@@ -78,6 +78,20 @@ func (q *Queries) LinkTelegramChat(ctx context.Context, arg LinkTelegramChatPara
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const setLastCaptureMessageID = `-- name: SetLastCaptureMessageID :exec
+UPDATE telegram_link SET last_capture_message_id = ?, updated_at = ? WHERE id = 1
+`
+
+type SetLastCaptureMessageIDParams struct {
+	LastCaptureMessageID sql.NullInt64
+	UpdatedAt            int64
+}
+
+func (q *Queries) SetLastCaptureMessageID(ctx context.Context, arg SetLastCaptureMessageIDParams) error {
+	_, err := q.db.ExecContext(ctx, setLastCaptureMessageID, arg.LastCaptureMessageID, arg.UpdatedAt)
+	return err
 }
 
 const setTelegramBlocked = `-- name: SetTelegramBlocked :execrows

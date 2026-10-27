@@ -243,9 +243,11 @@ func (s *Server) PlanTodayFromBot(ctx context.Context, taskID int64) (telegram.B
 
 // NextColumnFromBot moves one Task to the end of the Column right of its own
 // from «В следующую колонку» (P-16.4 (T)) through moveTaskRow, the body of
-// moveTask, so the effects of P-6 apply: a Final target makes the Task
-// Completed and answers OutcomeDone, any other target OutcomeMoved with its
-// name. A Task in the last Column answers OutcomeLastColumn without a write.
+// moveTask, so the effects of P-6 apply: a Final target of either kind makes
+// the Task Completed. A Final target of the kind completion answers
+// OutcomeDone; a Final target of the kind cancellation and any other target
+// answer OutcomeMoved with its name (P-16.4, phase E). A Task in the last
+// Column answers OutcomeLastColumn without a write.
 // A Task that becomes Completed gets its one Recurrence copy (P-27); its files
 // go again when the transaction rolls back.
 func (s *Server) NextColumnFromBot(ctx context.Context, taskID int64) (telegram.ButtonOutcome, error) {
@@ -272,7 +274,7 @@ func (s *Server) NextColumnFromBot(ctx context.Context, taskID int64) (telegram.
 			return telegram.ButtonOutcome{}, err
 		}
 
-		if next.IsFinal != 0 {
+		if next.IsFinal != 0 && next.FinalKind == string(apigen.FinalKindCompletion) {
 			return telegram.ButtonOutcome{Kind: telegram.OutcomeDone}, nil
 		}
 

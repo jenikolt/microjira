@@ -1435,3 +1435,65 @@ func wantPlanEdit(t *testing.T, fake *telegramtest.FakeAPI, index int, line stri
 		t.Errorf("edit markup: got %s, want no keyboard", got)
 	}
 }
+
+// TestNextColumnFromBotFinalKind is task 059 AC-3: «В следующую колонку» into a
+// Final column of the kind cancellation completes the Task and answers the move
+// line with the Column name; into a Final column of the kind completion it
+// answers «✅ Выполнено» (P-16.4, phase E).
+func TestNextColumnFromBotFinalKind(t *testing.T) {
+	t.Run("into_a_cancellation_column", func(t *testing.T) {
+		a := newTestAPI(t)
+		server := botServer(a)
+
+		k, _, _ := finalKindBoards(t, a)
+		cancelled := k.Columns[1]
+
+		createTask(t, a, map[string]any{"projectId": k.Project.Id, "columnId": cancelled.Id, "title": "Уже отменено"})
+		task := newTask(t, a, k, "Отменить подписку")
+
+		a.clock.Advance(time.Minute)
+		now := a.clock.Now().UnixMilli()
+
+		outcome, err := server.NextColumnFromBot(t.Context(), task.Id)
+		if err != nil {
+			t.Fatalf("NextColumnFromBot: %v", err)
+		}
+
+		if outcome.Kind != telegram.OutcomeMoved || outcome.ColumnName != "Отменено" {
+			t.Errorf("outcome: got %+v, want moved to «Отменено»", outcome)
+		}
+
+		if got, want := fmt.Sprintf(telegram.LineMovedTo, outcome.ColumnName), "➡️ Перемещено в колонку «Отменено»"; got != want {
+			t.Errorf("line: got %q, want %q", got, want)
+		}
+
+		wantColumnOrder(t, a, cancelled.Id, []string{"Уже отменено", "Отменить подписку"})
+
+		if row := readTask(t, a.db, task.Id); !row.CompletedAt.Valid || row.CompletedAt.Int64 != now {
+			t.Errorf("completedAt: got %v, want %d", row.CompletedAt, now)
+		}
+	})
+
+	t.Run("into_a_completion_column", func(t *testing.T) {
+		a := newTestAPI(t)
+		server := botServer(a)
+
+		_, _, p := finalKindBoards(t, a)
+		task := newTask(t, a, p, "Починить кран")
+
+		outcome, err := server.NextColumnFromBot(t.Context(), task.Id)
+		if err != nil {
+			t.Fatalf("NextColumnFromBot: %v", err)
+		}
+
+		if outcome.Kind != telegram.OutcomeDone {
+			t.Errorf("outcome: got %+v, want done («✅ Выполнено»)", outcome)
+		}
+
+		wantColumnOrder(t, a, p.Columns[1].Id, []string{"Починить кран"})
+
+		if row := readTask(t, a.db, task.Id); !row.CompletedAt.Valid {
+			t.Error("completedAt: got NULL, want set")
+		}
+	})
+}

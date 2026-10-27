@@ -286,7 +286,7 @@ CLI (`cmd/microjira`): `serve` (default when no argument), `healthcheck` (GET `h
 | «Через неделю» | `v1:week:<taskId>` | «➡️ Перенесено на <new Deadline>» |
 | «Не напоминать» | `v1:mute:<taskId>` | «🔕 Напоминания выключены» |
 | «В план на сегодня» | `v1:plantoday:<taskId>` | «📅 Добавлено в план на сегодня» |
-| «В следующую колонку» | `v1:next:<taskId>` | the move line («➡️ Перемещено в колонку «На проверке»» with the target Column name); «✅ Выполнено» when the target is Final ((phase E, planned: task 059) only a Final column of the kind completion); «Задача уже в последней колонке» from the last Column |
+| «В следующую колонку» | `v1:next:<taskId>` | the move line («➡️ Перемещено в колонку «На проверке»» with the target Column name); «✅ Выполнено» when the target is Final ((phase E, built: task 059) only a Final column of the kind completion); «Задача уже в последней колонке» from the last Column |
 | «Принять план» ((phase C2, built: task 058) Digest) | `v1:acceptplan:<YYYYMMDD>` (today's date) | «✅ План принят»; «Черновик плана уже устарел» when the draft has no placed Task left or its date has passed |
 | «Открыть» | URL `<public URL>/tasks/<id>` | — |
 | «Открыть план» ((phase C2, built: task 058) Digest) | URL `<public URL>/plan` | — |

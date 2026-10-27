@@ -58,8 +58,8 @@ func (q *Queries) SeedInsertAttachment(ctx context.Context, arg SeedInsertAttach
 }
 
 const seedInsertColumn = `-- name: SeedInsertColumn :one
-INSERT INTO columns (project_id, name, name_key, is_final, is_pool, position, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO columns (project_id, name, name_key, is_final, final_kind, is_pool, position, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
@@ -68,6 +68,7 @@ type SeedInsertColumnParams struct {
 	Name      string
 	NameKey   string
 	IsFinal   int64
+	FinalKind string
 	IsPool    int64
 	Position  int64
 	CreatedAt int64
@@ -80,6 +81,7 @@ func (q *Queries) SeedInsertColumn(ctx context.Context, arg SeedInsertColumnPara
 		arg.Name,
 		arg.NameKey,
 		arg.IsFinal,
+		arg.FinalKind,
 		arg.IsPool,
 		arg.Position,
 		arg.CreatedAt,

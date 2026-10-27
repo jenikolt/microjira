@@ -605,7 +605,7 @@ export const useMoveTaskToProject = <TError = ErrorType<BadRequestResponse | Una
 }
 
 /**
- * Moves the Task to the end of the leftmost Final column of its Project (the done action of the Agenda). An Archived Task gives 409 `task_archived` (checked first). A non-Archived Task that is already Completed is returned unchanged. A Project without a Final column gives 409 `no_final_column`. A Task with a Recurrence that becomes Completed here gets its one next copy in the same transaction (P-27). Rules: P-6, P-8, P-16.4, P-27.
+ * Moves the Task to the end of the leftmost Final column of the kind `completion` of its Project (the done action of the Agenda and of the Bot). An Archived Task gives 409 `task_archived` (checked first). A non-Archived Task that is already Completed is returned unchanged. A Project without a Final column of the kind `completion` gives 409 `no_final_column`. A Task with a Recurrence that becomes Completed here gets its one next copy in the same transaction (P-27). Rules: P-6, P-8, P-16.4, P-27.
  * @summary Complete a Task
  */
 export const completeTask = async (taskId: number, options?: Parameters<typeof customFetch>[1]): Promise<Task> => {

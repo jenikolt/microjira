@@ -407,75 +407,31 @@ Moved into `api/openapi.yaml` by task 058 Part B.
 
 Block E/1 — schemas — append at the end of `components/schemas`:
 
-```yaml
-    FinalKind:
-      type: string
-      enum: [completion, cancellation]
-      description: >-
-        The kind of a Final column (P-6). Both make a Task Completed; only
-        `completion` is the target of the done action and counts in
-        Statistics.
-```
+Moved into `api/openapi.yaml` by task 059 Part A.
 
 Block E/2 — props of `Column` — append to its `properties`:
 
-```yaml
-        finalKind:
-          allOf:
-            - $ref: '#/components/schemas/FinalKind'
-          nullable: true
-          x-omitempty: false
-          description: >-
-            The kind of a Final column; `null` when the Column is not Final.
-            Always sent; optional in the schema until the contract close lists
-            it in `required`.
-```
+Moved into `api/openapi.yaml` by task 059 Part A.
 
 Block E/3 — props of `ColumnPatch` — append to its `properties`:
 
-```yaml
-        finalKind:
-          $ref: '#/components/schemas/FinalKind'
-```
+Moved into `api/openapi.yaml` by task 059 Part A.
 
 Block E/4 — insert into operation `updateColumn` — before its `Rules:` line; that line becomes `Rules: P-3, P-6, P-27.`:
 
-```yaml
-        `finalKind` needs a Final column (stored, or `isFinal` `true` in the
-        same request), else field code `invalid_format`. A Column that
-        becomes Final gets the kind `completion` unless the request gives
-        one; a Column that stops being Final loses its kind.
-```
+Moved into `api/openapi.yaml` by task 059 Part A.
 
 Block E/5 — description of operation `completeTask` — replace its whole `description` block:
 
-```yaml
-      description: >-
-        Moves the Task to the end of the leftmost Final column of the kind
-        `completion` of its Project (the done action of the Agenda and of the
-        Bot). An Archived Task gives 409 `task_archived` (checked first). A
-        non-Archived Task that is already Completed is returned unchanged. A
-        Project without a Final column of the kind `completion` gives 409
-        `no_final_column`. A Task with a Recurrence that becomes Completed
-        here gets its one next copy in the same transaction (P-27).
-        Rules: P-6, P-8, P-16.4, P-27.
-```
+Moved into `api/openapi.yaml` by task 059 Part A.
 
 Block E/6 — description of property `Task.hasFinalColumn` — replace it:
 
-```yaml
-          description: >-
-            The Project has at least one Final column of the kind
-            `completion`, the target of the done action.
-```
+Moved into `api/openapi.yaml` by task 059 Part A.
 
 Block E/7 — description of property `AgendaItem.hasFinalColumn` — replace it:
 
-```yaml
-          description: >-
-            The Project has a Final column of the kind `completion`, so the
-            done action is shown.
-```
+Moved into `api/openapi.yaml` by task 059 Part A.
 
 #### Task 060 Part B
 

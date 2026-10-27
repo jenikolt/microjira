@@ -37,7 +37,7 @@ export interface AgendaItem {
      */
   estimateMinutes: number | null;
   spentMinutes: number;
-  /** The Project has a Final column, so the done action is shown. */
+  /** The Project has a Final column of the kind `completion`, so the done action is shown. */
   hasFinalColumn: boolean;
   version: number;
 }

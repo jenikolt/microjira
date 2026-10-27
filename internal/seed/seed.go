@@ -191,6 +191,7 @@ func writeDataset(ctx context.Context, queries *store.Queries, root *os.Root, no
 				Name:      column.Name,
 				NameKey:   nameKey(column.Name),
 				IsFinal:   boolInt(column.Final),
+				FinalKind: finalKind(column),
 				IsPool:    boolInt(column.Pool),
 				Position:  int64(columnIndex),
 				CreatedAt: createdAt,
@@ -616,6 +617,17 @@ func boolInt(value bool) int64 {
 	}
 
 	return 0
+}
+
+// finalKind is the stored kind of a Column (P-6 phase E, data-model 00015):
+// `cancellation` for the cancellation column, `completion` for every other
+// Column, Final or not.
+func finalKind(column columnSpec) string {
+	if column.Cancellation {
+		return "cancellation"
+	}
+
+	return "completion"
 }
 
 // attachmentDir is the Attachment directory of one Task (A-5, A-12).

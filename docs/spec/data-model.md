@@ -377,7 +377,7 @@ A draft exists for a date while it has at least one row. The accept or remove th
 
 ### 00015 final_kind (phase E)
 
-Status: planned (task 059 Part A). File: `internal/db/migrations/00015_final_kind.sql`.
+Status: built (task 059). File: `internal/db/migrations/00015_final_kind.sql`.
 
 ```sql
 -- The kind of a Final column (P-6): 'cancellation' only on a Final column; every other Column keeps 'completion'.

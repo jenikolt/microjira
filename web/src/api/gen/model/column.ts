@@ -11,6 +11,7 @@
  * Every operation needs a session cookie (security scheme `cookieAuth`), except `login`. `GET /healthz` is outside this contract.
  * OpenAPI spec version: 1.0.0
  */
+import type { FinalKind } from './finalKind';
 
 export interface Column {
   id: number;
@@ -27,4 +28,6 @@ export interface Column {
   archivedCount: number;
   /** A Pool column: the Plan page offers its Tasks for planning. At most one per Project, never a Final column. Always sent; optional in the schema until the contract close lists it in `required`. */
   isPool?: boolean;
+  /** The kind of a Final column; `null` when the Column is not Final. Always sent; optional in the schema until the contract close lists it in `required`. */
+  finalKind?: FinalKind | null;
 }

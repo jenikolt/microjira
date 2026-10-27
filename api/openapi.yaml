@@ -577,6 +577,10 @@ paths:
         field code `invalid_format` on that field.
         A Task with a Recurrence that becomes Completed here gets its one next
         copy in the same transaction (P-27).
+        `finalKind` needs a Final column (stored, or `isFinal` `true` in the
+        same request), else field code `invalid_format`. A Column that
+        becomes Final gets the kind `completion` unless the request gives
+        one; a Column that stops being Final loses its kind.
         Rules: P-3, P-6, P-27.
       requestBody:
         required: true
@@ -915,13 +919,13 @@ paths:
       operationId: completeTask
       summary: Complete a Task
       description: >-
-        Moves the Task to the end of the leftmost Final column of its Project
-        (the done action of the Agenda). An Archived Task gives 409
-        `task_archived` (checked first). A non-Archived Task that is already
-        Completed is returned unchanged. A Project without a Final column
-        gives 409 `no_final_column`.
-        A Task with a Recurrence that becomes Completed here gets its one next
-        copy in the same transaction (P-27).
+        Moves the Task to the end of the leftmost Final column of the kind
+        `completion` of its Project (the done action of the Agenda and of the
+        Bot). An Archived Task gives 409 `task_archived` (checked first). A
+        non-Archived Task that is already Completed is returned unchanged. A
+        Project without a Final column of the kind `completion` gives 409
+        `no_final_column`. A Task with a Recurrence that becomes Completed
+        here gets its one next copy in the same transaction (P-27).
         Rules: P-6, P-8, P-16.4, P-27.
       parameters:
         - $ref: '#/components/parameters/TaskId'
@@ -2424,6 +2428,15 @@ components:
             A Pool column: the Plan page offers its Tasks for planning. At most
             one per Project, never a Final column. Always sent; optional in the
             schema until the contract close lists it in `required`.
+        finalKind:
+          allOf:
+            - $ref: '#/components/schemas/FinalKind'
+          nullable: true
+          x-omitempty: false
+          description: >-
+            The kind of a Final column; `null` when the Column is not Final.
+            Always sent; optional in the schema until the contract close lists
+            it in `required`.
     ColumnCreate:
       type: object
       required: [name]
@@ -2450,6 +2463,8 @@ components:
           description: >-
             `true` makes this Column the Pool column of its Project and takes
             the flag off the other Column; `false` clears it.
+        finalKind:
+          $ref: '#/components/schemas/FinalKind'
     MoveColumnRequest:
       type: object
       required: [placement]
@@ -2668,7 +2683,9 @@ components:
           description: The Task's Column is a Final column (the Task is Completed).
         hasFinalColumn:
           type: boolean
-          description: The Project has at least one Final column.
+          description: >-
+            The Project has at least one Final column of the kind
+            `completion`, the target of the done action.
         position:
           type: integer
           format: int32
@@ -3182,7 +3199,9 @@ components:
           format: int32
         hasFinalColumn:
           type: boolean
-          description: The Project has a Final column, so the done action is shown.
+          description: >-
+            The Project has a Final column of the kind `completion`, so the
+            done action is shown.
         version:
           type: integer
           format: int64
@@ -3903,3 +3922,10 @@ components:
         version:
           type: integer
           format: int64
+    FinalKind:
+      type: string
+      enum: [completion, cancellation]
+      description: >-
+        The kind of a Final column (P-6). Both make a Task Completed; only
+        `completion` is the target of the done action and counts in
+        Statistics.

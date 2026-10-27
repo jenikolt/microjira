@@ -517,3 +517,119 @@ func TestCompleteTask(t *testing.T) {
 		wantNotFound(t, a.doRaw(http.MethodPost, completeURL(999), "", nil, nil))
 	})
 }
+
+// TestCompleteTaskFinalKind is task 059 AC-2, «Готово» half: completeTask
+// targets the leftmost Final column of the kind completion (P-6 phase E, P-8,
+// block E/5), and a Project whose Final columns are all of the kind
+// cancellation has no Final column for «Готово».
+func TestCompleteTaskFinalKind(t *testing.T) {
+	t.Run("skips_the_cancellation_column", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		k, _, _ := finalKindBoards(t, a)
+		cancelled, done := k.Columns[1], k.Columns[2]
+
+		// «Готово» already holds one Task, so the end is Position 1.
+		createTask(t, a, map[string]any{"projectId": k.Project.Id, "columnId": done.Id, "title": "Уже сделано"})
+
+		task := newTask(t, a, k, "Починить кран")
+
+		if !task.HasFinalColumn {
+			t.Error("hasFinalColumn in K: got false, want true")
+		}
+
+		a.clock.Advance(time.Minute)
+		now := a.clock.Now().UnixMilli()
+
+		completed := completeTask(t, a, task.Id)
+
+		if got, want := completed.ColumnName, "Готово"; got != want {
+			t.Errorf("columnName: got %q, want %q", got, want)
+		}
+
+		if got, want := completed.Position, int32(1); got != want {
+			t.Errorf("position: got %d, want the end of «Готово» %d", got, want)
+		}
+
+		if completed.CompletedAt == nil || *completed.CompletedAt != now {
+			t.Errorf("completedAt: got %v, want %d", completed.CompletedAt, now)
+		}
+
+		wantColumnOrder(t, a, cancelled.Id, []string{})
+
+		// A Task in «Отменено» is Completed already and comes back unchanged.
+		other := createTask(t, a, map[string]any{"projectId": k.Project.Id, "columnId": cancelled.Id, "title": "Отменено"})
+		again := completeTask(t, a, other.Id)
+
+		if again.ColumnId != cancelled.Id || again.Version != other.Version {
+			t.Errorf("Completed in «Отменено»: got column %d version %d, want the unchanged %d and %d",
+				again.ColumnId, again.Version, cancelled.Id, other.Version)
+		}
+	})
+
+	t.Run("only_cancellation_is_no_final_column", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		_, c, _ := finalKindBoards(t, a)
+		task := newTask(t, a, c, "Задача")
+
+		if task.HasFinalColumn {
+			t.Error("hasFinalColumn in C: got true, want false")
+		}
+
+		if getTask(t, a, task.Id).HasFinalColumn {
+			t.Error("getTask hasFinalColumn in C: got true, want false")
+		}
+
+		wantConflict(t, a.doRaw(http.MethodPost, completeURL(task.Id), "", nil, nil), apigen.ErrorCodeNoFinalColumn)
+
+		if row := readTask(t, a.db, task.Id); row.ColumnID != c.Columns[0].Id || row.CompletedAt.Valid || row.Version != task.Version {
+			t.Errorf("the refused complete changed the Task: %+v", row)
+		}
+	})
+}
+
+// TestMoveTaskFinalKind is task 059 AC-2, Completed half: both kinds make a
+// Task Completed alike (ADR 0002, P-6 phase E), so a move into a cancellation
+// column completes the Task, «В архив» takes it and its Recurrence makes its
+// one copy (P-27, F-10 (a)).
+func TestMoveTaskFinalKind(t *testing.T) {
+	t.Run("completed_and_archived", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		k, _, _ := finalKindBoards(t, a)
+		cancelled := k.Columns[1]
+
+		task := newTask(t, a, k, "Отменить подписку")
+
+		a.clock.Advance(time.Minute)
+		now := a.clock.Now().UnixMilli()
+
+		moved := moveTask(t, a, task.Id, map[string]any{"columnId": cancelled.Id, "placement": "end"})
+
+		if moved.CompletedAt == nil || *moved.CompletedAt != now {
+			t.Errorf("completedAt: got %v, want %d", moved.CompletedAt, now)
+		}
+
+		if !moved.ColumnIsFinal {
+			t.Error("columnIsFinal: got false, want true")
+		}
+
+		archived := archivedTask(t, a, task.Id)
+
+		if archived.ArchivedAt == nil {
+			t.Error("archivedAt: got nil, want set")
+		}
+	})
+
+	t.Run("recurrence_copy", func(t *testing.T) {
+		a := newTestAPI(t)
+
+		k, _, _ := finalKindBoards(t, a)
+		source := recurringTask(t, a, k, k.Columns[0], "Полить цветы")
+
+		moveTask(t, a, source.Id, map[string]any{"columnId": k.Columns[1].Id, "placement": "end"})
+
+		wantCopies(t, a, source, 1, "move into «Отменено»")
+	})
+}

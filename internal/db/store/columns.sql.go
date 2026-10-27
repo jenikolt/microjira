@@ -72,7 +72,7 @@ func (q *Queries) DeleteColumn(ctx context.Context, id int64) error {
 }
 
 const getColumn = `-- name: GetColumn :one
-SELECT id, project_id, name, name_key, is_final, position, created_at, updated_at, is_pool FROM columns WHERE id = ?
+SELECT id, project_id, name, name_key, is_final, position, created_at, updated_at, is_pool, final_kind FROM columns WHERE id = ?
 `
 
 func (q *Queries) GetColumn(ctx context.Context, id int64) (Column, error) {
@@ -88,6 +88,7 @@ func (q *Queries) GetColumn(ctx context.Context, id int64) (Column, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.IsPool,
+		&i.FinalKind,
 	)
 	return i, err
 }
@@ -108,10 +109,32 @@ func (q *Queries) GetColumnIDByNameKey(ctx context.Context, arg GetColumnIDByNam
 	return id, err
 }
 
+const getLeftmostCancellationColumn = `-- name: GetLeftmostCancellationColumn :one
+SELECT id, project_id, name, name_key, is_final, position, created_at, updated_at, is_pool, final_kind FROM columns WHERE project_id = ? AND is_final = 1 AND final_kind = 'cancellation' ORDER BY position LIMIT 1
+`
+
+func (q *Queries) GetLeftmostCancellationColumn(ctx context.Context, projectID int64) (Column, error) {
+	row := q.db.QueryRowContext(ctx, getLeftmostCancellationColumn, projectID)
+	var i Column
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectID,
+		&i.Name,
+		&i.NameKey,
+		&i.IsFinal,
+		&i.Position,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.IsPool,
+		&i.FinalKind,
+	)
+	return i, err
+}
+
 const insertColumn = `-- name: InsertColumn :one
 INSERT INTO columns (project_id, name, name_key, is_final, position, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?)
-RETURNING id, project_id, name, name_key, is_final, position, created_at, updated_at, is_pool
+RETURNING id, project_id, name, name_key, is_final, position, created_at, updated_at, is_pool, final_kind
 `
 
 type InsertColumnParams struct {
@@ -145,6 +168,7 @@ func (q *Queries) InsertColumn(ctx context.Context, arg InsertColumnParams) (Col
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.IsPool,
+		&i.FinalKind,
 	)
 	return i, err
 }
@@ -210,7 +234,7 @@ func (q *Queries) ListColumnTasksToComplete(ctx context.Context, columnID int64)
 }
 
 const listColumnsByProject = `-- name: ListColumnsByProject :many
-SELECT id, project_id, name, name_key, is_final, position, created_at, updated_at, is_pool FROM columns WHERE project_id = ? ORDER BY position
+SELECT id, project_id, name, name_key, is_final, position, created_at, updated_at, is_pool, final_kind FROM columns WHERE project_id = ? ORDER BY position
 `
 
 func (q *Queries) ListColumnsByProject(ctx context.Context, projectID int64) ([]Column, error) {
@@ -232,6 +256,7 @@ func (q *Queries) ListColumnsByProject(ctx context.Context, projectID int64) ([]
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.IsPool,
+			&i.FinalKind,
 		); err != nil {
 			return nil, err
 		}
@@ -300,13 +325,14 @@ func (q *Queries) UncompleteColumnTasks(ctx context.Context, arg UncompleteColum
 }
 
 const updateColumn = `-- name: UpdateColumn :one
-UPDATE columns SET name = ?, name_key = ?, is_final = ?, is_pool = ?, updated_at = ? WHERE id = ? RETURNING id, project_id, name, name_key, is_final, position, created_at, updated_at, is_pool
+UPDATE columns SET name = ?, name_key = ?, is_final = ?, final_kind = ?, is_pool = ?, updated_at = ? WHERE id = ? RETURNING id, project_id, name, name_key, is_final, position, created_at, updated_at, is_pool, final_kind
 `
 
 type UpdateColumnParams struct {
 	Name      string
 	NameKey   string
 	IsFinal   int64
+	FinalKind string
 	IsPool    int64
 	UpdatedAt int64
 	ID        int64
@@ -317,6 +343,7 @@ func (q *Queries) UpdateColumn(ctx context.Context, arg UpdateColumnParams) (Col
 		arg.Name,
 		arg.NameKey,
 		arg.IsFinal,
+		arg.FinalKind,
 		arg.IsPool,
 		arg.UpdatedAt,
 		arg.ID,
@@ -332,6 +359,7 @@ func (q *Queries) UpdateColumn(ctx context.Context, arg UpdateColumnParams) (Col
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.IsPool,
+		&i.FinalKind,
 	)
 	return i, err
 }

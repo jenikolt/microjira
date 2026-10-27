@@ -127,7 +127,7 @@ var dataset = []projectSpec{
 			{Name: "В работе"},
 			{Name: "На проверке"},
 			{Name: "Готово", Final: true},
-			{Name: "Отменено", Final: true},
+			{Name: "Отменено", Final: true, Cancellation: true},
 		},
 		Tasks: []taskSpec{
 			{
@@ -310,11 +310,13 @@ type projectSpec struct {
 }
 
 // columnSpec is one Column of a Project; Final marks a Final column (P-6),
-// Pool a Pool column (P-3, phase C1).
+// Pool a Pool column (P-3, phase C1), and Cancellation a Final column of the
+// kind cancellation (P-6, phase E); every other Column stores completion.
 type columnSpec struct {
-	Name  string
-	Final bool
-	Pool  bool
+	Name         string
+	Final        bool
+	Pool         bool
+	Cancellation bool
 }
 
 // taskSpec is one Task row of seed.md. An empty Description or Images list, a

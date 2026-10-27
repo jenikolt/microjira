@@ -30,6 +30,7 @@ type Column struct {
 	CreatedAt int64
 	UpdatedAt int64
 	IsPool    int64
+	FinalKind string
 }
 
 type DayRule struct {

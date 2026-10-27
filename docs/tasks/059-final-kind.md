@@ -205,3 +205,46 @@ Global DoD in AGENTS.md, plus:
 - The moved YAML is copied contract text: it does not count in the line budget of Part A (about 36 lines; each line shows twice in the diff, added to `api/openapi.yaml` and removed from `api-planned.md`). Its oracle is the byte-identical move.
 - This task relies on F-10 (docs/spec/api-planned.md, "Open decisions"). The Owner settled it on 2026-10-24 with the "Used now" option, as this file states it.
 - Work the Parts in order, one commit each; do not ask before starting them.
+
+## Report
+
+### What changed
+
+Part A, the kind and «Готово» (`58d16b9`):
+
+- Migration `internal/db/migrations/00015_final_kind.sql`: `-- +goose Up` followed by the 00015 block of data-model.md. A `diff` of the extracted block against the migration (without its first line) is empty.
+- Blocks E/1…E/7 moved into `api/openapi.yaml`, byte-identical and in the listed order: `FinalKind` at the end of `components/schemas`; `Column.finalKind` (nullable, `x-omitempty: false`); `ColumnPatch.finalKind`; the kind rules inserted before `Rules: P-3, P-6, P-27.` of `updateColumn` (the line was already `Rules: P-3, P-6, P-27.` from 057, so it stays the same); the `completeTask` description; `Task.hasFinalColumn`; `AgendaItem.hasFinalColumn`. In `docs/spec/api-planned.md` each block now holds only its heading and "Moved into `api/openapi.yaml` by task 059 Part A.".
+- Queries: `UpdateColumn` writes `final_kind` in the same statement as `is_final`. New query `GetLeftmostCancellationColumn`. `GetLeftmostFinalColumn`, `GetTaskView.has_final_column`, `ListAgendaCandidates.final_column_count`, and `has_final_column` of `ListReminderCandidates`, `GetReminderTask` and `ListDigestTasks` now add `final_kind = 'completion'`. The `CAST(…)` wrappers stay, so the generated field types do not change.
+- `internal/httpapi/columns.go`: `toAPIColumn` sets `FinalKind`, which is `nil` on a Column that is not Final. `UpdateColumn` applies rules 1–6: `finalKind` without a merged Final flag gives 400 `errors.finalKind = invalid_format`; `columnFinalKind` computes the stored kind; a body with only `finalKind` counts as a change; `completeColumnTasks` still runs only when `isFinal` changes.
+- data-model.md 00015 now reads "Status: built (task 059)".
+
+Part B, Bot line and seed:
+
+- `NextColumnFromBot` answers `OutcomeDone` only for a Final target of the kind completion. A cancellation target answers `OutcomeMoved` with the target name. The move itself does not change.
+- `SeedInsertColumn` writes `final_kind`. `columnSpec.Cancellation` is set only on «Отменено» of «Работа». `seed.go` `finalKind` gives `cancellation` for that Column and `completion` for every other Column.
+- architecture.md: the one task 059 mark now reads "(phase E, built: task 059)".
+
+### Acceptance criteria and oracles
+
+- AC-1: the oracles are P-6 (phase E), block E/4 in `api/openapi.yaml` (moved byte-identical from api-planned.md), the generated request validator (it rejects a value outside the `FinalKind` enum), and the CHECK of data-model 00015 (the subtest `stops_being_Final` runs this CHECK in the real database). Proof: `internal/httpapi/columns_test.go` `TestUpdateColumnFinalKind`, with 6 subtests.
+- AC-2: the oracles are P-6 (phase E), P-8, P-16.4, P-27, ADR 0002, block E/5 and the query changes of Contracts › Database. Proof: `TestCompleteTaskFinalKind` and `TestMoveTaskFinalKind` in `internal/httpapi/task_moves_test.go`, `TestGetAgendaFinalKind` in `internal/httpapi/agenda_test.go`, `TestReminderFinalKind` in `internal/reminders/engine_test.go`.
+- AC-3: the oracles are P-16.4 (phase E), the string `telegram.LineMovedTo` (055 Part C) and the literal «➡️ Перемещено в колонку «Отменено»» from this task's Contracts. Proof: `internal/httpapi/bot_actions_test.go` `TestNextColumnFromBotFinalKind`.
+- AC-4: the oracles are seed.md "Planning data", "Columns" and P-22 (phase E). Proof: `internal/httpapi/seed_test.go` `TestSeedDerivedValues/final_kinds`.
+
+No criterion is visual, so there are no screenshots.
+
+### Decisions
+
+- The fixture Projects K, C and P are built through the API in one helper, `finalKindBoards` (`columns_test.go`). The other API tests of the task reuse it. K renames «В работе» to «Отменено» with `{isFinal: true, finalKind: cancellation}`. C deletes «Готово» first. P deletes «В работе».
+- The Reminders test env `newEnv` has no HTTP API, so `TestReminderFinalKind` inserts its Columns with the existing raw-SQL helpers. The new helper `env.cancellationColumn` sets `final_kind`, and the 00015 CHECK still guards that write. The cancelled Task gets `completed_at` by SQL. `TestMoveTaskFinalKind` proves through the API that a move into «Отменено» sets `completedAt`.
+- The helper type in `columns_test.go` is named `kindRow`, because `storedColumn` already exists in `projects_test.go`.
+- `ListDigestTasks.has_final_column` has no test of its own. The digest renders no «Готово» button, and the query change is the same text as in the other two reminders queries, which `TestReminderFinalKind` covers through the send path.
+
+### Deviations
+
+None. Part A: about 70 production lines (Go and SQL) and 494 test lines. Part B: about 40 production lines and 81 test lines.
+
+### Follow-ups
+
+- The comment on `LineMovedTo` in `internal/telegram/texts.go` still says "to a Column that is not Final". Since phase E the line is also used for a cancellation column. The file is not in this task's Files table, so the comment is left as it is.
+- The recorded mockup fixtures (`web/mockups/fixtures/recorded/**`) were not regenerated: this task changes no web file except `web/src/api/gen`. The next `go tool task mockups:fixtures` run will add `finalKind` to the recorded Columns.

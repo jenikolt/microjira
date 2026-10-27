@@ -247,6 +247,25 @@ func TestSeedDerivedValues(t *testing.T) {
 		}
 	})
 
+	// Task 059 AC-4: seed.md "Planning data", "Columns" (P-22, phase E): «Отменено»
+	// of «Работа» is cancellation, the three «Готово» are completion, and every
+	// Column that is not Final answers `null`.
+	t.Run("final_kinds", func(t *testing.T) {
+		want := map[string]map[string]string{
+			"Дом":    {"Готово": "completion"},
+			"Работа": {"Готово": "completion", "Отменено": "cancellation"},
+			"Ремонт": {"Готово": "completion"},
+		}
+
+		for project, kinds := range want {
+			for _, column := range seedBoard(t, a, project).Columns {
+				if got := finalKindOf(column); got != kinds[column.Name] {
+					t.Errorf("%s / %s finalKind: got %q, want %q", project, column.Name, got, kinds[column.Name])
+				}
+			}
+		}
+	})
+
 	t.Run("archive", func(t *testing.T) {
 		home := seedProject(t, a, "Дом")
 

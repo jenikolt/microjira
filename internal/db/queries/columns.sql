@@ -16,7 +16,10 @@ SELECT COUNT(*) FROM columns WHERE project_id = ?;
 SELECT id FROM columns WHERE project_id = ? AND name_key = ?;
 
 -- name: UpdateColumn :one
-UPDATE columns SET name = ?, name_key = ?, is_final = ?, is_pool = ?, updated_at = ? WHERE id = ? RETURNING *;
+UPDATE columns SET name = ?, name_key = ?, is_final = ?, final_kind = ?, is_pool = ?, updated_at = ? WHERE id = ? RETURNING *;
+
+-- name: GetLeftmostCancellationColumn :one
+SELECT * FROM columns WHERE project_id = ? AND is_final = 1 AND final_kind = 'cancellation' ORDER BY position LIMIT 1;
 
 -- name: ClearProjectPool :exec
 UPDATE columns SET is_pool = 0, updated_at = ? WHERE project_id = ? AND is_pool = 1 AND id <> ?;

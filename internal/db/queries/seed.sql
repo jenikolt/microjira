@@ -17,8 +17,8 @@ VALUES (?, ?, '', ?, ?, ?, ?)
 RETURNING id;
 
 -- name: SeedInsertColumn :one
-INSERT INTO columns (project_id, name, name_key, is_final, is_pool, position, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO columns (project_id, name, name_key, is_final, final_kind, is_pool, position, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: SeedInsertTask :one

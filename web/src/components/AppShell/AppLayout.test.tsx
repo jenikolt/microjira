@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockMatchMedia, renderRoute } from '../../test/render';
@@ -40,6 +40,30 @@ describe('AppLayout', () => {
     await screen.findByRole('link', { name: 'Сроки' });
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
     expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(0);
+  });
+
+  it('desktop header is glass only while the page is scrolled', async () => {
+    renderRoute('/');
+    await screen.findByRole('heading', { level: 1 });
+    const header = document.querySelector('header') as HTMLElement;
+    expect(header).not.toHaveClass('mj-glass');
+
+    const scrollTo = (y: number) =>
+      act(() => {
+        Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
+        Object.defineProperty(window, 'pageYOffset', { value: y, configurable: true });
+        window.dispatchEvent(new Event('scroll'));
+      });
+
+    scrollTo(120);
+    await waitFor(() => expect(header).toHaveClass('mj-glass'));
+    expect(header.style.getPropertyValue('--glass-fill')).toBe('var(--mantine-color-body)');
+    expect(header.style.getPropertyValue('--glass-blur')).toBe('24px');
+    expect(header.style.getPropertyValue('--glass-shadow')).toBe('none');
+
+    scrollTo(0);
+    await waitFor(() => expect(header).not.toHaveClass('mj-glass'));
+    expect(header.style.getPropertyValue('--glass-fill')).toBe('');
   });
 
   it('sidebar items', async () => {

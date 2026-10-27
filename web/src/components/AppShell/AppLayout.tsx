@@ -1,5 +1,5 @@
 import { AppShell, Drawer, useMantineTheme } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { useDisclosure, useWindowScroll } from '@mantine/hooks';
 import { Outlet } from 'react-router';
 import {
   ProjectCreateDialogHost,
@@ -7,7 +7,7 @@ import {
 } from '../../features/projects/ProjectCreateDialog';
 import { TaskModalHost } from '../../features/task/TaskModalHost';
 import { useIsMobile } from '../../lib/useIsMobile';
-import { type AppFrameSizes, MOBILE_HEADER_GLASS } from '../../theme/theme';
+import { type AppFrameSizes, HEADER_GLASS } from '../../theme/theme';
 import { AppBanners } from '../AppBanners';
 import { AppHeader } from './AppHeader';
 import { HeaderSlotsProvider } from './HeaderTitle';
@@ -16,11 +16,15 @@ import { Sidebar } from './Sidebar';
 /**
  * The app frame of brief §6: AppShell on desktop, a Drawer on mobile. The
  * navbar and the desktop header are transparent over the wallpaper; the glass
- * is the sidebar panel inside the navbar, the mobile header and the Drawer.
+ * is the sidebar panel inside the navbar, the mobile header, the desktop header
+ * while the page is scrolled, and the Drawer.
  */
 export function AppLayout() {
   const [drawerOpened, { open: openDrawer, close: closeDrawer }] = useDisclosure(false);
   const isMobile = useIsMobile();
+  const [scroll] = useWindowScroll();
+  // Brief 6.1: transparent at scroll position 0, glass once the page is scrolled.
+  const glassHeader = isMobile || scroll.y > 0;
   const { headerHeight, sidebarWidth, sidebarInset, drawerWidth }: AppFrameSizes =
     useMantineTheme().other;
 
@@ -36,8 +40,13 @@ export function AppLayout() {
           styles={{
             root: { '--app-shell-border-color': 'var(--mj-border)' },
             // Mobile: glass whose 1 px bottom border replaces the glass edge.
-            header: isMobile
-              ? { ...MOBILE_HEADER_GLASS, border: 0, borderBottom: '1px solid var(--mj-border)' }
+            header: glassHeader
+              ? {
+                  ...HEADER_GLASS,
+                  border: 0,
+                  borderBottom: '1px solid var(--mj-border)',
+                  ...(isMobile ? {} : { paddingTop: sidebarInset }),
+                }
               : { backgroundColor: 'transparent', paddingTop: sidebarInset },
             navbar: {
               backgroundColor: 'transparent',
@@ -46,7 +55,7 @@ export function AppLayout() {
             },
           }}
         >
-          <AppShell.Header className={isMobile ? 'mj-glass' : undefined}>
+          <AppShell.Header className={glassHeader ? 'mj-glass' : undefined}>
             <AppHeader drawerOpened={drawerOpened} onOpenDrawer={openDrawer} />
           </AppShell.Header>
           <AppShell.Navbar withBorder={false}>

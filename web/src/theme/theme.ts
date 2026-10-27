@@ -36,8 +36,8 @@ export const SIDEBAR_GLASS = {
   '--glass-shadow': '0 8px 24px var(--mj-glass-shadow)',
 };
 
-/** Brief §2 and 6.2: the glass of the mobile header (and the 030 search over it). */
-export const MOBILE_HEADER_GLASS = {
+/** Brief §2, 6.1 and 6.2: the glass of the mobile header, of the scrolled desktop header (and the 030 search over it). */
+export const HEADER_GLASS = {
   '--glass-fill': 'var(--mantine-color-body)',
   '--glass-blur': '24px',
   '--glass-shadow': 'none',

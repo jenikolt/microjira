@@ -131,7 +131,7 @@ export function TaskProperties({ task, autosave }: TaskPropertiesProps) {
   }
 
   return (
-    <Stack gap={0}>
+    <Stack gap={8}>
       <Row label={t('task.column')}>
         <Select
           style={{ flex: 1 }}
@@ -442,8 +442,7 @@ function TagRows({ task, archived, autosave }: TagRowsProps) {
           }}
         />
       </Box>
-      {/* 8 px under the SegmentedControl: the TagsInput border would touch it. */}
-      <Group gap="sm" wrap="nowrap" mih={36} mt={8} align="flex-start">
+      <Group gap="sm" wrap="nowrap" mih={36} align="flex-start">
         <Box w={LABEL_WIDTH} pt={9} style={{ flexShrink: 0 }}>
           <Text fz="sm" lh="sm" c="dimmed">
             {t('task.tags')}

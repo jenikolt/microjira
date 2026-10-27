@@ -99,7 +99,7 @@ export function TaskProperties({ task, autosave }: TaskPropertiesProps) {
   }
 
   return (
-    <Stack gap={0}>
+    <Stack gap={8}>
       <Row label={t('task.column')}>
         <Select
           style={{ flex: 1 }}

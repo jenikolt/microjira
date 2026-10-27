@@ -49,6 +49,49 @@ body {
   }
 }
 
+/*
+ * 067: a dropdown that can hold a sub-dropdown (Menu.Sub renders it inside the
+ * parent). A backdrop-filter on the element makes it the backdrop root of its
+ * children, so the sub-dropdown would blur only the parent. Here the fill and
+ * the filter live on a ::before layer behind the content; border and shadow
+ * stay on the element.
+ */
+.mj-glass.mj-glass-layer {
+  isolation: isolate;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.mj-glass-layer::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background-color: var(--glass-fill, var(--mj-card-bg));
+  -webkit-backdrop-filter: var(--glass-filter, blur(var(--glass-blur, 16px)) saturate(180%));
+  backdrop-filter: var(--glass-filter, blur(var(--glass-blur, 16px)) saturate(180%));
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .mj-glass-layer::before {
+    background-color: var(--mj-wall-5);
+    background-image: linear-gradient(
+      var(--glass-fill, var(--mj-card-bg)),
+      var(--glass-fill, var(--mj-card-bg))
+    );
+  }
+
+  @supports (color: rgb(from red r g b)) {
+    .mj-glass-layer::before {
+      background-color: rgb(from var(--glass-fill, var(--mj-card-bg)) r g b);
+      background-image: none;
+    }
+  }
+}
+
 .mj-nav:not([data-active], [aria-current="page"]):hover {
   background: var(--mj-hover);
 }

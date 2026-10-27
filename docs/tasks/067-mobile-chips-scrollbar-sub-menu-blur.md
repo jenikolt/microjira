@@ -77,3 +77,34 @@ The global Definition of Done in AGENTS.md: `go tool task verify` green, every c
 - `mockups:shots` and the gallery are desktop Chromium at a mobile width (no `isMobile`/`hasTouch`), which is why they draw the classic scrollbar; do not change the mockup emulation for this task.
 - `backdrop-filter` on an ancestor makes it the backdrop root of every descendant's `backdrop-filter`: the reason Mantine's in-dropdown `Menu.Sub` cannot blur the page while the parent element itself carries the filter.
 - Do not open any `docs/design/*.pen` (R14).
+
+## Report
+
+### What changed
+
+- `board.module.css`: below 48em (`max-width: 47.99em`) `.toolbar` has `scrollbar-width: none` and `::-webkit-scrollbar { display: none }`. Chip sizes, padding and gap unchanged; desktop row unchanged.
+- `global.css` + `theme.ts`: new class `mj-glass-layer`, added only to the Menu dropdown (`'mj-glass mj-glass-layer mj-pop'`). Fill and `backdrop-filter` move from the element to a `::before` layer (`inset: -1px; z-index: -1; border-radius: inherit`), the dropdown is `isolation: isolate`, border and shadow stay on the element. The `@supports not` fallback is repeated for the layer.
+- `brief.md`: 7.6 (no visible scrollbar) and §15 (nested `backdrop-filter` rule and its fix).
+
+### Decisions
+
+- The fix applies to the Menu dropdown only, not to every `.mj-glass` surface: only a Menu holds a `Menu.Sub`, so the other surfaces (Cards, Modals, sidebar, Popover) stay byte-identical at rest.
+- No `position` is set on the dropdown: Mantine's own absolute/fixed position keeps the `::before` anchored (an unlayered `position: relative` broke the dropdown placement, found and removed during checks).
+- `::before` uses `inset: -1px` so the blur also covers the 1 px border area.
+
+### Acceptance criteria
+
+- AC-1: measured on frame 29 M/L: computed `scrollbar-width: none`, `clientHeight` 44, `scrollWidth > clientWidth`, `scrollLeft = 20` after a programmatic scroll. Oracle: brief 7.6; reviewer on a different model.
+- AC-2: with frame 29 D/L and D/D opened by hand (Card ⋯, hover «Переместить»), both `[role="menu"]` have `backdrop-filter: none` on the element and `blur(40px) saturate(1.8)` on `::before`, so the sub-dropdown is not nested in a backdrop root. On `main` the same probe gave the filter on both elements. Oracle: brief §2; the Owner.
+- AC-3: `docs/tasks/067-screens/` (git-ignored): `29-board-card-menu M light.png` (no scrollbar), `sub-menu light.png`, `sub-menu dark.png` (sub-menu over Board text). Frame 35 is not on this branch, so frame 29 is used. Oracle: the Owner.
+- AC-4: `go tool task mockups:shots` exits 0 (84 variants). I did not pixel-compare the frames with `main`; the Owner checks them in the gallery. Oracle: approved frames; `mockups:shots`.
+- AC-5: `go tool task verify` green; no generated file or dependency changed. Oracle: `verify`, `git diff --stat`.
+
+### Deviations
+
+- Size: routine task, 4 hand-written files.
+- Frame 29's own play steps leave no menu in the shot after the 600 ms settle (also seen with the sub-menu closed); I did not investigate it, the AC-2/AC-3 evidence uses my own Playwright run with the same steps.
+
+### Follow-ups
+
+- Check frame 29 D/L and D/D in the gallery against its last approved look.

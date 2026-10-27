@@ -473,7 +473,7 @@ The Archive row shows only the Spent time (P-13), never the Estimate.
 
 ### 7.6 Mobile Board (< 48em)
 
-- Under the header: the filter chips row (44 px, horizontal scroll, padding 0 16); (phase B) the Tag filter of 7.1 follows the chips in the same row and scrolls with them. The drag & drop hint never shows on mobile: drag & drop is always off there (**decision**).
+- Under the header: the filter chips row (44 px, horizontal scroll by touch, trackpad and Shift + wheel, no visible scrollbar in any browser, padding 0 16); (phase B) the Tag filter of 7.1 follows the chips in the same row and scrolls with them. The drag & drop hint never shows on mobile: drag & drop is always off there (**decision**).
 - Column tabs (P-19): Mantine `Tabs` (variant default), `Tabs.List` set to `flex-wrap: nowrap` inside a `Scroller` (Tabs.List wraps by default). One tab per Column, label in the desktop header order: name, 6 px, count (12/18 dimmed: «Сделать 4», with a filter «1 из 4»), 6 px, circle-check 14 (`--mj-final`) for a Final column; (phase C1) inbox 14 (dimmed) for a Pool column. The last item of the list is a tab-like button «+ Колонка» (plus) that opens the add-Column input. The first Column is shown first (**decision**).
 - Under the tabs: the shown Column's header row (36 px): name (13/20, 600) + Final icon, ⋯ at the right (the same Column menu).
 - Cards are full width (358 px), 6 px apart, ⋯ always shown; quick add at the end.
@@ -1421,6 +1421,7 @@ Tasks 045–050 cite these rules; they hold for every Part. Shell lines run with
 - Also checked: `EmptyState` sizes its icon in CSS (48 px at md); RichTextEditor subtle controls are 32 px with 20 px icons and a 12 px toolbar gap; `--mantine-color-anchor` is shade 4 in dark; the checklist style needs `getTaskListExtension`; the `NavLink` left-section gap is 12 px; @dnd-kit/core 6.3.1 `KeyboardSensor` starts on Space and Enter by default. Sections 2, 3.1, 3.2 and 11 handle each.
 - `Chip.Group` in single mode never clears its value, and a checked radio fires no change event: give each `Chip` an `onClick` that removes `due` when its value is the active one (12.1 #9).
 - `Tabs.List` wraps by default: set `flex-wrap: nowrap` and wrap it in `Scroller` for the mobile Column tabs.
+- A `backdrop-filter` on an element makes it the backdrop root of its descendants' `backdrop-filter`. `Menu.Sub` renders its dropdown inside the parent dropdown, so a filter on the parent element would leave the sub-dropdown blurring only the parent. The Menu dropdown therefore carries `mj-glass-layer` (global.css): fill and filter sit on a `::before` layer behind the content, and the sub-dropdown blurs the page.
 - `Menu.Sub` opens only on hover or ArrowRight: list the Columns inline on touch layouts (9.3).
 - `@mantine/tiptap` ships its own Tabler-style toolbar icons and English `labels`: pass a Lucide component through each control's `icon` prop and Russian `labels` from `ru.ts` (12.2).
 - `EmptyState`, `Scroller`, `Menu.CheckboxItem`, `Menu.RadioItem`, `DatePicker` `presets` and `DatePickerInput` `valueFormatter` exist in 9.7.2.

@@ -20,6 +20,17 @@
   overflow-x: auto;
 }
 
+/* brief 7.6: the row scrolls (touch, trackpad, Shift + wheel) without a scrollbar. */
+@media (max-width: 47.99em) {
+  .toolbar {
+    scrollbar-width: none;
+  }
+
+  .toolbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* brief 7.1: 16 px after the last chip, so 8 px of the toolbar gap + 8 here. */
 .hint {
   display: flex;

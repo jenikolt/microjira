@@ -216,7 +216,7 @@ const baseTheme = createTheme({
     // anchor corner of the placement.
     Menu: {
       defaultProps: { radius: 'lg' },
-      classNames: { dropdown: 'mj-glass mj-pop' },
+      classNames: { dropdown: 'mj-glass mj-glass-layer mj-pop' },
       styles: {
         dropdown: { ...DROPDOWN_GLASS, padding: 4 },
         item: {

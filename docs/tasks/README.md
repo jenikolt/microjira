@@ -72,7 +72,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 057 | [Recurrence on the server](057-recurrence-server.md) | 056 | 4 | done | (phase P) Recurrence field, next Deadline, the one copy on every completion path, seed. |
 | 058 | [The Plan draft on the server](058-plan-draft-server.md) | 057 | 3 | done | (phase C2) Pure draft, draft storage and operations, morning draft, Digest and «Принять план». |
 | 059 | [Final column kind](059-final-kind.md) | 058 | 2 | done | (phase E) `finalKind`, the done action to the kind completion, Bot line, seed. |
-| 060 | [Statistics on the server](060-statistics-server.md) | 059 | 2 | todo | (phase E) Pure aggregation and `getStatistics`. |
+| 060 | [Statistics on the server](060-statistics-server.md) | 059 | 2 | in-progress | (phase E) Pure aggregation and `getStatistics`. |
 | 061 | [Cycle data and prediction](061-cycle-data.md) | 060 | 2 | todo | (phase D) Pure prediction, Cycle storage and API, delete with VACUUM, README. |
 | 062 | [Cycle Tags in planning and Conflicts](062-cycle-conflicts.md) | 061 | 3 | todo | (phase D) Cycle Tags on dates, `predictedTagIds`, Conflict detection and ending, `listPlanConflicts`, Digest line. |
 | 063 | [Mockups of the v1 frames: login, Agenda, shell states, Board, menus and Project dialogs](063-mockups-v1-shell-board.md) | 044 | 3 | done | (ADR 0008) Frames 02–41 and 90–94 in the mockup app: scenario instances, route overrides, `play` steps, the sheet 39. |

@@ -32,11 +32,13 @@ import type {
 
 import type {
   BadRequestResponse,
+  BuildPlanDraftRequest,
   ConflictResponse,
   DayPlan,
   GetDayPlanParams,
   InternalResponse,
   NotFoundResponse,
+  PlanDraft,
   PlanTasksRequest,
   PoolTask,
   UnauthorizedResponse
@@ -81,7 +83,7 @@ export const getGetDayPlanUrl = (params?: GetDayPlanParams,) => {
 }
 
 /**
- * Returns the Day plan of `date` (absent = today in the Owner time zone): the Tags the Day rules give to the date, in name order; its Day capacity; the capacity total, which sums `workMinutes` of its Tasks that are not Completed; `planned`, the Tasks whose Plan date is the date, Completed ones included, in Day plan order (effective Importance high first, then the Deadline moment with no Deadline last, then Title); and, only when the date is today, `notDone`, the Tasks from any Column that are not Completed and have a Plan date before today, in the same order. Archived Tasks are in no Day plan. Every row carries its Slack; a `planned` row that is not Completed carries its warnings. Rules: P-23, P-24.
+ * Returns the Day plan of `date` (absent = today in the Owner time zone): the Tags the Day rules give to the date, in name order; its Day capacity; the capacity total, which sums `workMinutes` of its Tasks that are not Completed; `planned`, the Tasks whose Plan date is the date, Completed ones included, in Day plan order (effective Importance high first, then the Deadline moment with no Deadline last, then Title); and, only when the date is today, `notDone`, the Tasks from any Column that are not Completed and have a Plan date before today, in the same order. Archived Tasks are in no Day plan. Every row carries its Slack; a `planned` row that is not Completed carries its warnings. `draft` is the date's Plan draft, if one exists. Rules: P-23, P-24, P-25.
  * @summary Get the Day plan of one date
  */
 export const getDayPlan = async (params?: GetDayPlanParams, options?: Parameters<typeof customFetch>[1]): Promise<DayPlan> => {
@@ -361,4 +363,318 @@ export const usePlanTasks = <TError = ErrorType<BadRequestResponse | Unauthorize
         TContext
       > => {
       return useMutation(getPlanTasksMutationOptions(options), queryClient);
+    }
+    export const getBuildPlanDraftUrl = () => {
+
+
+
+
+  return `/api/v1/plan/drafts`
+}
+
+/**
+ * Builds the Plan draft of `date`, today or later in the Owner time zone (else field code `out_of_range`), and replaces any earlier draft of that date. Candidates are the Tasks that are neither Completed nor Archived and either have a Plan date before today (any Column) or are in a Pool column without a Plan date, minus the Tasks that do not suit the date by their Tags. Order: a Plan date before today first; then Slack 0 or below, lowest first; then effective Importance, high first; then Slack, lowest first, no Deadline last; then creation time. The Tasks already in the date's Day plan use their part of the Day capacity first; then each candidate in order is placed when its `workMinutes` fit in the capacity left. A candidate larger than the whole Day capacity is listed with `placed` = `false`; other candidates that do not fit are left out. A draft whose Tasks are all not placed is kept until it is replaced, its date passes or its last Task is removed; a draft without any Task is not kept. Rules: P-23, P-24, P-25.
+ * @summary Build the Plan draft of one date
+ */
+export const buildPlanDraft = async (buildPlanDraftRequest: BuildPlanDraftRequest, options?: Parameters<typeof customFetch>[1]): Promise<PlanDraft> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<PlanDraft>(getBuildPlanDraftUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(buildPlanDraftRequest)
+  }
+);}
+
+
+
+
+
+export const getBuildPlanDraftMutationKey = () => ['buildPlanDraft'] as const;
+
+export const getBuildPlanDraftMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | InternalResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof buildPlanDraft>>, TError,BuildPlanDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof buildPlanDraft>>, TError,BuildPlanDraftMutationVariables, TContext> => {
+
+const mutationKey = getBuildPlanDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof buildPlanDraft>>, BuildPlanDraftMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  buildPlanDraft(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BuildPlanDraftMutationResult = NonNullable<Awaited<ReturnType<typeof buildPlanDraft>>>
+    export type BuildPlanDraftMutationBody = BodyType<BuildPlanDraftRequest>
+    export type BuildPlanDraftMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | InternalResponse>
+    export type BuildPlanDraftMutationVariables = {data: BodyType<BuildPlanDraftRequest>}
+
+    /**
+ * @summary Build the Plan draft of one date
+ */
+export const useBuildPlanDraft = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | InternalResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof buildPlanDraft>>, TError,BuildPlanDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof buildPlanDraft>>,
+        TError,
+        BuildPlanDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getBuildPlanDraftMutationOptions(options), queryClient);
+    }
+    export const getAcceptPlanDraftUrl = (date: string,) => {
+
+
+
+
+  return `/api/v1/plan/drafts/${date}/accept`
+}
+
+/**
+ * Sets the draft date as the Plan date of every placed Task of the draft and discards the draft. A date whose draft has no placed Task (none built, every placed Task handled, only Tasks that are not placed, or the date has passed) gives 404 and changes nothing. Rules: P-25.
+ * @summary Accept every placed Task of a Plan draft
+ */
+export const acceptPlanDraft = async (date: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getAcceptPlanDraftUrl(date),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getAcceptPlanDraftMutationKey = () => ['acceptPlanDraft'] as const;
+
+export const getAcceptPlanDraftMutationOptions = <TError = ErrorType<UnauthorizedResponse | NotFoundResponse | InternalResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptPlanDraft>>, TError,AcceptPlanDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof acceptPlanDraft>>, TError,AcceptPlanDraftMutationVariables, TContext> => {
+
+const mutationKey = getAcceptPlanDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof acceptPlanDraft>>, AcceptPlanDraftMutationVariables> = (props) => {
+          const {date} = props ?? {};
+
+          return  acceptPlanDraft(date,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AcceptPlanDraftMutationResult = NonNullable<Awaited<ReturnType<typeof acceptPlanDraft>>>
+
+    export type AcceptPlanDraftMutationError = ErrorType<UnauthorizedResponse | NotFoundResponse | InternalResponse>
+    export type AcceptPlanDraftMutationVariables = {date: string}
+
+    /**
+ * @summary Accept every placed Task of a Plan draft
+ */
+export const useAcceptPlanDraft = <TError = ErrorType<UnauthorizedResponse | NotFoundResponse | InternalResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptPlanDraft>>, TError,AcceptPlanDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof acceptPlanDraft>>,
+        TError,
+        AcceptPlanDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAcceptPlanDraftMutationOptions(options), queryClient);
+    }
+    export const getAcceptPlanDraftItemUrl = (date: string,
+    taskId: number,) => {
+
+
+
+
+  return `/api/v1/plan/drafts/${date}/items/${taskId}/accept`
+}
+
+/**
+ * Sets the draft date as the Plan date of one placed Task of the draft and takes it out of the draft. A Task that is not a placed Task of the draft gives 404: a Task that is not placed is never accepted. The draft is discarded once no placed Task is left in it. Rules: P-25.
+ * @summary Accept one Task of a Plan draft
+ */
+export const acceptPlanDraftItem = async (date: string,
+    taskId: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getAcceptPlanDraftItemUrl(date,taskId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getAcceptPlanDraftItemMutationKey = () => ['acceptPlanDraftItem'] as const;
+
+export const getAcceptPlanDraftItemMutationOptions = <TError = ErrorType<UnauthorizedResponse | NotFoundResponse | InternalResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptPlanDraftItem>>, TError,AcceptPlanDraftItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof acceptPlanDraftItem>>, TError,AcceptPlanDraftItemMutationVariables, TContext> => {
+
+const mutationKey = getAcceptPlanDraftItemMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof acceptPlanDraftItem>>, AcceptPlanDraftItemMutationVariables> = (props) => {
+          const {date,taskId} = props ?? {};
+
+          return  acceptPlanDraftItem(date,taskId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AcceptPlanDraftItemMutationResult = NonNullable<Awaited<ReturnType<typeof acceptPlanDraftItem>>>
+
+    export type AcceptPlanDraftItemMutationError = ErrorType<UnauthorizedResponse | NotFoundResponse | InternalResponse>
+    export type AcceptPlanDraftItemMutationVariables = {date: string;taskId: number}
+
+    /**
+ * @summary Accept one Task of a Plan draft
+ */
+export const useAcceptPlanDraftItem = <TError = ErrorType<UnauthorizedResponse | NotFoundResponse | InternalResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acceptPlanDraftItem>>, TError,AcceptPlanDraftItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof acceptPlanDraftItem>>,
+        TError,
+        AcceptPlanDraftItemMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAcceptPlanDraftItemMutationOptions(options), queryClient);
+    }
+    export const getRemovePlanDraftItemUrl = (date: string,
+    taskId: number,) => {
+
+
+
+
+  return `/api/v1/plan/drafts/${date}/items/${taskId}`
+}
+
+/**
+ * Takes the Task out of the draft and leaves the Task as it is. A Task that is not in the draft gives 404. The draft is discarded when this removal takes out its last placed Task, or its last Task of any kind. Rules: P-25.
+ * @summary Remove one Task from a Plan draft
+ */
+export const removePlanDraftItem = async (date: string,
+    taskId: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getRemovePlanDraftItemUrl(date,taskId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemovePlanDraftItemMutationKey = () => ['removePlanDraftItem'] as const;
+
+export const getRemovePlanDraftItemMutationOptions = <TError = ErrorType<UnauthorizedResponse | NotFoundResponse | InternalResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removePlanDraftItem>>, TError,RemovePlanDraftItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removePlanDraftItem>>, TError,RemovePlanDraftItemMutationVariables, TContext> => {
+
+const mutationKey = getRemovePlanDraftItemMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removePlanDraftItem>>, RemovePlanDraftItemMutationVariables> = (props) => {
+          const {date,taskId} = props ?? {};
+
+          return  removePlanDraftItem(date,taskId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemovePlanDraftItemMutationResult = NonNullable<Awaited<ReturnType<typeof removePlanDraftItem>>>
+
+    export type RemovePlanDraftItemMutationError = ErrorType<UnauthorizedResponse | NotFoundResponse | InternalResponse>
+    export type RemovePlanDraftItemMutationVariables = {date: string;taskId: number}
+
+    /**
+ * @summary Remove one Task from a Plan draft
+ */
+export const useRemovePlanDraftItem = <TError = ErrorType<UnauthorizedResponse | NotFoundResponse | InternalResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removePlanDraftItem>>, TError,RemovePlanDraftItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removePlanDraftItem>>,
+        TError,
+        RemovePlanDraftItemMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemovePlanDraftItemMutationOptions(options), queryClient);
     }

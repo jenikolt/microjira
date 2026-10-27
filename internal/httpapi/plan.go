@@ -17,10 +17,11 @@ import (
 	"microjira/internal/tz"
 )
 
-// GetDayPlan answers GET /api/v1/plan (P-23, P-24): the Day plan of `date`,
-// today in the Owner time zone when it is absent. A `date` that is not a real
-// date is the 400 `invalid_format`; a past date is allowed and has no
-// `notDone` rows.
+// GetDayPlan answers GET /api/v1/plan (P-23, P-24, P-25): the Day plan of
+// `date`, today in the Owner time zone when it is absent, with the date's Plan
+// draft or `null`. A `date` that is not a real date is the 400
+// `invalid_format`; a past date is allowed and has no `notDone` rows and no
+// draft.
 func (s *Server) GetDayPlan(ctx context.Context, request apigen.GetDayPlanRequestObject) (apigen.GetDayPlanResponseObject, error) {
 	if request.Params.Date != nil {
 		if _, err := time.Parse(tz.LocalDateLayout, *request.Params.Date); err != nil {
@@ -43,7 +44,19 @@ func (s *Server) GetDayPlan(ctx context.Context, request apigen.GetDayPlanReques
 		return nil, s.planError(ctx, err)
 	}
 
-	return apigen.GetDayPlan200JSONResponse(toAPIDayPlan(plan)), nil
+	draft, err := planstore.Draft(ctx, s.q, in, date)
+	if err != nil {
+		return nil, s.planError(ctx, err)
+	}
+
+	answer := toAPIDayPlan(plan)
+
+	if draft != nil {
+		mapped := toAPIPlanDraft(*draft)
+		answer.Draft = &mapped
+	}
+
+	return apigen.GetDayPlan200JSONResponse(answer), nil
 }
 
 // ListPoolTasks answers GET /api/v1/plan/pool (P-3, P-24): the Tasks offered

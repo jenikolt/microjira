@@ -43,6 +43,14 @@ type DayRule struct {
 	UpdatedAt       int64
 }
 
+type PlanDraftItem struct {
+	DraftDate string
+	TaskID    int64
+	Position  int64
+	Placed    int64
+	CreatedAt int64
+}
+
 type Project struct {
 	ID          int64
 	Name        string
@@ -97,6 +105,7 @@ type Setting struct {
 	CaptureColumnID       sql.NullInt64
 	ReminderButtonsBefore string
 	ReminderButtonsDue    string
+	LastMorningDraftDate  sql.NullString
 }
 
 type Tag struct {

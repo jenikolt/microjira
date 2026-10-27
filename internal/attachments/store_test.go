@@ -425,3 +425,47 @@ func pathDir(name string) string {
 
 	return "."
 }
+
+// TestCopyFile is the CopyFile half of AC-4 of task 057: the bytes of
+// attachments/3/5.png land in attachments/8/9.png (A-12, P-27), the source
+// stays, and an existing target is never overwritten.
+func TestCopyFile(t *testing.T) {
+	store, root := newStore(t)
+
+	want := pngBytes(t, 2, 2)
+
+	if err := root.MkdirAll("attachments/3", 0o700); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+
+	if err := root.WriteFile("attachments/3/5.png", want, 0o600); err != nil {
+		t.Fatalf("write source: %v", err)
+	}
+
+	if err := store.CopyFile(3, 5, 8, 9, "png"); err != nil {
+		t.Fatalf("CopyFile: %v", err)
+	}
+
+	for _, name := range []string{"attachments/8/9.png", "attachments/3/5.png"} {
+		got, err := root.ReadFile(name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+
+		if !bytes.Equal(got, want) {
+			t.Errorf("%s: got %d bytes, want the %d bytes of the source", name, len(got), len(want))
+		}
+	}
+
+	if err := store.CopyFile(3, 5, 8, 9, "png"); err == nil {
+		t.Error("CopyFile onto an existing file: got nil, want an error")
+	}
+
+	if err := store.CopyFile(3, 6, 8, 10, "png"); err == nil {
+		t.Error("CopyFile of a missing file: got nil, want an error")
+	}
+
+	if _, err := root.Stat("attachments/8/10.png"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("target of a failed copy: stat got %v, want not exist", err)
+	}
+}

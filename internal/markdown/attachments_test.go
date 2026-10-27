@@ -124,3 +124,41 @@ func TestContainsAttachmentImage(t *testing.T) {
 		})
 	}
 }
+
+// TestReplaceAttachmentIDs is the ReplaceAttachmentIDs half of AC-4 of task
+// 057: a mapped image points at the copy, `/50`, an unmapped `/7`, fenced code
+// and every other byte stay (P-27, A-13).
+func TestReplaceAttachmentIDs(t *testing.T) {
+	ids := map[int64]int64{5: 9}
+
+	tests := []struct {
+		name string
+		md   string
+		want string
+	}{
+		{
+			name: "description_B",
+			md:   descriptionB5,
+			want: "Капает кран на кухне, нужен новый картридж 35 мм.\n\n- [x] Купить картридж\n" +
+				"- [ ] Перекрыть воду\n- [ ] Заменить картридж\n\n![кран.png](/api/v1/attachments/9)",
+		},
+		{
+			name: "other_ids_stay",
+			md:   "![a](/api/v1/attachments/50) ![b](/api/v1/attachments/7) ![c](/api/v1/attachments/5 \"t\")",
+			want: "![a](/api/v1/attachments/50) ![b](/api/v1/attachments/7) ![c](/api/v1/attachments/9 \"t\")",
+		},
+		{
+			name: "fence_and_plain_links_stay",
+			md:   "```\n![a](/api/v1/attachments/5)\n```\n[link](/api/v1/attachments/5)\n![x](/api/v1/attachments/5)",
+			want: "```\n![a](/api/v1/attachments/5)\n```\n[link](/api/v1/attachments/5)\n![x](/api/v1/attachments/9)",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := ReplaceAttachmentIDs(test.md, ids); got != test.want {
+				t.Errorf("ReplaceAttachmentIDs(%q):\n got %q\nwant %q", test.md, got, test.want)
+			}
+		})
+	}
+}

@@ -15,6 +15,7 @@ import (
 	"microjira/internal/apigen"
 	"microjira/internal/db/store"
 	"microjira/internal/markdown"
+	"microjira/internal/planstore"
 	"microjira/internal/telegram"
 	"microjira/internal/tz"
 )
@@ -481,4 +482,25 @@ func isProblem(err error, code apigen.ErrorCode) bool {
 	var apiErr *Error
 
 	return errors.As(err, &apiErr) && apiErr.Code == code
+}
+
+// AcceptPlanFromBot accepts the Plan draft of date from «Принять план» (P-16.4
+// (C2), P-25) through planstore.AcceptDraft, the body of acceptPlanDraft, in one
+// transaction: every placed Task gets the Plan date with one `version + 1` and
+// the draft is discarded, OutcomePlanAccepted. A draft with no placed Task left,
+// or of a date that has passed, writes nothing and answers OutcomePlanGone
+// (F-8 (a)).
+func (s *Server) AcceptPlanFromBot(ctx context.Context, date string) (telegram.ButtonOutcome, error) {
+	err := s.inDraftTx(ctx, func(q *store.Queries, in planstore.Inputs) error {
+		return planstore.AcceptDraft(ctx, q, in, date, in.Now)
+	})
+
+	switch {
+	case errors.Is(err, planstore.ErrNoDraft):
+		return telegram.ButtonOutcome{Kind: telegram.OutcomePlanGone}, nil
+	case err != nil:
+		return telegram.ButtonOutcome{}, err
+	default:
+		return telegram.ButtonOutcome{Kind: telegram.OutcomePlanAccepted}, nil
+	}
 }

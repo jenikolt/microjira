@@ -1668,7 +1668,8 @@ paths:
         before today, in the same order. Archived Tasks are in no Day plan.
         Every row carries its Slack; a `planned` row that is not Completed
         carries its warnings.
-        Rules: P-23, P-24.
+        `draft` is the date's Plan draft, if one exists.
+        Rules: P-23, P-24, P-25.
       parameters:
         - name: date
           in: query
@@ -1743,6 +1744,115 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/Internal'
+  /plan/drafts:
+    post:
+      tags: [plan]
+      operationId: buildPlanDraft
+      summary: Build the Plan draft of one date
+      description: >-
+        Builds the Plan draft of `date`, today or later in the Owner time zone
+        (else field code `out_of_range`), and replaces any earlier draft of
+        that date. Candidates are the Tasks that are neither Completed nor
+        Archived and either have a Plan date before today (any Column) or are
+        in a Pool column without a Plan date, minus the Tasks that do not
+        suit the date by their Tags. Order: a Plan date before today first;
+        then Slack 0 or below, lowest first; then effective Importance, high
+        first; then Slack, lowest first, no Deadline last; then creation
+        time. The Tasks already in the date's Day plan use their part of the
+        Day capacity first; then each candidate in order is placed when its
+        `workMinutes` fit in the capacity left. A candidate larger than the
+        whole Day capacity is listed with `placed` = `false`; other
+        candidates that do not fit are left out. A draft whose Tasks are all
+        not placed is kept until it is replaced, its date passes or its last
+        Task is removed; a draft without any Task is not kept.
+        Rules: P-23, P-24, P-25.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BuildPlanDraftRequest'
+      responses:
+        '200':
+          description: The new Plan draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanDraft'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /plan/drafts/{date}/accept:
+    post:
+      tags: [plan]
+      operationId: acceptPlanDraft
+      summary: Accept every placed Task of a Plan draft
+      description: >-
+        Sets the draft date as the Plan date of every placed Task of the
+        draft and discards the draft. A date whose draft has no placed Task
+        (none built, every placed Task handled, only Tasks that are not
+        placed, or the date has passed) gives 404 and changes nothing.
+        Rules: P-25.
+      parameters:
+        - $ref: '#/components/parameters/DraftDate'
+      responses:
+        '204':
+          description: The placed Tasks are planned.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /plan/drafts/{date}/items/{taskId}/accept:
+    post:
+      tags: [plan]
+      operationId: acceptPlanDraftItem
+      summary: Accept one Task of a Plan draft
+      description: >-
+        Sets the draft date as the Plan date of one placed Task of the draft
+        and takes it out of the draft. A Task that is not a placed Task of
+        the draft gives 404: a Task that is not placed is never accepted. The
+        draft is discarded once no placed Task is left in it.
+        Rules: P-25.
+      parameters:
+        - $ref: '#/components/parameters/DraftDate'
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '204':
+          description: The Task is planned.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /plan/drafts/{date}/items/{taskId}:
+    delete:
+      tags: [plan]
+      operationId: removePlanDraftItem
+      summary: Remove one Task from a Plan draft
+      description: >-
+        Takes the Task out of the draft and leaves the Task as it is. A Task
+        that is not in the draft gives 404. The draft is discarded when this
+        removal takes out its last placed Task, or its last Task of any
+        kind.
+        Rules: P-25.
+      parameters:
+        - $ref: '#/components/parameters/DraftDate'
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '204':
+          description: The Task is out of the draft.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
 components:
   securitySchemes:
     cookieAuth:
@@ -1814,6 +1924,14 @@ components:
       schema:
         type: integer
         format: int64
+    DraftDate:
+      name: date
+      in: path
+      required: true
+      description: The local date of the Plan draft (LocalDate).
+      schema:
+        type: string
+        pattern: '^\d{4}-\d{2}-\d{2}$'
   headers:
     SetSessionCookie:
       description: >-
@@ -3392,6 +3510,14 @@ components:
             have a Plan date before today, in Day plan order; else empty.
           items:
             $ref: '#/components/schemas/DayPlanTask'
+        draft:
+          allOf:
+            - $ref: '#/components/schemas/PlanDraft'
+          nullable: true
+          x-omitempty: false
+          description: >-
+            The Plan draft of the date; `null` = none. Always sent; optional in
+            the schema until the contract close lists it in `required`.
     DayPlanTask:
       type: object
       required:
@@ -3644,3 +3770,136 @@ components:
           maximum: 365
           nullable: true
           description: The N of `after_completion`; `null` for every other kind.
+    BuildPlanDraftRequest:
+      type: object
+      required: [date]
+      properties:
+        date:
+          $ref: '#/components/schemas/LocalDate'
+    PlanDraftReason:
+      type: string
+      enum: [not_done, slack, high_importance, day_tag, none]
+      description: >-
+        The one reason chip of a draft Task, the first that applies:
+        `not_done` (a Plan date before today, see `reasonDate`); `slack` when
+        the Slack is 0 or below; `high_importance`; `day_tag` (a binding Tag
+        of the Task that the date carries, see `reasonTagId`); `slack` when
+        the Task has a Deadline; else `none`. For an Overdue Task the Overdue
+        label stands in place of its Slack.
+    PlanDraft:
+      type: object
+      required: [date, items]
+      properties:
+        date:
+          $ref: '#/components/schemas/LocalDate'
+        items:
+          type: array
+          description: The draft Tasks in draft order, placed or not.
+          items:
+            $ref: '#/components/schemas/PlanDraftItem'
+    PlanDraftItem:
+      type: object
+      required:
+        - taskId
+        - title
+        - projectId
+        - projectName
+        - projectColor
+        - columnId
+        - columnName
+        - placed
+        - deadlineDate
+        - deadlineTime
+        - deadlineAt
+        - overdue
+        - estimateMinutes
+        - spentMinutes
+        - workMinutes
+        - slackDays
+        - effectiveImportance
+        - tagIds
+        - reason
+        - reasonDate
+        - reasonTagId
+        - version
+      properties:
+        taskId:
+          type: integer
+          format: int64
+        title:
+          type: string
+        projectId:
+          type: integer
+          format: int64
+        projectName:
+          type: string
+        projectColor:
+          $ref: '#/components/schemas/ProjectColor'
+        columnId:
+          type: integer
+          format: int64
+        columnName:
+          type: string
+        placed:
+          type: boolean
+          description: >-
+            `false` = larger than the whole Day capacity: listed, never
+            accepted.
+        deadlineDate:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          nullable: true
+          description: Deadline local date (LocalDate); `null` = no Deadline.
+        deadlineTime:
+          type: string
+          pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+          nullable: true
+          description: Deadline local time (LocalTime); `null` = date-only or no Deadline.
+        deadlineAt:
+          type: integer
+          format: int64
+          nullable: true
+          description: Absolute Deadline moment, Unix ms (see `Card.deadlineAt`).
+        overdue:
+          type: boolean
+          description: The Task is Overdue.
+        estimateMinutes:
+          type: integer
+          format: int32
+          nullable: true
+          description: Estimate in minutes; `null` = no Estimate.
+        spentMinutes:
+          type: integer
+          format: int32
+        workMinutes:
+          type: integer
+          format: int32
+          description: Remaining work, 30 without an Estimate (see `DayPlanTask.workMinutes`).
+        slackDays:
+          type: integer
+          format: int32
+          nullable: true
+          description: The Slack in days; `null` = no Deadline.
+        effectiveImportance:
+          $ref: '#/components/schemas/Importance'
+        tagIds:
+          type: array
+          description: The Task's Tags, in name order.
+          items:
+            type: integer
+            format: int64
+        reason:
+          $ref: '#/components/schemas/PlanDraftReason'
+        reasonDate:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          nullable: true
+          description: The Plan date before today (`not_done`); else `null`.
+        reasonTagId:
+          type: integer
+          format: int64
+          nullable: true
+          description: The binding Tag the date carries (`day_tag`); else `null`.
+        version:
+          type: integer
+          format: int64

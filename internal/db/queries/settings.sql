@@ -16,3 +16,7 @@ SET time_zone = ?, public_url = ?, notifications_enabled = ?, digest_time = ?,
     auto_archive_days = ?, day_capacity_minutes = ?, capture_column_id = ?,
     reminder_buttons_before = ?, reminder_buttons_due = ?, updated_at = ?
 WHERE id = 1;
+
+-- The local date of the last morning Plan draft check (P-25).
+-- name: SetLastMorningDraftDate :exec
+UPDATE settings SET last_morning_draft_date = ?, updated_at = ? WHERE id = 1;

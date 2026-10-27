@@ -11,7 +11,7 @@ import (
 )
 
 const getSettings = `-- name: GetSettings :one
-SELECT id, instance_id, time_zone, public_url, notifications_enabled, digest_time, reminder_lead_minutes, quiet_enabled, quiet_from, quiet_to, password_fingerprint, password_salt, last_digest_date, last_backup_at, updated_at, auto_archive_days, last_auto_archive_date, day_capacity_minutes, capture_column_id, reminder_buttons_before, reminder_buttons_due FROM settings WHERE id = 1
+SELECT id, instance_id, time_zone, public_url, notifications_enabled, digest_time, reminder_lead_minutes, quiet_enabled, quiet_from, quiet_to, password_fingerprint, password_salt, last_digest_date, last_backup_at, updated_at, auto_archive_days, last_auto_archive_date, day_capacity_minutes, capture_column_id, reminder_buttons_before, reminder_buttons_due, last_morning_draft_date FROM settings WHERE id = 1
 `
 
 func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
@@ -39,6 +39,7 @@ func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
 		&i.CaptureColumnID,
 		&i.ReminderButtonsBefore,
 		&i.ReminderButtonsDue,
+		&i.LastMorningDraftDate,
 	)
 	return i, err
 }
@@ -57,6 +58,21 @@ type InsertSettingsParams struct {
 
 func (q *Queries) InsertSettings(ctx context.Context, arg InsertSettingsParams) error {
 	_, err := q.db.ExecContext(ctx, insertSettings, arg.InstanceID, arg.PasswordSalt, arg.UpdatedAt)
+	return err
+}
+
+const setLastMorningDraftDate = `-- name: SetLastMorningDraftDate :exec
+UPDATE settings SET last_morning_draft_date = ?, updated_at = ? WHERE id = 1
+`
+
+type SetLastMorningDraftDateParams struct {
+	LastMorningDraftDate sql.NullString
+	UpdatedAt            int64
+}
+
+// The local date of the last morning Plan draft check (P-25).
+func (q *Queries) SetLastMorningDraftDate(ctx context.Context, arg SetLastMorningDraftDateParams) error {
+	_, err := q.db.ExecContext(ctx, setLastMorningDraftDate, arg.LastMorningDraftDate, arg.UpdatedAt)
 	return err
 }
 

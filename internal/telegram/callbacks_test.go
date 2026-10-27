@@ -92,6 +92,14 @@ func (f *fakeActions) CaptureFromBot(_ context.Context, messageID int64, text st
 	return f.capture, f.err
 }
 
+// AcceptPlanFromBot records the call with its draft date and answers the
+// scripted outcome (058).
+func (f *fakeActions) AcceptPlanFromBot(_ context.Context, date string) (ButtonOutcome, error) {
+	f.api.Record(fmt.Sprintf("AcceptPlanFromBot(%s)", date))
+
+	return f.outcome, f.err
+}
+
 // newCallbackService is the Bot of the button tests: the Linked chat 555 with
 // the user 777, an instant spacing and a fake Task logic.
 func newCallbackService(t *testing.T) (*testService, *fakeActions) {
@@ -584,4 +592,69 @@ func TestCallbackNewActions(t *testing.T) {
 			})
 		}
 	}
+}
+
+// TestCallbackAcceptPlan is 058 AC-5, Bot half: «Принять план» reaches
+// AcceptPlanFromBot with the draft date, each outcome appends its line of
+// P-16.4 (C2), a press from another chat gets «Нет доступа» only, and data whose
+// digits are no real date gets the empty answer of 026.
+func TestCallbackAcceptPlan(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		kind OutcomeKind
+		line string
+	}{
+		{name: "accepted", kind: OutcomePlanAccepted, line: "✅ План принят"},
+		{name: "gone", kind: OutcomePlanGone, line: "Черновик плана уже устарел"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			fixture, actions := newCallbackService(t)
+			actions.outcome = ButtonOutcome{Kind: test.kind}
+
+			deliver(fixture, callbackUpdate(fmt.Sprintf(CallbackAcceptPlan, "20261014")))
+
+			wantCalls(t, fixture, "AnswerCallbackQuery", "AcceptPlanFromBot(2026-10-14)", "EditMessageText")
+			wantAnswered(t, fixture, "")
+			wantEdit(t, fixture, test.line)
+		})
+	}
+
+	t.Run("another_chat", func(t *testing.T) {
+		fixture, _ := newCallbackService(t)
+		query := callbackUpdate(fmt.Sprintf(CallbackAcceptPlan, "20261014"))
+		query.CallbackQuery.Message.Message.Chat.ID = 556
+
+		deliver(fixture, query)
+
+		wantCalls(t, fixture, "AnswerCallbackQuery")
+		wantAnswered(t, fixture, TextNoAccessButton)
+
+		if edited := fixture.api.EditedMessages(); len(edited) != 0 {
+			t.Fatalf("edits: got %d, want none", len(edited))
+		}
+	})
+
+	for _, data := range []string{
+		"v1:acceptplan:20261340", "v1:acceptplan:20260231", "v1:acceptplan:2026101",
+		"v1:acceptplan:202610140", "v1:acceptplan:2026-10-14", "v1:acceptplan:+2026101", "v1:acceptplan:",
+	} {
+		t.Run("invalid_"+data, func(t *testing.T) {
+			fixture, _ := newCallbackService(t)
+
+			deliver(fixture, callbackUpdate(data))
+
+			wantCalls(t, fixture, "AnswerCallbackQuery")
+			wantAnswered(t, fixture, "")
+
+			if edited := fixture.api.EditedMessages(); len(edited) != 0 {
+				t.Fatalf("edits: got %d, want none", len(edited))
+			}
+		})
+	}
+
+	t.Run("data_fits_callback_data", func(t *testing.T) {
+		if got := len(fmt.Sprintf(CallbackAcceptPlan, "20261014")); got != 22 {
+			t.Errorf("length: got %d, want 22 (limit 64)", got)
+		}
+	})
 }

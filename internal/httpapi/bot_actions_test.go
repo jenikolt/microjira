@@ -1280,3 +1280,158 @@ func TestTodayWiring(t *testing.T) {
 			sent[0].DisableNotification, sent[1].DisableNotification)
 	}
 }
+
+// TestAcceptPlanFromBot is 058 AC-5 end to end: the morning Digest of an
+// Instance with an empty Day plan and two Pool Tasks offers today's Plan draft,
+// and «Принять план» accepts it through the Server (P-16.4 (C2), A-11). A
+// press from another chat, data that is no real date and a press on a past
+// draft date change nothing.
+func TestAcceptPlanFromBot(t *testing.T) {
+	c := newCaptureInstance(t, false)
+	a := c.a
+
+	setTimeZone(t, a, "Europe/Moscow")
+	execSQL(t, a, "UPDATE settings SET digest_time = '09:00', last_digest_date = '2026-10-13' WHERE id = 1")
+
+	board := getBoard(t, a, newProject(t, a, map[string]any{"name": "Дом"}).Id)
+	updateColumn(t, a, board.Columns[0].Id, map[string]any{"isPool": true})
+
+	first := newTask(t, a, board, "Первая")
+	second := newTask(t, a, board, "Вторая")
+
+	engine := reminders.New(reminders.Options{DB: a.db, Clock: a.clock, Telegram: c.service})
+	if err := engine.Tick(t.Context()); err != nil {
+		t.Fatalf("Tick: %v", err)
+	}
+
+	sent := c.fake.SentMessages()
+	if len(sent) != 1 {
+		t.Fatalf("sends: got %d, want the one Digest", len(sent))
+	}
+
+	if got, want := replyKeyboard(t, sent[0].ReplyMarkup), `{"inline_keyboard":[`+
+		`[{"text":"Принять план","callback_data":"v1:acceptplan:20261014"},`+
+		`{"text":"Открыть план","url":"`+capturePublicURL+`/plan"}],`+
+		`[{"text":"Открыть «Сроки»","url":"`+capturePublicURL+`/"}]]}`; got != want {
+		t.Fatalf("Digest keyboard: got %q, want %q", got, want)
+	}
+
+	markup, ok := sent[0].ReplyMarkup.(*models.InlineKeyboardMarkup)
+	if !ok {
+		t.Fatalf("Digest markup: got %T", sent[0].ReplyMarkup)
+	}
+
+	data := markup.InlineKeyboard[0][0].CallbackData
+	if data != "v1:acceptplan:20261014" {
+		t.Fatalf("«Принять план» data: got %q, want v1:acceptplan:20261014", data)
+	}
+
+	press := func(id string, chatID int64, messageID int, data string) {
+		c.service.HandleUpdate(t.Context(), nil, &models.Update{CallbackQuery: &models.CallbackQuery{
+			ID:   id,
+			From: models.User{ID: captureUser},
+			Data: data,
+			Message: models.MaybeInaccessibleMessage{
+				Type: models.MaybeInaccessibleMessageTypeMessage,
+				Message: &models.Message{
+					ID:   messageID,
+					Chat: models.Chat{ID: chatID, Type: models.ChatTypePrivate},
+					Text: "Предлагаю на сегодня\n• Первая\n• Вторая",
+				},
+			},
+		}})
+	}
+
+	unchanged := func(what string) {
+		t.Helper()
+
+		for _, task := range []apigen.Task{first, second} {
+			if got := getTask(t, a, task.Id); got.Version != task.Version || got.PlanDate != nil {
+				t.Errorf("%s: %q got planDate %v, version %d; want unchanged", what, task.Title, got.PlanDate, got.Version)
+			}
+		}
+	}
+
+	answers := func() []string {
+		texts := make([]string, 0, len(c.fake.Answered))
+		for _, answer := range c.fake.Answered {
+			texts = append(texts, answer.Text)
+		}
+
+		return texts
+	}
+
+	press("other-chat", 556, 42, data)
+	unchanged("a press from chat 556")
+
+	if got := answers(); len(got) != 1 || got[0] != telegram.TextNoAccessButton {
+		t.Errorf("answers after chat 556: got %q, want [%q]", got, telegram.TextNoAccessButton)
+	}
+
+	press("no-date", captureChat, 42, "v1:acceptplan:20261340")
+	unchanged("v1:acceptplan:20261340")
+
+	if got := answers(); len(got) != 2 || got[1] != "" {
+		t.Errorf("answers after 20261340: got %q, want a second empty one", got)
+	}
+
+	if edited := c.fake.EditedMessages(); len(edited) != 0 {
+		t.Fatalf("edits before the accept: got %d, want none", len(edited))
+	}
+
+	press("accept", captureChat, 42, data)
+
+	for _, task := range []apigen.Task{first, second} {
+		if got := getTask(t, a, task.Id); got.PlanDate == nil || *got.PlanDate != "2026-10-14" || got.Version != task.Version+1 {
+			t.Errorf("%q: got planDate %v, version %d; want 2026-10-14, %d", task.Title, got.PlanDate, got.Version, task.Version+1)
+		}
+	}
+
+	if draft := getDayPlan(t, a, "").Draft; draft != nil {
+		t.Errorf("draft after the accept: got %d items, want null", len(draft.Items))
+	}
+
+	wantPlanEdit(t, c.fake, 0, telegram.LinePlanAccepted)
+
+	// A press on a past draft date: one answer, no Task change, and the line of
+	// F-8 (a) on a message that was not handled yet.
+	before := []apigen.Task{getTask(t, a, first.Id), getTask(t, a, second.Id)}
+
+	press("past", captureChat, 43, "v1:acceptplan:20261013")
+
+	for _, task := range before {
+		if got := getTask(t, a, task.Id); got.Version != task.Version {
+			t.Errorf("%q after the past press: version %d, want %d", task.Title, got.Version, task.Version)
+		}
+	}
+
+	if got := answers(); len(got) != 4 || got[3] != "" {
+		t.Errorf("answers: got %q, want 4 with an empty last one", got)
+	}
+
+	wantPlanEdit(t, c.fake, 1, telegram.LinePlanGone)
+}
+
+// wantPlanEdit proves edit number index of a «Принять план» press: the line
+// appended to the text and no keyboard left.
+func wantPlanEdit(t *testing.T, fake *telegramtest.FakeAPI, index int, line string) {
+	t.Helper()
+
+	edited := fake.EditedMessages()
+	if len(edited) != index+1 {
+		t.Fatalf("edits: got %d, want %d", len(edited), index+1)
+	}
+
+	if want := "Предлагаю на сегодня\n• Первая\n• Вторая\n\n" + line; edited[index].Text != want {
+		t.Errorf("edit text: got %q, want %q", edited[index].Text, want)
+	}
+
+	markup, err := json.Marshal(edited[index].ReplyMarkup)
+	if err != nil {
+		t.Fatalf("marshal the edit markup: %v", err)
+	}
+
+	if got := string(markup); got != `{"inline_keyboard":[]}` {
+		t.Errorf("edit markup: got %s, want no keyboard", got)
+	}
+}

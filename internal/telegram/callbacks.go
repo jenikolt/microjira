@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
@@ -15,7 +16,8 @@ import (
 
 // The callback actions of A-11; they are the middle element of the
 // `v1:<action>:<taskId>` data the buttons carry. `done` and `postpone` are the
-// 026 actions, the other five come with phase T (055).
+// 026 actions, the next five come with phase T (055), and `acceptplan` with
+// phase C2 (058) carries a draft date `YYYYMMDD` in place of the Task id.
 const (
 	callbackDone       = "done"
 	callbackPostpone   = "postpone"
@@ -24,29 +26,59 @@ const (
 	callbackMute       = "mute"
 	callbackPlanToday  = "plantoday"
 	callbackNextColumn = "next"
+	callbackAcceptPlan = "acceptplan"
 )
 
+// callbackDateLayout is the draft date of `v1:acceptplan:<YYYYMMDD>`.
+const callbackDateLayout = "20060102"
+
+// press is one parsed callback_data value: the action and its Task id, or the
+// draft date (YYYY-MM-DD) of `acceptplan`.
+type press struct {
+	action string
+	taskID int64
+	date   string
+}
+
 // parseCallbackData reads one callback_data value of A-11: exactly
-// `v1:<action>:<id>` with one of the seven actions and a positive base-10
-// int64 id. Anything else is no press of ours (P-16.4).
-func parseCallbackData(data string) (action string, taskID int64, ok bool) {
+// `v1:<action>:<id>` with one of the seven Task actions and a positive base-10
+// int64 id, or `v1:acceptplan:<YYYYMMDD>` whose 8 digits form a real date.
+// Anything else is no press of ours (P-16.4).
+func parseCallbackData(data string) (press, bool) {
 	parts := strings.Split(data, ":")
 	if len(parts) != 3 || parts[0] != "v1" {
-		return "", 0, false
+		return press{}, false
 	}
 
 	switch parts[1] {
 	case callbackDone, callbackPostpone, callbackHour, callbackWeek, callbackMute, callbackPlanToday, callbackNextColumn:
+	case callbackAcceptPlan:
+		return parseAcceptPlan(parts[2])
 	default:
-		return "", 0, false
+		return press{}, false
 	}
 
 	id, err := strconv.ParseInt(parts[2], 10, 64)
 	if err != nil || id <= 0 {
-		return "", 0, false
+		return press{}, false
 	}
 
-	return parts[1], id, true
+	return press{action: parts[1], taskID: id}, true
+}
+
+// parseAcceptPlan reads the `YYYYMMDD` of `v1:acceptplan`: 8 digits that form a
+// real date.
+func parseAcceptPlan(value string) (press, bool) {
+	if len(value) != len(callbackDateLayout) || strings.Trim(value, "0123456789") != "" {
+		return press{}, false
+	}
+
+	day, err := time.Parse(callbackDateLayout, value)
+	if err != nil {
+		return press{}, false
+	}
+
+	return press{action: callbackAcceptPlan, date: day.Format(time.DateOnly)}, true
 }
 
 // callbackTarget reads the chat and the message a press belongs to from the two
@@ -71,7 +103,7 @@ func callbackTarget(query *models.CallbackQuery) (chatID int64, messageID int, a
 // append the result line and remove the keyboard. A repeated press on a message
 // that was already applied is answered and dropped.
 func (s *Service) handleCallback(ctx context.Context, query *models.CallbackQuery) {
-	action, taskID, ok := parseCallbackData(query.Data)
+	parsed, ok := parseCallbackData(query.Data)
 	if !ok {
 		s.answerCallback(ctx, query.ID, "")
 
@@ -105,16 +137,16 @@ func (s *Service) handleCallback(ctx context.Context, query *models.CallbackQuer
 	actions := s.taskActions()
 	if actions == nil {
 		s.logger.ErrorContext(ctx, "telegram: the bot task actions are not wired",
-			"action", action, "taskId", taskID)
+			"action", parsed.action, "taskId", parsed.taskID, "date", parsed.date)
 
 		return
 	}
 
-	outcome, err := applyAction(ctx, actions, action, taskID)
+	outcome, err := applyAction(ctx, actions, parsed)
 	if err != nil {
 		// The message keeps its buttons, so the Owner can press again.
 		s.logger.ErrorContext(ctx, "telegram: apply the button press",
-			"action", action, "taskId", taskID, "err", err)
+			"action", parsed.action, "taskId", parsed.taskID, "date", parsed.date, "err", err)
 
 		return
 	}
@@ -133,10 +165,12 @@ func (s *Service) handleCallback(ctx context.Context, query *models.CallbackQuer
 	s.markHandled(chatID, messageID)
 }
 
-// applyAction dispatches one parsed action to its TaskActions method (P-16.4):
+// applyAction dispatches one parsed press to its TaskActions method (P-16.4):
 // the three Postpone actions share one method with their step.
-func applyAction(ctx context.Context, actions TaskActions, action string, taskID int64) (ButtonOutcome, error) {
-	switch action {
+func applyAction(ctx context.Context, actions TaskActions, parsed press) (ButtonOutcome, error) {
+	taskID := parsed.taskID
+
+	switch parsed.action {
 	case callbackDone:
 		return actions.CompleteFromBot(ctx, taskID)
 	case callbackPostpone:
@@ -151,8 +185,10 @@ func applyAction(ctx context.Context, actions TaskActions, action string, taskID
 		return actions.PlanTodayFromBot(ctx, taskID)
 	case callbackNextColumn:
 		return actions.NextColumnFromBot(ctx, taskID)
+	case callbackAcceptPlan:
+		return actions.AcceptPlanFromBot(ctx, parsed.date)
 	default:
-		return ButtonOutcome{}, fmt.Errorf("callback action %q: unknown", action)
+		return ButtonOutcome{}, fmt.Errorf("callback action %q: unknown", parsed.action)
 	}
 }
 
@@ -178,6 +214,10 @@ func outcomeLine(outcome ButtonOutcome) string {
 		return TextAlreadyCompleted
 	case OutcomeNoFinalColumn:
 		return TextNoFinalColumn
+	case OutcomePlanAccepted:
+		return LinePlanAccepted
+	case OutcomePlanGone:
+		return LinePlanGone
 	default:
 		return ""
 	}

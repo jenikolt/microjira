@@ -13,6 +13,7 @@
  */
 import type { DayPlanTask } from './dayPlanTask';
 import type { LocalDate } from './localDate';
+import type { PlanDraft } from './planDraft';
 
 export interface DayPlan {
   date: LocalDate;
@@ -27,4 +28,6 @@ export interface DayPlan {
   planned: DayPlanTask[];
   /** Only when the date is today: the Tasks that are not Completed and have a Plan date before today, in Day plan order; else empty. */
   notDone: DayPlanTask[];
+  /** The Plan draft of the date; `null` = none. Always sent; optional in the schema until the contract close lists it in `required`. */
+  draft?: PlanDraft | null;
 }

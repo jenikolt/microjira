@@ -140,6 +140,12 @@ const (
 	OutcomeMoved
 	// OutcomeLastColumn means the Task is in the last Column already (phase T).
 	OutcomeLastColumn
+	// OutcomePlanAccepted means every placed Task of the Plan draft got its
+	// date as the Plan date (phase C2).
+	OutcomePlanAccepted
+	// OutcomePlanGone means the Plan draft has no placed Task left or its date
+	// has passed; nothing changed (phase C2, F-8 (a)).
+	OutcomePlanGone
 )
 
 // ButtonOutcome is the result of one TaskActions call (P-16.4). The Deadline
@@ -170,6 +176,9 @@ type TaskActions interface {
 	// CaptureFromBot creates one Task from a text message of the Linked chat
 	// (P-26.1), at most once per message id.
 	CaptureFromBot(ctx context.Context, messageID int64, text string) (CaptureOutcome, error)
+	// AcceptPlanFromBot accepts the Plan draft of date (YYYY-MM-DD) from
+	// «Принять план» (P-16.4 (C2)).
+	AcceptPlanFromBot(ctx context.Context, date string) (ButtonOutcome, error)
 }
 
 // CaptureKind is what one quick capture message did (P-26.1).

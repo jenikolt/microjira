@@ -53,6 +53,14 @@ const (
 	// TextPlanToday is the Digest section of today's Day plan (P-16.2, phase
 	// C1).
 	TextPlanToday = "План на сегодня"
+	// TextSuggestToday is the Digest section of today's Plan draft in place of
+	// TextPlanToday (P-16.2 (C2); the first person is an Owner exception of
+	// P-20).
+	TextSuggestToday = "Предлагаю на сегодня"
+	// ButtonAcceptPlan is the callback button of the draft section (P-16.2
+	// (C2), P-16.4 (C2)); ButtonOpenPlan opens the Plan page.
+	ButtonAcceptPlan = "Принять план"
+	ButtonOpenPlan   = "Открыть план"
 	// TextMore ends a cut Digest section or missed list (P-16.2).
 	TextMore = "и ещё %d"
 
@@ -109,6 +117,11 @@ const (
 	// TextNoFinalColumn is the line of a press when the Project has no Final
 	// column (P-16.4).
 	TextNoFinalColumn = "В проекте нет финальной колонки"
+	// LinePlanAccepted is the line of «Принять план» (P-16.4 (C2)).
+	LinePlanAccepted = "✅ План принят"
+	// LinePlanGone is the line of «Принять план» when the draft has no placed
+	// Task left or its date has passed (P-16.4 (C2), F-8 (a)).
+	LinePlanGone = "Черновик плана уже устарел"
 	// TextNoAccessButton is the one answer to a press from outside the Linked
 	// chat (P-16.4).
 	TextNoAccessButton = "Нет доступа"
@@ -154,8 +167,13 @@ const (
 	CallbackMute       = "v1:mute:%d"
 	CallbackPlanToday  = "v1:plantoday:%d"
 	CallbackNextColumn = "v1:next:%d"
+	// CallbackAcceptPlan is the «Принять план» button data of phase C2 (A-11):
+	// the draft date as YYYYMMDD.
+	CallbackAcceptPlan = "v1:acceptplan:%s"
 	// TaskURLFormat is the «Открыть» target of A-11.
 	TaskURLFormat = "%s/tasks/%d"
+	// PlanURLFormat is the «Открыть план» target of P-16.2 (C2).
+	PlanURLFormat = "%s/plan"
 )
 
 // escaper turns the three characters HTML mode reserves into entities (A-11).

@@ -70,7 +70,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 055 | [Reminder buttons from the settings](055-reminder-buttons.md) | 054 | 3 | done | (phase T) Capture target and button settings, keyboards 2 per row, five new Bot buttons. |
 | 056 | [Telegram quick capture and `/today`](056-quick-capture-today.md) | 055 | 2 | done | (phase T) Text from the Linked chat creates a Task; `/today` lists. |
 | 057 | [Recurrence on the server](057-recurrence-server.md) | 056 | 4 | done | (phase P) Recurrence field, next Deadline, the one copy on every completion path, seed. |
-| 058 | [The Plan draft on the server](058-plan-draft-server.md) | 057 | 3 | review | (phase C2) Pure draft, draft storage and operations, morning draft, Digest and «Принять план». |
+| 058 | [The Plan draft on the server](058-plan-draft-server.md) | 057 | 3 | done | (phase C2) Pure draft, draft storage and operations, morning draft, Digest and «Принять план». |
 | 059 | [Final column kind](059-final-kind.md) | 058 | 2 | todo | (phase E) `finalKind`, the done action to the kind completion, Bot line, seed. |
 | 060 | [Statistics on the server](060-statistics-server.md) | 059 | 2 | todo | (phase E) Pure aggregation and `getStatistics`. |
 | 061 | [Cycle data and prediction](061-cycle-data.md) | 060 | 2 | todo | (phase D) Pure prediction, Cycle storage and API, delete with VACUUM, README. |

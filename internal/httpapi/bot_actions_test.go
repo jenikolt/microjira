@@ -236,6 +236,35 @@ func TestPostponeFromBot(t *testing.T) {
 	// 055 AC-4: «Через 1 ч» and «Через неделю» (P-16.4 (T), F-9 (a)).
 	t.Run("phase_T_steps", testPostponeSteps)
 
+	// 057 AC-2, Bot half: «На завтра» gives a `monthly` Recurrence without a
+	// day number the day of its first Deadline (P-27 «Каждый месяц»).
+	t.Run("month_day", func(t *testing.T) {
+		a := newTestAPI(t)
+		setTimeZone(t, a, "Europe/Moscow")
+
+		board := getBoard(t, a, newProject(t, a, map[string]any{"name": "Дом"}).Id)
+		task := newTask(t, a, board, "Оплатить свет")
+		task = updatedTask(t, a, task.Id, map[string]any{"version": task.Version, "recurrence": recurrenceRule("monthly", nil, nil)})
+		wantMonthDay(t, a, task.Id, 0, "monthly without a Deadline")
+
+		if _, err := botServer(a).PostponeFromBot(t.Context(), task.Id, telegram.PostponeTomorrow); err != nil {
+			t.Fatalf("PostponeFromBot: %v", err)
+		}
+
+		wantMonthDay(t, a, task.Id, 15, "«На завтра» at 2026-10-14 11:00 Moscow")
+
+		if got, want := readStoredTask(t, a, task.Id).Version, task.Version+1; got != want {
+			t.Errorf("version: got %d, want %d (one bump)", got, want)
+		}
+
+		// A later Postpone keeps the day.
+		if _, err := botServer(a).PostponeFromBot(t.Context(), task.Id, telegram.PostponeWeek); err != nil {
+			t.Fatalf("PostponeFromBot week: %v", err)
+		}
+
+		wantMonthDay(t, a, task.Id, 15, "«Через неделю» after the first Deadline")
+	})
+
 	a := newTestAPI(t)
 	setTimeZone(t, a, "Europe/Moscow")
 

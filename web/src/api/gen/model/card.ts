@@ -72,4 +72,6 @@ export interface Card {
      * @pattern ^\d{4}-\d{2}-\d{2}$
      */
   planDate?: string | null;
+  /** The Task has a Recurrence. Always sent; optional in the schema until the contract close lists it in `required`. */
+  hasRecurrence?: boolean;
 }

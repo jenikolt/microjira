@@ -575,7 +575,9 @@ paths:
         once: `isPool` `true` on a Final column, or `isFinal` `true` on a Pool
         column (in the request or stored), gives 400 `validation_failed` with
         field code `invalid_format` on that field.
-        Rules: P-3, P-6.
+        A Task with a Recurrence that becomes Completed here gets its one next
+        copy in the same transaction (P-27).
+        Rules: P-3, P-6, P-27.
       requestBody:
         required: true
         content:
@@ -612,7 +614,9 @@ paths:
         deleted (409 `last_column`). A target equal to the Column itself or
         in another Project gives 400 `validation_failed` (field code
         `invalid_format` on `targetColumnId`).
-        Rules: P-3, P-6.
+        A Task with a Recurrence that becomes Completed here gets its one next
+        copy in the same transaction (P-27).
+        Rules: P-3, P-6, P-27.
       parameters:
         - name: targetColumnId
           in: query
@@ -780,7 +784,9 @@ paths:
         `planDate` must be a real date; when it changes it must be today or
         later in the Owner time zone (field code `out_of_range`). The Plan
         date never changes by itself: completion and moves keep it.
-        Rules: P-4, P-7, P-9, P-10, P-13, P-15, P-16.2, P-23, P-24.
+        `recurrence` sets or clears the Recurrence; for `monthly` the day
+        number comes from the Deadline (now, or the first Deadline set later).
+        Rules: P-4, P-7, P-9, P-10, P-13, P-15, P-16.2, P-23, P-24, P-27.
       requestBody:
         required: true
         content:
@@ -836,7 +842,9 @@ paths:
         `anchor_not_found`; the client rolls back and refetches. Completed
         state follows P-6. Archived Tasks cannot be moved (409
         `task_archived`).
-        Rules: P-5, P-6.
+        A Task with a Recurrence that becomes Completed here gets its one next
+        copy in the same transaction (P-27).
+        Rules: P-5, P-6, P-27.
       parameters:
         - $ref: '#/components/parameters/TaskId'
       requestBody:
@@ -873,7 +881,9 @@ paths:
         Completed state follows P-6 (Final to Final keeps `completedAt`).
         Time entries and Attachments move with the Task. Archived Tasks
         cannot be moved (409 `task_archived`).
-        Rules: P-6, P-11, P-14.
+        A Task with a Recurrence that becomes Completed here gets its one next
+        copy in the same transaction (P-27).
+        Rules: P-6, P-11, P-14, P-27.
       parameters:
         - $ref: '#/components/parameters/TaskId'
       requestBody:
@@ -910,7 +920,9 @@ paths:
         `task_archived` (checked first). A non-Archived Task that is already
         Completed is returned unchanged. A Project without a Final column
         gives 409 `no_final_column`.
-        Rules: P-6, P-8, P-16.4.
+        A Task with a Recurrence that becomes Completed here gets its one next
+        copy in the same transaction (P-27).
+        Rules: P-6, P-8, P-16.4, P-27.
       parameters:
         - $ref: '#/components/parameters/TaskId'
       responses:
@@ -2463,6 +2475,13 @@ components:
           description: >-
             Plan date (LocalDate); `null` = not planned. Always sent (planned
             field, as `Task.planDate`).
+        hasRecurrence:
+          type: boolean
+          x-go-type-skip-optional-pointer: true
+          x-omitempty: false
+          description: >-
+            The Task has a Recurrence. Always sent; optional in the schema until
+            the contract close lists it in `required`.
     SearchResult:
       type: object
       required: [taskIds]
@@ -2647,6 +2666,14 @@ components:
             Plan date (LocalDate): the local date the Owner intends to work on
             the Task; `null` = not planned. Always sent; optional in the schema
             until the contract close lists it in `required`.
+        recurrence:
+          allOf:
+            - $ref: '#/components/schemas/Recurrence'
+          nullable: true
+          x-omitempty: false
+          description: >-
+            The Recurrence; `null` = none. Always sent; optional in the schema
+            until the contract close lists it in `required`.
     TaskCreate:
       type: object
       required: [projectId, columnId, title]
@@ -2753,6 +2780,15 @@ components:
             Plan date (LocalDate); `null` clears it. A changed Plan date must
             be today or later in the Owner time zone (field code
             `out_of_range`).
+        recurrence:
+          allOf:
+            - $ref: '#/components/schemas/Recurrence'
+          nullable: true
+          x-go-type: nullable.Nullable[Recurrence]
+          x-go-type-import:
+            path: github.com/oapi-codegen/nullable
+          x-go-type-skip-optional-pointer: true
+          description: Sets the Recurrence; `null` clears it.
     MoveTaskRequest:
       type: object
       required: [columnId, placement]
@@ -3575,3 +3611,36 @@ components:
         today + 7 days; `mute` mutes it; `plan_today` sets its Plan date to
         today; `next_column` moves it to the next Column; `open` opens it in
         the web app.
+    RecurrenceKind:
+      type: string
+      enum: [daily, weekdays, monthly, after_completion]
+      description: >-
+        `daily`: every day. `weekdays`: on the chosen weekdays. `monthly`: the
+        same day number every month (a shorter month uses its last day).
+        `after_completion`: the completion date plus `intervalDays`.
+    Recurrence:
+      type: object
+      description: >-
+        The Recurrence of a Task (P-27), in answers and in `TaskPatch`. In a
+        request, `weekdays` is not empty for `weekdays` and empty for every
+        other kind, and `intervalDays` is set for `after_completion` and
+        `null` for every other kind; else field code `required` or
+        `invalid_format` on `recurrence.weekdays` or `recurrence.intervalDays`.
+        A repeated weekday gives `duplicate`.
+      required: [kind, weekdays, intervalDays]
+      properties:
+        kind:
+          $ref: '#/components/schemas/RecurrenceKind'
+        weekdays:
+          type: array
+          maxItems: 7
+          description: The weekdays of `weekdays`, ascending; empty for every other kind.
+          items:
+            $ref: '#/components/schemas/IsoWeekday'
+        intervalDays:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 365
+          nullable: true
+          description: The N of `after_completion`; `null` for every other kind.

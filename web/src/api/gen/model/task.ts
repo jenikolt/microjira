@@ -13,6 +13,7 @@
  */
 import type { Importance } from './importance';
 import type { ProjectColor } from './projectColor';
+import type { Recurrence } from './recurrence';
 
 export interface Task {
   id: number;
@@ -88,4 +89,6 @@ export interface Task {
      * @pattern ^\d{4}-\d{2}-\d{2}$
      */
   planDate?: string | null;
+  /** The Recurrence; `null` = none. Always sent; optional in the schema until the contract close lists it in `required`. */
+  recurrence?: Recurrence | null;
 }

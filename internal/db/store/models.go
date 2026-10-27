@@ -114,28 +114,39 @@ type TagIncompatibility struct {
 }
 
 type Task struct {
-	ID              int64
-	ProjectID       int64
-	ColumnID        int64
-	Position        int64
-	Title           string
-	Description     string
-	SearchText      string
-	DeadlineDate    sql.NullString
-	DeadlineTime    sql.NullString
-	DeadlineAt      sql.NullInt64
-	DeadlineSetAt   sql.NullInt64
-	EstimateMinutes sql.NullInt64
-	Muted           int64
-	ChecklistTotal  int64
-	ChecklistDone   int64
-	CompletedAt     sql.NullInt64
-	ArchivedAt      sql.NullInt64
-	Version         int64
-	CreatedAt       int64
-	UpdatedAt       int64
-	Importance      sql.NullString
-	PlanDate        sql.NullString
+	ID                 int64
+	ProjectID          int64
+	ColumnID           int64
+	Position           int64
+	Title              string
+	Description        string
+	SearchText         string
+	DeadlineDate       sql.NullString
+	DeadlineTime       sql.NullString
+	DeadlineAt         sql.NullInt64
+	DeadlineSetAt      sql.NullInt64
+	EstimateMinutes    sql.NullInt64
+	Muted              int64
+	ChecklistTotal     int64
+	ChecklistDone      int64
+	CompletedAt        sql.NullInt64
+	ArchivedAt         sql.NullInt64
+	Version            int64
+	CreatedAt          int64
+	UpdatedAt          int64
+	Importance         sql.NullString
+	PlanDate           sql.NullString
+	RecurrenceCopiedAt sql.NullInt64
+}
+
+type TaskRecurrence struct {
+	TaskID       int64
+	Kind         string
+	Weekdays     sql.NullInt64
+	IntervalDays sql.NullInt64
+	MonthDay     sql.NullInt64
+	CreatedAt    int64
+	UpdatedAt    int64
 }
 
 type TaskTag struct {

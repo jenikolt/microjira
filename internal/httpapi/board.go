@@ -56,11 +56,18 @@ func (s *Server) GetBoard(ctx context.Context, request apigen.GetBoardRequestObj
 		return nil, s.projectsError(ctx, err)
 	}
 
+	// The Recurrence flag of every Card comes from one set for the whole Board,
+	// not from one query per Card (P-27).
+	recurring, err := projectRecurrenceSet(ctx, s.q, request.ProjectId)
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
 	// make, never nil: a Project without a Task answers `cards: []` (A-7).
 	cards := make([]apigen.Card, 0, len(rows))
 
 	for _, card := range rows {
-		cards = append(cards, toAPICard(card, attachmentCounts[card.ID], totals[card.ID], taskTags[card.ID], tags))
+		cards = append(cards, toAPICard(card, attachmentCounts[card.ID], totals[card.ID], taskTags[card.ID], tags, recurring[card.ID]))
 	}
 
 	return apigen.GetBoard200JSONResponse{
@@ -74,13 +81,14 @@ func (s *Server) GetBoard(ctx context.Context, request apigen.GetBoardRequestObj
 // carries everything but the derived values: attachmentCount is the number of
 // rows of 017, spentMinutes and timeEntryCount come from the timeTotals of 018,
 // tagIDs are the Card's Tag ids in name order and tags the defaults of the
-// Board's Tags (P-23).
+// Board's Tags (P-23); hasRecurrence says the Task has a Recurrence (P-27).
 func toAPICard(
 	row store.ListBoardCardsRow,
 	attachmentCount int32,
 	totals timeTotals,
 	tagIDs []int64,
 	tags planning.Tags,
+	hasRecurrence bool,
 ) apigen.Card {
 	// make, never nil: a Card without a Tag answers `tagIds: []` (A-7).
 	ids := make([]int64, 0, len(tagIDs))
@@ -107,6 +115,7 @@ func toAPICard(
 		CompletedAt:         nullableInt64(row.CompletedAt),
 		Version:             row.Version,
 		PlanDate:            nullableString(row.PlanDate),
+		HasRecurrence:       hasRecurrence,
 	}
 }
 

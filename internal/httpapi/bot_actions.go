@@ -136,6 +136,17 @@ func (s *Server) PostponeFromBot(ctx context.Context, taskID int64, step telegra
 			return telegram.ButtonOutcome{}, err
 		}
 
+		// A `monthly` Recurrence without a day number takes the day of this
+		// first Deadline (P-27); it rides with the write above.
+		recurrence, err := taskRecurrence(ctx, q, row.ID)
+		if err != nil {
+			return telegram.ButtonOutcome{}, err
+		}
+
+		if err := captureMonthDay(ctx, q, recurrence, params.DeadlineDate, now.UnixMilli()); err != nil {
+			return telegram.ButtonOutcome{}, err
+		}
+
 		return telegram.ButtonOutcome{
 			Kind:         telegram.OutcomePostponed,
 			DeadlineDate: date,

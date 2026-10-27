@@ -84,3 +84,17 @@ The global Definition of Done in AGENTS.md: `go tool task verify` green, every c
 - The planned Settings page of task 045 (`web/mockups/planned/src/features/settings/SettingsPage.tsx`) needs no change: the header belongs to `AppLayout`.
 - `.mj-glass` writes a 1 px `--mj-glass-edge` border on all sides; the mobile header overrides it with `border: 0` + the bottom line. Do the same for the desktop header.
 - Do not open any `docs/design/*.pen` (R14).
+
+## Report
+
+Changed: brief §2 (new glass row «Desktop header, scrolled»), the §2 header sentence and 6.1 Header; `HEADER_GLASS` (renamed from `MOBILE_HEADER_GLASS`); `AppLayout` reads `useWindowScroll()` and gives the desktop header the glass (`mj-glass`, variables, `border: 0` + bottom line, sidebar-inset top padding kept) while `scroll.y > 0`; regression test in `AppLayout.test.tsx`.
+
+Decisions: none beyond the task (no transition, as the task says). Size: routine (4 files, no escalation).
+
+Oracles:
+- AC-1: reviewer on a different model against the Contract; test `desktop header is glass only while the page is scrolled` pins it (regression proof only).
+- AC-2: `go tool task mockups:shots` wrote all 84 variants; at scroll 0 the header branch is the unchanged transparent one (code path identical to `main`). No pixel diff against `main` was made; the reviewer or Owner can compare.
+- AC-3: not done by this worker (needs `task dev` with the Owner password and a browser session). Open for the Owner: Settings and Agenda scrolled, 1440x700, light and dark; `docs/tasks/066-screens/` is empty.
+- AC-4: `go tool task verify` green; no generated file or dependency changed.
+
+Deviations: AC-3 screenshots missing (above).

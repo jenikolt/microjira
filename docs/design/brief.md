@@ -42,6 +42,7 @@ Conventions:
   | Desktop sidebar (6.1) | `--mj-sidebar-bg` | 30 | 14 | `0 8px 24px var(--mj-glass-shadow)` |
   | Mobile Drawer (6.2) | `--mj-sidebar-bg` | 30 | 14 | `0 8px 24px var(--mj-glass-shadow)` |
   | Mobile header (6.2) | `--mantine-color-body` | 24 | 0, 1 px bottom border `--mj-border` instead of the edge | none |
+  | Desktop header, scrolled (6.1) | `--mantine-color-body` | 24 | 0, 1 px bottom border `--mj-border` instead of the edge | none |
   | Card (7.3) | `--mj-card-bg` | 16 | 10 | `0 1px 2px rgba(0,0,0,0.06), 0 6px 16px var(--mj-glass-shadow)` |
   | Menu dropdown (9.1); (phase E) chart tooltip (10.8) | `--mj-dropdown-bg` | 40 | 10 | `0 24px 60px var(--mj-glass-shadow), 0 2px 6px rgba(0,0,0,0.1)` |
   | Popover (8.2; phases B–P: 8.6, 8.7), Select / Combobox / TagsInput / MultiSelect dropdown | `--mj-dropdown-bg` | 40 | 14 | as the Menu |
@@ -49,7 +50,7 @@ Conventions:
   | Login panel (10.1) | `--mj-card-bg` | 40 | 16 | `0 24px 60px var(--mj-glass-shadow)` |
   | (phase E) Statistics block (10.8): the Card surface, without hover or press states | `--mj-card-bg` | 16 | 10 | as the Card |
 
-- Columns and list group header bars are a translucent fill (`--mj-column-bg`) without blur, edge or shadow. The desktop header is transparent with a 1 px bottom border (6.1). Inputs and default buttons are translucent too (`--mj-input-bg`, 3.2) but have no blur.
+- Columns and list group header bars are a translucent fill (`--mj-column-bg`) without blur, edge or shadow. The desktop header is transparent at scroll position 0 and glass while the page is scrolled (6.1). Inputs and default buttons are translucent too (`--mj-input-bg`, 3.2) but have no blur.
 - (phases C2, D) Two group header bars of the Day plan take a light variant fill in place of `--mj-column-bg`, still without blur, edge or shadow: the Plan draft bar `--mantine-color-blue-light`, the Conflicts bar `--mantine-color-orange-light` (10.7).
 - Pencil has no dashed stroke (README deviation 3). (phase C2) A Plan draft row is marked by a 2 px solid primary bar at its left edge, never by a dashed outline (10.7).
 - Wallpaper: `design.pen` draws a 3×3 mesh gradient of `wall.1`…`wall.9` behind the whole app (login included). CSS cannot draw a mesh gradient; code approximates it on `body`: `background-color: var(--mj-wall-5)` and nine `radial-gradient(at <x> <y>, var(--mj-wall-<n>) 0, transparent 60%)` layers at the mesh points (x, y in %: 1 = 0 0, 2 = 50 0, 3 = 100 0, 4 = 0 50, 5 = 42 58, 6 = 100 50, 7 = 0 100, 8 = 50 100, 9 = 100 100), `background-attachment: fixed`, `min-height: 100dvh`. The image layers paint over Mantine's translucent body color.
@@ -332,7 +333,7 @@ Sidebar (`AppShell.Navbar`, width 240): the navbar itself is transparent and bor
 - States: text color, dimmed icon; hover background `--mj-hover`; active background `--mj-active` with the icon in text color; Mantine focus ring. Active = «Сроки» on `/`; a Project on its Board and on its Archive; «Журнал времени» on `/time`; «Настройки» on `/settings`; (phase C1) «План» on `/plan`; (phase E) «Статистика» on `/stats`.
 - Badge: Mantine `Badge` size sm (18 px), variant filled, color red, `circle` for one digit.
 
-Header (`AppShell.Header`): transparent (no fill, no blur; the wallpaper shows through), 1 px `--mj-border` at the bottom, padding 0 16, items centered vertically. It starts at x = 240, after the sidebar gutter.
+Header (`AppShell.Header`): at scroll position 0 transparent (no fill, no blur; the wallpaper shows through), 1 px `--mj-border` at the bottom; while the page is scrolled away from its top (`window.scrollY > 0`; the page scrolls on `body`) glass like the mobile header (section 2: fill `--mantine-color-body`, blur 24, 1 px `--mj-border` bottom line, no shadow), so the content under it is blurred; the switch is instant, without a transition (task 066). Padding 0 16, items centered vertically. It starts at x = 240, after the sidebar gutter.
 
 - Left: the page title (20/28, 600, one line, ellipsis):
   - `/`: «Сроки»;

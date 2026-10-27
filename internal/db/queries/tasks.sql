@@ -60,3 +60,13 @@ SELECT id, deadline_date, deadline_time FROM tasks WHERE deadline_date IS NOT NU
 
 -- name: SetTaskDeadlineAt :exec
 UPDATE tasks SET deadline_at = ? WHERE id = ?;
+
+-- name: InsertRecurrenceCopy :one
+INSERT INTO tasks (project_id, column_id, position, title, description, search_text,
+                   deadline_date, deadline_time, deadline_at, deadline_set_at, estimate_minutes, muted,
+                   checklist_total, checklist_done, completed_at, importance, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id;
+
+-- name: SetCopiedDescription :exec
+UPDATE tasks SET description = ?, search_text = ?, checklist_total = ?, checklist_done = ? WHERE id = ?;

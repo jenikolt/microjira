@@ -68,6 +68,20 @@ func (q *Queries) ListProjectRecurrenceTaskIDs(ctx context.Context, projectID in
 	return items, nil
 }
 
+const setRecurrenceCopied = `-- name: SetRecurrenceCopied :exec
+UPDATE tasks SET recurrence_copied_at = ? WHERE id = ?
+`
+
+type SetRecurrenceCopiedParams struct {
+	RecurrenceCopiedAt sql.NullInt64
+	ID                 int64
+}
+
+func (q *Queries) SetRecurrenceCopied(ctx context.Context, arg SetRecurrenceCopiedParams) error {
+	_, err := q.db.ExecContext(ctx, setRecurrenceCopied, arg.RecurrenceCopiedAt, arg.ID)
+	return err
+}
+
 const setRecurrenceMonthDay = `-- name: SetRecurrenceMonthDay :exec
 UPDATE task_recurrences SET month_day = ?, updated_at = ? WHERE task_id = ?
 `

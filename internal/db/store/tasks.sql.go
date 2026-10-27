@@ -199,6 +199,61 @@ func (q *Queries) InsertCapturedTask(ctx context.Context, arg InsertCapturedTask
 	return id, err
 }
 
+const insertRecurrenceCopy = `-- name: InsertRecurrenceCopy :one
+INSERT INTO tasks (project_id, column_id, position, title, description, search_text,
+                   deadline_date, deadline_time, deadline_at, deadline_set_at, estimate_minutes, muted,
+                   checklist_total, checklist_done, completed_at, importance, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id
+`
+
+type InsertRecurrenceCopyParams struct {
+	ProjectID       int64
+	ColumnID        int64
+	Position        int64
+	Title           string
+	Description     string
+	SearchText      string
+	DeadlineDate    sql.NullString
+	DeadlineTime    sql.NullString
+	DeadlineAt      sql.NullInt64
+	DeadlineSetAt   sql.NullInt64
+	EstimateMinutes sql.NullInt64
+	Muted           int64
+	ChecklistTotal  int64
+	ChecklistDone   int64
+	CompletedAt     sql.NullInt64
+	Importance      sql.NullString
+	CreatedAt       int64
+	UpdatedAt       int64
+}
+
+func (q *Queries) InsertRecurrenceCopy(ctx context.Context, arg InsertRecurrenceCopyParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, insertRecurrenceCopy,
+		arg.ProjectID,
+		arg.ColumnID,
+		arg.Position,
+		arg.Title,
+		arg.Description,
+		arg.SearchText,
+		arg.DeadlineDate,
+		arg.DeadlineTime,
+		arg.DeadlineAt,
+		arg.DeadlineSetAt,
+		arg.EstimateMinutes,
+		arg.Muted,
+		arg.ChecklistTotal,
+		arg.ChecklistDone,
+		arg.CompletedAt,
+		arg.Importance,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const insertTask = `-- name: InsertTask :one
 INSERT INTO tasks (project_id, column_id, position, title, search_text, completed_at, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -339,6 +394,29 @@ func (q *Queries) ListTaskTagIDs(ctx context.Context, taskID int64) ([]ListTaskT
 		return nil, err
 	}
 	return items, nil
+}
+
+const setCopiedDescription = `-- name: SetCopiedDescription :exec
+UPDATE tasks SET description = ?, search_text = ?, checklist_total = ?, checklist_done = ? WHERE id = ?
+`
+
+type SetCopiedDescriptionParams struct {
+	Description    string
+	SearchText     string
+	ChecklistTotal int64
+	ChecklistDone  int64
+	ID             int64
+}
+
+func (q *Queries) SetCopiedDescription(ctx context.Context, arg SetCopiedDescriptionParams) error {
+	_, err := q.db.ExecContext(ctx, setCopiedDescription,
+		arg.Description,
+		arg.SearchText,
+		arg.ChecklistTotal,
+		arg.ChecklistDone,
+		arg.ID,
+	)
+	return err
 }
 
 const setTaskDeadlineAt = `-- name: SetTaskDeadlineAt :exec

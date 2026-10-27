@@ -98,6 +98,45 @@ func wantPostponed(
 	}
 }
 
+// TestRecurrenceFromBot is AC-5 of task 057, Bot paths: «Готово» and «В
+// следующую колонку» into a Final column each make exactly one copy (P-27).
+func TestRecurrenceFromBot(t *testing.T) {
+	a := newTestAPI(t)
+	server := botServer(a)
+	board := getBoard(t, a, newProject(t, a, map[string]any{"name": "Дом"}).Id)
+
+	done := recurringTask(t, a, board, board.Columns[0], "Полить цветы")
+
+	if outcome, err := server.CompleteFromBot(t.Context(), done.Id); err != nil || outcome.Kind != telegram.OutcomeDone {
+		t.Fatalf("CompleteFromBot: outcome %d, err %v; want OutcomeDone", outcome.Kind, err)
+	}
+
+	if _, err := server.CompleteFromBot(t.Context(), done.Id); err != nil {
+		t.Fatalf("CompleteFromBot again: %v", err)
+	}
+
+	if ids := wantCopies(t, a, done, 1, "«Готово» twice"); len(ids) == 1 {
+		wantAtEnd(t, a, ids[0], board.Columns[0], "the copy of «Готово»")
+	}
+
+	next := recurringTask(t, a, board, board.Columns[1], "Сменить фильтр")
+
+	if outcome, err := server.NextColumnFromBot(t.Context(), next.Id); err != nil || outcome.Kind != telegram.OutcomeDone {
+		t.Fatalf("NextColumnFromBot: outcome %d, err %v; want OutcomeDone", outcome.Kind, err)
+	}
+
+	wantCopies(t, a, next, 1, "«В следующую колонку» into Готово")
+
+	// A move into a non-Final column is no completion.
+	moved := recurringTask(t, a, board, board.Columns[0], "Протереть пыль")
+
+	if _, err := server.NextColumnFromBot(t.Context(), moved.Id); err != nil {
+		t.Fatalf("NextColumnFromBot into «В работе»: %v", err)
+	}
+
+	wantCopies(t, a, moved, 0, "«В следующую колонку» into «В работе»")
+}
+
 // TestCompleteFromBot is AC-7.
 func TestCompleteFromBot(t *testing.T) {
 	a := newTestAPI(t)

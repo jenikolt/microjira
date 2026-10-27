@@ -41,3 +41,6 @@ SELECT id, completed_at, archived_at FROM tasks WHERE column_id = ? ORDER BY pos
 
 -- name: MoveTaskRow :exec
 UPDATE tasks SET column_id = ?, position = ?, completed_at = ?, archived_at = ?, version = version + 1, updated_at = ? WHERE id = ?;
+
+-- name: ListColumnTasksToComplete :many
+SELECT id FROM tasks WHERE column_id = ? AND completed_at IS NULL ORDER BY position;

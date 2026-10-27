@@ -179,11 +179,16 @@ func (s *Server) DeleteColumn(ctx context.Context, request apigen.DeleteColumnRe
 		}
 	}
 
+	copies, err := s.newRecurrenceCopies(ctx)
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
 	now := s.clock.Now().UnixMilli()
 
 	err = s.inTx(ctx, func(q *store.Queries) error {
 		if target != nil {
-			if err := moveColumnTasks(ctx, q, column, *target, now); err != nil {
+			if err := moveColumnTasks(ctx, q, copies, column, *target, now); err != nil {
 				return err
 			}
 		}
@@ -195,6 +200,8 @@ func (s *Server) DeleteColumn(ctx context.Context, request apigen.DeleteColumnRe
 		return rewriteColumnPositions(ctx, q, column.ProjectID)
 	})
 	if err != nil {
+		copies.discard()
+
 		return nil, s.projectsError(ctx, err)
 	}
 
@@ -230,8 +237,10 @@ func invalidColumnTarget() *Error {
 // moveColumnTasks moves every Task of source, Archived ones included, to the end
 // of target in its Position order and gives each of them the Completed and
 // Archived state of P-6 (steps 1 to 3 of deleteColumn). It runs inside the one
-// transaction of the delete.
-func moveColumnTasks(ctx context.Context, q *store.Queries, source, target store.Column, now int64) error {
+// transaction of the delete. Every Task that becomes Completed here gets its
+// one Recurrence copy (P-27) after all of them moved, so the copies never
+// share a Position with a moved Task and never go into source.
+func moveColumnTasks(ctx context.Context, q *store.Queries, copies *recurrenceCopies, source, target store.Column, now int64) error {
 	tasks, err := q.ListColumnTasksForMove(ctx, source.ID)
 	if err != nil {
 		return err
@@ -242,6 +251,8 @@ func moveColumnTasks(ctx context.Context, q *store.Queries, source, target store
 	if err != nil {
 		return err
 	}
+
+	var completed []int64
 
 	for _, task := range tasks {
 		completedAt, archivedAt := completionOnMove(
@@ -258,7 +269,17 @@ func moveColumnTasks(ctx context.Context, q *store.Queries, source, target store
 			return err
 		}
 
+		if !task.CompletedAt.Valid && completedAt.Valid {
+			completed = append(completed, task.ID)
+		}
+
 		position++
+	}
+
+	for _, id := range completed {
+		if err := copies.spawn(ctx, q, id, now, source.ID); err != nil {
+			return err
+		}
 	}
 
 	return nil
@@ -364,6 +385,11 @@ func (s *Server) UpdateColumn(ctx context.Context, request apigen.UpdateColumnRe
 		name = *trimmedName
 	}
 
+	copies, err := s.newRecurrenceCopies(ctx)
+	if err != nil {
+		return nil, s.projectsError(ctx, err)
+	}
+
 	now := s.clock.Now().UnixMilli()
 	nameKey := projectNameKey(name)
 
@@ -378,6 +404,17 @@ func (s *Server) UpdateColumn(ctx context.Context, request apigen.UpdateColumnRe
 			return Conflict(apigen.ErrorCodeNameTaken)
 		case err != nil && !errors.Is(err, sql.ErrNoRows):
 			return err
+		}
+
+		// The Tasks the new Final flag completes are listed first: after the
+		// write the copies cannot tell them apart (P-27).
+		var completed []int64
+
+		if isFinal != 0 && row.IsFinal == 0 {
+			completed, err = q.ListColumnTasksToComplete(ctx, row.ID)
+			if err != nil {
+				return err
+			}
 		}
 
 		if isFinal != row.IsFinal {
@@ -406,10 +443,23 @@ func (s *Server) UpdateColumn(ctx context.Context, request apigen.UpdateColumnRe
 			UpdatedAt: now,
 			ID:        row.ID,
 		})
+		if err != nil {
+			return err
+		}
 
-		return err
+		// After the flag is written, so a copy whose target is this Column
+		// sees it Final and is created Completed.
+		for _, id := range completed {
+			if err := copies.spawn(ctx, q, id, now, 0); err != nil {
+				return err
+			}
+		}
+
+		return nil
 	})
 	if err != nil {
+		copies.discard()
+
 		return nil, s.projectsError(ctx, err)
 	}
 

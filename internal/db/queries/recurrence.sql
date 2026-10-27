@@ -19,3 +19,6 @@ SELECT r.task_id
 FROM task_recurrences AS r
 JOIN tasks AS t ON t.id = r.task_id
 WHERE t.project_id = ?;
+
+-- name: SetRecurrenceCopied :exec
+UPDATE tasks SET recurrence_copied_at = ? WHERE id = ?;

@@ -15,6 +15,7 @@ import (
 
 	"microjira/internal/db/store"
 	"microjira/internal/telegram"
+	"microjira/internal/tz"
 )
 
 // maxAttempts is the try count of A-10: one first try and at most four retries.
@@ -168,6 +169,25 @@ func (e *Engine) silent(settings store.Setting, location *time.Location) bool {
 	}
 
 	return inQuietHours(e.clock.Now().In(location).Format("15:04"), settings.QuietFrom, settings.QuietTo)
+}
+
+var _ telegram.QuietSource = (*Engine)(nil)
+
+// QuietNow answers whether a message sent now arrives without sound (P-16.2):
+// the silent rule of the Reminders over the settings row and the Owner time
+// zone. The capture and `/today` replies of the Bot read it (P-26).
+func (e *Engine) QuietNow(ctx context.Context) (bool, error) {
+	settings, err := e.q.GetSettings(ctx)
+	if err != nil {
+		return false, fmt.Errorf("read settings: %w", err)
+	}
+
+	location, err := tz.LoadOwnerLocation(settings.TimeZone.String)
+	if err != nil {
+		return false, fmt.Errorf("owner time zone: %w", err)
+	}
+
+	return e.silent(settings, location), nil
 }
 
 // markSent records a sent message and its Telegram id.

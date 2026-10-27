@@ -104,12 +104,17 @@ func NewServices(ctx context.Context, cfg config.Config, db *sql.DB, clk clock.C
 		return Services{}, err
 	}
 
+	// The engine owns the Quiet hours rule, so the Bot replies of P-26 read it
+	// from there (A-10, A-11).
+	engine := newReminderEngine(db, botService, clk, logger)
+	botService.SetQuietSource(engine)
+
 	return Services{
 		Auth:        authService,
 		CSRF:        csrf,
 		Proxies:     security.NewTrustedProxies(cfg.TrustedProxies),
 		Telegram:    botService,
-		Reminders:   newReminderEngine(db, botService, clk, logger),
+		Reminders:   engine,
 		Attachments: attachmentStore,
 		Backup:      backup.New(db, root, cfg.DataDir, clk, logger),
 		AutoArchive: autoarchive.New(db, clk, logger),

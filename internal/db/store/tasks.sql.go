@@ -158,6 +158,46 @@ func (q *Queries) GetTaskView(ctx context.Context, id int64) (GetTaskViewRow, er
 	return i, err
 }
 
+const insertCapturedTask = `-- name: InsertCapturedTask :one
+INSERT INTO tasks (project_id, column_id, position, title, description, search_text, checklist_total,
+                   checklist_done, completed_at, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id
+`
+
+type InsertCapturedTaskParams struct {
+	ProjectID      int64
+	ColumnID       int64
+	Position       int64
+	Title          string
+	Description    string
+	SearchText     string
+	ChecklistTotal int64
+	ChecklistDone  int64
+	CompletedAt    sql.NullInt64
+	CreatedAt      int64
+	UpdatedAt      int64
+}
+
+func (q *Queries) InsertCapturedTask(ctx context.Context, arg InsertCapturedTaskParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, insertCapturedTask,
+		arg.ProjectID,
+		arg.ColumnID,
+		arg.Position,
+		arg.Title,
+		arg.Description,
+		arg.SearchText,
+		arg.ChecklistTotal,
+		arg.ChecklistDone,
+		arg.CompletedAt,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const insertTask = `-- name: InsertTask :one
 INSERT INTO tasks (project_id, column_id, position, title, search_text, completed_at, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?)

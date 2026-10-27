@@ -114,6 +114,16 @@ const (
 	TextNoAccessButton = "Нет доступа"
 )
 
+// The replies of quick capture (P-26.1). They are answers, so «Уведомления»
+// does not stop them (P-26).
+const (
+	// TextCaptured is the first line of the reply to a created Task; the verb
+	// stands for the escaped Title.
+	TextCaptured = "✅ Создана: <b>%s</b>"
+	// TextNoProject answers a capture while no Project exists.
+	TextNoProject = "Сначала создайте проект в microjira"
+)
+
 // MonthsShort are the month abbreviations of P-7, January first. They match the
 // dayjs `ru` locale `MMM` form that 004 uses: the short form carries a full stop
 // except for May, June and July, which are written out.

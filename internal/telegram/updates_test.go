@@ -2,6 +2,8 @@ package telegram
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -367,4 +369,182 @@ func TestMyChatMember(t *testing.T) {
 			t.Fatalf("state: got %q, want %q", got, StateNone)
 		}
 	})
+}
+
+// fakeQuiet is the Quiet hours rule the routing tests drive (P-16.2).
+type fakeQuiet struct {
+	quiet bool
+	err   error
+	calls int
+}
+
+// QuietNow answers the scripted value.
+func (f *fakeQuiet) QuietNow(_ context.Context) (bool, error) {
+	f.calls++
+
+	return f.quiet, f.err
+}
+
+// textMessage builds one text message of a private chat with a message id.
+func textMessage(chatID, userID int64, messageID int, text string) *models.Update {
+	update := startMessage(chatID, userID, "owner", "Owner", text)
+	update.Message.ID = messageID
+
+	return update
+}
+
+// newCaptureService is the Bot of the routing tests: the Linked chat 555 and
+// the user 777, the public URL of the AC block, a fake Task logic that answers
+// a created Task and a fake Quiet hours rule.
+func newCaptureService(t *testing.T) (*testService, *fakeActions, *fakeQuiet) {
+	t.Helper()
+
+	fixture, actions := newCallbackService(t)
+	actions.capture = CaptureOutcome{
+		Kind: CaptureCreated, TaskID: 9, Title: "Позвонить маме", ProjectName: "Дом", ColumnName: "Сделать",
+	}
+
+	quiet := &fakeQuiet{}
+	fixture.svc.SetQuietSource(quiet)
+
+	if _, err := fixture.db.ExecContext(context.Background(),
+		"UPDATE settings SET public_url = 'http://192.168.1.10:8080' WHERE id = 1"); err != nil {
+		t.Fatalf("set the public url: %v", err)
+	}
+
+	return fixture, actions, quiet
+}
+
+// TestCaptureRouting proves the routing of AC-2 and AC-3 (P-26.1, P-16.1,
+// P-16.2): a text of the Linked chat and its user reaches CaptureFromBot and
+// gets its reply, silent inside the Quiet hours and sent while «Уведомления» is
+// off; every other message, every command but /start and a redelivery get
+// nothing.
+func TestCaptureRouting(t *testing.T) {
+	t.Run("a text of the linked chat is captured and answered", func(t *testing.T) {
+		fixture, _, _ := newCaptureService(t)
+
+		if _, err := fixture.db.ExecContext(context.Background(),
+			"UPDATE settings SET notifications_enabled = 0 WHERE id = 1"); err != nil {
+			t.Fatalf("turn notifications off: %v", err)
+		}
+
+		deliver(fixture, textMessage(callbackChat, callbackUser, 100, "Позвонить маме #дом"))
+
+		wantCalls(t, fixture, `CaptureFromBot(100, "Позвонить маме #дом")`, "SendMessage")
+
+		sent := fixture.api.SentMessages()[0]
+
+		if want := "✅ Создана: <b>Позвонить маме</b>\nДом · Сделать"; sent.Text != want {
+			t.Errorf("reply: got %q, want %q", sent.Text, want)
+		}
+
+		if chatID, ok := sent.ChatID.(int64); !ok || chatID != callbackChat {
+			t.Errorf("reply chat: got %v, want %d", sent.ChatID, callbackChat)
+		}
+
+		if sent.DisableNotification {
+			t.Error("DisableNotification: got true outside the quiet hours, want false")
+		}
+
+		if got, want := keyboardJSON(t, sent.ReplyMarkup),
+			`{"inline_keyboard":[[{"text":"Открыть","url":"http://192.168.1.10:8080/tasks/9"},`+
+				`{"text":"В план на сегодня","callback_data":"v1:plantoday:9"}]]}`; got != want {
+			t.Errorf("keyboard: got %s, want %s", got, want)
+		}
+	})
+
+	t.Run("inside the quiet hours the reply is silent", func(t *testing.T) {
+		fixture, _, quiet := newCaptureService(t)
+		quiet.quiet = true
+
+		deliver(fixture, textMessage(callbackChat, callbackUser, 100, "Позвонить маме"))
+
+		sent := fixture.api.SentMessages()
+		if len(sent) != 1 || !sent[0].DisableNotification {
+			t.Fatalf("replies: got %d, want 1 with DisableNotification true", len(sent))
+		}
+	})
+
+	t.Run("a failed quiet check sends with sound", func(t *testing.T) {
+		fixture, _, quiet := newCaptureService(t)
+		quiet.quiet, quiet.err = true, errors.New("settings unreadable")
+
+		deliver(fixture, textMessage(callbackChat, callbackUser, 100, "Позвонить маме"))
+
+		sent := fixture.api.SentMessages()
+		if len(sent) != 1 || sent[0].DisableNotification {
+			t.Fatalf("replies: got %d, want 1 with DisableNotification false", len(sent))
+		}
+	})
+
+	t.Run("no project", func(t *testing.T) {
+		fixture, actions, _ := newCaptureService(t)
+		actions.capture = CaptureOutcome{Kind: CaptureNoProject}
+
+		deliver(fixture, textMessage(callbackChat, callbackUser, 100, "Позвонить маме"))
+
+		if got := lastReply(t, fixture); got != TextNoProject {
+			t.Errorf("reply: got %q, want %q", got, TextNoProject)
+		}
+
+		if sent := fixture.api.SentMessages()[0]; sent.ReplyMarkup != nil {
+			t.Errorf("keyboard: got %+v, want none", sent.ReplyMarkup)
+		}
+	})
+
+	t.Run("a repeated message gets no reply", func(t *testing.T) {
+		fixture, actions, _ := newCaptureService(t)
+		actions.capture = CaptureOutcome{Kind: CaptureRepeated}
+
+		deliver(fixture, textMessage(callbackChat, callbackUser, 100, "Позвонить маме"))
+
+		wantCalls(t, fixture, `CaptureFromBot(100, "Позвонить маме")`)
+	})
+
+	t.Run("a failed capture gets no reply", func(t *testing.T) {
+		fixture, actions, _ := newCaptureService(t)
+		actions.err = errors.New("database is locked")
+
+		deliver(fixture, textMessage(callbackChat, callbackUser, 100, "Позвонить маме"))
+
+		wantCalls(t, fixture, `CaptureFromBot(100, "Позвонить маме")`)
+	})
+
+	t.Run("everything else is ignored", func(t *testing.T) {
+		fixture, _, _ := newCaptureService(t)
+
+		// The user in another chat, another user in the Linked chat (P-16.1).
+		deliver(fixture, textMessage(556, callbackUser, 100, "Позвонить маме"))
+		deliver(fixture, textMessage(callbackChat, 778, 101, "Позвонить маме"))
+		// Commands other than /start and /today (P-26.1).
+		deliver(fixture, textMessage(callbackChat, callbackUser, 102, "/help"))
+		deliver(fixture, textMessage(callbackChat, callbackUser, 103, "/help@"+testBotUsername+" me"))
+		deliver(fixture, textMessage(callbackChat, callbackUser, 104, "/startx"))
+		// A text without a character, and a photo with a caption (P-1).
+		deliver(fixture, textMessage(callbackChat, callbackUser, 105, " \n\t "))
+
+		photo := textMessage(callbackChat, callbackUser, 106, "")
+		photo.Message.Caption = "Позвонить маме"
+		photo.Message.Photo = []models.PhotoSize{{FileID: "photo-1"}}
+		deliver(fixture, photo)
+
+		// A group of the user (P-16.1).
+		deliver(fixture, groupMessage(callbackChat, callbackUser, "Позвонить маме"))
+
+		wantCalls(t, fixture)
+	})
+}
+
+// keyboardJSON is the inline keyboard of one sent message as Telegram reads
+// it.
+func keyboardJSON(t *testing.T, markup models.ReplyMarkup) string {
+	t.Helper()
+
+	raw, err := json.Marshal(markup)
+	if err != nil {
+		t.Fatalf("marshal the keyboard: %v", err)
+	}
+
+	return string(raw)
 }

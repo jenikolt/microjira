@@ -36,6 +36,7 @@ const (
 type fakeActions struct {
 	api     *telegramtest.FakeAPI
 	outcome ButtonOutcome
+	capture CaptureOutcome
 	err     error
 }
 
@@ -81,6 +82,14 @@ func (f *fakeActions) NextColumnFromBot(_ context.Context, taskID int64) (Button
 	f.api.Record(fmt.Sprintf("NextColumnFromBot(%d)", taskID))
 
 	return f.outcome, f.err
+}
+
+// CaptureFromBot records the call with its message id and text and answers the
+// scripted capture outcome (056).
+func (f *fakeActions) CaptureFromBot(_ context.Context, messageID int64, text string) (CaptureOutcome, error) {
+	f.api.Record(fmt.Sprintf("CaptureFromBot(%d, %q)", messageID, text))
+
+	return f.capture, f.err
 }
 
 // newCallbackService is the Bot of the button tests: the Linked chat 555 with

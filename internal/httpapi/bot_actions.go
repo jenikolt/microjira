@@ -1,6 +1,7 @@
 // bot_actions.go implements the Task logic of the Reminder buttons of P-16.4
 // (026, 055): a press completes, postpones, mutes, plans or moves a Task
-// through the very rules and write paths the API uses.
+// through the very rules and write paths the API uses. Quick capture (056)
+// creates a Task the way createTask does.
 package httpapi
 
 import (
@@ -13,6 +14,7 @@ import (
 
 	"microjira/internal/apigen"
 	"microjira/internal/db/store"
+	"microjira/internal/markdown"
 	"microjira/internal/telegram"
 	"microjira/internal/tz"
 )
@@ -249,6 +251,146 @@ func (s *Server) NextColumnFromBot(ctx context.Context, taskID int64) (telegram.
 		}
 
 		return telegram.ButtonOutcome{Kind: telegram.OutcomeMoved, ColumnName: next.Name}, nil
+	})
+}
+
+// CaptureFromBot creates one Task from a quick capture message of the Linked
+// chat (P-26.1, data-model.md 00012) in one transaction (A-6) with one clock
+// read. A message id not above `telegram_link.last_capture_message_id` is a
+// redelivery: CaptureRepeated, no write. Without a Project the id is stored and
+// the answer is CaptureNoProject, so a redelivery gets no second answer. Else
+// the Task goes to the end of the capture target the way createTask writes it
+// (P-4, P-6: Completed at once in a Final column), with the Description and the
+// Tags of ParseCapture, and the id is stored.
+func (s *Server) CaptureFromBot(ctx context.Context, messageID int64, text string) (telegram.CaptureOutcome, error) {
+	now := s.clock.Now().UnixMilli()
+
+	var outcome telegram.CaptureOutcome
+
+	err := s.inTx(ctx, func(q *store.Queries) error {
+		link, err := q.GetTelegramLink(ctx)
+		if err != nil {
+			return err
+		}
+
+		if link.LastCaptureMessageID.Valid && messageID <= link.LastCaptureMessageID.Int64 {
+			outcome = telegram.CaptureOutcome{Kind: telegram.CaptureRepeated}
+
+			return nil
+		}
+
+		projectID, columnID, err := resolveCaptureTarget(ctx, q)
+		if err != nil {
+			return err
+		}
+
+		if projectID == nil {
+			outcome = telegram.CaptureOutcome{Kind: telegram.CaptureNoProject}
+
+			return storeCaptureMessageID(ctx, q, messageID, now)
+		}
+
+		if columnID == nil {
+			// A Project keeps 1–20 Columns (P-3): the id stays unstored, so the
+			// message is retried once the data is whole again.
+			return fmt.Errorf("capture target: project %d has no column", *projectID)
+		}
+
+		outcome, err = insertCapturedTask(ctx, q, *projectID, *columnID, text, now)
+		if err != nil {
+			return err
+		}
+
+		return storeCaptureMessageID(ctx, q, messageID, now)
+	})
+	if err != nil {
+		return telegram.CaptureOutcome{}, err
+	}
+
+	return outcome, nil
+}
+
+// insertCapturedTask writes the Task of one capture at the end of the Column
+// (P-6), with its Tags, and answers CaptureCreated with the names of the reply.
+// A message without a non-space character gives no Title and writes nothing:
+// the Bot never hands one over, so it answers CaptureRepeated (no reply).
+func insertCapturedTask(ctx context.Context, q *store.Queries, projectID, columnID int64, text string, now int64) (telegram.CaptureOutcome, error) {
+	tags, err := q.ListTags(ctx)
+	if err != nil {
+		return telegram.CaptureOutcome{}, err
+	}
+
+	tagKeys := make(map[string]int64, len(tags))
+	for _, tag := range tags {
+		tagKeys[tag.NameKey] = tag.ID
+	}
+
+	capture := telegram.ParseCapture(text, tagKeys)
+	if capture.Title == "" {
+		return telegram.CaptureOutcome{Kind: telegram.CaptureRepeated}, nil
+	}
+
+	project, err := q.GetProject(ctx, projectID)
+	if err != nil {
+		return telegram.CaptureOutcome{}, err
+	}
+
+	column, err := q.GetColumn(ctx, columnID)
+	if err != nil {
+		return telegram.CaptureOutcome{}, err
+	}
+
+	// The end of the Column counts its Archived Tasks too (P-13).
+	position, err := q.CountColumnTasks(ctx, column.ID)
+	if err != nil {
+		return telegram.CaptureOutcome{}, err
+	}
+
+	completedAt := sql.NullInt64{}
+	if column.IsFinal != 0 {
+		completedAt = sql.NullInt64{Int64: now, Valid: true}
+	}
+
+	total, done := markdown.CountChecklist(capture.Description)
+
+	id, err := q.InsertCapturedTask(ctx, store.InsertCapturedTaskParams{
+		ProjectID:      project.ID,
+		ColumnID:       column.ID,
+		Position:       position,
+		Title:          capture.Title,
+		Description:    capture.Description,
+		SearchText:     markdown.SearchText(capture.Title, capture.Description),
+		ChecklistTotal: int64(total),
+		ChecklistDone:  int64(done),
+		CompletedAt:    completedAt,
+		CreatedAt:      now,
+		UpdatedAt:      now,
+	})
+	if err != nil {
+		return telegram.CaptureOutcome{}, err
+	}
+
+	for _, tagID := range capture.TagIDs {
+		if err := q.InsertTaskTag(ctx, store.InsertTaskTagParams{TaskID: id, TagID: tagID}); err != nil {
+			return telegram.CaptureOutcome{}, err
+		}
+	}
+
+	return telegram.CaptureOutcome{
+		Kind:        telegram.CaptureCreated,
+		TaskID:      id,
+		Title:       capture.Title,
+		ProjectName: project.Name,
+		ColumnName:  column.Name,
+	}, nil
+}
+
+// storeCaptureMessageID records the last handled capture message (data-model.md
+// 00012), the guard against a redelivered update.
+func storeCaptureMessageID(ctx context.Context, q *store.Queries, messageID, now int64) error {
+	return q.SetLastCaptureMessageID(ctx, store.SetLastCaptureMessageIDParams{
+		LastCaptureMessageID: sql.NullInt64{Int64: messageID, Valid: true},
+		UpdatedAt:            now,
 	})
 }
 

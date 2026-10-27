@@ -19,6 +19,12 @@ INSERT INTO tasks (project_id, column_id, position, title, search_text, complete
 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
+-- name: InsertCapturedTask :one
+INSERT INTO tasks (project_id, column_id, position, title, description, search_text, checklist_total,
+                   checklist_done, completed_at, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id;
+
 -- name: UpdateTaskFields :exec
 UPDATE tasks SET title = ?, description = ?, search_text = ?, deadline_date = ?, deadline_time = ?,
        deadline_at = ?, deadline_set_at = ?, estimate_minutes = ?, muted = ?, checklist_total = ?,

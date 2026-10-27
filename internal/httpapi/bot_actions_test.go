@@ -1,18 +1,27 @@
 // bot_actions_test.go proves the Task logic of the Bot buttons of P-16.4 over a
 // real database: the completion through the body of CompleteTask and the
 // Postpone through 013's UpdateTaskFields (026 AC-7, AC-8), and the buttons of
-// phase T (055 AC-4 to AC-6).
+// phase T (055 AC-4 to AC-6), and the quick capture of 056 (AC-2, AC-3).
 package httpapi_test
 
 import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/json"
 	"fmt"
+	"os"
 	"testing"
 	"time"
 
 	"github.com/go-telegram/bot/models"
 
 	"microjira/internal/apigen"
+	"microjira/internal/db/store"
 	"microjira/internal/httpapi"
+	"microjira/internal/markdown"
+	"microjira/internal/reminders"
+	"microjira/internal/seed"
 	"microjira/internal/telegram"
 	"microjira/internal/telegram/telegramtest"
 )
@@ -773,5 +782,359 @@ func TestButtonOutcomesFromBot(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// The Linked chat, its user and the public URL of 056's AC block.
+const (
+	captureChat      = 555
+	captureUser      = 777
+	capturePublicURL = "http://192.168.1.10:8080"
+)
+
+// captureInstance is one Instance of the capture tests: the Bot service the app
+// wires to the Server and the fake client behind it.
+type captureInstance struct {
+	a       *testAPI
+	service *telegram.Service
+	fake    *telegramtest.FakeAPI
+}
+
+// newCaptureInstance starts an Instance whose Bot is linked to chat 555 and
+// user 777, with the public URL set and the reminders engine over the harness
+// database and clock as the Quiet hours rule, the way NewServices wires it. A
+// seeded Instance holds the demo dataset of seed.md at the reference now.
+func newCaptureInstance(t *testing.T, seeded bool) *captureInstance {
+	t.Helper()
+
+	fake := &telegramtest.FakeAPI{}
+	a, service := newTestAPIWithTelegram(t, fake)
+
+	if seeded {
+		root, err := os.OpenRoot(a.dataDir)
+		if err != nil {
+			t.Fatalf("open the data dir root: %v", err)
+		}
+
+		t.Cleanup(func() {
+			if err := root.Close(); err != nil {
+				t.Errorf("close the data dir root: %v", err)
+			}
+		})
+
+		if _, err := seed.Run(t.Context(), a.db, root, a.clock); err != nil {
+			t.Fatalf("seed.Run: %v", err)
+		}
+	}
+
+	// LinkedChat ensures the link row; the ids are then written directly.
+	if _, _, _, err := service.LinkedChat(t.Context()); err != nil {
+		t.Fatalf("LinkedChat: %v", err)
+	}
+
+	execSQL(t, a, "UPDATE telegram_link SET chat_id = ?, user_id = ?, state = 'linked' WHERE id = 1",
+		captureChat, captureUser)
+	execSQL(t, a, "UPDATE settings SET public_url = ? WHERE id = 1", capturePublicURL)
+
+	service.SetQuietSource(reminders.New(reminders.Options{DB: a.db, Clock: a.clock, Telegram: service}))
+
+	return &captureInstance{a: a, service: service, fake: fake}
+}
+
+// execSQL runs one fixture statement.
+func execSQL(t *testing.T, a *testAPI, query string, args ...any) {
+	t.Helper()
+
+	if _, err := a.db.ExecContext(t.Context(), query, args...); err != nil {
+		t.Fatalf("exec %q: %v", query, err)
+	}
+}
+
+// send hands one text message of a private chat to a Bot service.
+func (c *captureInstance) send(service *telegram.Service, chatID, userID int64, messageID int, text string) {
+	service.HandleUpdate(context.Background(), nil, &models.Update{Message: &models.Message{
+		ID:   messageID,
+		Chat: models.Chat{ID: chatID, Type: models.ChatTypePrivate},
+		From: &models.User{ID: userID, Username: "owner"},
+		Text: text,
+	}})
+}
+
+// capture sends one message of the Linked chat and its user to the app's Bot.
+func (c *captureInstance) capture(messageID int, text string) {
+	c.send(c.service, captureChat, captureUser, messageID, text)
+}
+
+// tasksTitled counts the Tasks of one Title.
+func (c *captureInstance) tasksTitled(t *testing.T, title string) int {
+	t.Helper()
+
+	return countRows(t, c.a, "SELECT COUNT(*) FROM tasks WHERE title = ?", title)
+}
+
+// taskTitled answers the id of the one Task of a Title.
+func (c *captureInstance) taskTitled(t *testing.T, title string) int64 {
+	t.Helper()
+
+	var id int64
+
+	if err := c.a.db.QueryRowContext(t.Context(), "SELECT id FROM tasks WHERE title = ?", title).Scan(&id); err != nil {
+		t.Fatalf("find the Task %q: %v", title, err)
+	}
+
+	return id
+}
+
+// tagID answers the id of one seeded Tag by its name key.
+func (c *captureInstance) tagID(t *testing.T, nameKey string) int64 {
+	t.Helper()
+
+	var id int64
+
+	if err := c.a.db.QueryRowContext(t.Context(), "SELECT id FROM tags WHERE name_key = ?", nameKey).Scan(&id); err != nil {
+		t.Fatalf("find the Tag %q: %v", nameKey, err)
+	}
+
+	return id
+}
+
+// replyKeyboard is the inline keyboard of one sent message as Telegram reads it.
+func replyKeyboard(t *testing.T, markup models.ReplyMarkup) string {
+	t.Helper()
+
+	raw, err := json.Marshal(markup)
+	if err != nil {
+		t.Fatalf("marshal the keyboard: %v", err)
+	}
+
+	return string(raw)
+}
+
+// TestCaptureFromBot is 056 AC-2 and AC-3 over a real database (P-26.1, P-26,
+// P-16.1, P-16.2, data-model.md 00012).
+func TestCaptureFromBot(t *testing.T) {
+	t.Run("the AC-2 message", testCaptureAC2)
+	t.Run("the Description, its checklist and a Final column", testCaptureFinalColumn)
+	t.Run("no project", testCaptureNoProject)
+	t.Run("a redelivery, a restart and a lower id", testCaptureRepeated)
+	t.Run("other chats, other users and commands", testCaptureIgnored)
+	t.Run("a new link starts a new sequence", testCaptureRelink)
+}
+
+// testCaptureAC2 is the AC-2 message on the seeded database, with «Уведомления»
+// off and then inside the Quiet hours.
+func testCaptureAC2(t *testing.T) {
+	c := newCaptureInstance(t, true)
+
+	// «Уведомления» off: the reply is an answer and goes out (P-26).
+	execSQL(t, c.a, "UPDATE settings SET notifications_enabled = 0 WHERE id = 1")
+
+	c.capture(100, "Позвонить маме #дом")
+
+	id := c.taskTitled(t, "Позвонить маме")
+	task := getTask(t, c.a, id)
+	todo := seededColumn(t, c.a, "Дом", "Сделать")
+
+	if task.ProjectId != todo.ProjectId || task.ColumnId != todo.Id {
+		t.Errorf("target: got project %d column %d, want «Дом» · «Сделать» (%d, %d)",
+			task.ProjectId, task.ColumnId, todo.ProjectId, todo.Id)
+	}
+
+	if task.Position != 4 {
+		t.Errorf("position: got %d, want 4 (the end of «Сделать»)", task.Position)
+	}
+
+	if task.Description != "" || task.Version != 1 || task.CompletedAt != nil {
+		t.Errorf("task: got description %q, version %d, completedAt %v; want \"\", 1, nil",
+			task.Description, task.Version, task.CompletedAt)
+	}
+
+	if task.CreatedAt != testNow.UnixMilli() || task.UpdatedAt != testNow.UnixMilli() {
+		t.Errorf("timestamps: got %d / %d, want %d", task.CreatedAt, task.UpdatedAt, testNow.UnixMilli())
+	}
+
+	wantIDList(t, "tagIds", task.TagIds, c.tagID(t, "дом"))
+
+	sent := c.fake.SentMessages()
+	if len(sent) != 1 {
+		t.Fatalf("replies: got %d, want 1", len(sent))
+	}
+
+	if want := "✅ Создана: <b>Позвонить маме</b>\nДом · Сделать"; sent[0].Text != want {
+		t.Errorf("reply: got %q, want %q", sent[0].Text, want)
+	}
+
+	if chatID, ok := sent[0].ChatID.(int64); !ok || chatID != captureChat {
+		t.Errorf("reply chat: got %v, want %d", sent[0].ChatID, captureChat)
+	}
+
+	wantKeyboard := fmt.Sprintf(`{"inline_keyboard":[[{"text":"Открыть","url":"%s/tasks/%d"},`+
+		`{"text":"В план на сегодня","callback_data":"v1:plantoday:%d"}]]}`, capturePublicURL, id, id)
+	if got := replyKeyboard(t, sent[0].ReplyMarkup); got != wantKeyboard {
+		t.Errorf("keyboard: got %s, want %s", got, wantKeyboard)
+	}
+
+	// 11:00 in Moscow is outside the seeded Quiet hours 23:00–08:00.
+	if sent[0].DisableNotification {
+		t.Error("DisableNotification at 11:00: got true, want false")
+	}
+
+	// 23:30 in Moscow is inside them: the next reply is silent (P-16.2).
+	c.a.clock.Set(time.Date(2026, 10, 14, 20, 30, 0, 0, time.UTC))
+	c.capture(101, "Купить хлеб")
+
+	sent = c.fake.SentMessages()
+	if len(sent) != 2 || !sent[1].DisableNotification {
+		t.Fatalf("replies: got %d, want a second one with DisableNotification true", len(sent))
+	}
+}
+
+// testCaptureFinalColumn is a capture with a Description into a chosen Final
+// column: Completed at once (P-6), the checklist counts and the search text of
+// createTask and updateTask.
+func testCaptureFinalColumn(t *testing.T) {
+	c := newCaptureInstance(t, true)
+	done := seededColumn(t, c.a, "Дом", "Готово")
+
+	execSQL(t, c.a, "UPDATE settings SET capture_column_id = ? WHERE id = 1", done.Id)
+
+	c.capture(100, "Купить к ужину #ДОМ #новое\n\n- [ ] молоко\n- [x] хлеб\n")
+
+	id := c.taskTitled(t, "Купить к ужину #новое")
+	task := getTask(t, c.a, id)
+
+	// «Готово» of «Дом» holds the two seeded Tasks, the Archived one included.
+	if task.ColumnId != done.Id || task.Position != 2 {
+		t.Errorf("place: got column %d position %d, want «Готово» %d at 2", task.ColumnId, task.Position, done.Id)
+	}
+
+	if task.CompletedAt == nil || *task.CompletedAt != testNow.UnixMilli() {
+		t.Errorf("completedAt: got %v, want %d", task.CompletedAt, testNow.UnixMilli())
+	}
+
+	if want := "- [ ] молоко\n- [x] хлеб"; task.Description != want {
+		t.Errorf("description: got %q, want %q", task.Description, want)
+	}
+
+	if task.ChecklistTotal != 2 || task.ChecklistDone != 1 {
+		t.Errorf("checklist: got %d/%d, want 1/2", task.ChecklistDone, task.ChecklistTotal)
+	}
+
+	stored := readStoredTask(t, c.a, id)
+	if want := markdown.SearchText("Купить к ужину #новое", "- [ ] молоко\n- [x] хлеб"); stored.SearchText != want {
+		t.Errorf("search_text: got %q, want %q", stored.SearchText, want)
+	}
+
+	wantIDList(t, "tagIds", task.TagIds, c.tagID(t, "дом"))
+
+	sent := c.fake.SentMessages()
+	if len(sent) != 1 || sent[0].Text != "✅ Создана: <b>Купить к ужину #новое</b>\nДом · Готово" {
+		t.Errorf("replies: got %d, want the one capture reply", len(sent))
+	}
+}
+
+// testCaptureNoProject is AC-3 without a Project: one answer, no Task, and no
+// second answer to a redelivery.
+func testCaptureNoProject(t *testing.T) {
+	c := newCaptureInstance(t, false)
+
+	c.capture(100, "Позвонить маме")
+	c.capture(100, "Позвонить маме")
+
+	if got := countRows(t, c.a, "SELECT COUNT(*) FROM tasks"); got != 0 {
+		t.Errorf("tasks: got %d, want 0", got)
+	}
+
+	sent := c.fake.SentMessages()
+	if len(sent) != 1 || sent[0].Text != telegram.TextNoProject {
+		t.Fatalf("replies: got %d, want the one answer %q", len(sent), telegram.TextNoProject)
+	}
+
+	if sent[0].ReplyMarkup != nil {
+		t.Errorf("keyboard: got %+v, want none", sent[0].ReplyMarkup)
+	}
+}
+
+// testCaptureRepeated is AC-3's guard: the same id twice, then again through a
+// new Bot service over the same database (a restart), then a lower id.
+func testCaptureRepeated(t *testing.T) {
+	c := newCaptureInstance(t, true)
+
+	c.capture(100, "Позвонить маме")
+	c.capture(100, "Позвонить маме")
+
+	restarted := &telegramtest.FakeAPI{}
+	service := telegram.NewService(telegram.Options{
+		API: restarted, DB: c.a.db, Clock: c.a.clock, Configured: true,
+	})
+	service.SetSleep(func(ctx context.Context, _ time.Duration) error { return ctx.Err() })
+	service.SetTaskActions(botServer(c.a))
+
+	c.send(service, captureChat, captureUser, 100, "Позвонить маме")
+	c.send(service, captureChat, captureUser, 99, "Позвонить маме")
+
+	if got := c.tasksTitled(t, "Позвонить маме"); got != 1 {
+		t.Errorf("tasks: got %d, want 1", got)
+	}
+
+	if got := len(c.fake.SentMessages()) + len(restarted.SentMessages()); got != 1 {
+		t.Errorf("replies: got %d, want 1", got)
+	}
+}
+
+// testCaptureIgnored is AC-3's strangers: the user in another chat, another
+// user in the Linked chat and /help create nothing, answer nothing and leave
+// the guard where it was.
+func testCaptureIgnored(t *testing.T) {
+	c := newCaptureInstance(t, true)
+	before := countRows(t, c.a, "SELECT COUNT(*) FROM tasks")
+
+	c.send(c.service, 556, captureUser, 100, "Позвонить маме")
+	c.send(c.service, captureChat, 778, 101, "Позвонить маме")
+	c.capture(102, "/help")
+
+	if got := countRows(t, c.a, "SELECT COUNT(*) FROM tasks"); got != before {
+		t.Errorf("tasks: got %d, want %d", got, before)
+	}
+
+	if sent := c.fake.SentMessages(); len(sent) != 0 {
+		t.Errorf("replies: got %d, want none", len(sent))
+	}
+
+	c.capture(1, "Позвонить маме")
+
+	if got := c.tasksTitled(t, "Позвонить маме"); got != 1 {
+		t.Errorf("tasks after message 1: got %d, want 1", got)
+	}
+}
+
+// testCaptureRelink is AC-3's new link: after /start <code> the stored id is
+// cleared, so message 1 of the new sequence is captured (data-model.md 00012).
+func testCaptureRelink(t *testing.T) {
+	c := newCaptureInstance(t, true)
+
+	c.capture(100, "Позвонить маме")
+
+	hash := sha256.Sum256([]byte("relink-code"))
+
+	err := store.New(c.a.db).SetTelegramPending(t.Context(), store.SetTelegramPendingParams{
+		PendingCodeHash:  hash[:],
+		PendingExpiresAt: sql.NullInt64{Int64: c.a.clock.Now().Add(telegram.LinkValidity).UnixMilli(), Valid: true},
+		UpdatedAt:        c.a.clock.Now().UnixMilli(),
+	})
+	if err != nil {
+		t.Fatalf("SetTelegramPending: %v", err)
+	}
+
+	c.capture(101, "/start relink-code")
+
+	if sent := c.fake.SentMessages(); len(sent) != 2 || sent[1].Text != telegram.TextLinked {
+		t.Fatalf("replies: got %d, want the capture reply and %q", len(sent), telegram.TextLinked)
+	}
+
+	c.capture(1, "Записать показания счётчика")
+
+	if got := c.tasksTitled(t, "Записать показания счётчика"); got != 1 {
+		t.Errorf("tasks after the new link: got %d, want 1", got)
 	}
 }

@@ -15,7 +15,7 @@ WHERE id = 1;
 -- name: LinkTelegramChat :execrows
 UPDATE telegram_link
 SET chat_id = ?, user_id = ?, display_name = ?, linked_at = ?, state = 'linked',
-    pending_code_hash = NULL, pending_expires_at = NULL, updated_at = ?
+    pending_code_hash = NULL, pending_expires_at = NULL, last_capture_message_id = NULL, updated_at = ?
 WHERE id = 1
   AND state = 'pending'
   AND pending_code_hash = sqlc.arg(code_hash)
@@ -36,3 +36,6 @@ WHERE id = 1 AND chat_id = ? AND state <> 'pending';
 UPDATE telegram_link
 SET state = 'linked', updated_at = ?
 WHERE id = 1 AND chat_id = ? AND state = 'blocked';
+
+-- name: SetLastCaptureMessageID :exec
+UPDATE telegram_link SET last_capture_message_id = ?, updated_at = ? WHERE id = 1;

@@ -1,5 +1,5 @@
 // render.go builds the Reminder, Digest and missed-message texts of 025
-// (P-16.2–P-16.5, A-11). Every function here is pure: it takes the data the
+// (P-16.2–P-16.5, A-11) and the replies of phase T (P-26). Every function here is pure: it takes the data the
 // reminders engine read, and no clock, no database and no Bot state reach it.
 package telegram
 
@@ -154,6 +154,24 @@ func RenderMissed(items []ReminderItem, today string) OutMessage {
 	}
 
 	return OutMessage{Text: text}
+}
+
+// RenderCaptured builds the reply to a created Task (P-26.1): the Title, the
+// Project and Column, and one row with «Открыть» (only with a public URL) and
+// «В план на сегодня». No Tag appears (ADR 0007).
+func RenderCaptured(outcome CaptureOutcome, publicURL string) OutMessage {
+	text := fmt.Sprintf(TextCaptured, escapeTitle(outcome.Title)) + "\n" +
+		EscapeHTML(outcome.ProjectName) + TextSeparator + EscapeHTML(outcome.ColumnName)
+
+	buttons := make([]Button, 0, 2)
+
+	if publicURL != "" {
+		buttons = append(buttons, Button{Text: ButtonOpen, URL: fmt.Sprintf(TaskURLFormat, publicURL, outcome.TaskID)})
+	}
+
+	buttons = append(buttons, Button{Text: ButtonPlanToday, Data: fmt.Sprintf(CallbackPlanToday, outcome.TaskID)})
+
+	return OutMessage{Text: text, Keyboard: inRows(buttons)}
 }
 
 // reminderKeyboard builds the keyboard of one Reminder (P-16.3 (T), P-16.4):

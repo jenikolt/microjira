@@ -62,3 +62,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?);
 
 -- name: SeedSetTaskPlanDate :exec
 UPDATE tasks SET plan_date = ? WHERE id = ?;
+
+-- name: SeedInsertTaskRecurrence :exec
+INSERT INTO task_recurrences (task_id, kind, weekdays, interval_days, month_day, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?);

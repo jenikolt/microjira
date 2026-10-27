@@ -277,3 +277,76 @@ Global DoD in AGENTS.md, plus:
 - `CompleteColumnTasks` writes every not yet Completed Task of a Column at once; list the ids first, or the copies cannot know which Tasks changed. An Archived Task is never in that list (it is already Completed).
 - Blocks P/1…P/5 and P/6a…P/6e are copied contract text, not hand-written lines: they do not count in the ≈ lines of the Parts table and are no reason to stop (their oracle is the byte-identical move). Part A moves ≈ 69 YAML lines; each appears twice in the diff (added to `api/openapi.yaml`, removed from `docs/spec/api-planned.md`).
 - Work the Parts in order, one commit each; do not ask before starting them.
+
+## Report
+
+### What changed
+
+Part A — the Recurrence field (`5d1c698`):
+
+- `internal/db/migrations/00013_recurrence.sql`: `-- +goose Up` plus the 00013 DDL of `docs/spec/data-model.md`, byte-identical (`diff` of the block against the file below line 1 is empty).
+- `api/openapi.yaml`: blocks P/1…P/5 and P/6a…P/6e moved from `docs/spec/api-planned.md`, each at its place and in order; the six `Rules:` lines replaced as the headings say. A check script found each block of `main:docs/spec/api-planned.md` as a byte-identical substring of `api/openapi.yaml`. `api-planned.md` keeps each heading and the line "Moved into `api/openapi.yaml` by task 057 Part A."
+- `internal/db/queries/recurrence.sql`: `GetTaskRecurrence`, `UpsertTaskRecurrence`, `DeleteTaskRecurrence`, `SetRecurrenceMonthDay`, `ListProjectRecurrenceTaskIDs`. Generated code is regenerated (`internal/apigen`, `internal/db/store`, `web/src/api/gen`).
+- `internal/httpapi/recurrence.go` (new): `taskRecurrence`, `recurrenceOf` (`weekdays` ascending and never `null`, `intervalDays` `null` unless `after_completion`), `checkRecurrence` (the five field codes of block P/1), `recurrenceChanged`, `writeRecurrence` (upsert / delete / no write; `month_day` of a new `monthly` rule from the Deadline date the request leaves), `captureMonthDay`, `projectRecurrenceSet`.
+- `internal/httpapi/tasks.go`: `taskView` answers `recurrence`. `UpdateTask` reads the row in its transaction after the Archived check. `mergeTaskPatch` reports the Recurrence checks with the other field errors and counts a changed Recurrence as a change (one `UpdateTaskFields` write, one `version + 1`, not guarded by `version`). Then `writeRecurrence` runs.
+- `internal/httpapi/board.go`: one `ListProjectRecurrenceTaskIDs` set per Board; `toAPICard` sets `hasRecurrence` on every Card.
+- `internal/httpapi/bot_actions.go`: `PostponeFromBot` fills a `monthly` row without a day from the new Deadline date (no extra bump).
+
+Part B — pure rules and helpers (`75c806c`):
+
+- `internal/planning/recurrence.go`: `Recurrence`, the kind constants and `NextDeadlineDate` (daily, weekdays, monthly with the search from the month of `prev`, after_completion), on date strings only.
+- `internal/markdown/checklist.go`: `UncheckAll`. `internal/markdown/attachments.go`: `ReplaceAttachmentIDs` (the pattern of `RemoveAttachmentImages`, fences skipped).
+- `internal/attachments/store.go`: `(*Store).CopyFile` through the one `os.Root`: `MkdirAll` 0o700, an `O_EXCL` target, both files closed, a partial target removed.
+
+Part C — the copy on every path (`ef83b17`):
+
+- Queries: `SetRecurrenceCopied` (`recurrence.sql`), `InsertRecurrenceCopy` and `SetCopiedDescription` (`tasks.sql`), `ListColumnTasksToComplete` (`columns.sql`).
+- `internal/httpapi/recurrence.go`: `spawnRecurrenceCopy` with the contract signature (steps 1–5 of Contracts → The copy), its helpers `nextDeadline`, `recurrenceTarget`, `copyTaskTags`, `copyAttachments`, and `recurrenceCopies` (files, location, created ids; `spawn`, `discard`).
+- The calls: `moveTaskRow` (when `completed_at` goes from NULL to a value), `completeTaskTx` (after `MoveTaskRow`), `moveTaskToProjectRow` (same condition), `UpdateColumn` (`ListColumnTasksToComplete` before `CompleteColumnTasks`, spawn after `UpdateColumn` wrote the flag), `moveColumnTasks` (spawn after all moves, `excludeColumnID = source.ID`). `MoveTask`, `CompleteTask`, `MoveTaskToProject`, `UpdateColumn`, `DeleteColumn` and `CompleteFromBot` read the Owner location before `inTx` (`newRecurrenceCopies`); `NextColumnFromBot` uses the location that `botPress` reads. Every caller calls `discard` (`RemoveTaskDir` of each copy) after a failed transaction.
+- Step 18 search: the writes that turn `completed_at` from NULL to a value are `MoveTaskRow` (in `moveTaskRow`, `completeTaskTx` and `moveColumnTasks`; `RestoreTask` keeps `completed_at`, `UncompleteColumnTasks` clears it), `MoveTaskToProjectRow` and `CompleteColumnTasks`. Each is one of the five paths and calls `spawn`. `InsertTask`, `InsertCapturedTask`, `InsertRecurrenceCopy` and the seed create a Task Completed in a Final column; they are not completions (Contracts → "Not completions").
+
+Part D — seed:
+
+- `internal/db/queries/seed.sql`: `SeedInsertTaskRecurrence`. `internal/seed/data.go`: `taskSpec.Recurrence`; «Оплатить коммунальные услуги» gets `monthly`. `internal/seed/seed.go`: `insertRecurrence` writes `month_day` = the day of the Task's Deadline date (13 at the reference now).
+- `docs/spec/data-model.md`: `Status: built (task 057).` on 00013. `docs/spec/architecture.md`: the two marks now say `(phase P, built: task 057)`.
+
+No web file changed except the regenerated `web/src/api/gen`.
+
+### Decisions
+
+- The Part A helpers of the Recurrence field live in `internal/httpapi/recurrence.go`, created in Part A. The Files table creates that file in Part C, and Part C adds the copy to the same file. This is a file-split choice: `tasks.go` keeps only the calls.
+- The five completion bodies take one `*recurrenceCopies` (the `s.attachments` store, the Owner location and the ids of the copies created) in place of the two parameters `files` and `loc`. `updateColumn` and `deleteColumn` can make several copies in one transaction, and the caller must remove the files of all of them after a rollback. `spawnRecurrenceCopy` keeps the contract signature; `recurrenceCopies.spawn` calls it.
+- `InsertRecurrenceCopy` writes the unchecked Description with its `search_text` and Checklist counts. `SetCopiedDescription` runs only when `ReplaceAttachmentIDs` changed the Description (a copy with an image link). The result is the same as an unconditional write, with one statement less.
+- The `task_recurrences` row of the copy is written with `UpsertTaskRecurrence` (`created_at = updated_at = completedAt`). The Contracts list no extra insert query.
+- `moveColumnTasks` collects the Tasks it completed and spawns their copies after the loop. Otherwise a copy in the delete target could take a Position that a moved Task takes next.
+- `checkRecurrence` also answers `out_of_range` for a weekday outside 1–7 and an `intervalDays` outside 1–365. The validator answers these first; the check keeps a database CHECK from ever giving a 500, as `checkDayRule` does.
+- In `UpdateTask`, `month_day` is captured through `captureMonthDay` only when the rule does not change. A changed rule is upserted with its own `month_day`: the day of the current Deadline for a new `monthly` rule, NULL for the other kinds.
+- A copy whose source has Attachments fails with an error (the completion rolls back, 500) when the Server has no attachment store. Only the Bot test server (`httpapi.New` without `Attachments`) has none. This avoids a nil dereference.
+- `NextDeadlineDate` answers `""` for a date that does not parse or for a `weekdays` rule without a bit. `spawnRecurrenceCopy` treats `""` as an error (500, rolled back); only corrupt data can reach it.
+- The seed Recurrence row takes `created_at = updated_at = createdAt` (now − 240 h). seed.md gives it no stamp, and Tags and Day rules use the same rule.
+
+### Deviations
+
+- None in behavior or contract. Size: Part A ≈ 290 hand-written production lines (the moved YAML not counted), Part B ≈ 280, Part C ≈ 450, Part D ≈ 50. No commit is near 1 000 production lines.
+
+### Follow-ups
+
+- The recorded mockup fixtures (`web/mockups/fixtures/recorded/**`) carry no planned field yet (no `planDate` either). The DoD forbids web changes here, so this task did not run `go tool task mockups:fixtures`. Task 074 or the contract close can re-record them.
+
+### Acceptance criteria and oracles
+
+The task-reviewer runs on the same model as this session, so it is not an oracle here. Each criterion names its independent oracle; the test named with it is the regression pin.
+
+- AC-1: block P/1 of `api/openapi.yaml` (the field codes `required`, `invalid_format` and `duplicate` on `recurrence.weekdays` and `recurrence.intervalDays`; `maximum: 365` gives `out_of_range` through the generated validator), P/2 and P/3 (always sent), `docs/spec/data-model.md` Planned changes 00013 and its version rule (one `version + 1` per request, no write for an equal rule), P-27. Pin: `internal/httpapi/tasks_test.go` `TestUpdateTaskRecurrence`. It checks the five 400s (and `monthly` with N), weekdays [4, 1] read back as [1, 4], one bump together with a Title change, no bump for the same rule, `null` clears it (the raw JSON says `null`), `hasRecurrence` true and then false, and no bump for `null` without a row.
+- AC-2: P-27 «Каждый месяц» (the day of the Deadline when the Recurrence is set, or of the first Deadline set after it) and data-model.md 00013 (`month_day` NULL until a Deadline gives it). Pins: `TestUpdateTaskRecurrence/month_day` (31; NULL → 20 → still 20 after 2026-12-05; `daily` → NULL; `monthly` again → 5) and `internal/httpapi/bot_actions_test.go` `TestPostponeFromBot/month_day` (15 after «На завтра» at 2026-10-14 11:00 Moscow, one bump, kept after «Через неделю»).
+- AC-3: P-27 ("the next matching date after the previous Deadline date", the example 31 Jan → 28 Feb → 31 Mar) and seed.md "Recurrence (phase P)" (2026-11-13). Pin: `internal/planning/recurrence_test.go` `TestNextDeadlineDate`: every AC case, plus daily without catch-up, the weekdays catch-up, `MonthDay` 0 and December → January.
+- AC-4: P-27 (items unchecked, image links point at the copies), A-12 (`attachments/<taskId>/<id>.<ext>`), A-13 (the Checklist and image patterns). Pins: `internal/markdown/checklist_test.go` `TestUncheckAll` (Description B plus a fence with `- [x] code`; markers, `X`, CRLF, non-items), `internal/markdown/attachments_test.go` `TestReplaceAttachmentIDs` ({5: 9}; `/50` and `/7` stay; a title is kept; a fence and a plain link stay) and `internal/attachments/store_test.go` `TestCopyFile` (3/5.png → 8/9.png with the same bytes; the source stays; no overwrite; no leftover after a missing source).
+- AC-5: P-27 "one copy per Task, ever", ADR 0002 (completion only by entering a Final column), `docs/spec/data-model.md` `tasks.column_id` (no cascade). Pins: `internal/httpapi/recurrence_test.go` `TestRecurrenceCopyPaths`. For each of the five paths it checks one copy of a recurring Task and none of a plain one, and no second copy after a re-completion (moveTask, completeTask, updateColumn off and on). It also checks no copy for Final → Final (moveTask, moveTaskToProject) or for a create in a Final column, the copy into the Column at Position 0 that has just become Final (created Completed), and deleteColumn of the Pool column and of the Column at Position 0 (204, the copy at the end of «В работе», no Task left in the deleted Column). A mutation that drops the `excludeColumnID` rule makes both deleteColumn cases answer 500. Bot paths: `internal/httpapi/bot_actions_test.go` `TestRecurrenceFromBot` («Готово» twice → 1 copy; «В следующую колонку» into Готово → 1; into «В работе» → 0).
+- AC-6: P-27 (what the copy carries and where it goes) and data-model.md (`version` defaults to 1; `recurrence_copied_at` has no bump). Pin: `TestRecurrenceCopyContent`, with a Pool column («В работе») and without one («Сделать»). It checks the Title; Description B unchecked, with the image id of the copied Attachment and its file byte-identical; Tags [дом]; high; 60; Muted; the rule [1, 4]; 2026-10-19 18:00 (15:00 UTC); no Time entries; Plan date `null`; `version` 1; the end of the target Column; the source `version + 1` and `recurrence_copied_at` = now. Its third case removes the source file: completeTask answers 500, the source stays as it was, and no copy row or copy directory remains.
+- AC-7: seed.md "Recurrence (phase P)" (the Card shows `repeat`; the copy has Deadline 2026-11-13 with no time, Tags «дом», no Estimate and no Plan date, at the end of «Сделать» of «Дом») and "Tasks (phases B, C1, P)" (only «Оплатить коммунальные услуги» has a Recurrence, «Каждый месяц»). Pin: `internal/httpapi/seed_test.go` `TestSeedDerivedValues/recurrence`. It runs last, because it completes a seed Task.
+
+Visual criteria: none. The task changes no UI, so there are no screenshots.
+
+### Verify
+
+Parts A–D: every `go tool task` line of `## Verify` passes, `go tool task verify` included.

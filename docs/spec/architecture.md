@@ -313,8 +313,8 @@ CLI (`cmd/microjira`): `serve` (default when no argument), `healthcheck` (GET `h
 - `RemoveAttachmentImages(md, id) string`: removes every image `![...](/api/v1/attachments/<id>)` (optional title) and the line if it becomes empty.
 - `SearchText(title, desc) string`: first drop Markdown backslash escapes (a `\` before an ASCII punctuation character, which the editor writes for `_`, `*` and others) and decode the entities `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&#39;`; then lower-case (`strings.ToLower`) and `ё`→`е`.
 - Search query: lower-case and `ё`→`е` (no unescaping), escape `%`, `_` and `\`, then `search_text LIKE '%' || ? || '%' ESCAPE '\'`.
-- (phase P, planned: task 057) `UncheckAll(md) string`: rewrites `[x]` and `[X]` of the checklist pattern above to `[ ]` outside fenced code blocks, so a Recurrence copy has every Checklist item unchecked (P-27).
-- (phase P, planned: task 057) `ReplaceAttachmentIDs(md, map[int64]int64) string`: rewrites the target of every `![…](/api/v1/attachments/<old>)` to the new id, so the image links of a Recurrence copy point at the copied Attachments (P-27).
+- (phase P, built: task 057) `UncheckAll(md) string`: rewrites `[x]` and `[X]` of the checklist pattern above to `[ ]` outside fenced code blocks, so a Recurrence copy has every Checklist item unchecked (P-27).
+- (phase P, built: task 057) `ReplaceAttachmentIDs(md, map[int64]int64) string`: rewrites the target of every `![…](/api/v1/attachments/<old>)` to the new id, so the image links of a Recurrence copy point at the copied Attachments (P-27).
 
 ## A-14 Frontend
 

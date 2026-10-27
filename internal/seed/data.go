@@ -7,6 +7,10 @@ import "image/color"
 // generated images. `0` in an Estimate or in one of the two hour offsets means
 // "not set"; a nil DeadlineDays means the Deadline cell is "—".
 
+// recurrenceMonthly is the Recurrence «Каждый месяц» of seed.md "Tasks
+// (phases B, C1, P)" (data-model.md 00013 `task_recurrences.kind`).
+const recurrenceMonthly = "monthly"
+
 // descriptionA is Description A of seed.md («Купить продукты на неделю»).
 const descriptionA = `- [x] Молоко
 - [x] Хлеб
@@ -57,6 +61,7 @@ var dataset = []projectSpec{
 				Title:        "Оплатить коммунальные услуги",
 				Tags:         []string{"дом"},
 				DeadlineDays: days(-1),
+				Recurrence:   recurrenceMonthly,
 			},
 			{
 				Column:       "Сделать",
@@ -334,6 +339,10 @@ type taskSpec struct {
 	// PlanDays is the `D+n` offset of the Plan date; nil is the "—" cell (phase
 	// C1).
 	PlanDays *int
+	// Recurrence is the kind of the Recurrence (P-27); "" is none (phase P).
+	// Only `monthly` («Каждый месяц») occurs, and it takes the day of the
+	// Task's Deadline date.
+	Recurrence string
 }
 
 // entrySpec is one Time entry of a Task: the local date `D+Days`, the minutes

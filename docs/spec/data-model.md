@@ -331,7 +331,7 @@ The `telegram_link` column is created with the other phase T columns, so phase T
 
 ### 00013 recurrence (phase P)
 
-Status: planned (task 057 Part A). File: `internal/db/migrations/00013_recurrence.sql`.
+Status: built (task 057). File: `internal/db/migrations/00013_recurrence.sql`.
 
 ```sql
 CREATE TABLE task_recurrences (

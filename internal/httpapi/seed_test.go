@@ -513,6 +513,74 @@ func TestSeedDerivedValues(t *testing.T) {
 	t.Run("day_plan", func(t *testing.T) {
 		seedDayPlanValues(t, a)
 	})
+
+	// Last: it completes a seed Task and writes its copy.
+	t.Run("recurrence", func(t *testing.T) {
+		seedRecurrenceValues(t, a)
+	})
+}
+
+// seedRecurrenceValues proves 057 AC-7 on the seeded Instance: seed.md
+// "Recurrence (phase P)" and "Tasks (phases B, C1, P)".
+func seedRecurrenceValues(t *testing.T, a *testAPI) {
+	t.Helper()
+
+	const title = "Оплатить коммунальные услуги"
+
+	board := seedBoard(t, a, "Дом")
+
+	for _, card := range board.Cards {
+		if want := card.Title == title; card.HasRecurrence != want {
+			t.Errorf("card %q hasRecurrence: got %v, want %v", card.Title, card.HasRecurrence, want)
+		}
+	}
+
+	source := getTask(t, a, seedCard(t, board, title).Id)
+
+	if r := source.Recurrence; r == nil || r.Kind != apigen.RecurrenceKindMonthly || r.Weekdays == nil ||
+		len(r.Weekdays) != 0 || r.IntervalDays != nil {
+		t.Errorf("recurrence: got %+v, want {monthly [] null}", source.Recurrence)
+	}
+
+	completeTask(t, a, source.Id)
+
+	ids := wantCopies(t, a, source, 1, "completeTask")
+	if len(ids) != 1 {
+		return
+	}
+
+	copied := getTask(t, a, ids[0])
+
+	if copied.DeadlineDate == nil || *copied.DeadlineDate != "2026-11-13" || copied.DeadlineTime != nil {
+		t.Errorf("deadline: got %v %v, want 2026-11-13 null", copied.DeadlineDate, copied.DeadlineTime)
+	}
+
+	var home int64
+
+	for _, tag := range listTags(t, a) {
+		if tag.Name == "дом" {
+			home = tag.Id
+		}
+	}
+
+	if len(copied.TagIds) != 1 || copied.TagIds[0] != home {
+		t.Errorf("tagIds: got %v, want [%d] (дом)", copied.TagIds, home)
+	}
+
+	if copied.EstimateMinutes != nil || copied.PlanDate != nil {
+		t.Errorf("estimate and plan date: got %v, %v; want null, null", copied.EstimateMinutes, copied.PlanDate)
+	}
+
+	todo := board.Columns[0]
+	if todo.Name != "Сделать" {
+		t.Fatalf("first Column of «Дом»: got %q, want «Сделать»", todo.Name)
+	}
+
+	wantAtEnd(t, a, copied.Id, todo, "the copy")
+
+	moveTask(t, a, source.Id, map[string]any{"columnId": todo.Id, "placement": "end"})
+	completeTask(t, a, source.Id)
+	wantCopies(t, a, source, 1, "the second completion")
 }
 
 // seedDayPlanValues proves 054 AC-8 and AC-9 on the seeded Instance: the Day

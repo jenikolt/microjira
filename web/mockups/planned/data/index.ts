@@ -3,18 +3,16 @@ import { seedCycle } from './cycle.ts';
 import {
   dayCapacitySetting,
   type PlanIds,
-  planDates,
   plannedConflicts,
   plannedDayPlan,
   plannedDayRules,
   plannedDraft,
   plannedPool,
-  poolColumns,
   seedToday,
 } from './plan.ts';
 import { plannedBody as recurrenceBody } from './recurrence.ts';
 import { finalKind, plannedStatistics } from './stats.ts';
-import { boardPath, plannedTags, taskPath } from './tags.ts';
+import { boardPath, plannedTags } from './tags.ts';
 
 /*
  * The planned data of every phase in one place for the fixture API (ADR 0008):
@@ -28,10 +26,9 @@ const settingsPath = '/api/v1/settings';
 
 /**
  * plannedBody adds the planned fields of the frame's phases to a recorded JSON
- * answer: phase C1 the Day capacity setting,
- * `isPool` on every Column and `planDate` on every Card of a Board, and
- * `planDate` on a Task; phase P the Recurrence of a Card and a Task; phase E
- * `finalKind` on every Column of a Board.
+ * answer: phase C1 the Day capacity setting; phase P the Recurrence of a Card
+ * and a Task; phase E `finalKind` on every Column of a Board. The Pool flag and
+ * the Plan dates of phase C1 come with the recordings (task 072).
  */
 export function plannedBody(phases: string[], path: string, body: unknown, _ids: PlanIds): unknown {
   const withKinds = kindBody(phases, path, body);
@@ -43,30 +40,6 @@ export function plannedBody(phases: string[], path: string, body: unknown, _ids:
 
   if (path === settingsPath) {
     return { ...withRecurrence, dayCapacityMinutes: dayCapacitySetting };
-  }
-
-  if (boardPath.test(path) && 'columns' in withRecurrence && 'cards' in withRecurrence) {
-    const board = withRecurrence as {
-      project: { name: string };
-      columns: { name: string }[];
-      cards: { title: string }[];
-    };
-    return {
-      ...board,
-      columns: board.columns.map((column) => ({
-        ...column,
-        isPool: poolColumns.includes(`${board.project.name}/${column.name}`),
-      })),
-      cards: board.cards.map((card) => ({ ...card, planDate: planDates[card.title] ?? null })),
-    };
-  }
-
-  if (
-    taskPath.test(path) &&
-    'title' in withRecurrence &&
-    typeof withRecurrence.title === 'string'
-  ) {
-    return { ...withRecurrence, planDate: planDates[withRecurrence.title] ?? null };
   }
 
   return withRecurrence;

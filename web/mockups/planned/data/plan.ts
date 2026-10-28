@@ -280,14 +280,6 @@ const poolRows: PlanTaskRow[] = [
   },
 ];
 
-/** The Plan date of each seed Task, by Title; a Task not listed has none. */
-export const planDates: Record<string, string> = Object.fromEntries(
-  plannedRows.map((row) => [row.title, row.planDate as string]),
-);
-
-/** The Pool columns of seed.md "Columns", as `<Project>/<Column>` names. */
-export const poolColumns = ['Дом/Сделать', 'Работа/Бэклог'];
-
 function lookup(table: Record<string, number>, name: string): number {
   const id = table[name];
   if (id === undefined) {

@@ -1,7 +1,13 @@
 import { ActionIcon, Menu, Tooltip } from '@mantine/core';
 import { modals } from '@mantine/modals';
+import { notifications } from '@mantine/notifications';
+import { useQueryClient } from '@tanstack/react-query';
 import { Archive, ArrowLeft, ArrowRight, Ellipsis, Pencil, Trash } from 'lucide-react';
 import { useState } from 'react';
+import { errorMessage } from '../../api/errors';
+import { getGetBoardQueryKey } from '../../api/gen/endpoints/board/board';
+import { updateColumn } from '../../api/gen/endpoints/columns/columns';
+import { getListPoolTasksQueryKey } from '../../api/gen/endpoints/plan/plan';
 import type { Column as ColumnModel } from '../../api/gen/model';
 import { plural } from '../../i18n/plural';
 import { ru } from '../../i18n/ru';
@@ -36,8 +42,9 @@ export function confirmArchiveAll(column: ColumnModel, onConfirm: () => void): v
 
 /**
  * ColumnMenu is the one ⋯ of a Column (P-3, brief 9.2): `board.column.rename`,
- * the Final flag, the two moves and `common.delete`. Every ⋯ of the app carries
- * the same aria-label and tooltip (D2). A Final flag change or a delete that
+ * the Final flag, the Pool flag `board.column.pool` (a Column is never both),
+ * the two moves and `common.delete`. Every ⋯ of the app carries the same
+ * aria-label and tooltip (D2). A Final flag change or a delete that
  * touches Tasks asks first (P-6, P-3); 021 adds the archive-all item to a Final
  * Column.
  */
@@ -47,6 +54,20 @@ export function ColumnMenu({ column, columns, onRename }: ColumnMenuProps) {
   const archiveColumn = useArchiveColumnAction(column.projectId);
   const [deleting, setDeleting] = useState(false);
   const heldTasks = column.taskCount + column.archivedCount;
+  const queryClient = useQueryClient();
+
+  /** P-3: checking the flag moves it to this Column at once, without a dialog. */
+  function changePool() {
+    updateColumn(column.id, { isPool: column.isPool !== true })
+      .catch((error: unknown) => {
+        notifications.show({ color: 'red', message: errorMessage(error) });
+      })
+      .finally(() => {
+        void queryClient.invalidateQueries({ queryKey: getGetBoardQueryKey(column.projectId) });
+        // The pool of the Plan page follows the flag.
+        void queryClient.invalidateQueries({ queryKey: getListPoolTasksQueryKey() });
+      });
+  }
 
   function archiveAll() {
     // The unfiltered count of the Column: a Board filter never changes it (P-3).
@@ -117,8 +138,22 @@ export function ColumnMenu({ column, columns, onRename }: ColumnMenuProps) {
           </Menu.Item>
           {/* Mantine renders the check of a CheckboxItem in the leading slot;
               `closeMenuOnClick` closes the menu like every other item (9.2). */}
-          <Menu.CheckboxItem checked={column.isFinal} closeMenuOnClick onClick={changeFinal}>
+          <Menu.CheckboxItem
+            checked={column.isFinal}
+            disabled={column.isPool === true}
+            closeMenuOnClick
+            onClick={changeFinal}
+          >
             {t('board.column.final')}
+          </Menu.CheckboxItem>
+          {/* P-3: never on a Final column. */}
+          <Menu.CheckboxItem
+            checked={column.isPool === true}
+            disabled={column.isFinal}
+            closeMenuOnClick
+            onClick={changePool}
+          >
+            {t('board.column.pool')}
           </Menu.CheckboxItem>
           <Menu.Divider />
           <Menu.Item

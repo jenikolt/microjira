@@ -1,5 +1,0 @@
-/* The Pool icon of a Column header (phase C1, brief 7.2): the Final icon's box, dimmed. */
-.poolIcon {
-  display: flex;
-  color: var(--mantine-color-dimmed);
-}

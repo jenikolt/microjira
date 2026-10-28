@@ -13,7 +13,7 @@ import {
 import { DatePicker, TimeInput } from '@mantine/dates';
 import { notifications } from '@mantine/notifications';
 import { useQueryClient } from '@tanstack/react-query';
-import { Calendar, TriangleAlert } from 'lucide-react';
+import { Calendar, CalendarDays, TriangleAlert } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { errorMessage } from '../../api/errors';
 import { getGetAgendaQueryKey } from '../../api/gen/endpoints/agenda/agenda';
@@ -25,6 +25,7 @@ import type { Importance, Task } from '../../api/gen/model';
 import { type MessageKey, t } from '../../i18n/t';
 import { calendarLabelFormats, deadlineState, formatDeadline } from '../../lib/dates';
 import { DEADLINE_TEXT_COLOR } from '../board/DeadlineChip';
+import { PlanPicker } from '../plan/PlanPicker';
 import { useOwnerTimeZone } from '../settings/ownerTimeZone';
 import { deadlinePresets } from './deadlinePresets';
 import type { TaskAutosave, TaskFieldsPatch } from './useTaskAutosave';
@@ -58,7 +59,8 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
  * TaskProperties is the property block of the right pane (P-15, brief 8.1, 8.2):
  * `task.column` as a Select of the Board Columns that moves the Task,
  * `task.deadline` as a button with the Deadline in its state color and the P-7
- * popover, the Importance and Tags rows of P-23 (brief 8.1, 8.8), and
+ * popover, `task.plan` with its popover of P-24 (brief 8.1, 8.6), the
+ * Importance and Tags rows of P-23 (brief 8.1, 8.8), and
  * `task.mute`. The move runs through `runExclusive`, so it never races a save
  * of the same Task (P-5, P-6). An Archived Task is read-only (P-13): every
  * control is disabled and the popover never opens.
@@ -193,6 +195,13 @@ export function TaskProperties({ task, autosave }: TaskPropertiesProps) {
           </Popover.Dropdown>
         </Popover>
       </Row>
+      <PlanRow
+        planDate={task.planDate ?? null}
+        archived={archived}
+        onPick={(planDate) => {
+          void autosave.save({ planDate });
+        }}
+      />
       <TagRows task={task} archived={archived} autosave={autosave} />
       <Row label={t('task.mute')}>
         <Box style={{ flex: 1 }} />
@@ -206,6 +215,54 @@ export function TaskProperties({ task, autosave }: TaskPropertiesProps) {
         />
       </Row>
     </Stack>
+  );
+}
+
+interface PlanRowProps {
+  planDate: string | null;
+  archived: boolean;
+  onPick: (planDate: string | null) => void;
+}
+
+/**
+ * PlanRow is the row `task.plan` of brief 8.1: a Button like `task.deadline`
+ * with the Plan date in the P-7 date display and in text color, because a
+ * Plan date has no state colors; without one `task.notPlanned`. The popover of
+ * 8.6 saves a pick at once and closes. An Archived Task shows it disabled,
+ * like `task.deadline`.
+ */
+export function PlanRow({ planDate, archived, onPick }: PlanRowProps) {
+  const timeZone = useOwnerTimeZone();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Row label={t('task.plan')}>
+      <Popover position="bottom-end" offset={8} opened={open} onChange={setOpen} trapFocus>
+        <Popover.Target>
+          <Button
+            style={{ flex: 1 }}
+            variant="default"
+            justify="flex-start"
+            leftSection={<CalendarDays size={16} />}
+            disabled={archived}
+            onClick={() => setOpen((value) => !value)}
+          >
+            {planDate === null
+              ? t('task.notPlanned')
+              : formatDeadline(planDate, null, timeZone, Date.now())}
+          </Button>
+        </Popover.Target>
+        <Popover.Dropdown>
+          <PlanPicker
+            value={planDate}
+            onPick={(value) => {
+              setOpen(false);
+              onPick(value);
+            }}
+          />
+        </Popover.Dropdown>
+      </Popover>
+    </Row>
   );
 }
 

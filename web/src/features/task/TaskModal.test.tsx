@@ -721,6 +721,56 @@ describe('TaskModal', () => {
     expect(within(dialog()).getByRole('button', { name: 'Без срока' })).toBeInTheDocument();
   });
 
+  it('plan row', async () => {
+    // seed.md "Tasks (phases B, C1, P)": a Task without a Plan date, as
+    // «Написать ТЗ на лендинг».
+    const served = serveModal({ ...task105, planDate: null });
+    const user = userEvent.setup({ delay: null });
+    renderApp('/projects/1?task=105');
+    await screen.findByRole('dialog');
+
+    // AC-5: «План» reads «Не запланирована» (brief 8.1).
+    const row = within(dialog()).getByRole('button', { name: 'Не запланирована' });
+
+    await user.click(row);
+
+    // brief 8.6: a pick saves at once through the autosave and closes the popover.
+    await user.click(await screen.findByRole('button', { name: 'Сегодня' }));
+    await waitFor(() => {
+      expect(served.bodies).toEqual([{ planDate: '2026-10-14', version: 1 }]);
+    });
+    expect(await within(dialog()).findByRole('button', { name: 'Сегодня' })).toBeInTheDocument();
+
+    // The next pick sends the `version` the modal holds after the first save.
+    await user.click(within(dialog()).getByRole('button', { name: 'Сегодня' }));
+    await user.click(await screen.findByRole('button', { name: 'Понедельник' }));
+    await waitFor(() => {
+      expect(served.bodies[1]).toEqual({ planDate: '2026-10-19', version: 2 });
+    });
+    expect(await within(dialog()).findByRole('button', { name: '19 окт.' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['planned today', { ...task105, planDate: '2026-10-14' }, false],
+    ['Archived', { ...task105, planDate: '2026-10-14', completedAt: NOW, archivedAt: NOW }, true],
+  ])('plan row of a Task %s', async (_name, task, disabled) => {
+    serveModal(task);
+    renderApp('/projects/1?task=105');
+    await screen.findByRole('dialog');
+
+    // AC-5: «Починить кран на кухне» is planned on D+0, «Сегодня» (seed.md); an
+    // Archived Task shows the row read-only like «Срок» (P-13).
+    const row = within(dialog()).getByRole('button', { name: 'Сегодня' });
+
+    expect(row).toHaveTextContent('Сегодня');
+    if (disabled) {
+      expect(row).toBeDisabled();
+      expect(within(dialog()).getByRole('button', { name: 'Сегодня, 18:00' })).toBeDisabled();
+    } else {
+      expect(row).toBeEnabled();
+    }
+  });
+
   it('mute switch', async () => {
     const served = serveModal();
     const user = userEvent.setup({ delay: null });

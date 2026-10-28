@@ -4,6 +4,7 @@ import { notifications } from '@mantine/notifications';
 import { errorMessage } from '@product/api/errors';
 import { getGetBoardQueryKey } from '@product/api/gen/endpoints/board/board';
 import { updateColumn } from '@product/api/gen/endpoints/columns/columns';
+import { getListPoolTasksQueryKey } from '@product/api/gen/endpoints/plan/plan';
 import type { Column as ColumnModel, ColumnPatch } from '@product/api/gen/model';
 import { useArchiveColumnAction } from '@product/features/archive/useArchiveActions';
 import { confirmFinalChange, DeleteColumnModal } from '@product/features/board/ColumnDialogs';
@@ -12,22 +13,19 @@ import { plural } from '@product/i18n/plural';
 import { useQueryClient } from '@tanstack/react-query';
 import { Archive, ArrowLeft, ArrowRight, Ellipsis, Pencil, Trash } from 'lucide-react';
 import { useState } from 'react';
-import type { PlannedColumn } from '../../../api/plan';
 import type { FinalKind, FinalKindColumn } from '../../../api/stats';
 import { ru } from '../../i18n/ru';
 import { format, t } from '../../i18n/t';
 
 /*
  * The planned Column ⋯ menu (ADR 0008): the product menu of `web/src` plus the
- * phase C1 item «Пул для плана» of P-3 and brief 9.2 (task 047), with
- * «Финальная колонка» disabled on a Pool column, and the phase E kind of a
- * Final column of P-6 (task 049): «Выполнено» and «Отменено» right under
- * «Финальная колонка». A Column without the planned `isPool` and `finalKind`
- * shows the v1 menu (brief §14 rule 5).
+ * phase E kind of a Final column of P-6 (task 049): «Выполнено» and «Отменено»
+ * right under «Финальная колонка». A Column without the planned `finalKind`
+ * shows the product menu (brief §14 rule 5).
  */
 
 interface ColumnMenuProps {
-  column: PlannedColumn & FinalKindColumn;
+  column: FinalKindColumn;
   columns: ColumnModel[];
   onRename: () => void;
 }
@@ -52,8 +50,9 @@ export function confirmArchiveAll(column: ColumnModel, onConfirm: () => void): v
 
 /**
  * ColumnMenu is the one ⋯ of a Column (P-3, brief 9.2): `board.column.rename`,
- * the Final flag, the two moves and `common.delete`. Every ⋯ of the app carries
- * the same aria-label and tooltip (D2). A Final flag change or a delete that
+ * the Final flag, the Pool flag `board.column.pool` (a Column is never both),
+ * the two moves and `common.delete`. Every ⋯ of the app carries the same
+ * aria-label and tooltip (D2). A Final flag change or a delete that
  * touches Tasks asks first (P-6, P-3); 021 adds the archive-all item to a Final
  * Column.
  */
@@ -67,12 +66,14 @@ export function ColumnMenu({ column, columns, onRename }: ColumnMenuProps) {
 
   /** P-3: checking the flag moves it to this Column at once, without a dialog. */
   function changePool() {
-    updateColumn(column.id, { isPool: column.isPool !== true } as ColumnPatch)
+    updateColumn(column.id, { isPool: column.isPool !== true })
       .catch((error: unknown) => {
         notifications.show({ color: 'red', message: errorMessage(error) });
       })
       .finally(() => {
         void queryClient.invalidateQueries({ queryKey: getGetBoardQueryKey(column.projectId) });
+        // The pool of «Добавить из пула» follows the flag.
+        void queryClient.invalidateQueries({ queryKey: getListPoolTasksQueryKey() });
       });
   }
 
@@ -178,17 +179,15 @@ export function ColumnMenu({ column, columns, onRename }: ColumnMenuProps) {
               </Menu.RadioItem>
             </Menu.RadioGroup>
           ) : null}
-          {/* Phase C1 (P-3): never on a Final column. */}
-          {column.isPool === undefined ? null : (
-            <Menu.CheckboxItem
-              checked={column.isPool}
-              disabled={column.isFinal}
-              closeMenuOnClick
-              onClick={changePool}
-            >
-              {t('board.column.pool')}
-            </Menu.CheckboxItem>
-          )}
+          {/* P-3: never on a Final column. */}
+          <Menu.CheckboxItem
+            checked={column.isPool === true}
+            disabled={column.isFinal}
+            closeMenuOnClick
+            onClick={changePool}
+          >
+            {t('board.column.pool')}
+          </Menu.CheckboxItem>
           <Menu.Divider />
           <Menu.Item
             leftSection={<ArrowLeft size={16} />}

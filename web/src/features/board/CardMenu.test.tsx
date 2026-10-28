@@ -353,7 +353,12 @@ describe('CardMenu postpone', () => {
     // AC-2: a Card with a Deadline that is not Completed (P-7, brief 9.3).
     await openCardMenu(user, 'Оплатить коммунальные услуги');
     await screen.findByRole('menuitem', { name: 'Открыть' });
-    expect(menuItems().slice(0, 3)).toEqual(['Открыть', 'Перенести срок', 'Переместить']);
+    expect(menuItems().slice(0, 4)).toEqual([
+      'Открыть',
+      'Перенести срок',
+      'В план…',
+      'Переместить',
+    ]);
     await user.keyboard('{Escape}');
 
     // No Deadline: no item.
@@ -404,13 +409,15 @@ describe('CardMenu postpone', () => {
     await openCardMenu(user, 'Оплатить коммунальные услуги');
     await screen.findByRole('menuitem', { name: 'Открыть' });
 
-    // The label «Перенести срок», then the three items inline above «Переместить».
+    // The label «Перенести срок», then the three items inline above «В план…»
+    // and the Columns of «Переместить».
     expect(screen.getByText('Перенести срок')).toBeInTheDocument();
-    expect(menuItems().slice(0, 5)).toEqual([
+    expect(menuItems().slice(0, 6)).toEqual([
       'Открыть',
       'На завтра',
       'На понедельник',
       'Через неделю',
+      'В план…',
       'Сделать',
     ]);
 
@@ -419,6 +426,75 @@ describe('CardMenu postpone', () => {
     await waitFor(() => {
       expect(updates).toEqual([
         { taskId: 101, body: { version: 1, deadlineDate: '2026-10-21', deadlineTime: null } },
+      ]);
+    });
+  });
+});
+
+describe('CardMenu plan', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** pickPlan opens «В план…» of the Card and clicks a preset of the «План» Modal. */
+  async function pickPlan(user: ReturnType<typeof userEvent.setup>, title: string, preset: string) {
+    await openCardMenu(user, title);
+    await user.click(await screen.findByRole('menuitem', { name: 'В план…' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'План' });
+
+    await user.click(within(dialog).getByRole('button', { name: preset }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'План' })).toBeNull();
+    });
+  }
+
+  it('plans a card from its menu', async () => {
+    const user = userEvent.setup({ delay: null });
+    const updates = servePostpone(boardPath, home);
+
+    renderRoute('/projects/1');
+    await screen.findByRole('heading', { level: 1 });
+
+    // AC-4: every Card has the item, a Completed one too (P-24, brief 9.3).
+    await openCardMenu(user, 'Заменить лампочку в коридоре');
+    await user.click(await screen.findByRole('menuitem', { name: 'В план…' }));
+
+    // brief 8.6: the presets without «Через неделю»; a Plan date set by hand
+    // is today or later, so 13 Oct is off and 14 Oct is on (P-24).
+    const dialog = await screen.findByRole('dialog', { name: 'План' });
+
+    for (const name of ['Сегодня', 'Завтра', 'Понедельник', 'Убрать']) {
+      expect(within(dialog).getByRole('button', { name })).toBeInTheDocument();
+    }
+    expect(within(dialog).queryByRole('button', { name: 'Через неделю' })).toBeNull();
+    expect(within(dialog).getByRole('button', { name: /^13 \S+ 2026$/ })).toHaveAttribute(
+      'data-disabled',
+    );
+    expect(within(dialog).getByRole('button', { name: /^14 \S+ 2026$/ })).not.toHaveAttribute(
+      'data-disabled',
+    );
+
+    await user.click(within(dialog).getByRole('button', { name: 'Сегодня' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'План' })).toBeNull();
+    });
+
+    await pickPlan(user, 'Оплатить коммунальные услуги', 'Понедельник');
+    await pickPlan(user, 'Записаться к стоматологу', 'Убрать');
+
+    await waitFor(() => {
+      expect(updates).toEqual([
+        { taskId: 106, body: { version: 1, planDate: '2026-10-14' } },
+        { taskId: 101, body: { version: 1, planDate: '2026-10-19' } },
+        { taskId: 103, body: { version: 1, planDate: null } },
       ]);
     });
   });

@@ -73,18 +73,10 @@ export const ru = {
     ...productRu.board,
     column: {
       ...productRu.board.column,
-      // Phase C1 (P-3, brief 7.2, 9.2).
-      pool: 'Пул для плана',
-      poolTooltip: 'Задачи из этой колонки предлагаются для плана',
       // Phase E (P-6, brief 9.2): the kind of a Final column.
       kindCompletion: 'Выполнено',
       kindCancellation: 'Отменено',
     },
-  },
-  card: {
-    ...productRu.card,
-    // Phase C1 (P-5, P-24, brief 9.3).
-    toPlan: 'В план…',
   },
   settings: {
     ...productRu.settings,
@@ -138,9 +130,6 @@ export const ru = {
   },
   task: {
     ...productRu.task,
-    // Phase C1 (P-24, brief 8.1, 8.6, 12.2).
-    plan: 'План',
-    notPlanned: 'Не запланирована',
     // Phase P (P-27, brief 7.3, 8.1, 8.7, 12.2).
     recurrence: 'Повтор',
     noRecurrence: 'Без повтора',

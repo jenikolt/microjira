@@ -99,6 +99,9 @@ export const ru = {
         ', из них {n} вернутся из архива',
         ', из них {n} вернутся из архива',
       ],
+      // P-3, brief 7.2, 9.2.
+      pool: 'Пул для плана',
+      poolTooltip: 'Задачи из этой колонки предлагаются для плана',
     },
   },
   archive: {
@@ -125,6 +128,8 @@ export const ru = {
     // P-23, brief 7.3: the Importance icon and the «+N» Tag chip.
     highImportance: 'Высокая важность',
     moreTags: '+{n}',
+    // P-5, P-24, brief 9.3.
+    toPlan: 'В план…',
   },
   agenda: {
     group: {
@@ -203,6 +208,9 @@ export const ru = {
     tags: 'Теги',
     addTag: 'Добавить тег',
     tooManyTags: 'Не больше 10 тегов',
+    // P-24, brief 8.1, 8.6.
+    plan: 'План',
+    notPlanned: 'Не запланирована',
   },
   deadline: {
     nextMonday: 'Понедельник',

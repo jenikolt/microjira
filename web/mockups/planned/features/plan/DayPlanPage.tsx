@@ -12,6 +12,7 @@ import {
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { HeaderTitle, PageTitle } from '@product/components/AppShell/HeaderTitle';
+import tagClasses from '@product/features/board/Card.module.css';
 import { useOwnerTimeZone } from '@product/features/settings/ownerTimeZone';
 import { useOpenTask } from '@product/features/task/useOpenTask';
 import { addDays, formatDeadline, todayLocal } from '@product/lib/dates';
@@ -43,7 +44,6 @@ import {
   useListPlanConflicts,
 } from '../../api/plan';
 import { tagNames, useListTags } from '../../api/tags';
-import tagClasses from '../../src/features/board/CardTags.module.css';
 import { t } from '../../src/i18n/t';
 import { AddFromPoolDialog } from './AddFromPoolDialog';
 import { ConflictRow } from './ConflictRow';

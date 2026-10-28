@@ -55,7 +55,7 @@ export const settingsFrames: FrameDef[] = [
     url: '/settings',
     instance: 'settings-linked',
     fullPage: true,
-    phases: ['B', 'T', 'D'],
+    phases: ['T', 'D'],
     overrides: [plannedSettings, homeBoard],
   },
   {
@@ -89,7 +89,7 @@ export const settingsFrames: FrameDef[] = [
     url: '/settings',
     instance: 'settings-linked',
     fullPage: true,
-    phases: ['B', 'T', 'D'],
+    phases: ['T', 'D'],
     overrides: [plannedSettings, homeBoard],
     play: [{ action: 'click', target: { role: 'button', name: 'нет сил' } }],
   },
@@ -101,7 +101,7 @@ export const settingsFrames: FrameDef[] = [
     url: '/settings',
     instance: 'settings-linked',
     fullPage: true,
-    phases: ['B', 'T', 'D'],
+    phases: ['T', 'D'],
     overrides: [plannedSettings, homeBoard],
     play: [
       { action: 'hover', target: { css: '[data-tag-row="работа"]' } },

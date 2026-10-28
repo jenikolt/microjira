@@ -5,13 +5,13 @@ import { ApiError } from '@product/api/fetcher';
 import { getGetBoardQueryKey } from '@product/api/gen/endpoints/board/board';
 import { useCreateColumn } from '@product/api/gen/endpoints/columns/columns';
 import classes from '@product/features/board/board.module.css';
+import type { BoardFilterResult } from '@product/features/board/boardFilter';
 import { COLUMN_LIMIT, COLUMN_NAME_MAX_LENGTH } from '@product/features/board/useColumnMutations';
 import { useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, Inbox, Plus } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { PlannedColumn } from '../../../api/plan';
 import { t } from '../../i18n/t';
-import type { BoardFilterResult } from './boardFilter';
 
 /*
  * The planned mobile Board (ADR 0008): the product tabs of `web/src` plus the

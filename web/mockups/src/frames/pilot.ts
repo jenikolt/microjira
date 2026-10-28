@@ -16,13 +16,13 @@ export const pilotFrames: FrameDef[] = [
     variants: ['D/L', 'D/D'],
     url: '/projects/<Работа>',
     instance: 'seed',
-    phases: ['B', 'C1'],
+    phases: ['C1'],
   },
   {
     id: '21-board-home',
     variants: ['D/L', 'M/L', 'M/D'],
     url: '/projects/<Дом>',
     instance: 'seed',
-    phases: ['B', 'C1', 'P'],
+    phases: ['C1', 'P'],
   },
 ];

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Board } from '../../api/gen/model';
 import homeBoard from '../../test/fixtures/board-home.json';
-import { type DueFilter, filterBoard, parseDue } from './boardFilter';
+import { type DueFilter, filterBoard, parseDue, parseTag } from './boardFilter';
 
 /** The «Дом» Board of brief 7.7, its reference now and its Owner time zone. */
 const board = homeBoard as unknown as Board;
@@ -78,5 +78,70 @@ describe('boardFilter', () => {
     });
 
     expect(board.cards.filter((card) => both.visibleIds.has(card.id))).toEqual([]);
+  });
+
+  it('AC-3 keeps the Cards of one Tag', () => {
+    // seed.md "Card Tag chips (phase B)": the Tags of the «Дом» Cards, by the
+    // seed Tag ids in name order (1 «выходной», 3 «дом», 4 «здоровье», 8 «тяжёлое»).
+    const tagged: Record<number, number[]> = {
+      101: [3],
+      102: [3],
+      103: [4],
+      104: [1, 3, 8],
+      105: [3],
+      106: [3],
+    };
+    const cards = board.cards.map((card) => ({ ...card, tagIds: tagged[card.id] ?? [] }));
+    const titles = (visibleIds: Set<number>) =>
+      cards.filter((card) => visibleIds.has(card.id)).map((card) => card.title);
+
+    // seed.md "Tag filter (phase B)": `?tag=<дом>` hides «Записаться к стоматологу» only.
+    const home = filterBoard(cards, { searchIds: null, due: null, tagId: 3, tz: TZ, now: NOW });
+
+    expect(titles(home.visibleIds)).toEqual([
+      'Оплатить коммунальные услуги',
+      'Купить продукты на неделю',
+      'Разобрать балкон',
+      'Починить кран на кухне',
+      'Заменить лампочку в коридоре',
+    ]);
+    expect(board.columns.map((column) => [column.name, home.shownByColumn.get(column.id)])).toEqual(
+      [
+        ['Сделать', 3],
+        ['В работе', 1],
+        ['Готово', 1],
+      ],
+    );
+    expect(home.totalByColumn.get(11)).toBe(4);
+
+    // P-12: the Tag filter combines with one due chip; a Card must match both.
+    const both = filterBoard(cards, {
+      searchIds: null,
+      due: 'overdue',
+      tagId: 3,
+      tz: TZ,
+      now: NOW,
+    });
+
+    expect(titles(both.visibleIds)).toEqual(['Оплатить коммунальные услуги']);
+
+    // A Card whose answer has no `tagIds` (contract rule 3) has no Tag.
+    const untagged = filterBoard(board.cards, {
+      searchIds: null,
+      due: null,
+      tagId: 3,
+      tz: TZ,
+      now: NOW,
+    });
+
+    expect(untagged.visibleIds.size).toBe(0);
+
+    // `?tag=` takes a positive whole id; anything else is no Tag filter.
+    expect(parseTag('3')).toBe(3);
+    expect(parseTag(null)).toBeNull();
+    expect(parseTag('0')).toBeNull();
+    expect(parseTag('-2')).toBeNull();
+    expect(parseTag('1.5')).toBeNull();
+    expect(parseTag('дом')).toBeNull();
   });
 });

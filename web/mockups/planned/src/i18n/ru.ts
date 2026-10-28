@@ -80,18 +80,9 @@ export const ru = {
       kindCompletion: 'Выполнено',
       kindCancellation: 'Отменено',
     },
-    filter: {
-      ...productRu.board.filter,
-      // Phase B (P-12, brief 7.1, 12.2).
-      allTags: 'Все теги',
-      tagFilter: 'Фильтр по тегу',
-    },
   },
   card: {
     ...productRu.card,
-    // Phase B (P-23, brief 7.3): the Importance icon and the «+N» Tag chip.
-    highImportance: 'Высокая важность',
-    moreTags: '+{n}',
     // Phase C1 (P-5, P-24, brief 9.3).
     toPlan: 'В план…',
   },
@@ -118,21 +109,9 @@ export const ru = {
         open: 'Открыть',
       },
     },
-    // Phase B (P-23, brief 9.19, 9.20, 10.5, 12.2).
     tags: {
-      title: 'Теги',
-      empty: 'Тегов пока нет',
-      defaultImportance: 'Важность по умолчанию',
-      incompatible: 'Несовместим с тегами',
-      detail: '{label}: {value}',
-      detailSeparator: ' · ',
-      editTitle: 'Редактировать тег',
-      nameTaken: 'Тег с таким названием уже есть',
-      deleteText: 'Тег используется в {parts}. Удалить?',
-      partsAnd: ' и ',
-      partsComma: ', ',
-      deleteTasks: ['{n} задаче', '{n} задачах', '{n} задачах'],
-      // Phase C1 (P-23): the Day rule part of the same text.
+      ...productRu.settings.tags,
+      // Phase C1 (P-23): the Day rule part of the delete text.
       deleteDayRules: ['{n} правиле дня', '{n} правилах дня', '{n} правилах дня'],
     },
     // Phase D (P-29, brief 9.21, 10.5, 12.2).
@@ -159,15 +138,6 @@ export const ru = {
   },
   task: {
     ...productRu.task,
-    // Phase B (P-23, brief 8.1, 8.8, 12.2).
-    importance: 'Важность',
-    importanceInherit: 'По тегам',
-    importanceLow: 'Низкая',
-    importanceNormal: 'Обычная',
-    importanceHigh: 'Высокая',
-    tags: 'Теги',
-    addTag: 'Добавить тег',
-    tooManyTags: 'Не больше 10 тегов',
     // Phase C1 (P-24, brief 8.1, 8.6, 12.2).
     plan: 'План',
     notPlanned: 'Не запланирована',

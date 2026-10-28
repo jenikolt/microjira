@@ -17,6 +17,7 @@ import { ArchiveSection } from './ArchiveSection';
 import { BackupSection } from './BackupSection';
 import { GeneralSection } from './GeneralSection';
 import { NotificationsSection } from './NotificationsSection';
+import { TagsSection } from './TagsSection';
 import { TelegramSection } from './TelegramSection';
 
 /** The `theme.other` numbers of brief §3.3 this page reads. The app frame keys belong to
@@ -32,9 +33,9 @@ const narrowQuery = '(max-width: 47.99em)';
 
 /**
  * SettingsPage is the `/settings` page of P-18 and brief §10.5: the sections in
- * the P-18 order — general, Telegram, notifications, archive, backups,
+ * the P-18 order — general, Telegram, notifications, Tags, archive, backups,
  * security, about. 025 adds the notifications section before backups; 070 adds
- * the archive section after it.
+ * the archive section after it; 071 the Tags section before the archive.
  */
 export function SettingsPage() {
   const { settingsMaxWidth, pagePadding, pagePaddingMobile } = useMantineTheme()
@@ -54,6 +55,7 @@ export function SettingsPage() {
         </Section>
         <TelegramSection />
         <NotificationsSection settings={data} />
+        <TagsSection />
         <ArchiveSection settings={data} />
         <BackupSection lastBackupAt={data.lastBackupAt} timeZone={data.timeZone ?? 'UTC'} />
         <SecuritySection />

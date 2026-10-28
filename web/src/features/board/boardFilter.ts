@@ -12,6 +12,13 @@ export function parseDue(value: string | null): DueFilter | null {
   return DUE_FILTERS.find((due) => due === value) ?? null;
 }
 
+/** parseTag reads `?tag=`: a positive whole id, else no Tag filter (P-12). */
+export function parseTag(value: string | null): number | null {
+  const id = Number(value);
+
+  return value !== null && Number.isInteger(id) && id > 0 ? id : null;
+}
+
 /**
  * matchesDue is the client-side due filter of P-12 (brief 7.1). It runs on the
  * Cards the Board already has, so it never calls the server:
@@ -66,6 +73,8 @@ export interface BoardFilterOptions {
   searchIds: Set<number> | null;
   /** The due chip of `?due=`; `null` = no filter. */
   due: DueFilter | null;
+  /** The Tag of `?tag=`; `null` (or absent) = no Tag filter. */
+  tagId?: number | null;
   /** The Owner time zone every Deadline is read in (P-7, A-9). */
   tz: string;
   /** The moment the due filter is measured at. */
@@ -74,13 +83,15 @@ export interface BoardFilterOptions {
 
 /**
  * filterBoard is the whole client-side filtering of the Board (P-12): a Card is
- * visible when the server search holds its id (or no search answers yet) and the
- * due chip matches it (or no chip is checked). The counts are per Column, so a
+ * visible when the server search holds its id (or no search answers yet), the
+ * due chip matches it (or no chip is checked) and it has the Tag of the Tag
+ * filter (or no Tag is chosen): one Tag at a time, combinable with one due
+ * chip. A Card hidden by a filter still counts in its Column total. The counts are per Column, so a
  * header reads "shown of total" (brief 7.2) and a filtered-out Column keeps its
  * header, its count and its quick add.
  */
 export function filterBoard(cards: Card[], options: BoardFilterOptions): BoardFilterResult {
-  const { searchIds, due, tz, now } = options;
+  const { searchIds, due, tagId = null, tz, now } = options;
   const visibleIds = new Set<number>();
   const shownByColumn = new Map<number, number>();
   const totalByColumn = new Map<number, number>();
@@ -96,6 +107,11 @@ export function filterBoard(cards: Card[], options: BoardFilterOptions): BoardFi
     const matched = searchIds === null || searchIds.has(card.id);
 
     if (!matched || (due !== null && !matchesDue(card, due, tz, now))) {
+      continue;
+    }
+
+    // The Tag fields are optional until the contract close (api-planned.md, rule 3).
+    if (tagId !== null && !(card.tagIds ?? []).includes(tagId)) {
       continue;
     }
 

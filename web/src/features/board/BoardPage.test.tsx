@@ -2,10 +2,12 @@ import { notifications } from '@mantine/notifications';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { afterEach, describe, expect, it } from 'vitest';
-import type { Board, Card, Column, Project } from '../../api/gen/model';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Board, Card, Column, Project, Settings, Tag } from '../../api/gen/model';
+import seedHomeBoard from '../../test/fixtures/board-home.json';
+import seedTags from '../../test/fixtures/tags.json';
 import { server } from '../../test/msw/server';
-import { renderRoute } from '../../test/render';
+import { mockMatchMedia, renderRoute } from '../../test/render';
 import classes from './board.module.css';
 import cardClasses from './Card.module.css';
 
@@ -91,6 +93,19 @@ function cardTitles(region: HTMLElement): string[] {
   return Array.from(region.querySelectorAll(`.${cardClasses.cardTitle}`)).map(
     (node) => node.textContent ?? '',
   );
+}
+
+/** The input of the Tag filter (brief 7.1); its dropdown carries the same label. */
+function tagInput(): HTMLElement {
+  const input = screen
+    .getAllByLabelText('Фильтр по тегу')
+    .find((node) => node instanceof HTMLInputElement);
+
+  if (input === undefined) {
+    throw new Error('no Tag filter input');
+  }
+
+  return input;
 }
 
 afterEach(() => {
@@ -318,5 +333,143 @@ describe('BoardPage', () => {
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Дом');
     expect(screen.getAllByRole('region')).toHaveLength(20);
     expect(screen.queryByRole('button', { name: 'Колонка' })).toBeNull();
+  });
+
+  it('AC-3 Tag filter', async () => {
+    // The reference now of the Board frames (brief 7.7); only `Date` is mocked.
+    vi.setSystemTime(new Date('2026-10-14T08:00:00Z'));
+
+    try {
+      const user = userEvent.setup();
+      const settings: Settings = {
+        timeZone: 'Europe/Moscow',
+        publicUrl: 'http://localhost:3000',
+        notificationsEnabled: true,
+        digestTime: '09:00',
+        reminderLeadMinutes: 60,
+        quietEnabled: true,
+        quietFrom: '23:00',
+        quietTo: '08:00',
+        lastBackupAt: null,
+      };
+      // seed.md "Card Tag chips (phase B)" on the «Дом» Board, by the seed Tag
+      // ids in name order (1 «выходной», 3 «дом», 4 «здоровье», 8 «тяжёлое»).
+      const tagged: Record<number, number[]> = {
+        101: [3],
+        102: [3],
+        103: [4],
+        104: [1, 3, 8],
+        105: [3],
+        106: [3],
+      };
+      const seedBoard = seedHomeBoard as unknown as Board;
+      const board: Board = {
+        ...seedBoard,
+        cards: seedBoard.cards.map((item) => ({ ...item, tagIds: tagged[item.id] ?? [] })),
+      };
+
+      server.use(
+        http.get('/api/v1/settings', () => HttpResponse.json(settings)),
+        http.get(boardPath, () => HttpResponse.json(board)),
+        http.get('/api/v1/tags', () => HttpResponse.json(seedTags as Tag[])),
+      );
+
+      // A desktop viewport: the drag & drop hint belongs to it (brief 7.1).
+      mockMatchMedia((query) => query.includes('min-width: 48em'));
+
+      const { router } = renderRoute('/projects/1?tag=3');
+      const count = (name: string) =>
+        screen.getByRole('region', { name }).querySelector(`.${classes.columnCount}`)?.textContent;
+      const visible = () =>
+        Array.from(document.querySelectorAll(`.${cardClasses.cardTitle}`)).map(
+          (node) => node.textContent,
+        );
+
+      await screen.findByRole('heading', { level: 1 });
+
+      // seed.md "Tag filter (phase B)": «3 из 4» without «Записаться к стоматологу».
+      await waitFor(() => {
+        expect(count('Сделать')).toBe('3 из 4');
+      });
+      expect(count('В работе')).toBe('1 из 1');
+      expect(count('Готово')).toBe('1 из 1');
+      expect(visible()).not.toContain('Записаться к стоматологу');
+      expect(visible()).toContain('Разобрать балкон');
+      // P-5: a narrowed Board turns drag & drop off and says so (brief 7.1).
+      expect(screen.getByText('Сбросьте фильтр, чтобы перетаскивать задачи')).toBeInTheDocument();
+
+      const tagFilter = tagInput();
+
+      await waitFor(() => {
+        expect(tagFilter).toHaveValue('дом');
+      });
+
+      // P-12: one due chip on top; only the Cards that match both show.
+      await user.click(screen.getByText('Просрочено'));
+
+      await waitFor(() => {
+        expect(visible()).toEqual(['Оплатить коммунальные услуги']);
+      });
+      expect(new URLSearchParams(router.state.location.search).get('due')).toBe('overdue');
+      expect(new URLSearchParams(router.state.location.search).get('tag')).toBe('3');
+
+      // Clearing the Tag filter removes `?tag=` and keeps `?due=`.
+      const clear = tagFilter.closest('.mantine-Select-root')?.querySelector('button');
+
+      if (!(clear instanceof HTMLElement)) {
+        throw new Error('the Tag filter has no clear button');
+      }
+
+      await user.click(clear);
+
+      await waitFor(() => {
+        expect(router.state.location.search).toBe('?due=overdue');
+      });
+      expect(count('Сделать')).toBe('1 из 4');
+      expect(tagFilter).toHaveValue('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Tag filter picks one Tag from the list', async () => {
+    const user = userEvent.setup();
+
+    server.use(
+      http.get(boardPath, () => HttpResponse.json(homeBoard)),
+      http.get('/api/v1/tags', () => HttpResponse.json(seedTags as Tag[])),
+    );
+
+    const { router } = renderRoute('/projects/1');
+
+    await screen.findByRole('heading', { level: 1 });
+
+    // brief 7.1: «Все теги» until a Tag is chosen; the options are the Tags in name order.
+    const tagFilter = tagInput();
+
+    expect(tagFilter).toHaveAttribute('placeholder', 'Все теги');
+
+    await user.click(tagFilter);
+
+    const options = await screen.findAllByRole('option');
+
+    expect(options.map((option) => option.textContent)).toEqual([
+      'выходной',
+      'дача',
+      'дом',
+      'здоровье',
+      'нет сил',
+      'работа',
+      'спорт',
+      'тяжёлое',
+    ]);
+
+    await user.click(screen.getByRole('option', { name: 'здоровье' }));
+
+    await waitFor(() => {
+      expect(router.state.location.search).toBe('?tag=4');
+    });
+    // No Card of this Board has the Tag: the nothing-found state of brief 7.5.
+    expect(await screen.findByText('Ничего не найдено')).toBeInTheDocument();
   });
 });

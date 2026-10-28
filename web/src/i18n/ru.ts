@@ -70,6 +70,8 @@ export const ru = {
       dndHint: 'Сбросьте фильтр, чтобы перетаскивать задачи',
       nothingFound: 'Ничего не найдено',
       countOf: '{shown} из {total}',
+      allTags: 'Все теги',
+      tagFilter: 'Фильтр по тегу',
     },
     column: {
       finalTooltip: 'Задачи в этой колонке считаются выполненными',
@@ -120,6 +122,9 @@ export const ru = {
     up: 'Выше',
     down: 'Ниже',
     checklist: '{done}/{total}',
+    // P-23, brief 7.3: the Importance icon and the «+N» Tag chip.
+    highImportance: 'Высокая важность',
+    moreTags: '+{n}',
   },
   agenda: {
     group: {
@@ -189,6 +194,15 @@ export const ru = {
     moveToProjectTitle: 'Переместить в проект',
     // P-15, brief 8.9: a save on a Task archived meanwhile.
     archivedMeanwhile: 'Задача ушла в архив. Изменения не сохранены.',
+    // P-23, brief 8.1, 8.8.
+    importance: 'Важность',
+    importanceInherit: 'По тегам',
+    importanceLow: 'Низкая',
+    importanceNormal: 'Обычная',
+    importanceHigh: 'Высокая',
+    tags: 'Теги',
+    addTag: 'Добавить тег',
+    tooManyTags: 'Не больше 10 тегов',
   },
   deadline: {
     nextMonday: 'Понедельник',
@@ -248,6 +262,21 @@ export const ru = {
       quiet: 'Тихие часы',
       quietFrom: 'с',
       quietTo: 'до',
+    },
+    // P-23, brief 9.19, 9.20, 10.5.
+    tags: {
+      title: 'Теги',
+      empty: 'Тегов пока нет',
+      defaultImportance: 'Важность по умолчанию',
+      incompatible: 'Несовместим с тегами',
+      detail: '{label}: {value}',
+      detailSeparator: ' · ',
+      editTitle: 'Редактировать тег',
+      nameTaken: 'Тег с таким названием уже есть',
+      deleteText: 'Тег используется в {parts}. Удалить?',
+      partsAnd: ' и ',
+      partsComma: ', ',
+      deleteTasks: ['{n} задаче', '{n} задачах', '{n} задачах'],
     },
     // P-13, P-18, brief 10.5.
     archive: {

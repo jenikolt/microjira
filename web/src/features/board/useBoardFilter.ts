@@ -3,7 +3,7 @@ import { keepPreviousData } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useSearchTasks } from '../../api/gen/endpoints/board/board';
-import { type DueFilter, parseDue } from './boardFilter';
+import { type DueFilter, parseDue, parseTag } from './boardFilter';
 
 /** The contract limit of `q` (P-12, api/openapi.yaml). */
 export const QUERY_MAX_LENGTH = 200;
@@ -24,7 +24,11 @@ export interface BoardFilter {
   due: DueFilter | null;
   /** setDue writes or deletes `?due=`, keeping every other parameter. */
   setDue: (value: DueFilter | null) => void;
-  /** True while a search or a due chip narrows the Board (P-5, P-12). */
+  /** The Tag of `?tag=`, or null while no Tag is chosen. */
+  tagId: number | null;
+  /** setTag writes or deletes `?tag=`, keeping every other parameter. */
+  setTag: (value: number | null) => void;
+  /** True while a search, a due chip or the Tag filter narrows the Board (P-5, P-12). */
   filterActive: boolean;
   /** The ids the server search answered; null = no search, no answer yet, error. */
   searchIds: Set<number> | null;
@@ -36,7 +40,8 @@ export interface BoardFilter {
 
 /**
  * useBoardFilter owns the Board search and filter state of P-12 in the URL:
- * `?q=` (server search, debounced) and `?due=` (client due chip). Every write
+ * `?q=` (server search, debounced), `?due=` (client due chip) and `?tag=`
+ * (client Tag filter; it narrows the Board like a due chip). Every write
  * replaces the current history entry, so Back still closes the Task modal first
  * (P-15), and keeps the other parameters — `task` included.
  *
@@ -48,6 +53,7 @@ export function useBoardFilter(projectId: number): BoardFilter {
   const [searchParams, setSearchParams] = useSearchParams();
   const q = (searchParams.get('q') ?? '').slice(0, QUERY_MAX_LENGTH);
   const due = parseDue(searchParams.get('due'));
+  const tagId = parseTag(searchParams.get('tag'));
 
   // The field follows `?q=`, and follows the new URL when another Board opens:
   // a Project is another search (P-2). Typing never overwrites the field from
@@ -116,6 +122,24 @@ export function useBoardFilter(projectId: number): BoardFilter {
     [setSearchParams],
   );
 
+  const setTag = useCallback(
+    (value: number | null) => {
+      setSearchParams(
+        (prev) => {
+          if (value === null) {
+            prev.delete('tag');
+          } else {
+            prev.set('tag', String(value));
+          }
+
+          return prev;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
+
   const search = useSearchTasks(
     projectId,
     { q },
@@ -150,7 +174,9 @@ export function useBoardFilter(projectId: number): BoardFilter {
     q,
     due,
     setDue,
-    filterActive: q !== '' || due !== null,
+    tagId,
+    setTag,
+    filterActive: q !== '' || due !== null || tagId !== null,
     searchIds,
     searchError: search.error,
     refetchSearch,

@@ -12,15 +12,26 @@
   "deadlineDate": "2026-10-13",
   "deadlineTime": null,
   "description": "",
+  "effectiveImportance": "normal",
   "estimateMinutes": null,
   "hasFinalColumn": true,
   "id": 1,
+  "importance": null,
   "muted": false,
+  "planDate": null,
   "position": 0,
   "projectColor": "teal",
   "projectId": 1,
   "projectName": "Дом",
+  "recurrence": {
+    "intervalDays": null,
+    "kind": "monthly",
+    "weekdays": []
+  },
   "spentMinutes": 0,
+  "tagIds": [
+    3
+  ],
   "timeEntryCount": 0,
   "title": "Оплатить коммунальные услуги",
   "updatedAt": 1791100800000,

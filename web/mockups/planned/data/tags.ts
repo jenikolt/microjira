@@ -1,12 +1,12 @@
 import type { Importance, Tag } from '../api/tags.ts';
 
 /*
- * The planned data of phase B (ADR 0008, task 046): seed.md "Planning data",
- * "Tags (phase B)" and "Tasks (phases B, C1, P)", as the server will send it
- * once phase B is built. The fixture API adds it to the recorded answers of a
- * frame whose `phases` hold `B` (`plannedBody`, `plannedAnswer`). This file
- * holds plain data, so the Node screenshot script can read the registry that
- * imports `tagId`.
+ * The seed Tags for the planned data of later phases (ADR 0008, task 046):
+ * seed.md "Planning data", "Tags (phase B)" and "Tasks (phases B, C1, P)", as
+ * the server sends them. Phase B is built (task 071): the recordings carry the
+ * Tags, so the fixture API no longer adds them; the planned data of phases C1,
+ * C2, E and D still reads them from here. This file holds plain data, so the
+ * Node screenshot script can read the registry that imports `tagId`.
  */
 
 /** The seed `now` (brief §13): Wed 2026-10-14 11:00 Europe/Moscow. */
@@ -101,39 +101,3 @@ export function taskTagFields(title: string): {
 
 export const boardPath = /^\/api\/v1\/projects\/\d+\/board$/;
 export const taskPath = /^\/api\/v1\/tasks\/\d+$/;
-
-/**
- * plannedBody adds the phase B fields to a recorded JSON answer: `tagIds` and
- * `effectiveImportance` on every Card of a Board, `tagIds`, `importance` and
- * `effectiveImportance` on a Task. Other answers stay as recorded.
- */
-export function plannedBody(phases: string[], path: string, body: unknown): unknown {
-  if (!phases.includes('B') || typeof body !== 'object' || body === null) {
-    return body;
-  }
-
-  if (boardPath.test(path) && 'cards' in body && Array.isArray(body.cards)) {
-    return {
-      ...body,
-      cards: body.cards.map((card: { title: string }) => {
-        const { tagIds, effectiveImportance } = taskTagFields(card.title);
-        return { ...card, tagIds, effectiveImportance };
-      }),
-    };
-  }
-
-  if (taskPath.test(path) && 'title' in body && typeof body.title === 'string') {
-    return { ...body, ...taskTagFields(body.title) };
-  }
-
-  return body;
-}
-
-/** plannedAnswer is the body of a planned GET no Instance can record, or `undefined`. */
-export function plannedAnswer(phases: string[], method: string, path: string): unknown {
-  if (phases.includes('B') && method === 'GET' && path === '/api/v1/tags') {
-    return plannedTags;
-  }
-
-  return undefined;
-}

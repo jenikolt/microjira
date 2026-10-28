@@ -242,6 +242,38 @@ const baseTheme = createTheme({
       defaultProps: { rightSection: createElement(ChevronDown, { size: 16 }) },
       classNames: { option: 'mj-option' },
     },
+    // Brief 3.1: Mantine's root is an opaque gray.1 / dark.8 block and its
+    // indicator white / dark.5, holes in the glass (section 2).
+    SegmentedControl: {
+      defaultProps: { radius: 'lg' },
+      styles: {
+        root: { backgroundColor: 'var(--mj-chip-bg)' },
+        indicator: { borderRadius: 'var(--mantine-radius-md)' },
+      },
+      vars: () => ({
+        root: {
+          '--sc-color': 'var(--mj-card-bg)',
+          '--sc-shadow': '0 1px 2px rgba(0, 0, 0, 0.06)',
+        },
+      }),
+    },
+    // Brief 3.1 and 7.3: a pill like the Card Tag chip; Mantine's pill is an
+    // opaque gray.1 / dark.7.
+    Pill: {
+      defaultProps: { radius: 'xl' },
+      styles: {
+        root: { backgroundColor: 'var(--mj-chip-bg)', color: 'var(--mantine-color-text)' },
+      },
+    },
+    // The `mj-option` rows of the theme Select (brief 3.1).
+    TagsInput: {
+      classNames: { option: 'mj-option' },
+    },
+    // As the theme Select: the frames draw a Lucide chevron-down (042).
+    MultiSelect: {
+      defaultProps: { rightSection: createElement(ChevronDown, { size: 16 }) },
+      classNames: { option: 'mj-option' },
+    },
     // 042: the frames (52, 80) draw a plain white thumb, no indicator dot.
     Switch: {
       defaultProps: { withThumbIndicator: false },

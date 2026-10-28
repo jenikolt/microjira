@@ -6,6 +6,7 @@ import { useParams } from 'react-router';
 import { errorMessage } from '../../api/errors';
 import { ApiError } from '../../api/fetcher';
 import { useGetBoard } from '../../api/gen/endpoints/board/board';
+import { useListTags } from '../../api/gen/endpoints/tags/tags';
 import { HeaderActions, HeaderTitle, PageTitle } from '../../components/AppShell/HeaderTitle';
 import { NotFoundPage } from '../../components/NotFoundPage';
 import { t } from '../../i18n/t';
@@ -45,11 +46,15 @@ export function BoardPage() {
     clearSearch,
     due,
     setDue,
+    tagId,
+    setTag,
     filterActive,
     searchIds,
     searchError,
     refetchSearch,
   } = useBoardFilter(id);
+  // The options of the Tag filter: it shows on every Board, empty without Tags.
+  const tags = useListTags();
   const timeZone = useOwnerTimeZone();
   const isMobile = useIsMobile();
   const boardUpdatedAt = board.dataUpdatedAt;
@@ -149,7 +154,7 @@ export function BoardPage() {
   }
 
   const filter = filterActive
-    ? filterBoard(board.data.cards, { searchIds, due, tz: timeZone, now: Date.now() })
+    ? filterBoard(board.data.cards, { searchIds, due, tagId, tz: timeZone, now: Date.now() })
     : null;
 
   return (
@@ -163,7 +168,14 @@ export function BoardPage() {
       {search}
       <div className={classes.page}>
         {/* The toolbar needs the Board: it reads the Cards the canvas draws. */}
-        <BoardToolbar due={due} onDueChange={setDue} filterActive={filterActive} />
+        <BoardToolbar
+          due={due}
+          onDueChange={setDue}
+          filterActive={filterActive}
+          tags={tags.data ?? []}
+          tagId={tagId}
+          onTagChange={setTag}
+        />
         {filter !== null && filter.visibleIds.size === 0 ? (
           <div className={`${classes.canvas} ${classes.canvasEmpty}`}>
             <EmptyState icon={<SearchX size={24} />} title={t('board.filter.nothingFound')} />

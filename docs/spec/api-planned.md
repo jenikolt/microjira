@@ -498,101 +498,15 @@ Moved into `api/openapi.yaml` by task 062 Part A.
 
 Block D/10 — paths — append at the end of `paths:`:
 
-```yaml
-  /plan/conflicts:
-    get:
-      tags: [plan]
-      operationId: listPlanConflicts
-      summary: List the Conflicts
-      description: >-
-        Returns the Conflicts: Tasks that are not Completed, have a Plan date
-        today or later and stopped suiting their Tags when the Cycle changed,
-        by Plan date, then in Day plan order. A Conflict ends when the Task's
-        Plan date or Tags change, when it suits its date again, when its Plan
-        date passes or when it is Completed. `suggestedDate` is the nearest
-        date from today that suits the Task, looking no further than the last
-        predicted date; `cancelColumnId` is the leftmost Final column of the
-        kind `cancellation` of its Project.
-        Rules: P-29.
-      responses:
-        '200':
-          description: The Conflicts.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/PlanConflict'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '500':
-          $ref: '#/components/responses/Internal'
-```
+Moved into `api/openapi.yaml` by task 062 Part B.
 
 Block D/11 — schemas — append at the end of `components/schemas`:
 
-```yaml
-    PlanConflict:
-      type: object
-      required:
-        - taskId
-        - title
-        - projectId
-        - projectName
-        - projectColor
-        - columnId
-        - columnName
-        - planDate
-        - tagIds
-        - suggestedDate
-        - cancelColumnId
-        - version
-      properties:
-        taskId:
-          type: integer
-          format: int64
-        title:
-          type: string
-        projectId:
-          type: integer
-          format: int64
-        projectName:
-          type: string
-        projectColor:
-          $ref: '#/components/schemas/ProjectColor'
-        columnId:
-          type: integer
-          format: int64
-        columnName:
-          type: string
-        planDate:
-          $ref: '#/components/schemas/LocalDate'
-        tagIds:
-          type: array
-          description: The Task's Tags, in name order.
-          items:
-            type: integer
-            format: int64
-        suggestedDate:
-          type: string
-          pattern: '^\d{4}-\d{2}-\d{2}$'
-          nullable: true
-          description: The nearest suitable date (LocalDate); `null` = none up to the last predicted date.
-        cancelColumnId:
-          type: integer
-          format: int64
-          nullable: true
-          description: The leftmost Final column of the kind `cancellation`; `null` = none.
-        version:
-          type: integer
-          format: int64
-```
+Moved into `api/openapi.yaml` by task 062 Part B.
 
 Block D/12 — insert into operation `updateTask` — before its `Rules:` line; that line becomes `Rules: P-4, P-7, P-9, P-10, P-13, P-15, P-16.2, P-23, P-24, P-27, P-29.`:
 
-```yaml
-        A change of `planDate` or `tagIds` ends the Task's Conflict (P-29).
-```
+Moved into `api/openapi.yaml` by task 062 Part B.
 
 ## Contract close
 

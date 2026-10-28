@@ -1,8 +1,9 @@
 // cycle.go implements the Cycle operations of P-29 on the cycle_* settings and
 // the cycle_periods table: the Cycle with its prediction, the merge of its
 // settings, the recorded periods and «Удалить все данные цикла», which deletes
-// the Cycle data and compacts the database file (ADR 0007, F-4 (a)). No log
-// line here carries a Cycle date or a Tag of the mapping (ADR 0007).
+// the Cycle data and compacts the database file (ADR 0007, F-4 (a)). Every
+// other write records and ends Conflicts through cycleWrite (conflicts.go). No
+// log line here carries a Cycle date or a Tag of the mapping (ADR 0007).
 package httpapi
 
 import (
@@ -52,7 +53,8 @@ func (s *Server) GetCycle(ctx context.Context, _ apigen.GetCycleRequestObject) (
 // the body carries (A-7); `null` clears `periodTagId`, `preTagId` or
 // `preDays`. The checks keep the order of the task contract: the ranges (400),
 // then a given Tag that does not exist (404). The settings are one write with
-// `updated_at` = now.
+// `updated_at` = now; every field counts as a Cycle change for the Conflicts
+// (cycleWrite, F-5 (a)).
 func (s *Server) UpdateCycle(ctx context.Context, request apigen.UpdateCycleRequestObject) (apigen.UpdateCycleResponseObject, error) {
 	var patch apigen.CyclePatch
 
@@ -60,41 +62,42 @@ func (s *Server) UpdateCycle(ctx context.Context, request apigen.UpdateCycleRequ
 		patch = *request.Body
 	}
 
-	today, err := s.cycleToday(ctx)
+	location, now, err := s.cycleClock(ctx)
 	if err != nil {
 		return nil, s.cycleError(ctx, err)
 	}
 
-	now := s.clock.Now().UnixMilli()
-
 	var cycle apigen.Cycle
 
 	err = s.inTx(ctx, func(q *store.Queries) error {
-		row, err := q.GetSettings(ctx)
+		err := cycleWrite(ctx, q, location, now, func() error {
+			row, err := q.GetSettings(ctx)
+			if err != nil {
+				return err
+			}
+
+			params := mergeCyclePatch(&patch, row)
+			params.UpdatedAt = now.UnixMilli()
+
+			if err := checkCycleSettings(params); err != nil {
+				return err
+			}
+
+			for _, tag := range []nullable.Nullable[int64]{patch.PeriodTagId, patch.PreTagId} {
+				if tag.IsSpecified() && !tag.IsNull() {
+					if _, err := q.GetTag(ctx, tag.MustGet()); err != nil {
+						return err
+					}
+				}
+			}
+
+			return q.UpdateCycleSettings(ctx, params)
+		})
 		if err != nil {
 			return err
 		}
 
-		params := mergeCyclePatch(&patch, row)
-		params.UpdatedAt = now
-
-		if err := checkCycleSettings(params); err != nil {
-			return err
-		}
-
-		for _, tag := range []nullable.Nullable[int64]{patch.PeriodTagId, patch.PreTagId} {
-			if tag.IsSpecified() && !tag.IsNull() {
-				if _, err := q.GetTag(ctx, tag.MustGet()); err != nil {
-					return err
-				}
-			}
-		}
-
-		if err := q.UpdateCycleSettings(ctx, params); err != nil {
-			return err
-		}
-
-		cycle, err = readCycle(ctx, q, today)
+		cycle, err = readCycle(ctx, q, tz.LocalToday(location, now))
 
 		return err
 	})
@@ -143,7 +146,8 @@ func (s *Server) DeleteCycleData(ctx context.Context, _ apigen.DeleteCycleDataRe
 }
 
 // CreateCyclePeriod answers POST /api/v1/cycle/periods (P-29, F-14 (a)) with
-// the 201 period; the checks are those of checkCyclePeriod, all together.
+// the 201 period; the checks are those of checkCyclePeriod, all together. The
+// write records and ends Conflicts (cycleWrite).
 func (s *Server) CreateCyclePeriod(ctx context.Context, request apigen.CreateCyclePeriodRequestObject) (apigen.CreateCyclePeriodResponseObject, error) {
 	if request.Body == nil {
 		return nil, Validation(nil)
@@ -155,12 +159,12 @@ func (s *Server) CreateCyclePeriod(ctx context.Context, request apigen.CreateCyc
 		draft.end = sql.NullString{String: *request.Body.EndDate, Valid: true}
 	}
 
-	today, err := s.cycleToday(ctx)
+	location, now, err := s.cycleClock(ctx)
 	if err != nil {
 		return nil, s.cycleError(ctx, err)
 	}
 
-	now := s.clock.Now().UnixMilli()
+	today := tz.LocalToday(location, now)
 
 	var created store.CyclePeriod
 
@@ -169,16 +173,18 @@ func (s *Server) CreateCyclePeriod(ctx context.Context, request apigen.CreateCyc
 			return err
 		}
 
-		var err error
+		return cycleWrite(ctx, q, location, now, func() error {
+			var err error
 
-		created, err = q.InsertCyclePeriod(ctx, store.InsertCyclePeriodParams{
-			StartDate: draft.start,
-			EndDate:   draft.end,
-			CreatedAt: now,
-			UpdatedAt: now,
+			created, err = q.InsertCyclePeriod(ctx, store.InsertCyclePeriodParams{
+				StartDate: draft.start,
+				EndDate:   draft.end,
+				CreatedAt: now.UnixMilli(),
+				UpdatedAt: now.UnixMilli(),
+			})
+
+			return err
 		})
-
-		return err
 	})
 	if err != nil {
 		return nil, s.cycleError(ctx, err)
@@ -191,7 +197,7 @@ func (s *Server) CreateCyclePeriod(ctx context.Context, request apigen.CreateCyc
 // path period (404), then the merge over the stored period (`endDate: null`
 // clears it) and the checks of createCyclePeriod on the merged values, where
 // `duplicate` means another period holds the start. A request that changes
-// nothing writes nothing.
+// nothing writes nothing; a change records and ends Conflicts (cycleWrite).
 func (s *Server) UpdateCyclePeriod(ctx context.Context, request apigen.UpdateCyclePeriodRequestObject) (apigen.UpdateCyclePeriodResponseObject, error) {
 	var patch apigen.CyclePeriodPatch
 
@@ -199,12 +205,12 @@ func (s *Server) UpdateCyclePeriod(ctx context.Context, request apigen.UpdateCyc
 		patch = *request.Body
 	}
 
-	today, err := s.cycleToday(ctx)
+	location, now, err := s.cycleClock(ctx)
 	if err != nil {
 		return nil, s.cycleError(ctx, err)
 	}
 
-	now := s.clock.Now().UnixMilli()
+	today := tz.LocalToday(location, now)
 
 	var updated store.CyclePeriod
 
@@ -238,14 +244,16 @@ func (s *Server) UpdateCyclePeriod(ctx context.Context, request apigen.UpdateCyc
 			return nil
 		}
 
-		updated, err = q.UpdateCyclePeriod(ctx, store.UpdateCyclePeriodParams{
-			StartDate: draft.start,
-			EndDate:   draft.end,
-			UpdatedAt: now,
-			ID:        row.ID,
-		})
+		return cycleWrite(ctx, q, location, now, func() error {
+			updated, err = q.UpdateCyclePeriod(ctx, store.UpdateCyclePeriodParams{
+				StartDate: draft.start,
+				EndDate:   draft.end,
+				UpdatedAt: now.UnixMilli(),
+				ID:        row.ID,
+			})
 
-		return err
+			return err
+		})
 	})
 	if err != nil {
 		return nil, s.cycleError(ctx, err)
@@ -255,15 +263,30 @@ func (s *Server) UpdateCyclePeriod(ctx context.Context, request apigen.UpdateCyc
 }
 
 // DeleteCyclePeriod answers DELETE /api/v1/cycle/periods/{periodId} (P-29)
-// with 204; an unknown id is the 404 of A-7.
+// with 204; an unknown id is the 404 of A-7. The delete records and ends
+// Conflicts (cycleWrite).
 func (s *Server) DeleteCyclePeriod(ctx context.Context, request apigen.DeleteCyclePeriodRequestObject) (apigen.DeleteCyclePeriodResponseObject, error) {
-	deleted, err := s.q.DeleteCyclePeriod(ctx, request.PeriodId)
+	location, now, err := s.cycleClock(ctx)
 	if err != nil {
 		return nil, s.cycleError(ctx, err)
 	}
 
-	if deleted == 0 {
-		return nil, NotFound()
+	err = s.inTx(ctx, func(q *store.Queries) error {
+		return cycleWrite(ctx, q, location, now, func() error {
+			deleted, err := q.DeleteCyclePeriod(ctx, request.PeriodId)
+			if err != nil {
+				return err
+			}
+
+			if deleted == 0 {
+				return NotFound()
+			}
+
+			return nil
+		})
+	})
+	if err != nil {
+		return nil, s.cycleError(ctx, err)
 	}
 
 	return apigen.DeleteCyclePeriod204Response{}, nil
@@ -274,6 +297,17 @@ func (s *Server) DeleteCyclePeriod(ctx context.Context, request apigen.DeleteCyc
 type cyclePeriodDraft struct {
 	start string
 	end   sql.NullString
+}
+
+// cycleClock is the Owner location and the clock of the Instance (A-9), read
+// before any transaction.
+func (s *Server) cycleClock(ctx context.Context) (*time.Location, time.Time, error) {
+	location, err := s.ownerLocation(ctx)
+	if err != nil {
+		return nil, time.Time{}, err
+	}
+
+	return location, s.clock.Now(), nil
 }
 
 // cycleToday is today in the Owner time zone (A-9), read before any

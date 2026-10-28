@@ -217,7 +217,7 @@ func (s *Server) GetTask(ctx context.Context, request apigen.GetTaskRequestObjec
 }
 
 // UpdateTask answers PATCH /api/v1/tasks/{taskId} (P-4, P-7, P-9, P-10, P-13,
-// P-15, P-16.2, P-23, A-7): the autosave merge of the Task modal. The checks
+// P-15, P-16.2, P-23, P-29, A-7): the autosave merge of the Task modal. The checks
 // keep the order of the contract — the Task (404), its Archived state (409), the
 // fields (400), the unknown Tag ids (404) and the `version` of a changed Title
 // or Description (409) — and the merge, the derived `deadline_at`, the write
@@ -281,6 +281,14 @@ func (s *Server) UpdateTask(ctx context.Context, request apigen.UpdateTaskReques
 
 		if tags.setChanged {
 			if err := writeTaskTags(ctx, q, row.ID, *patch.TagIds); err != nil {
+				return err
+			}
+		}
+
+		// A new Plan date or Tag set ends the Task's Conflict at once (P-29);
+		// the row is derived state and bumps no `version`.
+		if tags.setChanged || fields.PlanDate != row.PlanDate {
+			if err := q.DeletePlanConflict(ctx, row.ID); err != nil {
 				return err
 			}
 		}

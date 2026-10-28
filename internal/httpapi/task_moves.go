@@ -194,6 +194,11 @@ func moveTaskRow(
 		return nil
 	}
 
+	// A Completed Task ends its Conflict at once (P-29).
+	if err := q.DeletePlanConflict(ctx, row.ID); err != nil {
+		return err
+	}
+
 	return copies.spawn(ctx, q, row.ID, now, 0)
 }
 
@@ -295,6 +300,11 @@ func completeTaskTx(ctx context.Context, q *store.Queries, copies *recurrenceCop
 		ID:          row.ID,
 	})
 	if err != nil {
+		return false, err
+	}
+
+	// A Completed Task ends its Conflict at once (P-29).
+	if err := q.DeletePlanConflict(ctx, row.ID); err != nil {
 		return false, err
 	}
 

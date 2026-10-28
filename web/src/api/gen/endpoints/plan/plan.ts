@@ -38,6 +38,7 @@ import type {
   GetDayPlanParams,
   InternalResponse,
   NotFoundResponse,
+  PlanConflict,
   PlanDraft,
   PlanTasksRequest,
   PoolTask,
@@ -678,3 +679,104 @@ export const useRemovePlanDraftItem = <TError = ErrorType<UnauthorizedResponse |
       > => {
       return useMutation(getRemovePlanDraftItemMutationOptions(options), queryClient);
     }
+    export const getListPlanConflictsUrl = () => {
+
+
+
+
+  return `/api/v1/plan/conflicts`
+}
+
+/**
+ * Returns the Conflicts: Tasks that are not Completed, have a Plan date today or later and stopped suiting their Tags when the Cycle changed, by Plan date, then in Day plan order. A Conflict ends when the Task's Plan date or Tags change, when it suits its date again, when its Plan date passes or when it is Completed. `suggestedDate` is the nearest date from today that suits the Task, looking no further than the last predicted date; `cancelColumnId` is the leftmost Final column of the kind `cancellation` of its Project. Rules: P-29.
+ * @summary List the Conflicts
+ */
+export const listPlanConflicts = async ( options?: Parameters<typeof customFetch>[1]): Promise<PlanConflict[]> => {
+
+  return customFetch<PlanConflict[]>(getListPlanConflictsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPlanConflictsQueryKey = () => {
+    return [
+    `/api/v1/plan/conflicts`
+    ] as const;
+    }
+
+
+export const getListPlanConflictsQueryOptions = <TData = Awaited<ReturnType<typeof listPlanConflicts>>, TError = ErrorType<UnauthorizedResponse | InternalResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlanConflicts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPlanConflictsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlanConflicts>>> = ({ signal }) => listPlanConflicts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPlanConflicts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPlanConflictsQueryResult = NonNullable<Awaited<ReturnType<typeof listPlanConflicts>>>
+export type ListPlanConflictsQueryError = ErrorType<UnauthorizedResponse | InternalResponse>
+
+
+export function useListPlanConflicts<TData = Awaited<ReturnType<typeof listPlanConflicts>>, TError = ErrorType<UnauthorizedResponse | InternalResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlanConflicts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPlanConflicts>>,
+          TError,
+          Awaited<ReturnType<typeof listPlanConflicts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPlanConflicts<TData = Awaited<ReturnType<typeof listPlanConflicts>>, TError = ErrorType<UnauthorizedResponse | InternalResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlanConflicts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPlanConflicts>>,
+          TError,
+          Awaited<ReturnType<typeof listPlanConflicts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPlanConflicts<TData = Awaited<ReturnType<typeof listPlanConflicts>>, TError = ErrorType<UnauthorizedResponse | InternalResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlanConflicts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List the Conflicts
+ */
+
+export function useListPlanConflicts<TData = Awaited<ReturnType<typeof listPlanConflicts>>, TError = ErrorType<UnauthorizedResponse | InternalResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlanConflicts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPlanConflictsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+

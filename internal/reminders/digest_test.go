@@ -502,3 +502,102 @@ func TestDigestDayPlan(t *testing.T) {
 		}
 	})
 }
+
+// conflictDay sets up the Instance of TestDigestConflicts at 09:00 in Moscow on
+// 2026-10-14: the Cycle on with «Дни менструации → тег нет сил» («нет сил»
+// holds «тяжёлое» in its incompatible list) and a period logged from today,
+// and «Тяжёлая задача» with the Tag «тяжёлое», planned on 2026-10-16 and in
+// conflict there. It answers the Task's Project, Column and id.
+func conflictDay(t *testing.T) (*env, int64, int64, int64) {
+	t.Helper()
+
+	e := newEnv(t, time.Date(2026, 10, 14, 6, 0, 0, 0, time.UTC))
+	e.link()
+	e.settingsRow("Europe/Moscow", testPublicURL, "2026-10-13")
+
+	tag := `INSERT INTO tags (name, name_key, created_at, updated_at) VALUES (?, ?, 1, 1)`
+	e.exec(tag, "нет сил", "нет сил")
+	e.exec(tag, "тяжёлое", "тяжёлое")
+	e.exec(`INSERT INTO tag_incompatibilities (tag_id, incompatible_tag_id)
+		SELECT a.id, b.id FROM tags AS a, tags AS b WHERE a.name = 'нет сил' AND b.name = 'тяжёлое'`)
+	e.exec(`UPDATE settings SET cycle_enabled = 1, cycle_period_tag_id = (SELECT id FROM tags WHERE name = 'нет сил')
+		WHERE id = 1`)
+	e.exec(`INSERT INTO cycle_periods (start_date, created_at, updated_at) VALUES ('2026-10-14', 1, 1)`)
+
+	home := e.project("Дом")
+	column := e.column(home, "В работе", false, 0)
+	id := e.task(home, column, "Тяжёлая задача", "", "", time.Time{})
+	e.exec(`UPDATE tasks SET plan_date = '2026-10-16' WHERE id = ?`, id)
+	e.exec(`INSERT INTO task_tags (task_id, tag_id) SELECT ?, id FROM tags WHERE name = 'тяжёлое'`, id)
+	e.exec(`INSERT INTO plan_conflicts (task_id, plan_date, created_at) VALUES (?, '2026-10-16', 1)`, id)
+
+	return e, home, column, id
+}
+
+// TestDigestConflicts proves task 062 AC-5: with an active Conflict the last
+// paragraph of the Digest is «В плане есть конфликты», with no Tag, Cycle date
+// or Title of the Conflict; a Digest of that line only is sent; once the
+// Conflict has ended, an otherwise empty Digest is skipped (P-16.2 phase D,
+// ADR 0007).
+func TestDigestConflicts(t *testing.T) {
+	t.Run("the line only", func(t *testing.T) {
+		e, _, _, _ := conflictDay(t)
+		e.tick()
+
+		sent := e.sent()
+		if len(sent) != 1 {
+			t.Fatalf("sends: got %d, want 1 Digest", len(sent))
+		}
+
+		if want := "В плане есть конфликты"; sent[0].Text != want {
+			t.Errorf("text: got %q, want %q", sent[0].Text, want)
+		}
+
+		for _, leak := range []string{"нет сил", "тяжёлое", "Тяжёлая задача", "2026", "16", "окт"} {
+			if strings.Contains(sent[0].Text, leak) {
+				t.Errorf("text %q shows %q", sent[0].Text, leak)
+			}
+		}
+	})
+
+	t.Run("the last paragraph after the sections", func(t *testing.T) {
+		e, home, column, _ := conflictDay(t)
+		e.task(home, column, "Сегодня вечером", "2026-10-14", "18:00", testDeadlineSetAt)
+		e.tick()
+
+		sent := e.sent()
+		if len(sent) != 1 {
+			t.Fatalf("sends: got %d, want 1 Digest", len(sent))
+		}
+
+		text := sent[0].Text
+		if !strings.HasPrefix(text, "<b>Сегодня</b>") || !strings.HasSuffix(text, "\n\nВ плане есть конфликты") {
+			t.Errorf("text: got %q, want the section «Сегодня», then the Conflict line last", text)
+		}
+	})
+
+	t.Run("an ended Conflict leaves an empty day", func(t *testing.T) {
+		e, _, _, id := conflictDay(t)
+
+		// The Task suits its date again: it has no Tag left.
+		e.exec(`DELETE FROM task_tags WHERE task_id = ?`, id)
+		e.tick()
+
+		if got := len(e.sent()); got != 0 {
+			t.Errorf("sends: got %d, want 0", got)
+		}
+
+		if got := e.lastDigestDate(); got != "2026-10-14" {
+			t.Errorf("last_digest_date: got %q, want 2026-10-14", got)
+		}
+
+		var rows int
+		if err := e.db.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM plan_conflicts`).Scan(&rows); err != nil {
+			t.Fatal(err)
+		}
+
+		if rows != 0 {
+			t.Errorf("plan_conflicts rows: got %d, want 0 (the ended Conflict is deleted)", rows)
+		}
+	})
+}

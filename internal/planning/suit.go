@@ -8,8 +8,8 @@ import (
 	"slices"
 )
 
-// Binding returns the binding Tags (P-23): the Tag of every Day rule. Task 062
-// adds the Tags of the active Cycle mapping.
+// Binding returns the binding Tags of the Day rules (P-23): the Tag of every
+// Day rule. planstore.Load adds the Tags of the active Cycle mapping.
 func Binding(rules []Rule) map[int64]bool {
 	binding := make(map[int64]bool, len(rules))
 

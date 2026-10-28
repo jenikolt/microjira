@@ -138,7 +138,8 @@ func (s *Server) CreateTag(ctx context.Context, request apigen.CreateTagRequestO
 // Tag (404), the fields (400), the unknown incompatible Tags (404) and the name
 // (409 `name_taken`; a change of the case of its own name is allowed). A body
 // that changes nothing writes nothing. The row and the replaced incompatible
-// list are one transaction (A-6).
+// list are one transaction (A-6), which also deletes the Conflicts that end
+// with the change (P-29).
 func (s *Server) UpdateTag(ctx context.Context, request apigen.UpdateTagRequestObject) (apigen.UpdateTagResponseObject, error) {
 	var patch apigen.TagPatch
 
@@ -150,7 +151,7 @@ func (s *Server) UpdateTag(ctx context.Context, request apigen.UpdateTagRequestO
 
 	var tag apigen.Tag
 
-	err := s.inTx(ctx, func(q *store.Queries) error {
+	err := s.inTxEndingConflicts(ctx, now, func(q *store.Queries) error {
 		row, err := q.GetTag(ctx, request.TagId)
 		if err != nil {
 			return err
@@ -250,15 +251,23 @@ func (s *Server) UpdateTag(ctx context.Context, request apigen.UpdateTagRequestO
 // sides of every incompatible list, and the cascade of 00011 deletes the Day
 // rules that give the Tag (P-23, P-24); the SET NULL of 00016 clears it from the
 // Cycle mapping (P-29). No Task changes its `version` or `updated_at`
-// (data-model.md, Planned changes).
+// (data-model.md, Planned changes). The Conflicts that end with the Tag are
+// deleted in the same transaction (P-29).
 func (s *Server) DeleteTag(ctx context.Context, request apigen.DeleteTagRequestObject) (apigen.DeleteTagResponseObject, error) {
-	deleted, err := s.q.DeleteTag(ctx, request.TagId)
+	err := s.inTxEndingConflicts(ctx, s.clock.Now().UnixMilli(), func(q *store.Queries) error {
+		deleted, err := q.DeleteTag(ctx, request.TagId)
+		if err != nil {
+			return err
+		}
+
+		if deleted == 0 {
+			return NotFound()
+		}
+
+		return nil
+	})
 	if err != nil {
 		return nil, s.tagsError(ctx, err)
-	}
-
-	if deleted == 0 {
-		return nil, NotFound()
 	}
 
 	return apigen.DeleteTag204Response{}, nil

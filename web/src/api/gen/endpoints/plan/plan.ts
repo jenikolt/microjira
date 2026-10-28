@@ -38,6 +38,7 @@ import type {
   GetDayPlanParams,
   InternalResponse,
   NotFoundResponse,
+  PlanConflict,
   PlanDraft,
   PlanTasksRequest,
   PoolTask,
@@ -83,7 +84,7 @@ export const getGetDayPlanUrl = (params?: GetDayPlanParams,) => {
 }
 
 /**
- * Returns the Day plan of `date` (absent = today in the Owner time zone): the Tags the Day rules give to the date, in name order; its Day capacity; the capacity total, which sums `workMinutes` of its Tasks that are not Completed; `planned`, the Tasks whose Plan date is the date, Completed ones included, in Day plan order (effective Importance high first, then the Deadline moment with no Deadline last, then Title); and, only when the date is today, `notDone`, the Tasks from any Column that are not Completed and have a Plan date before today, in the same order. Archived Tasks are in no Day plan. Every row carries its Slack; a `planned` row that is not Completed carries its warnings. `draft` is the date's Plan draft, if one exists. Rules: P-23, P-24, P-25.
+ * Returns the Day plan of `date` (absent = today in the Owner time zone): the Tags the Day rules give to the date, in name order; its Day capacity; the capacity total, which sums `workMinutes` of its Tasks that are not Completed; `planned`, the Tasks whose Plan date is the date, Completed ones included, in Day plan order (effective Importance high first, then the Deadline moment with no Deadline last, then Title); and, only when the date is today, `notDone`, the Tasks from any Column that are not Completed and have a Plan date before today, in the same order. Archived Tasks are in no Day plan. Every row carries its Slack; a `planned` row that is not Completed carries its warnings. `draft` is the date's Plan draft, if one exists. While the Cycle is on, recorded and predicted Cycle dates carry the mapped Tags too, and the mapped Tags bind their Tasks (P-23, P-29). Rules: P-23, P-24, P-25, P-29.
  * @summary Get the Day plan of one date
  */
 export const getDayPlan = async (params?: GetDayPlanParams, options?: Parameters<typeof customFetch>[1]): Promise<DayPlan> => {
@@ -373,7 +374,7 @@ export const usePlanTasks = <TError = ErrorType<BadRequestResponse | Unauthorize
 }
 
 /**
- * Builds the Plan draft of `date`, today or later in the Owner time zone (else field code `out_of_range`), and replaces any earlier draft of that date. Candidates are the Tasks that are neither Completed nor Archived and either have a Plan date before today (any Column) or are in a Pool column without a Plan date, minus the Tasks that do not suit the date by their Tags. Order: a Plan date before today first; then Slack 0 or below, lowest first; then effective Importance, high first; then Slack, lowest first, no Deadline last; then creation time. The Tasks already in the date's Day plan use their part of the Day capacity first; then each candidate in order is placed when its `workMinutes` fit in the capacity left. A candidate larger than the whole Day capacity is listed with `placed` = `false`; other candidates that do not fit are left out. A draft whose Tasks are all not placed is kept until it is replaced, its date passes or its last Task is removed; a draft without any Task is not kept. Rules: P-23, P-24, P-25.
+ * Builds the Plan draft of `date`, today or later in the Owner time zone (else field code `out_of_range`), and replaces any earlier draft of that date. Candidates are the Tasks that are neither Completed nor Archived and either have a Plan date before today (any Column) or are in a Pool column without a Plan date, minus the Tasks that do not suit the date by their Tags. Order: a Plan date before today first; then Slack 0 or below, lowest first; then effective Importance, high first; then Slack, lowest first, no Deadline last; then creation time. The Tasks already in the date's Day plan use their part of the Day capacity first; then each candidate in order is placed when its `workMinutes` fit in the capacity left. A candidate larger than the whole Day capacity is listed with `placed` = `false`; other candidates that do not fit are left out. A draft whose Tasks are all not placed is kept until it is replaced, its date passes or its last Task is removed; a draft without any Task is not kept. Suitability by Tags includes the Cycle Tags while the Cycle is on. Rules: P-23, P-24, P-25, P-29.
  * @summary Build the Plan draft of one date
  */
 export const buildPlanDraft = async (buildPlanDraftRequest: BuildPlanDraftRequest, options?: Parameters<typeof customFetch>[1]): Promise<PlanDraft> => {
@@ -678,3 +679,104 @@ export const useRemovePlanDraftItem = <TError = ErrorType<UnauthorizedResponse |
       > => {
       return useMutation(getRemovePlanDraftItemMutationOptions(options), queryClient);
     }
+    export const getListPlanConflictsUrl = () => {
+
+
+
+
+  return `/api/v1/plan/conflicts`
+}
+
+/**
+ * Returns the Conflicts: Tasks that are not Completed, have a Plan date today or later and stopped suiting their Tags when the Cycle changed, by Plan date, then in Day plan order. A Conflict ends when the Task's Plan date or Tags change, when it suits its date again, when its Plan date passes or when it is Completed. `suggestedDate` is the nearest date from today that suits the Task, looking no further than the last predicted date; `cancelColumnId` is the leftmost Final column of the kind `cancellation` of its Project. Rules: P-29.
+ * @summary List the Conflicts
+ */
+export const listPlanConflicts = async ( options?: Parameters<typeof customFetch>[1]): Promise<PlanConflict[]> => {
+
+  return customFetch<PlanConflict[]>(getListPlanConflictsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPlanConflictsQueryKey = () => {
+    return [
+    `/api/v1/plan/conflicts`
+    ] as const;
+    }
+
+
+export const getListPlanConflictsQueryOptions = <TData = Awaited<ReturnType<typeof listPlanConflicts>>, TError = ErrorType<UnauthorizedResponse | InternalResponse>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlanConflicts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPlanConflictsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPlanConflicts>>> = ({ signal }) => listPlanConflicts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPlanConflicts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPlanConflictsQueryResult = NonNullable<Awaited<ReturnType<typeof listPlanConflicts>>>
+export type ListPlanConflictsQueryError = ErrorType<UnauthorizedResponse | InternalResponse>
+
+
+export function useListPlanConflicts<TData = Awaited<ReturnType<typeof listPlanConflicts>>, TError = ErrorType<UnauthorizedResponse | InternalResponse>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlanConflicts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPlanConflicts>>,
+          TError,
+          Awaited<ReturnType<typeof listPlanConflicts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPlanConflicts<TData = Awaited<ReturnType<typeof listPlanConflicts>>, TError = ErrorType<UnauthorizedResponse | InternalResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlanConflicts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPlanConflicts>>,
+          TError,
+          Awaited<ReturnType<typeof listPlanConflicts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListPlanConflicts<TData = Awaited<ReturnType<typeof listPlanConflicts>>, TError = ErrorType<UnauthorizedResponse | InternalResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlanConflicts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List the Conflicts
+ */
+
+export function useListPlanConflicts<TData = Awaited<ReturnType<typeof listPlanConflicts>>, TError = ErrorType<UnauthorizedResponse | InternalResponse>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPlanConflicts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPlanConflictsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+

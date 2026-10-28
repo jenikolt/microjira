@@ -287,6 +287,11 @@ func moveColumnTasks(ctx context.Context, q *store.Queries, copies *recurrenceCo
 	}
 
 	for _, id := range completed {
+		// A Completed Task ends its Conflict at once (P-29).
+		if err := q.DeletePlanConflict(ctx, id); err != nil {
+			return err
+		}
+
 		if err := copies.spawn(ctx, q, id, now, source.ID); err != nil {
 			return err
 		}
@@ -473,6 +478,11 @@ func (s *Server) UpdateColumn(ctx context.Context, request apigen.UpdateColumnRe
 		// After the flag is written, so a copy whose target is this Column
 		// sees it Final and is created Completed.
 		for _, id := range completed {
+			// A Completed Task ends its Conflict at once (P-29).
+			if err := q.DeletePlanConflict(ctx, id); err != nil {
+				return err
+			}
+
 			if err := copies.spawn(ctx, q, id, now, 0); err != nil {
 				return err
 			}

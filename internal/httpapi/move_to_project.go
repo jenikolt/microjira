@@ -133,5 +133,10 @@ func moveTaskToProjectRow(
 		return nil
 	}
 
+	// A Completed Task ends its Conflict at once (P-29).
+	if err := q.DeletePlanConflict(ctx, taskID); err != nil {
+		return err
+	}
+
 	return copies.spawn(ctx, q, taskID, now, 0)
 }

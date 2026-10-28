@@ -189,6 +189,7 @@ func toAPIDayPlan(plan planstore.Plan) apigen.DayPlan {
 		Date:                 plan.Date,
 		Today:                plan.Today,
 		DateTagIds:           idList(plan.DateTagIDs),
+		PredictedTagIds:      idList(plan.PredictedTagIDs),
 		DayCapacityMinutes:   int32(plan.DayCapacityMinutes),
 		CapacityTotalMinutes: int32(plan.CapacityTotalMinutes),
 		Planned:              toAPIDayPlanTasks(plan.Planned),

@@ -64,6 +64,7 @@ export * from './moveTaskToProjectRequest';
 export * from './notFoundResponse';
 export * from './payloadTooLargeResponse';
 export * from './placement';
+export * from './planConflict';
 export * from './planDraft';
 export * from './planDraftItem';
 export * from './planDraftReason';

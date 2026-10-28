@@ -43,18 +43,49 @@ func (r Rule) covers(date string, weekday int) bool {
 	return true
 }
 
-// Calendar is what the planning rules know of the dates: the Day rules and the
-// setting «Время на задачи в день».
+// Calendar is what the planning rules know of the dates: the Day rules, the
+// setting «Время на задачи в день» and, while «Учитывать цикл» is on, the Cycle
+// days (P-29).
 type Calendar struct {
 	Rules           []Rule
-	DefaultCapacity int // the setting «Время на задачи в день»
+	DefaultCapacity int        // the setting «Время на задачи в день»
+	Cycle           *CycleDays // nil while the Cycle is off
 }
 
-// TagsOn returns the Tags date carries: the Tag of every covering rule,
-// ascending, each once. Callers order them with InNameOrder.
+// TagsOn returns the Tags date carries: the Tag of every covering rule and the
+// Cycle Tags of the date (P-29), ascending, each once. Callers order them with
+// InNameOrder.
 func (c Calendar) TagsOn(date string) []int64 {
+	ids := c.ruleTagsOn(date)
+
+	if c.Cycle != nil {
+		cycleTags, _ := c.Cycle.TagsOn(date)
+		ids = append(ids, cycleTags...)
+	}
+
+	slices.Sort(ids)
+
+	return slices.Compact(ids)
+}
+
+// PredictedOn returns the Tags of date that only a predicted Cycle date gives
+// (P-24, P-29): the predicted Cycle Tags minus the ones a Day rule also gives,
+// ascending; empty while the Cycle is off.
+func (c Calendar) PredictedOn(date string) []int64 {
+	if c.Cycle == nil {
+		return []int64{}
+	}
+
+	_, predicted := c.Cycle.TagsOn(date)
+	ruleTags := c.ruleTagsOn(date)
+
+	return slices.DeleteFunc(predicted, func(id int64) bool { return slices.Contains(ruleTags, id) })
+}
+
+// ruleTagsOn returns the Tag of every Day rule that covers date, in rule order.
+func (c Calendar) ruleTagsOn(date string) []int64 {
 	weekday := IsoWeekday(date)
-	ids := make([]int64, 0, len(c.Rules))
+	ids := make([]int64, 0, len(c.Rules)+2)
 
 	for _, rule := range c.Rules {
 		if rule.covers(date, weekday) {
@@ -62,9 +93,7 @@ func (c Calendar) TagsOn(date string) []int64 {
 		}
 	}
 
-	slices.Sort(ids)
-
-	return slices.Compact(ids)
+	return ids
 }
 
 // CapacityOn returns the Day capacity of date in minutes (P-24): the smallest

@@ -53,7 +53,8 @@ func (s *Server) ListDayRules(ctx context.Context, _ apigen.ListDayRulesRequestO
 
 // CreateDayRule answers POST /api/v1/day-rules (P-23, P-24). The checks keep
 // the order of the contract: the fields (400, all together), then the unknown
-// Tag (404). A failed request writes nothing.
+// Tag (404). A failed request writes nothing. The Conflicts that end with the
+// new rule are deleted in the same transaction (P-29); a rule records none.
 func (s *Server) CreateDayRule(ctx context.Context, request apigen.CreateDayRuleRequestObject) (apigen.CreateDayRuleResponseObject, error) {
 	if request.Body == nil {
 		return nil, Validation(nil)
@@ -87,7 +88,7 @@ func (s *Server) CreateDayRule(ctx context.Context, request apigen.CreateDayRule
 
 	var created store.DayRule
 
-	err := s.inTx(ctx, func(q *store.Queries) error {
+	err := s.inTxEndingConflicts(ctx, now, func(q *store.Queries) error {
 		if _, err := q.GetTag(ctx, draft.tagID); err != nil {
 			return err
 		}
@@ -118,7 +119,8 @@ func (s *Server) CreateDayRule(ctx context.Context, request apigen.CreateDayRule
 // on the merged rule (400), then the Tag when the request names one (404).
 // `startDate: null` removes the range together with its `endDate`, `endDate:
 // null` makes the range open, `capacityMinutes: null` clears the own Day
-// capacity. A request that changes nothing writes nothing.
+// capacity. A request that changes nothing writes nothing. The Conflicts that
+// end with the change are deleted in the same transaction (P-29).
 func (s *Server) UpdateDayRule(ctx context.Context, request apigen.UpdateDayRuleRequestObject) (apigen.UpdateDayRuleResponseObject, error) {
 	var patch apigen.DayRulePatch
 
@@ -130,7 +132,7 @@ func (s *Server) UpdateDayRule(ctx context.Context, request apigen.UpdateDayRule
 
 	var updated store.DayRule
 
-	err := s.inTx(ctx, func(q *store.Queries) error {
+	err := s.inTxEndingConflicts(ctx, now, func(q *store.Queries) error {
 		row, err := q.GetDayRule(ctx, request.RuleId)
 		if err != nil {
 			return err
@@ -177,15 +179,23 @@ func (s *Server) UpdateDayRule(ctx context.Context, request apigen.UpdateDayRule
 }
 
 // DeleteDayRule answers DELETE /api/v1/day-rules/{ruleId} (P-24) with 204; an
-// unknown id is the 404 of A-7.
+// unknown id is the 404 of A-7. The Conflicts that end with the rule are
+// deleted in the same transaction (P-29).
 func (s *Server) DeleteDayRule(ctx context.Context, request apigen.DeleteDayRuleRequestObject) (apigen.DeleteDayRuleResponseObject, error) {
-	deleted, err := s.q.DeleteDayRule(ctx, request.RuleId)
+	err := s.inTxEndingConflicts(ctx, s.clock.Now().UnixMilli(), func(q *store.Queries) error {
+		deleted, err := q.DeleteDayRule(ctx, request.RuleId)
+		if err != nil {
+			return err
+		}
+
+		if deleted == 0 {
+			return NotFound()
+		}
+
+		return nil
+	})
 	if err != nil {
 		return nil, s.dayRulesError(ctx, err)
-	}
-
-	if deleted == 0 {
-		return nil, NotFound()
 	}
 
 	return apigen.DeleteDayRule204Response{}, nil

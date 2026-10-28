@@ -381,3 +381,76 @@ func TestPoolTasks(t *testing.T) {
 		t.Errorf("Пул 2: tags %v, importance %q; want [], normal", tasks[0].TagIDs, tasks[0].EffectiveImportance)
 	}
 }
+
+// TestDayPlanCycle pins the Cycle in Load and the Day plan (task 062 AC-1,
+// P-23 phase D, P-29): a period from 2026-09-21 at the usual 28 and 5 predicts
+// 2026-10-19 – 2026-10-23, 2026-11-16 – 2026-11-20 and 2026-12-14 – 2026-12-18;
+// «нет сил» maps the period days, «здоровье» the 2 days before each start.
+func TestDayPlanCycle(t *testing.T) {
+	f := newFixture(t)
+
+	f.exec(t, `UPDATE settings SET cycle_enabled = 1, cycle_period_tag_id = ?, cycle_pre_tag_id = ?, cycle_pre_days = 2
+		WHERE id = 1`, f.noEnergy, f.health)
+	f.exec(t, `INSERT INTO cycle_periods (start_date, created_at, updated_at) VALUES ('2026-09-21', 1, 1)`)
+
+	heavy := f.task(t, taskSpec{column: f.todo, title: "Тяжёлое", planDate: "2026-10-20", tags: []int64{f.heavy}})
+	health := f.task(t, taskSpec{column: f.todo, title: "Здоровье", planDate: "2026-10-16", tags: []int64{f.health}})
+
+	f.load(t)
+
+	if f.in.LastPredictedDate != "2026-12-18" {
+		t.Errorf("LastPredictedDate = %q, want 2026-12-18", f.in.LastPredictedDate)
+	}
+
+	if !f.in.Binding[f.health] {
+		t.Error("the mapped pre Tag «здоровье» does not bind")
+	}
+
+	cases := []struct {
+		date            string
+		tags, predicted []int64
+	}{
+		{"2026-10-19", []int64{f.dacha, f.noEnergy}, []int64{f.noEnergy}},
+		{"2026-10-17", []int64{f.health}, []int64{f.health}},
+		{"2026-09-22", []int64{f.noEnergy}, []int64{}}, // recorded: carried, not predicted
+		{"2026-10-15", []int64{f.noEnergy}, []int64{}}, // a Day rule only
+	}
+
+	for _, c := range cases {
+		plan := f.dayPlan(t, c.date)
+
+		if !slices.Equal(plan.DateTagIDs, c.tags) || !slices.Equal(plan.PredictedTagIDs, c.predicted) {
+			t.Errorf("%s: DateTagIDs %v PredictedTagIDs %v, want %v and %v",
+				c.date, plan.DateTagIDs, plan.PredictedTagIDs, c.tags, c.predicted)
+		}
+	}
+
+	if got := rowOf(t, f.dayPlan(t, "2026-10-20").Planned, "Тяжёлое").Warnings.IncompatibleTagIDs; !slices.Equal(got, []int64{f.noEnergy}) {
+		t.Errorf("Тяжёлое on 2026-10-20: IncompatibleTagIDs %v, want [нет сил]", got)
+	}
+
+	if got := rowOf(t, f.dayPlan(t, "2026-10-16").Planned, "Здоровье").Warnings.MissingTagIDs; !slices.Equal(got, []int64{f.health}) {
+		t.Errorf("Здоровье on 2026-10-16: MissingTagIDs %v, want [здоровье]", got)
+	}
+
+	// The Cycle off: no Cycle Tag, no mapped Tag binds, no last predicted date.
+	f.exec(t, `UPDATE settings SET cycle_enabled = 0 WHERE id = 1`)
+	f.load(t)
+
+	plan := f.dayPlan(t, "2026-10-19")
+	if !slices.Equal(plan.DateTagIDs, []int64{f.dacha}) || len(plan.PredictedTagIDs) != 0 || plan.PredictedTagIDs == nil {
+		t.Errorf("Cycle off, 2026-10-19: DateTagIDs %v PredictedTagIDs %#v, want [дача] and []", plan.DateTagIDs, plan.PredictedTagIDs)
+	}
+
+	if f.in.Binding[f.health] || f.in.LastPredictedDate != "" {
+		t.Errorf("Cycle off: binding %v, LastPredictedDate %q", f.in.Binding, f.in.LastPredictedDate)
+	}
+
+	for date, id := range map[string]int64{"2026-10-20": heavy, "2026-10-16": health} {
+		for _, task := range f.dayPlan(t, date).Planned {
+			if task.ID == id && (len(task.Warnings.MissingTagIDs) > 0 || len(task.Warnings.IncompatibleTagIDs) > 0) {
+				t.Errorf("Cycle off, %s: %s has warnings %+v", date, task.Title, task.Warnings)
+			}
+		}
+	}
+}

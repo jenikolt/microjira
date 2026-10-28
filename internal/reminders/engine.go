@@ -479,8 +479,18 @@ func (e *Engine) sendDigest(ctx context.Context, settings store.Setting, locatio
 		data.Plan, data.PlanIsDraft, data.DraftDate = suggested, true, today
 	}
 
-	// The skip rule of P-16.2: the plan section counts as a section.
-	if len(rows) == 0 && len(data.Plan) == 0 {
+	// P-16.2 (D): the line «В плане есть конфликты» once the ended Conflicts
+	// are deleted; it names no Task, Tag or date (ADR 0007).
+	conflicts, err := planstore.CountActiveConflicts(ctx, e.db, location, e.clock.Now())
+	if err != nil {
+		return fmt.Errorf("count the Conflicts: %w", err)
+	}
+
+	data.Conflicts = conflicts > 0
+
+	// The skip rule of P-16.2: the plan section and the Conflict line count as
+	// sections.
+	if len(rows) == 0 && len(data.Plan) == 0 && !data.Conflicts {
 		return e.setLastDigestDate(ctx, today)
 	}
 

@@ -356,3 +356,74 @@ func TestPlanTasks(t *testing.T) {
 		wantPlanDate(t, "Completed", got.PlanDate, "2026-10-14")
 	})
 }
+
+// cycleOnAPI is the seeded Instance with the Cycle of task 062 AC-1 on:
+// «Дни менструации → тег нет сил» and a period from 2026-09-21, which at the
+// usual 28 and 5 predicts 2026-10-19 – 2026-10-23, 2026-11-16 – 2026-11-20 and
+// 2026-12-14 – 2026-12-18. It answers the Instance and the id of «нет сил».
+func cycleOnAPI(t *testing.T) (*testAPI, int64) {
+	t.Helper()
+
+	a := seededSettingsAPI(t)
+	noEnergy := seedTagID(t, a, "нет сил")
+
+	updatedCycle(t, a, map[string]any{"enabled": true, "periodTagId": noEnergy})
+	createCyclePeriod(t, a, map[string]any{"startDate": "2026-09-21"})
+
+	return a, noEnergy
+}
+
+// retagTask sets the Tags and the Plan date of a seed Task through updateTask.
+func retagTask(t *testing.T, a *testAPI, title string, tagIDs []int64, planDate string) int64 {
+	t.Helper()
+
+	id := seedTaskID(t, a, title)
+	updatedTask(t, a, id, map[string]any{"version": getTask(t, a, id).Version, "tagIds": tagIDs, "planDate": planDate})
+
+	return id
+}
+
+// TestGetDayPlanCycle is task 062 AC-1: while the Cycle is on, recorded and
+// predicted Cycle dates carry the mapped Tag, `predictedTagIds` marks the
+// predicted one, and the mapped Tag binds; off, none of it holds (P-23, P-29).
+func TestGetDayPlanCycle(t *testing.T) {
+	a, noEnergy := cycleOnAPI(t)
+	work := seedTagID(t, a, "работа")
+	sport := seedTagID(t, a, "спорт")
+
+	retagTask(t, a, titleInbox, []int64{work, sport}, "2026-10-19")
+	retagTask(t, a, "Заказать доставку мебели", []int64{noEnergy}, "2026-10-15")
+
+	predicted := getDayPlan(t, a, "2026-10-19")
+	if !slices.Equal(predicted.DateTagIds, []int64{noEnergy, work}) || !slices.Equal(predicted.PredictedTagIds, []int64{noEnergy}) {
+		t.Errorf("2026-10-19: dateTagIds %v, predictedTagIds %v; want [нет сил, работа] and [нет сил]",
+			predicted.DateTagIds, predicted.PredictedTagIds)
+	}
+
+	wantPlanWarnings(t, planRow(t, predicted.Planned, titleInbox), []int64{}, []int64{noEnergy}, false, false)
+
+	recorded := getDayPlan(t, a, "2026-09-22")
+	if !slices.Equal(recorded.DateTagIds, []int64{noEnergy, work}) || recorded.PredictedTagIds == nil || len(recorded.PredictedTagIds) != 0 {
+		t.Errorf("2026-09-22: dateTagIds %v, predictedTagIds %#v; want [нет сил, работа] and []",
+			recorded.DateTagIds, recorded.PredictedTagIds)
+	}
+
+	wantPlanWarnings(t, planRow(t, getDayPlan(t, a, "2026-10-15").Planned, "Заказать доставку мебели"),
+		[]int64{noEnergy}, []int64{}, false, false)
+
+	updatedCycle(t, a, map[string]any{"enabled": false})
+
+	off := getDayPlan(t, a, "2026-10-19")
+	if !slices.Equal(off.DateTagIds, []int64{work}) || off.PredictedTagIds == nil || len(off.PredictedTagIds) != 0 {
+		t.Errorf("Cycle off, 2026-10-19: dateTagIds %v, predictedTagIds %#v; want [работа] and []", off.DateTagIds, off.PredictedTagIds)
+	}
+
+	wantPlanWarnings(t, planRow(t, off.Planned, titleInbox), []int64{}, []int64{}, false, false)
+	wantPlanWarnings(t, planRow(t, getDayPlan(t, a, "2026-10-15").Planned, "Заказать доставку мебели"),
+		[]int64{}, []int64{}, false, false)
+
+	// The wire carries `predictedTagIds` as a list, never `null` or absent.
+	if res := a.do(http.MethodGet, planURL+"?date=2026-10-19", nil); !strings.Contains(string(res.Body), `"predictedTagIds":[]`) {
+		t.Errorf("Cycle off: body %s lacks \"predictedTagIds\":[]", res.Body)
+	}
+}

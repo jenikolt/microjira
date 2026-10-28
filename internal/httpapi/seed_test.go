@@ -534,6 +534,18 @@ func TestSeedDerivedValues(t *testing.T) {
 		}
 	})
 
+	// 061 AC-6: the seed has no Cycle data (P-22 phase D), so the Cycle holds
+	// the 00016 defaults and no Tag is used by the Cycle mapping.
+	t.Run("cycle", func(t *testing.T) {
+		wantDefaultCycle(t, getCycle(t, a))
+
+		for _, tag := range listTags(t, a) {
+			if tag.UsedByCycle {
+				t.Errorf("tag %q usedByCycle: got true, want false", tag.Name)
+			}
+		}
+	})
+
 	t.Run("day_plan", func(t *testing.T) {
 		seedDayPlanValues(t, a)
 	})

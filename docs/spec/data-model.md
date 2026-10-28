@@ -388,7 +388,7 @@ ALTER TABLE columns ADD COLUMN final_kind TEXT NOT NULL DEFAULT 'completion' CHE
 
 ### 00016 cycle (phase D)
 
-Status: planned (task 061 Part B). File: `internal/db/migrations/00016_cycle.sql`.
+Status: built (task 061). File: `internal/db/migrations/00016_cycle.sql`.
 
 ```sql
 -- The Cycle (P-29, ADR 0007). «Удалить все данные цикла» deletes every cycle_periods and plan_conflicts
@@ -422,7 +422,7 @@ The defaults 28 / 5 and the ranges 15–99, 1–14, 1–14 are F-2 (a); what «�
 
 ### ON DELETE (planned)
 
-Status: planned (rows of migrations 00010–00016; task 061 marks it built).
+Status: built (task 061).
 
 | Deleted | Effect |
 |---|---|
@@ -434,7 +434,7 @@ Status: planned (rows of migrations 00010–00016; task 061 marks it built).
 
 ### Stored versus derived (planned)
 
-Status: planned (rows of migrations 00009–00016; task 061 marks it built).
+Status: built (task 061).
 
 | Stored | Derived on read (never stored) |
 |---|---|

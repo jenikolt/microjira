@@ -69,6 +69,8 @@ tags:
     description: The Day plan, its Plan drafts and Conflicts (P-24, P-25, P-29).
   - name: statistics
     description: Statistics of recent weeks (P-28).
+  - name: cycle
+    description: The Cycle; its data never reaches Telegram (P-29, ADR 0007).
 paths:
   /auth/login:
     post:
@@ -1542,7 +1544,8 @@ paths:
         ones included (the Tasks keep their `version`), and from every
         incompatible list.
         The Day rules that give the Tag are deleted with it.
-        Rules: P-23, P-24.
+        It is also cleared from the Cycle mapping.
+        Rules: P-23, P-24, P-29.
       responses:
         '204':
           description: The Tag is deleted.
@@ -1898,6 +1901,152 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/Internal'
+  /cycle:
+    get:
+      tags: [cycle]
+      operationId: getCycle
+      summary: Get the Cycle
+      description: >-
+        Returns the Cycle settings, the recorded periods (newest start
+        first) and the prediction (`null` until a period is recorded).
+        Rules: P-29.
+      responses:
+        '200':
+          description: The Cycle.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cycle'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+    patch:
+      tags: [cycle]
+      operationId: updateCycle
+      summary: Change the Cycle settings
+      description: >-
+        Merges the given fields into the Cycle settings. A Tag of the mapping
+        must exist (else 404); `null` clears it or `preDays`. A change that
+        moves the Cycle Tags of dates records Conflicts (P-29).
+        Rules: P-23, P-29.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CyclePatch'
+      responses:
+        '200':
+          description: The Cycle after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cycle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+    delete:
+      tags: [cycle]
+      operationId: deleteCycleData
+      summary: Delete all Cycle data
+      description: >-
+        Deletes every recorded period and every Conflict, resets the Cycle
+        settings to their defaults (off, no Tag mapping), then compacts the
+        database file so freed pages keep no Cycle data. Backups made before
+        keep it (ADR 0007).
+        Rules: P-29.
+      responses:
+        '204':
+          description: The Cycle data is deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /cycle/periods:
+    post:
+      tags: [cycle]
+      operationId: createCyclePeriod
+      summary: Record a period start
+      description: >-
+        Records a period start date, today or earlier (field code
+        `in_future`) and not recorded yet (`duplicate`), with an optional end
+        date that is not before the start (`out_of_range`) and not after
+        today (`in_future`). It records Conflicts as `updateCycle` does.
+        Rules: P-29.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CyclePeriodCreate'
+      responses:
+        '201':
+          description: The recorded period.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CyclePeriod'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /cycle/periods/{periodId}:
+    parameters:
+      - $ref: '#/components/parameters/PeriodId'
+    patch:
+      tags: [cycle]
+      operationId: updateCyclePeriod
+      summary: Change a recorded period
+      description: >-
+        Merges the given fields into the period with the checks of
+        `createCyclePeriod`; `null` clears `endDate`. It records Conflicts as
+        `updateCycle` does.
+        Rules: P-29.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CyclePeriodPatch'
+      responses:
+        '200':
+          description: The period after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CyclePeriod'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+    delete:
+      tags: [cycle]
+      operationId: deleteCyclePeriod
+      summary: Delete a recorded period
+      description: >-
+        Deletes the period. It records Conflicts as `updateCycle` does.
+        Rules: P-29.
+      responses:
+        '204':
+          description: The period is deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
 components:
   securitySchemes:
     cookieAuth:
@@ -1977,6 +2126,14 @@ components:
       schema:
         type: string
         pattern: '^\d{4}-\d{2}-\d{2}$'
+    PeriodId:
+      name: periodId
+      in: path
+      required: true
+      description: Cycle period id.
+      schema:
+        type: integer
+        format: int64
   headers:
     SetSessionCookie:
       description: >-
@@ -3388,6 +3545,13 @@ components:
           description: >-
             Number of Day rules that give the Tag. Always sent; optional in the
             schema until the contract close lists it in `required`.
+        usedByCycle:
+          type: boolean
+          x-go-type-skip-optional-pointer: true
+          x-omitempty: false
+          description: >-
+            The Cycle mapping uses the Tag. Always sent; optional in the schema
+            until the contract close lists it in `required`.
     TagCreate:
       type: object
       required: [name]
@@ -4080,3 +4244,166 @@ components:
           description: Every calendar month that overlaps the period, oldest first.
           items:
             $ref: '#/components/schemas/StatisticsMonth'
+    Cycle:
+      type: object
+      required: [enabled, usualLengthDays, usualPeriodDays, periodTagId, preTagId, preDays, periods, prediction]
+      properties:
+        enabled:
+          type: boolean
+          description: While `false` the Cycle gives no Tags and makes no Conflicts.
+        usualLengthDays:
+          type: integer
+          format: int32
+          description: Cycle length used until 3 cycles are recorded.
+        usualPeriodDays:
+          type: integer
+          format: int32
+          description: Period length used until 3 cycles are recorded.
+        periodTagId:
+          type: integer
+          format: int64
+          nullable: true
+          description: The Tag of period days; `null` = none.
+        preTagId:
+          type: integer
+          format: int64
+          nullable: true
+          description: The Tag of the `preDays` days before a start; `null` = none.
+        preDays:
+          type: integer
+          format: int32
+          nullable: true
+          description: The N of the days before a start; `null` = none.
+        periods:
+          type: array
+          description: Recorded periods, newest start first.
+          items:
+            $ref: '#/components/schemas/CyclePeriod'
+        prediction:
+          allOf:
+            - $ref: '#/components/schemas/CyclePrediction'
+          nullable: true
+          description: '`null` until a period is recorded.'
+    CyclePatch:
+      type: object
+      description: Fields to change; an absent field stays unchanged.
+      properties:
+        enabled:
+          type: boolean
+        usualLengthDays:
+          type: integer
+          format: int32
+          minimum: 15
+          maximum: 99
+        usualPeriodDays:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 14
+        periodTagId:
+          type: integer
+          format: int64
+          nullable: true
+          x-go-type: nullable.Nullable[int64]
+          x-go-type-import:
+            path: github.com/oapi-codegen/nullable
+          x-go-type-skip-optional-pointer: true
+          description: An existing Tag; `null` clears it.
+        preTagId:
+          type: integer
+          format: int64
+          nullable: true
+          x-go-type: nullable.Nullable[int64]
+          x-go-type-import:
+            path: github.com/oapi-codegen/nullable
+          x-go-type-skip-optional-pointer: true
+          description: An existing Tag; `null` clears it.
+        preDays:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 14
+          nullable: true
+          x-go-type: nullable.Nullable[int32]
+          x-go-type-import:
+            path: github.com/oapi-codegen/nullable
+          x-go-type-skip-optional-pointer: true
+          description: '`null` clears it.'
+    CyclePeriod:
+      type: object
+      required: [id, startDate, endDate, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        startDate:
+          $ref: '#/components/schemas/LocalDate'
+        endDate:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          nullable: true
+          description: Last day of the period (LocalDate); `null` = not recorded.
+        createdAt:
+          type: integer
+          format: int64
+        updatedAt:
+          type: integer
+          format: int64
+    CyclePeriodCreate:
+      type: object
+      required: [startDate]
+      properties:
+        startDate:
+          $ref: '#/components/schemas/LocalDate'
+        endDate:
+          $ref: '#/components/schemas/LocalDate'
+    CyclePeriodPatch:
+      type: object
+      description: Fields to change; an absent field stays unchanged.
+      properties:
+        startDate:
+          $ref: '#/components/schemas/LocalDate'
+        endDate:
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+          nullable: true
+          x-go-type: nullable.Nullable[string]
+          x-go-type-import:
+            path: github.com/oapi-codegen/nullable
+          x-go-type-skip-optional-pointer: true
+          description: LocalDate; `null` clears it.
+    CyclePrediction:
+      type: object
+      required: [cycleLengthDays, periodDays, recordedCycles, bandDays, periods]
+      properties:
+        cycleLengthDays:
+          type: integer
+          format: int32
+          description: The median of the last 3 to 6 cycle lengths, else the usual length.
+        periodDays:
+          type: integer
+          format: int32
+          description: The period length the prediction uses.
+        recordedCycles:
+          type: integer
+          format: int32
+          description: Recorded cycles of 99 days or less.
+        bandDays:
+          type: integer
+          format: int32
+          description: The band around a predicted start, 1 or 2 days; it gives no Tags.
+        periods:
+          type: array
+          description: >-
+            The next 3 predicted periods that end today or later, oldest
+            first.
+          items:
+            $ref: '#/components/schemas/PredictedPeriod'
+    PredictedPeriod:
+      type: object
+      required: [startDate, endDate]
+      properties:
+        startDate:
+          $ref: '#/components/schemas/LocalDate'
+        endDate:
+          $ref: '#/components/schemas/LocalDate'

@@ -23,7 +23,7 @@ const tagNameMaxLength = 40
 // ListTags answers GET /api/v1/tags (P-23): every Tag in name order (name_key,
 // then id) with its Task count and its incompatible Tags; an Instance without a
 // Tag answers `[]`, never `null` (A-7). Each Tag carries the number of Day rules
-// that give it (P-24).
+// that give it (P-24) and whether the Cycle mapping uses it (P-29).
 func (s *Server) ListTags(ctx context.Context, _ apigen.ListTagsRequestObject) (apigen.ListTagsResponseObject, error) {
 	rows, err := s.q.ListTags(ctx)
 	if err != nil {
@@ -53,7 +53,7 @@ func (s *Server) ListTags(ctx context.Context, _ apigen.ListTagsRequestObject) (
 			DefaultImportance: row.DefaultImportance,
 			CreatedAt:         row.CreatedAt,
 			UpdatedAt:         row.UpdatedAt,
-		}, row.TaskCount, row.DayRuleCount, incompatible[row.ID]))
+		}, row.TaskCount, row.DayRuleCount, row.UsedByCycle != 0, incompatible[row.ID]))
 	}
 
 	return apigen.ListTags200JSONResponse(tags), nil
@@ -248,8 +248,9 @@ func (s *Server) UpdateTag(ctx context.Context, request apigen.UpdateTagRequestO
 // DeleteTag answers DELETE /api/v1/tags/{tagId} (P-23) with 204. The cascades
 // of 00010 remove the Tag from every Task, Archived ones included, and from both
 // sides of every incompatible list, and the cascade of 00011 deletes the Day
-// rules that give the Tag (P-23, P-24); no Task changes its `version` or
-// `updated_at` (data-model.md, Planned changes).
+// rules that give the Tag (P-23, P-24); the SET NULL of 00016 clears it from the
+// Cycle mapping (P-29). No Task changes its `version` or `updated_at`
+// (data-model.md, Planned changes).
 func (s *Server) DeleteTag(ctx context.Context, request apigen.DeleteTagRequestObject) (apigen.DeleteTagResponseObject, error) {
 	deleted, err := s.q.DeleteTag(ctx, request.TagId)
 	if err != nil {
@@ -264,8 +265,8 @@ func (s *Server) DeleteTag(ctx context.Context, request apigen.DeleteTagRequestO
 }
 
 // tagView reads the derived values of one Tag row (its Task count, its Day
-// rule count and its incompatible Tags in name order) and maps it to the Tag
-// schema.
+// rule count, its use by the Cycle mapping and its incompatible Tags in name
+// order) and maps it to the Tag schema.
 func tagView(ctx context.Context, q *store.Queries, row store.Tag) (apigen.Tag, error) {
 	count, err := q.GetTagTaskCount(ctx, row.ID)
 	if err != nil {
@@ -277,18 +278,24 @@ func tagView(ctx context.Context, q *store.Queries, row store.Tag) (apigen.Tag, 
 		return apigen.Tag{}, err
 	}
 
+	usedByCycle, err := q.GetTagUsedByCycle(ctx, row.ID)
+	if err != nil {
+		return apigen.Tag{}, err
+	}
+
 	incompatible, err := q.ListTagIncompatibleIDs(ctx, row.ID)
 	if err != nil {
 		return apigen.Tag{}, err
 	}
 
-	return toAPITag(row, count, dayRules, incompatible), nil
+	return toAPITag(row, count, dayRules, usedByCycle != 0, incompatible), nil
 }
 
 // toAPITag maps one Tag row and its derived values to the Tag schema (A-7):
 // `defaultImportance` is `null` for none and `incompatibleTagIds` is `[]`, never
-// `null`.
-func toAPITag(row store.Tag, taskCount, dayRuleCount int64, incompatible []int64) apigen.Tag {
+// `null`. `usedByCycle` is always sent (P-23 phase D: the stored mapping,
+// whatever the switch).
+func toAPITag(row store.Tag, taskCount, dayRuleCount int64, usedByCycle bool, incompatible []int64) apigen.Tag {
 	ids := make([]int64, 0, len(incompatible))
 	ids = append(ids, incompatible...)
 
@@ -306,6 +313,7 @@ func toAPITag(row store.Tag, taskCount, dayRuleCount int64, incompatible []int64
 		IncompatibleTagIds: ids,
 		TaskCount:          int32(taskCount),
 		DayRuleCount:       int32(dayRuleCount),
+		UsedByCycle:        usedByCycle,
 		CreatedAt:          row.CreatedAt,
 		UpdatedAt:          row.UpdatedAt,
 	}

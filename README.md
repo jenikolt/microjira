@@ -497,3 +497,12 @@ attachments/<taskId>/<attachmentId>.<ext>
 An automatic copy holds no Attachment files: files uploaded after the copy have no row and the
 startup sweep deletes them, and images deleted after the copy are missing. Restore a full archive to
 get the files back too.
+
+### Cycle data in backups
+
+The Cycle («Настройки» → «Цикл», off by default) is stored in the database like every other record and is
+not encrypted at rest (ADR 0007). Every backup holds it: the automatic copies, the `pre-migrate-*` copies
+and the full archives. «Удалить все данные цикла» deletes it from the database at once and compacts the
+file, but older backups keep it: an automatic copy until it rotates out (up to 7 days), a `pre-migrate-*`
+copy or a downloaded archive until it is deleted. Keep backups where only the Owner can read them, and open
+the Instance over HTTPS (a reverse proxy, see "Public URL") or through a VPN.

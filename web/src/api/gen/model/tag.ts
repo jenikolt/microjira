@@ -27,4 +27,6 @@ export interface Tag {
   updatedAt: number;
   /** Number of Day rules that give the Tag. Always sent; optional in the schema until the contract close lists it in `required`. */
   dayRuleCount?: number;
+  /** The Cycle mapping uses the Tag. Always sent; optional in the schema until the contract close lists it in `required`. */
+  usedByCycle?: boolean;
 }

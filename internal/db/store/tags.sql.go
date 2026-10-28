@@ -72,6 +72,21 @@ func (q *Queries) GetTagTaskCount(ctx context.Context, tagID int64) (int64, erro
 	return task_count, err
 }
 
+const getTagUsedByCycle = `-- name: GetTagUsedByCycle :one
+SELECT CAST(EXISTS (
+  SELECT 1 FROM settings AS s JOIN tags AS tg ON s.cycle_period_tag_id = tg.id OR s.cycle_pre_tag_id = tg.id
+  WHERE s.id = 1 AND tg.id = ?
+) AS INTEGER) AS used_by_cycle
+`
+
+// The Cycle mapping uses the Tag (P-23, P-29), whatever the switch.
+func (q *Queries) GetTagUsedByCycle(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, getTagUsedByCycle, id)
+	var used_by_cycle int64
+	err := row.Scan(&used_by_cycle)
+	return used_by_cycle, err
+}
+
 const insertTag = `-- name: InsertTag :one
 INSERT INTO tags (name, name_key, default_importance, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?)
@@ -221,7 +236,8 @@ func (q *Queries) ListTagIncompatibleIDs(ctx context.Context, tagID int64) ([]in
 const listTags = `-- name: ListTags :many
 SELECT tg.id, tg.name, tg.name_key, tg.default_importance, tg.created_at, tg.updated_at,
        CAST((SELECT COUNT(*) FROM task_tags WHERE tag_id = tg.id) AS INTEGER) AS task_count,
-       CAST((SELECT COUNT(*) FROM day_rules WHERE tag_id = tg.id) AS INTEGER) AS day_rule_count
+       CAST((SELECT COUNT(*) FROM day_rules WHERE tag_id = tg.id) AS INTEGER) AS day_rule_count,
+       CAST(EXISTS (SELECT 1 FROM settings AS s WHERE s.id = 1 AND (s.cycle_period_tag_id = tg.id OR s.cycle_pre_tag_id = tg.id)) AS INTEGER) AS used_by_cycle
 FROM tags AS tg
 ORDER BY tg.name_key, tg.id
 `
@@ -235,6 +251,7 @@ type ListTagsRow struct {
 	UpdatedAt         int64
 	TaskCount         int64
 	DayRuleCount      int64
+	UsedByCycle       int64
 }
 
 func (q *Queries) ListTags(ctx context.Context) ([]ListTagsRow, error) {
@@ -255,6 +272,7 @@ func (q *Queries) ListTags(ctx context.Context) ([]ListTagsRow, error) {
 			&i.UpdatedAt,
 			&i.TaskCount,
 			&i.DayRuleCount,
+			&i.UsedByCycle,
 		); err != nil {
 			return nil, err
 		}

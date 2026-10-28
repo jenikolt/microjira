@@ -2,8 +2,9 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Text, Tooltip } from '@mantine/core';
-import { BellOff, CircleCheck, ListChecks, Paperclip } from 'lucide-react';
+import { BellOff, ChevronsUp, CircleCheck, ListChecks, Paperclip } from 'lucide-react';
 import { useCallback } from 'react';
+import { useListTags } from '../../api/gen/endpoints/tags/tags';
 import type { Card as CardModel, Column as ColumnModel } from '../../api/gen/model';
 import { t } from '../../i18n/t';
 import { sortableTransition, useReducedMotion } from '../../theme/motion';
@@ -26,6 +27,9 @@ const PRESS_TRANSITION = 'translate var(--mj-spring-snappy), scale var(--mj-spri
 /** The id prefix of the Card copy inside the `DragOverlay`; it is not a drop target. */
 export const CARD_OVERLAY_PREFIX = 'card-overlay-';
 
+/** P-23: at most 3 Tag chips, then «+N» for the rest. */
+export const MAX_TAG_CHIPS = 3;
+
 export interface CardProps {
   card: CardModel;
   columns: ColumnModel[];
@@ -37,20 +41,57 @@ export interface CardProps {
 }
 
 /**
+ * CardTags is the Tag row of brief 7.3: up to 3 pill chips in name order, then
+ * «+N» whose Tooltip lists the other names, comma-separated (P-23).
+ */
+export function CardTags({ tagIds, afterMeta }: { tagIds: number[]; afterMeta: boolean }) {
+  const tags = useListTags();
+  const names = new Map((tags.data ?? []).map((tag) => [tag.id, tag.name]));
+  const ordered = tagIds.map((id) => names.get(id)).filter((name) => name !== undefined);
+
+  if (ordered.length === 0) {
+    return null;
+  }
+
+  const shown = ordered.slice(0, MAX_TAG_CHIPS);
+  const rest = ordered.slice(MAX_TAG_CHIPS);
+
+  return (
+    <div className={classes.tags} data-after-meta={afterMeta ? 'true' : undefined}>
+      {shown.map((name) => (
+        <span key={name} className={classes.tag}>
+          {name}
+        </span>
+      ))}
+      {rest.length === 0 ? null : (
+        <Tooltip label={rest.join(', ')}>
+          <span className={classes.tag}>{t('card.moreTags', { n: rest.length })}</span>
+        </Tooltip>
+      )}
+    </div>
+  );
+}
+
+/**
  * Card is the compact view of a Task on the Board (P-4, brief 7.3): the clamped
- * Title, the meta row, the ⋯ menu, the click that opens the Task (P-15) and the
- * drag surface. The root is both the sortable node and its own activator node
- * (D10, brief §2), so Space on the ⋯ never starts a drag; the ⋯ stops its own
- * click, key and pointer events. With a `DragOverlay` the source Card stays as
- * the dashed placeholder of its place.
+ * Title, the meta row, the Tag row, the ⋯ menu, the click that opens the Task
+ * (P-15) and the drag surface. The root is both the sortable node and its own
+ * activator node (D10, brief §2), so Space on the ⋯ never starts a drag; the ⋯
+ * stops its own click, key and pointer events. With a `DragOverlay` the source
+ * Card stays as the dashed placeholder of its place.
  */
 export function Card({ card, columns, columnCardIds, dragDisabled, overlay = false }: CardProps) {
   const openTask = useOpenTask();
   const completed = card.completedAt !== null;
+  // The Tag fields are optional until the contract close (api-planned.md, rule 3).
+  const tagIds = card.tagIds ?? [];
+  // Only a high effective Importance shows; low and normal show nothing (P-23).
+  const high = card.effectiveImportance === 'high';
   // Item 4 of brief 7.3 counts: a Card whose only meta item is the Spent time
   // and Estimate pair still renders its meta row (P-9).
   const hasTime = spentEstimateView(card.spentMinutes, card.estimateMinutes) !== null;
   const hasMeta =
+    high ||
     card.deadlineDate !== null ||
     card.checklistTotal > 0 ||
     card.attachmentCount > 0 ||
@@ -125,6 +166,18 @@ export function Card({ card, columns, columnCardIds, dragDisabled, overlay = fal
       </div>
       {hasMeta ? (
         <div className={classes.meta}>
+          {/* The Importance icon goes first, in text color (brief 7.3, §5). */}
+          {high ? (
+            <Tooltip label={t('card.highImportance')}>
+              <span
+                className={`${classes.metaItem} ${classes.importance}`}
+                role="img"
+                aria-label={t('card.highImportance')}
+              >
+                <ChevronsUp size={12} />
+              </span>
+            </Tooltip>
+          ) : null}
           {card.deadlineDate === null ? null : (
             <DeadlineChip
               deadlineDate={card.deadlineDate}
@@ -161,6 +214,7 @@ export function Card({ card, columns, columnCardIds, dragDisabled, overlay = fal
           ) : null}
         </div>
       ) : null}
+      {tagIds.length === 0 ? null : <CardTags tagIds={tagIds} afterMeta={hasMeta} />}
       {overlay ? null : (
         <CardMenu
           card={card}

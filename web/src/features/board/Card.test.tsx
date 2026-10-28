@@ -3,8 +3,9 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Board, Card, Settings, Task } from '../../api/gen/model';
+import type { Board, Card, Settings, Tag, Task } from '../../api/gen/model';
 import homeBoard from '../../test/fixtures/board-home.json';
+import seedTags from '../../test/fixtures/tags.json';
 import { server } from '../../test/msw/server';
 import { mockMatchMedia, renderRoute } from '../../test/render';
 import cardClasses from './Card.module.css';
@@ -361,5 +362,96 @@ describe('Card', () => {
 
     expect(card).toHaveAttribute('aria-disabled', 'false');
     expect(card).toHaveAttribute('aria-roledescription', 'sortable');
+  });
+
+  it('AC-2 Tag row and Importance icon', async () => {
+    const user = userEvent.setup();
+
+    // The seed Tags (seed.md "Tags (phase B)"): ids in name order, so 1
+    // «выходной», 2 «дача», 3 «дом», 4 «здоровье», 7 «спорт», 8 «тяжёлое».
+    server.use(http.get('/api/v1/tags', () => HttpResponse.json(seedTags as Tag[])));
+    serveBoard({
+      ...home,
+      cards: home.cards.map((card: Card): Card => {
+        switch (card.id) {
+          // Five Tags: three chips, then «+2».
+          case 104:
+            return { ...card, tagIds: [1, 2, 3, 7, 8], effectiveImportance: 'normal' };
+          // A high Importance and no other meta item: the icon is the meta row.
+          case 103:
+            return { ...card, tagIds: [4], effectiveImportance: 'high' };
+          // A high Importance goes first in the meta row.
+          case 105:
+            return { ...card, tagIds: [3], effectiveImportance: 'high' };
+          // No Tags and a low Importance: no Tag row and no icon.
+          case 102:
+            return { ...card, tagIds: [], effectiveImportance: 'low' };
+          // 101 keeps the answer without the Tag fields (contract rule 3).
+          default:
+            return card;
+        }
+      }),
+    });
+
+    renderRoute('/projects/1');
+
+    await screen.findByRole('heading', { level: 1 });
+
+    const tagRow = (title: string) => cardNode(title).querySelector(`.${cardClasses.tags}`);
+    const chips = (title: string) =>
+      Array.from(tagRow(title)?.querySelectorAll(`.${cardClasses.tag}`) ?? []).map(
+        (node) => node.textContent,
+      );
+
+    // P-23, brief 7.3: three chips in name order, then «+N».
+    await waitFor(() => {
+      expect(chips('Разобрать балкон')).toEqual(['выходной', 'дача', 'дом', '+2']);
+    });
+
+    // The «+N» Tooltip lists the other names, comma-separated.
+    await user.hover(within(tagRow('Разобрать балкон') as HTMLElement).getByText('+2'));
+
+    expect(await screen.findByText('спорт, тяжёлое')).toBeInTheDocument();
+
+    // The Tag row comes after the meta row (4 px), or after the Title (6 px).
+    expect(tagRow('Разобрать балкон')).toHaveAttribute('data-after-meta', 'true');
+
+    // A Card without Tags shows no Tag row; nor does a Card without the field.
+    expect(tagRow('Купить продукты на неделю')).toBeNull();
+    expect(tagRow('Оплатить коммунальные услуги')).toBeNull();
+
+    // The chevrons-up icon only for a high effective Importance, first in the meta row.
+    const icon = within(cardNode('Починить кран на кухне')).getByRole('img', {
+      name: 'Высокая важность',
+    });
+
+    expect(
+      cardNode('Починить кран на кухне').querySelector(`.${cardClasses.meta}`)?.firstChild,
+    ).toBe(icon);
+    expect(icon).toHaveClass(cardClasses.importance);
+    expect(metaItems('Починить кран на кухне')).toEqual([
+      '',
+      'Сегодня, 18:00',
+      '1/3',
+      '1',
+      '30 мин / 1 ч',
+    ]);
+
+    // A Card whose only meta item is the icon still renders its meta row.
+    expect(
+      within(cardNode('Записаться к стоматологу')).getByRole('img', { name: 'Высокая важность' }),
+    ).toBeInTheDocument();
+    expect(chips('Записаться к стоматологу')).toEqual(['здоровье']);
+
+    // low, normal and an absent value show nothing; the meta rows stay as before.
+    for (const title of [
+      'Купить продукты на неделю',
+      'Разобрать балкон',
+      'Оплатить коммунальные услуги',
+    ]) {
+      expect(within(cardNode(title)).queryByRole('img', { name: 'Высокая важность' })).toBeNull();
+    }
+    expect(metaItems('Купить продукты на неделю')).toEqual(['Завтра', '2/5']);
+    expect(metaItems('Оплатить коммунальные услуги')).toEqual(['Вчера']);
   });
 });

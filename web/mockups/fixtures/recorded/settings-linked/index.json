@@ -46,5 +46,13 @@
     "status": 200,
     "contentType": "application/json",
     "file": "get_agenda.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/tags",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_tags.json"
   }
 ]

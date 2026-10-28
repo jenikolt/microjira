@@ -1,0 +1,94 @@
+[
+  {
+    "createdAt": 1791100800000,
+    "dayRuleCount": 1,
+    "defaultImportance": null,
+    "id": 1,
+    "incompatibleTagIds": [],
+    "name": "выходной",
+    "taskCount": 1,
+    "updatedAt": 1791100800000,
+    "usedByCycle": false
+  },
+  {
+    "createdAt": 1791100800000,
+    "dayRuleCount": 1,
+    "defaultImportance": null,
+    "id": 2,
+    "incompatibleTagIds": [],
+    "name": "дача",
+    "taskCount": 1,
+    "updatedAt": 1791100800000,
+    "usedByCycle": false
+  },
+  {
+    "createdAt": 1791100800000,
+    "dayRuleCount": 0,
+    "defaultImportance": null,
+    "id": 3,
+    "incompatibleTagIds": [],
+    "name": "дом",
+    "taskCount": 5,
+    "updatedAt": 1791100800000,
+    "usedByCycle": false
+  },
+  {
+    "createdAt": 1791100800000,
+    "dayRuleCount": 0,
+    "defaultImportance": "high",
+    "id": 4,
+    "incompatibleTagIds": [],
+    "name": "здоровье",
+    "taskCount": 1,
+    "updatedAt": 1791100800000,
+    "usedByCycle": false
+  },
+  {
+    "createdAt": 1791100800000,
+    "dayRuleCount": 0,
+    "defaultImportance": null,
+    "id": 5,
+    "incompatibleTagIds": [
+      7,
+      8
+    ],
+    "name": "нет сил",
+    "taskCount": 0,
+    "updatedAt": 1791100800000,
+    "usedByCycle": false
+  },
+  {
+    "createdAt": 1791100800000,
+    "dayRuleCount": 1,
+    "defaultImportance": null,
+    "id": 6,
+    "incompatibleTagIds": [],
+    "name": "работа",
+    "taskCount": 6,
+    "updatedAt": 1791100800000,
+    "usedByCycle": false
+  },
+  {
+    "createdAt": 1791100800000,
+    "dayRuleCount": 0,
+    "defaultImportance": null,
+    "id": 7,
+    "incompatibleTagIds": [],
+    "name": "спорт",
+    "taskCount": 0,
+    "updatedAt": 1791100800000,
+    "usedByCycle": false
+  },
+  {
+    "createdAt": 1791100800000,
+    "dayRuleCount": 0,
+    "defaultImportance": null,
+    "id": 8,
+    "incompatibleTagIds": [],
+    "name": "тяжёлое",
+    "taskCount": 3,
+    "updatedAt": 1791100800000,
+    "usedByCycle": false
+  }
+]
+

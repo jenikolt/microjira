@@ -80,18 +80,9 @@ export const ru = {
       kindCompletion: 'Выполнено',
       kindCancellation: 'Отменено',
     },
-    filter: {
-      ...productRu.board.filter,
-      // Phase B (P-12, brief 7.1, 12.2).
-      allTags: 'Все теги',
-      tagFilter: 'Фильтр по тегу',
-    },
   },
   card: {
     ...productRu.card,
-    // Phase B (P-23, brief 7.3): the Importance icon and the «+N» Tag chip.
-    highImportance: 'Высокая важность',
-    moreTags: '+{n}',
     // Phase C1 (P-5, P-24, brief 9.3).
     toPlan: 'В план…',
   },

@@ -70,6 +70,8 @@ export const ru = {
       dndHint: 'Сбросьте фильтр, чтобы перетаскивать задачи',
       nothingFound: 'Ничего не найдено',
       countOf: '{shown} из {total}',
+      allTags: 'Все теги',
+      tagFilter: 'Фильтр по тегу',
     },
     column: {
       finalTooltip: 'Задачи в этой колонке считаются выполненными',
@@ -120,6 +122,9 @@ export const ru = {
     up: 'Выше',
     down: 'Ниже',
     checklist: '{done}/{total}',
+    // P-23, brief 7.3: the Importance icon and the «+N» Tag chip.
+    highImportance: 'Высокая важность',
+    moreTags: '+{n}',
   },
   agenda: {
     group: {

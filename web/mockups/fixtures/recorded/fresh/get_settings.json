@@ -1,4 +1,6 @@
 {
+  "autoArchiveDays": 7,
+  "dayCapacityMinutes": 240,
   "digestTime": "09:00",
   "lastBackupAt": null,
   "notificationsEnabled": true,
@@ -6,7 +8,18 @@
   "quietEnabled": true,
   "quietFrom": "23:00",
   "quietTo": "08:00",
+  "reminderButtonsBefore": [
+    "done",
+    "open"
+  ],
+  "reminderButtonsDue": [
+    "done",
+    "tomorrow",
+    "open"
+  ],
   "reminderLeadMinutes": 60,
+  "telegramCaptureColumnId": null,
+  "telegramCaptureProjectId": null,
   "timeZone": null
 }
 

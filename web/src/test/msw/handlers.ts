@@ -112,4 +112,8 @@ export const defaultHandlers: HttpHandler[] = [
   http.get('/api/v1/projects/:projectId/archive', () =>
     HttpResponse.json({ items: [], nextCursor: null }),
   ),
+  // Every Board renders the Tag filter and every Task modal its Tags row
+  // (P-23), so an Instance without Tags answers the empty list until a test
+  // adds its own handler (071).
+  http.get('/api/v1/tags', () => HttpResponse.json([])),
 ];

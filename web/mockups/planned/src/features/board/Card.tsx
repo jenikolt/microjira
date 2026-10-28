@@ -2,8 +2,13 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Text, Tooltip } from '@mantine/core';
-import type { Column as ColumnModel } from '@product/api/gen/model';
-import { CARD_ID_PREFIX, CARD_OVERLAY_PREFIX } from '@product/features/board/Card';
+import type { Card as CardModel, Column as ColumnModel } from '@product/api/gen/model';
+import {
+  CARD_ID_PREFIX,
+  CARD_OVERLAY_PREFIX,
+  CardTags,
+  MAX_TAG_CHIPS,
+} from '@product/features/board/Card';
 import classes from '@product/features/board/Card.module.css';
 import { DeadlineChip } from '@product/features/board/DeadlineChip';
 import { useOpenTask } from '@product/features/task/useOpenTask';
@@ -13,20 +18,16 @@ import { sortableTransition, useReducedMotion } from '@product/theme/motion';
 import { BellOff, ChevronsUp, CircleCheck, ListChecks, Paperclip, Repeat } from 'lucide-react';
 import { useCallback } from 'react';
 import type { RecurrenceCardField } from '../../../api/recurrence';
-import { type PlannedCard, tagNames, useListTags } from '../../../api/tags';
 import { t } from '../../i18n/t';
 import { CardMenu } from './CardMenu';
-import tagClasses from './CardTags.module.css';
 
 /*
- * The planned Card (ADR 0008): the product Card of `web/src` plus the phase B
- * parts of brief 7.3 (task 046): the Importance icon first in the meta row and
- * the Tag row under it (P-23); the phase P Recurrence icon of 7.3 (task 048,
- * P-27) before the Muted icon. A Card without the planned fields renders as
- * the product one (brief §14 rule 5).
+ * The planned Card (ADR 0008): the product Card of `web/src` plus the phase P
+ * Recurrence icon of brief 7.3 (task 048, P-27) before the Muted icon. A Card
+ * without the planned field renders as the product one (brief §14 rule 5).
  */
 
-export { CARD_ID_PREFIX, CARD_OVERLAY_PREFIX };
+export { CARD_ID_PREFIX, CARD_OVERLAY_PREFIX, CardTags, MAX_TAG_CHIPS };
 
 /**
  * The hover and press springs of Card.module.css (brief §16). The inline
@@ -34,11 +35,8 @@ export { CARD_ID_PREFIX, CARD_OVERLAY_PREFIX };
  */
 const PRESS_TRANSITION = 'translate var(--mj-spring-snappy), scale var(--mj-spring-snappy)';
 
-/** P-23: at most 3 Tag chips, then «+N» for the rest. */
-const MAX_TAG_CHIPS = 3;
-
 export interface CardProps {
-  card: PlannedCard & RecurrenceCardField;
+  card: CardModel & RecurrenceCardField;
   columns: ColumnModel[];
   columnCardIds: number[];
   /** Drag & drop of this Card is off (below 48em, or while a filter is active). */
@@ -48,40 +46,8 @@ export interface CardProps {
 }
 
 /**
- * CardTags is the Tag row of brief 7.3 (phase B): up to 3 pill chips in name
- * order, then «+N» whose Tooltip lists the other names, comma-separated.
- */
-function CardTags({ tagIds, afterMeta }: { tagIds: number[]; afterMeta: boolean }) {
-  const tags = useListTags();
-  const names = tagNames(tags.data);
-  const ordered = tagIds.map((id) => names.get(id)).filter((name) => name !== undefined);
-
-  if (ordered.length === 0) {
-    return null;
-  }
-
-  const shown = ordered.slice(0, MAX_TAG_CHIPS);
-  const rest = ordered.slice(MAX_TAG_CHIPS);
-
-  return (
-    <div className={tagClasses.tags} data-after-meta={afterMeta ? 'true' : undefined}>
-      {shown.map((name) => (
-        <span key={name} className={tagClasses.tag}>
-          {name}
-        </span>
-      ))}
-      {rest.length === 0 ? null : (
-        <Tooltip label={rest.join(', ')}>
-          <span className={tagClasses.tag}>{t('card.moreTags', { n: rest.length })}</span>
-        </Tooltip>
-      )}
-    </div>
-  );
-}
-
-/**
  * Card is the compact view of a Task on the Board (P-4, brief 7.3): the clamped
- * Title, the meta row, (phase B) the Tag row, the ⋯ menu, the click that opens
+ * Title, the meta row, the Tag row, the ⋯ menu, the click that opens
  * the Task (P-15) and the drag surface. The root is both the sortable node and
  * its own activator node (D10, brief §2), so Space on the ⋯ never starts a
  * drag; the ⋯ stops its own click, key and pointer events. With a
@@ -90,8 +56,9 @@ function CardTags({ tagIds, afterMeta }: { tagIds: number[]; afterMeta: boolean 
 export function Card({ card, columns, columnCardIds, dragDisabled, overlay = false }: CardProps) {
   const openTask = useOpenTask();
   const completed = card.completedAt !== null;
+  // The Tag fields are optional until the contract close (api-planned.md, rule 3).
   const tagIds = card.tagIds ?? [];
-  // Phase B: only a high effective Importance shows; low and normal show nothing.
+  // Only a high effective Importance shows; low and normal show nothing (P-23).
   const high = card.effectiveImportance === 'high';
   // Phase P: only a Task with a Recurrence shows the icon.
   const recurring = card.hasRecurrence === true;
@@ -175,11 +142,11 @@ export function Card({ card, columns, columnCardIds, dragDisabled, overlay = fal
       </div>
       {hasMeta ? (
         <div className={classes.meta}>
-          {/* Phase B: the Importance icon goes first, in text color (brief 7.3, §5). */}
+          {/* The Importance icon goes first, in text color (brief 7.3, §5). */}
           {high ? (
             <Tooltip label={t('card.highImportance')}>
               <span
-                className={`${classes.metaItem} ${tagClasses.importance}`}
+                className={`${classes.metaItem} ${classes.importance}`}
                 role="img"
                 aria-label={t('card.highImportance')}
               >

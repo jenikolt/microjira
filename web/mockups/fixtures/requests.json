@@ -6,6 +6,11 @@
       "name": "agenda-completed",
       "seed": true,
       "setup": [
+        {
+          "method": "PATCH",
+          "path": "/api/v1/tasks/{task:Оплатить коммунальные услуги}",
+          "body": { "recurrence": null, "version": 1 }
+        },
         { "method": "POST", "path": "/api/v1/tasks/{task:Купить краску}/complete" },
         {
           "method": "POST",
@@ -69,6 +74,7 @@
     { "instance": "seed", "method": "GET", "path": "/api/v1/telegram" },
     { "instance": "seed", "method": "GET", "path": "/api/v1/projects" },
     { "instance": "seed", "method": "GET", "path": "/api/v1/agenda" },
+    { "instance": "seed", "method": "GET", "path": "/api/v1/tags" },
     { "instance": "seed", "method": "GET", "path": "/api/v1/projects/{project:Работа}/board" },
     { "instance": "seed", "method": "GET", "path": "/api/v1/projects/{project:Дом}/board" },
     { "instance": "seed", "method": "GET", "path": "/api/v1/projects/{project:Ремонт}/board" },
@@ -218,6 +224,7 @@
     { "instance": "settings-linked", "method": "GET", "path": "/api/v1/telegram" },
     { "instance": "settings-linked", "method": "GET", "path": "/api/v1/projects" },
     { "instance": "settings-linked", "method": "GET", "path": "/api/v1/agenda" },
+    { "instance": "settings-linked", "method": "GET", "path": "/api/v1/tags" },
     { "instance": "telegram-token-invalid", "method": "GET", "path": "/api/v1/telegram" },
     { "instance": "telegram-none", "method": "GET", "path": "/api/v1/telegram" },
     { "instance": "telegram-pending", "method": "GET", "path": "/api/v1/telegram" },

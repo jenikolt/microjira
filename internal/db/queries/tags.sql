@@ -1,12 +1,20 @@
 -- name: ListTags :many
 SELECT tg.id, tg.name, tg.name_key, tg.default_importance, tg.created_at, tg.updated_at,
        CAST((SELECT COUNT(*) FROM task_tags WHERE tag_id = tg.id) AS INTEGER) AS task_count,
-       CAST((SELECT COUNT(*) FROM day_rules WHERE tag_id = tg.id) AS INTEGER) AS day_rule_count
+       CAST((SELECT COUNT(*) FROM day_rules WHERE tag_id = tg.id) AS INTEGER) AS day_rule_count,
+       CAST(EXISTS (SELECT 1 FROM settings AS s WHERE s.id = 1 AND (s.cycle_period_tag_id = tg.id OR s.cycle_pre_tag_id = tg.id)) AS INTEGER) AS used_by_cycle
 FROM tags AS tg
 ORDER BY tg.name_key, tg.id;
 
 -- name: GetTagTaskCount :one
 SELECT CAST(COUNT(*) AS INTEGER) AS task_count FROM task_tags WHERE tag_id = ?;
+
+-- The Cycle mapping uses the Tag (P-23, P-29), whatever the switch.
+-- name: GetTagUsedByCycle :one
+SELECT CAST(EXISTS (
+  SELECT 1 FROM settings AS s JOIN tags AS tg ON s.cycle_period_tag_id = tg.id OR s.cycle_pre_tag_id = tg.id
+  WHERE s.id = 1 AND tg.id = ?
+) AS INTEGER) AS used_by_cycle;
 
 -- name: ListTagIncompatibilities :many
 SELECT ti.tag_id, ti.incompatible_tag_id

@@ -11,7 +11,7 @@ import (
 )
 
 const getSettings = `-- name: GetSettings :one
-SELECT id, instance_id, time_zone, public_url, notifications_enabled, digest_time, reminder_lead_minutes, quiet_enabled, quiet_from, quiet_to, password_fingerprint, password_salt, last_digest_date, last_backup_at, updated_at, auto_archive_days, last_auto_archive_date, day_capacity_minutes, capture_column_id, reminder_buttons_before, reminder_buttons_due, last_morning_draft_date FROM settings WHERE id = 1
+SELECT id, instance_id, time_zone, public_url, notifications_enabled, digest_time, reminder_lead_minutes, quiet_enabled, quiet_from, quiet_to, password_fingerprint, password_salt, last_digest_date, last_backup_at, updated_at, auto_archive_days, last_auto_archive_date, day_capacity_minutes, capture_column_id, reminder_buttons_before, reminder_buttons_due, last_morning_draft_date, cycle_enabled, cycle_usual_length_days, cycle_usual_period_days, cycle_period_tag_id, cycle_pre_tag_id, cycle_pre_days FROM settings WHERE id = 1
 `
 
 func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
@@ -40,6 +40,12 @@ func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
 		&i.ReminderButtonsBefore,
 		&i.ReminderButtonsDue,
 		&i.LastMorningDraftDate,
+		&i.CycleEnabled,
+		&i.CycleUsualLengthDays,
+		&i.CycleUsualPeriodDays,
+		&i.CyclePeriodTagID,
+		&i.CyclePreTagID,
+		&i.CyclePreDays,
 	)
 	return i, err
 }

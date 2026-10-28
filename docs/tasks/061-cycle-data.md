@@ -218,3 +218,55 @@ Global DoD in AGENTS.md, plus:
 - The moved YAML is copied contract text: it does not count in the line budget of Part B (about 327 lines; each line shows twice in the diff, added to `api/openapi.yaml` and removed from `api-planned.md`). Its oracle is the byte-identical move.
 - This task relies on F-2, F-3, F-4, F-13 and F-14 (docs/spec/api-planned.md, "Open decisions"). The Owner settled them on 2026-10-24 with the "Used now" options, as this file states them.
 - Work the Parts in order, one commit each; do not ask before starting them.
+
+## Report
+
+### What changed
+
+- Part A: `internal/planning/cycle.go` adds `Period`, `PredictedPeriod`, `Prediction`, `PredictCycle`, `CycleMapping`, `CycleDays` (`NewCycleDays`, `TagsOn`, `MappedTags`). These are pure functions over `YYYY-MM-DD` strings, as Contracts, Prediction and Cycle days say. `internal/planning/cycle_test.go` adds `TestPredictCycle` and `TestCycleDays`.
+- Part B:
+  - Blocks D/1…D/6 moved byte for byte into `api/openapi.yaml` (each block was checked to be a substring of the new file). `api-planned.md` keeps each heading with the line "Moved into `api/openapi.yaml` by task 061 Part B.".
+  - Migration `00016_cycle.sql`: the 00016 DDL, byte-identical (`diff`).
+  - New `internal/db/queries/cycle.sql` with the ten queries of Contracts. `used_by_cycle` added to `ListTags`.
+  - New `internal/httpapi/cycle.go` with the six operations and `cycleError`. `Tag.usedByCycle` set in `toAPITag` on every path.
+  - New `internal/httpapi/cycle_test.go`. New subtest `TestSeedDerivedValues/cycle`.
+  - README "Cycle data in backups" added. data-model.md 00016 and its two summary subsections now read "Status: built (task 061)".
+
+### Decisions
+
+- `GetTag` is `SELECT * FROM tags` and returns `store.Tag`; it does not return the counts. The counts on the single-Tag path come from separate queries (`GetTagTaskCount`, `GetTagDayRuleCount`), which `tagView` reads. To match that pattern, `GetTag` is unchanged. The new query `GetTagUsedByCycle :one` in `tags.sql` gives `used_by_cycle` to `tagView` (createTag, updateTag). `ListTags` gets the `CAST(EXISTS …) AS INTEGER` column as the contract says. (AGENTS.md Ambiguity: internal names.)
+- `cycle.sql` has no file header comment. sqlc attaches the header to the first query, and it fails to parse a header that contains Cyrillic.
+- `updateCycle` checks the three ranges in Go as well (`checkCycleSettings`, `out_of_range`), as `checkDayRule` does. The request validator answers first; the Go check stops a database CHECK from ever answering 500. The order is 400 before 404, the same as the Day rules.
+- `createCyclePeriod` and `updateCyclePeriod` run the `duplicate` lookup in the same transaction as the write. All field errors come back together in one 400. A start that is not a calendar date gets only `invalid_format`. `endDate` < `startDate` gets `out_of_range` before the `in_future` check.
+- `updateCycle` always makes its one `UpdateCycleSettings` write, as the rule says. `updateCyclePeriod` with no change writes nothing, the same as `updateDayRule`.
+- `PredictCycle` starts at the smallest k ≥ 1 that can reach today, so a long gap in logging does not loop k from 1. The result is the same as stepping k = 1, 2, …. It returns no predicted period when the cycle length is below 1 (a guard; the stored ranges never allow it).
+- `TagsOn` returns `[]`, never `nil`.
+- `DeleteCycleData` logs only "cycle data compaction failed" with the statement name (`VACUUM` or the checkpoint) and the driver error, or "cycle failed". No Cycle date or Tag is logged (ADR 0007).
+
+### Deviations
+
+- `docs/spec/architecture.md` is unchanged. `grep -n "task 061\|061 Part"` finds no mark of task 061 there, and the Files table says "modify if needed".
+- Part B is about 600 hand-written production lines. `cycle.go` has 512 lines, about half of them doc comments. The other files: `cycle.sql` 42, migration 24 (copied DDL), `tags.go` +17/−9, `tags.sql` +9/−1, README +9, data-model.md 3. Tests: 385 + 12 lines. Generated code and the moved YAML (327 lines) are not counted. This is below the 1 000-line threshold.
+
+### Follow-ups
+
+- Task 062 Part A: Cycle Tags on dates, the binding of `CycleDays.MappedTags`, `DayPlan.predictedTagIds`.
+- Task 062 Part B: Conflicts on Cycle writes. Until then no `plan_conflicts` row is written; only `deleteCycleData` deletes them.
+
+### Oracles
+
+| AC | Oracle (independent of this session) | Pinning test |
+|---|---|---|
+| AC-1 | The Owner: the P-29 prediction rules and the Owner-settled F-3 (a) and F-13 (b) (`docs/spec/api-planned.md`, "Open decisions", 2026-10-24). The expected dates and lengths are the ones the task file computes from those rules. The test copies them from the AC text, not from the code. | `internal/planning/cycle_test.go` `TestPredictCycle` |
+| AC-2 | The Owner: P-29 (the band gives no Tags; «За N дней до начала → тег …») and the settled F-14 (a). The dates come from the AC text. | `internal/planning/cycle_test.go` `TestCycleDays` |
+| AC-3 | The generated request validator and `api/openapi.yaml` blocks D/2 and D/4 (the `CyclePatch` ranges, so `usualLengthDays: 14` → `out_of_range` comes from the validator; the field codes; `null` clears). data-model.md 00016 (defaults 28/5, `UNIQUE start_date`, `CHECK end_date >= start_date`). The Owner's F-14 (a) (`in_future` for start and end). | `internal/httpapi/cycle_test.go` `TestCyclePeriods`, `TestCycleSettings` |
+| AC-4 | data-model.md 00016: the block comment of what the delete removes (F-4 (a), settled by the Owner), the column defaults that the reset must equal. ADR 0007 (VACUUM so freed pages keep no Cycle data). `PRAGMA freelist_count` 0 is a SQLite fact; a mutation run without VACUUM fails the test with 2. | `internal/httpapi/cycle_test.go` `TestCycleDelete` |
+| AC-5 | data-model.md 00016 (`ON DELETE SET NULL` on both mapping columns) and `api/openapi.yaml` blocks D/5 (`usedByCycle`) and D/6 (`deleteTag` clears the mapping). | `internal/httpapi/cycle_test.go` `TestCycleTagMapping` |
+| AC-6 | seed.md "Settings written by the command" («Учитывать цикл» off and no Cycle data, phase D) and the data-model.md 00016 defaults. | `internal/httpapi/seed_test.go` `TestSeedDerivedValues/cycle` |
+
+No criterion is visual, so there are no screenshots.
+
+### Verify
+
+- Part A: `go tool task test:go:one PKG=./internal/planning RUN='TestPredictCycle|TestCycleDays'` passes; `go tool task verify` passes.
+- Part B: `go tool task gen:check`, `go tool task test:go:one PKG=./internal/db RUN=.`, `go tool task test:go:one PKG=./internal/httpapi RUN='TestCycle|TestSeedDerivedValues'` and `go tool task verify` all pass.

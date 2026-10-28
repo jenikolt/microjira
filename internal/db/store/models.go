@@ -33,6 +33,14 @@ type Column struct {
 	FinalKind string
 }
 
+type CyclePeriod struct {
+	ID        int64
+	StartDate string
+	EndDate   sql.NullString
+	CreatedAt int64
+	UpdatedAt int64
+}
+
 type DayRule struct {
 	ID              int64
 	TagID           int64
@@ -42,6 +50,12 @@ type DayRule struct {
 	CapacityMinutes sql.NullInt64
 	CreatedAt       int64
 	UpdatedAt       int64
+}
+
+type PlanConflict struct {
+	TaskID    int64
+	PlanDate  string
+	CreatedAt int64
 }
 
 type PlanDraftItem struct {
@@ -107,6 +121,12 @@ type Setting struct {
 	ReminderButtonsBefore string
 	ReminderButtonsDue    string
 	LastMorningDraftDate  sql.NullString
+	CycleEnabled          int64
+	CycleUsualLengthDays  int64
+	CycleUsualPeriodDays  int64
+	CyclePeriodTagID      sql.NullInt64
+	CyclePreTagID         sql.NullInt64
+	CyclePreDays          sql.NullInt64
 }
 
 type Tag struct {

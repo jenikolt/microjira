@@ -2,11 +2,11 @@ import { notifications } from '@mantine/notifications';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { afterEach, describe, expect, it } from 'vitest';
-import type { Board, MoveTaskRequest, Settings } from '../../api/gen/model';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Board, MoveTaskRequest, Settings, TaskPatch } from '../../api/gen/model';
 import homeBoard from '../../test/fixtures/board-home.json';
 import { server } from '../../test/msw/server';
-import { renderRoute } from '../../test/render';
+import { mockMatchMedia, renderRoute } from '../../test/render';
 import { applyMove } from './moveCard';
 
 const boardPath = '/api/v1/projects/1/board';
@@ -259,5 +259,167 @@ describe('CardMenu', () => {
     await user.click(await screen.findByRole('button', { name: 'Отмена' }));
 
     expect(deleted).toEqual(['105']);
+  });
+});
+
+const workBoardPath = '/api/v1/projects/2/board';
+
+/**
+ * The «Работа» Board of seed.md cut to «На проверке» and its Card «Обновить
+ * презентацию для клиента»: Deadline D-1 15:00, so 2026-10-13 15:00 Moscow.
+ */
+const work: Board = {
+  project: { ...home.project, id: 2, name: 'Работа', color: 'blue', position: 1 },
+  columns: [
+    {
+      id: 24,
+      projectId: 2,
+      name: 'На проверке',
+      isFinal: false,
+      position: 3,
+      taskCount: 1,
+      archivedCount: 0,
+    },
+  ],
+  cards: [
+    {
+      ...home.cards[4],
+      id: 206,
+      projectId: 2,
+      columnId: 24,
+      title: 'Обновить презентацию для клиента',
+      deadlineDate: '2026-10-13',
+      deadlineTime: '15:00',
+      deadlineAt: 1791892800000,
+      estimateMinutes: 120,
+      spentMinutes: 180,
+      checklistTotal: 0,
+      checklistDone: 0,
+      attachmentCount: 0,
+      timeEntryCount: 2,
+      version: 4,
+    },
+  ],
+};
+
+/** One sent update: the Task id and the body of `updateTask` (API contract). */
+interface SentUpdate {
+  taskId: number;
+  body: TaskPatch;
+}
+
+/** servePostpone answers the settings and one Board; every `updateTask` lands in the list. */
+function servePostpone(path: string, board: Board): SentUpdate[] {
+  const updates: SentUpdate[] = [];
+
+  server.use(
+    http.get('/api/v1/settings', () => HttpResponse.json(settings)),
+    http.get(path, () => HttpResponse.json(board)),
+    http.patch('/api/v1/tasks/:taskId', async ({ request, params }) => {
+      const body = (await request.json()) as TaskPatch;
+      const taskId = Number(params.taskId);
+
+      updates.push({ taskId, body });
+
+      return HttpResponse.json({ ...board.cards.find((card) => card.id === taskId), ...body });
+    }),
+  );
+
+  return updates;
+}
+
+/** menuItems lists the names of the items of the open menu, in DOM order. */
+function menuItems(): string[] {
+  return screen.getAllByRole('menuitem').map((item) => item.textContent ?? '');
+}
+
+describe('CardMenu postpone', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('shows postpone after open for a card with a deadline', async () => {
+    const user = userEvent.setup({ delay: null });
+
+    servePostpone(boardPath, home);
+    renderRoute('/projects/1');
+    await screen.findByRole('heading', { level: 1 });
+
+    // AC-2: a Card with a Deadline that is not Completed (P-7, brief 9.3).
+    await openCardMenu(user, 'Оплатить коммунальные услуги');
+    await screen.findByRole('menuitem', { name: 'Открыть' });
+    expect(menuItems().slice(0, 3)).toEqual(['Открыть', 'Перенести срок', 'Переместить']);
+    await user.keyboard('{Escape}');
+
+    // No Deadline: no item.
+    await openCardMenu(user, 'Записаться к стоматологу');
+    await screen.findByRole('menuitem', { name: 'Открыть' });
+    expect(screen.queryByRole('menuitem', { name: 'Перенести срок' })).toBeNull();
+    await user.keyboard('{Escape}');
+
+    // A Completed Card with a Deadline: no item.
+    await openCardMenu(user, 'Заменить лампочку в коридоре');
+    await screen.findByRole('menuitem', { name: 'Открыть' });
+    expect(screen.queryByRole('menuitem', { name: 'Перенести срок' })).toBeNull();
+  });
+
+  it('a pick sends the new date with the kept time', async () => {
+    const user = userEvent.setup({ delay: null });
+    const updates = servePostpone(workBoardPath, work);
+
+    renderRoute('/projects/2');
+    await screen.findByRole('heading', { level: 1 });
+
+    // AC-2: tomorrow, the next Monday and today + 7 from Wed 2026-10-14 (P-7).
+    for (const name of ['На завтра', 'На понедельник', 'Через неделю']) {
+      await openCardMenu(user, 'Обновить презентацию для клиента');
+      (await screen.findByRole('menuitem', { name: 'Перенести срок' })).focus();
+      await user.keyboard('{ArrowRight}');
+      await user.click(await screen.findByRole('menuitem', { name }));
+    }
+
+    await waitFor(() => {
+      expect(updates).toEqual([
+        { taskId: 206, body: { version: 4, deadlineDate: '2026-10-15', deadlineTime: '15:00' } },
+        { taskId: 206, body: { version: 4, deadlineDate: '2026-10-19', deadlineTime: '15:00' } },
+        { taskId: 206, body: { version: 4, deadlineDate: '2026-10-21', deadlineTime: '15:00' } },
+      ]);
+    });
+  });
+
+  it('lists the targets inline on a touch layout', async () => {
+    const user = userEvent.setup({ delay: null });
+    // Above 48em but `(hover: none)`: a touch layout of brief 9.3, 9.15.
+    mockMatchMedia((query) => query.includes('min-width') || query.includes('hover: none'));
+
+    const updates = servePostpone(boardPath, home);
+    renderRoute('/projects/1');
+    await screen.findByRole('heading', { level: 1 });
+
+    await openCardMenu(user, 'Оплатить коммунальные услуги');
+    await screen.findByRole('menuitem', { name: 'Открыть' });
+
+    // The label «Перенести срок», then the three items inline above «Переместить».
+    expect(screen.getByText('Перенести срок')).toBeInTheDocument();
+    expect(menuItems().slice(0, 5)).toEqual([
+      'Открыть',
+      'На завтра',
+      'На понедельник',
+      'Через неделю',
+      'Сделать',
+    ]);
+
+    await user.click(screen.getByRole('menuitem', { name: 'Через неделю' }));
+
+    await waitFor(() => {
+      expect(updates).toEqual([
+        { taskId: 101, body: { version: 1, deadlineDate: '2026-10-21', deadlineTime: null } },
+      ]);
+    });
   });
 });

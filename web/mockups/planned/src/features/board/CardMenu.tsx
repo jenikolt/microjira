@@ -7,22 +7,16 @@ import {
   getListProjectsQueryKey,
   useListProjects,
 } from '@product/api/gen/endpoints/projects/projects';
-import {
-  getGetTaskQueryKey,
-  updateTask,
-  useDeleteTask,
-} from '@product/api/gen/endpoints/tasks/tasks';
+import { getGetTaskQueryKey, useDeleteTask } from '@product/api/gen/endpoints/tasks/tasks';
 import type { Card as CardModel, Column as ColumnModel } from '@product/api/gen/model';
 import { useArchiveTaskAction } from '@product/features/archive/useArchiveActions';
 import classes from '@product/features/board/Card.module.css';
+import { PostponeItems } from '@product/features/board/CardMenu';
 import { neighborMove } from '@product/features/board/moveCard';
 import { useMoveCard } from '@product/features/board/useMoveCard';
-import { useOwnerTimeZone } from '@product/features/settings/ownerTimeZone';
-import { deadlinePresets } from '@product/features/task/deadlinePresets';
 import { MoveToProjectDialog } from '@product/features/task/MoveToProjectDialog';
 import { otherProjects } from '@product/features/task/moveToProjectDefaults';
 import { openDeleteTaskConfirm } from '@product/features/task/openDeleteTaskConfirm';
-import type { LocalDate } from '@product/lib/dates';
 import { useIsTouchLayout } from '@product/lib/useIsMobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -30,7 +24,6 @@ import {
   ArrowDown,
   ArrowRightLeft,
   ArrowUp,
-  CalendarChevronsRight,
   CalendarPlus,
   Ellipsis,
   FolderInput,
@@ -42,91 +35,14 @@ import type { PlanDateField } from '../../../api/plan';
 import { PlanPickerModal } from '../../../features/plan/PlanPicker';
 import { t } from '../../i18n/t';
 
+export { PostponeItems, type PostponeTask } from '@product/features/board/CardMenu';
+
 /*
- * The planned Card ⋯ menu (ADR 0008): the product menu of `web/src` plus the
- * phase R item «Перенести срок» of P-7 and brief 9.3, 9.15 (task 045). The
- * Agenda row menu (`../agenda/AgendaRow`) shows the same `PostponeItems`.
- * (phase C1, task 047) «В план…» of P-24 and brief 9.3, 8.6 under it; a Card
- * without the planned `planDate` shows no such item (brief §14 rule 5).
+ * The planned Card ⋯ menu (ADR 0008): the product menu of `web/src` plus
+ * (phase C1, task 047) «В план…» of P-24 and brief 9.3, 8.6 under «Перенести
+ * срок»; a Card without the planned `planDate` shows no such item (brief §14
+ * rule 5).
  */
-
-/** A Task as «Перенести срок» needs it: a Card or an Agenda row. */
-export interface PostponeTask {
-  id: number;
-  projectId: number;
-  version: number;
-  deadlineTime: string | null;
-}
-
-/**
- * postponeTargets are the three targets of P-7: the Deadline popover presets
- * tomorrow, the next Monday and a week from today, so both places share one rule.
- */
-function postponeTargets(timeZone: string, now: number): { date: LocalDate; label: string }[] {
-  const [, tomorrow, monday, week] = deadlinePresets(timeZone, now).map(
-    (preset) => preset.value as LocalDate,
-  );
-
-  return [
-    { date: tomorrow, label: t('postpone.tomorrow') },
-    { date: monday, label: t('postpone.nextMonday') },
-    { date: week, label: t('deadline.inWeek') },
-  ];
-}
-
-/**
- * PostponeItems is «Перенести срок» of brief 9.15: a `Menu.Sub` of 180 px on a
- * desktop, a `Menu.Label` with the three items inline on a touch layout. A pick
- * saves the new date at once and keeps the time of day (P-7).
- */
-export function PostponeItems({ task, touch }: { task: PostponeTask; touch: boolean }) {
-  const queryClient = useQueryClient();
-  const timeZone = useOwnerTimeZone();
-  const targets = postponeTargets(timeZone, Date.now());
-
-  function postpone(date: LocalDate) {
-    updateTask(task.id, {
-      version: task.version,
-      deadlineDate: date,
-      deadlineTime: task.deadlineTime,
-    })
-      .catch((error: unknown) => {
-        notifications.show({ color: 'red', message: errorMessage(error) });
-      })
-      .finally(() => {
-        void queryClient.invalidateQueries({ queryKey: getGetTaskQueryKey(task.id) });
-        void queryClient.invalidateQueries({ queryKey: getGetBoardQueryKey(task.projectId) });
-        void queryClient.invalidateQueries({ queryKey: getGetAgendaQueryKey() });
-        void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
-      });
-  }
-
-  const items = targets.map((target) => (
-    <Menu.Item key={target.date} closeMenuOnClick onClick={() => postpone(target.date)}>
-      {target.label}
-    </Menu.Item>
-  ));
-
-  if (touch) {
-    return (
-      <>
-        <Menu.Label>{t('postpone.title')}</Menu.Label>
-        {items}
-      </>
-    );
-  }
-
-  return (
-    <Menu.Sub>
-      <Menu.Sub.Target>
-        <Menu.Sub.Item leftSection={<CalendarChevronsRight size={16} />}>
-          {t('postpone.title')}
-        </Menu.Sub.Item>
-      </Menu.Sub.Target>
-      <Menu.Sub.Dropdown w={180}>{items}</Menu.Sub.Dropdown>
-    </Menu.Sub>
-  );
-}
 
 interface CardMenuProps {
   card: CardModel & PlanDateField;
@@ -220,7 +136,7 @@ export function CardMenu({ card, columns, columnCardIds, onOpenTask }: CardMenuP
           <Menu.Item leftSection={<Maximize2 size={16} />} onClick={onOpenTask}>
             {t('card.open')}
           </Menu.Item>
-          {/* Phase R (P-7): only a Task with a Deadline that is not Completed. */}
+          {/* P-7: only a Task with a Deadline that is not Completed. */}
           {card.deadlineDate === null || card.completedAt !== null ? null : (
             <PostponeItems task={card} touch={touch} />
           )}

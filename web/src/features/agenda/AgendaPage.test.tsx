@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getGetAgendaQueryKey } from '../../api/gen/endpoints/agenda/agenda';
-import type { Agenda, AgendaItem, Project, Settings, Task } from '../../api/gen/model';
+import type { Agenda, AgendaItem, Project, Settings, Task, TaskPatch } from '../../api/gen/model';
 import { Sidebar } from '../../components/AppShell/Sidebar';
 import { server } from '../../test/msw/server';
 import { renderWithProviders } from '../../test/render';
@@ -527,9 +527,24 @@ describe('AgendaPage', () => {
     expect(location()).toBe('/');
   });
 
-  it('no menu without a final column', async () => {
-    // AC-10: a Project without a Final column has no done action, so the row has
-    // no ⋯ at all (brief 9.4); the spacer keeps the cells aligned.
+  it('every row has the menu', async () => {
+    // 069 AC-3: «Перенести срок» applies to every Agenda Task, so every row
+    // shows the ⋯ (P-8, brief 9.4, 12.1 #16).
+    serve();
+
+    renderAgenda();
+
+    const rows = await screen.findAllByTestId('agenda-row');
+
+    expect(rows).toHaveLength(12);
+    for (const row of rows) {
+      expect(within(row).getByRole('button', { name: 'Действия' })).toBeInTheDocument();
+    }
+  });
+
+  it('postpone without a final column', async () => {
+    // 069 AC-3: a Project without a Final column has no done action, but the
+    // row keeps the ⋯ with «Перенести срок» (brief 9.4, 12.1 #16).
     serve({
       agenda: agendaOf(
         [
@@ -554,7 +569,56 @@ describe('AgendaPage', () => {
 
     await screen.findAllByTestId('agenda-group');
 
-    expect(within(rowOf('Купить краску')).queryByRole('button', { name: 'Действия' })).toBeNull();
+    const user = userEvent.setup({ delay: null });
+
+    await user.click(within(rowOf('Купить краску')).getByRole('button', { name: 'Действия' }));
+
+    expect(await screen.findByRole('menuitem', { name: 'Перенести срок' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Готово' })).toBeNull();
+  });
+
+  it('postpone keeps the time', async () => {
+    // P-7, brief 9.15: «На завтра» from Wed 2026-10-14 sends 2026-10-15 with the
+    // kept 15:00 and the row `version`; the Agenda is read again.
+    const served = serve();
+    const updates: { taskId: number; body: TaskPatch }[] = [];
+
+    server.use(
+      http.patch('/api/v1/tasks/:taskId', async ({ request, params }) => {
+        const body = (await request.json()) as TaskPatch;
+        const taskId = Number(params.taskId);
+        const item = briefAgenda.overdue.find((candidate) => candidate.taskId === taskId);
+
+        updates.push({ taskId, body });
+
+        return item === undefined
+          ? new HttpResponse(null, { status: 500 })
+          : HttpResponse.json({ ...completedTaskOf(item), completedAt: null, ...body });
+      }),
+    );
+
+    renderAgenda();
+
+    await screen.findAllByTestId('agenda-group');
+
+    const user = userEvent.setup({ delay: null });
+    const reads = served.agendaReads;
+
+    await user.click(
+      within(rowOf('Обновить презентацию для клиента')).getByRole('button', { name: 'Действия' }),
+    );
+    (await screen.findByRole('menuitem', { name: 'Перенести срок' })).focus();
+    await user.keyboard('{ArrowRight}');
+    await user.click(await screen.findByRole('menuitem', { name: 'На завтра' }));
+
+    await waitFor(() => {
+      expect(updates).toEqual([
+        { taskId: 102, body: { version: 3, deadlineDate: '2026-10-15', deadlineTime: '15:00' } },
+      ]);
+    });
+    await waitFor(() => {
+      expect(served.agendaReads).toBeGreaterThan(reads);
+    });
   });
 
   it('no_final_column error', async () => {

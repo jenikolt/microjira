@@ -6,6 +6,7 @@ import {
   ArrowDown,
   ArrowRightLeft,
   ArrowUp,
+  CalendarChevronsRight,
   Ellipsis,
   FolderInput,
   Maximize2,
@@ -19,17 +20,114 @@ import {
   getListProjectsQueryKey,
   useListProjects,
 } from '../../api/gen/endpoints/projects/projects';
-import { getGetTaskQueryKey, useDeleteTask } from '../../api/gen/endpoints/tasks/tasks';
+import { getGetTaskQueryKey, updateTask, useDeleteTask } from '../../api/gen/endpoints/tasks/tasks';
 import type { Card as CardModel, Column as ColumnModel } from '../../api/gen/model';
 import { t } from '../../i18n/t';
+import type { LocalDate } from '../../lib/dates';
 import { useIsTouchLayout } from '../../lib/useIsMobile';
 import { useArchiveTaskAction } from '../archive/useArchiveActions';
+import { useOwnerTimeZone } from '../settings/ownerTimeZone';
+import { deadlinePresets } from '../task/deadlinePresets';
 import { MoveToProjectDialog } from '../task/MoveToProjectDialog';
 import { otherProjects } from '../task/moveToProjectDefaults';
 import { openDeleteTaskConfirm } from '../task/openDeleteTaskConfirm';
 import classes from './Card.module.css';
 import { neighborMove } from './moveCard';
 import { useMoveCard } from './useMoveCard';
+
+/** A Task as `postpone.title` needs it: a Card, an Agenda row or the Task modal. */
+export interface PostponeTask {
+  id: number;
+  projectId: number;
+  version: number;
+  deadlineTime: string | null;
+}
+
+/**
+ * postponeTargets are the three targets of P-7: the Deadline popover presets
+ * tomorrow, the next Monday and a week from today, so both places share one rule.
+ */
+function postponeTargets(timeZone: string, now: number): { date: LocalDate; label: string }[] {
+  const [, tomorrow, monday, week] = deadlinePresets(timeZone, now).map(
+    (preset) => preset.value as LocalDate,
+  );
+
+  return [
+    { date: tomorrow, label: t('postpone.tomorrow') },
+    { date: monday, label: t('postpone.nextMonday') },
+    { date: week, label: t('deadline.inWeek') },
+  ];
+}
+
+interface PostponeItemsProps {
+  task: PostponeTask;
+  touch: boolean;
+  /**
+   * Saves the picked date instead of the direct `updateTask`: the Task modal
+   * hands its autosave here, so the pick queues behind the field saves and
+   * sends the `version` the modal holds.
+   */
+  onPostpone?: (date: LocalDate) => void;
+}
+
+/**
+ * PostponeItems is `postpone.title` of brief 9.15: a `Menu.Sub` of 180 px on a
+ * desktop, a `Menu.Label` with the three items inline on a touch layout. A pick
+ * saves the new date at once and keeps the time of day (P-7).
+ */
+export function PostponeItems({ task, touch, onPostpone }: PostponeItemsProps) {
+  const queryClient = useQueryClient();
+  const timeZone = useOwnerTimeZone();
+  const targets = postponeTargets(timeZone, Date.now());
+
+  function postpone(date: LocalDate) {
+    if (onPostpone !== undefined) {
+      onPostpone(date);
+      return;
+    }
+
+    updateTask(task.id, {
+      version: task.version,
+      deadlineDate: date,
+      deadlineTime: task.deadlineTime,
+    })
+      .catch((error: unknown) => {
+        notifications.show({ color: 'red', message: errorMessage(error) });
+      })
+      .finally(() => {
+        void queryClient.invalidateQueries({ queryKey: getGetTaskQueryKey(task.id) });
+        void queryClient.invalidateQueries({ queryKey: getGetBoardQueryKey(task.projectId) });
+        void queryClient.invalidateQueries({ queryKey: getGetAgendaQueryKey() });
+        void queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+      });
+  }
+
+  const items = targets.map((target) => (
+    <Menu.Item key={target.date} closeMenuOnClick onClick={() => postpone(target.date)}>
+      {target.label}
+    </Menu.Item>
+  ));
+
+  if (touch) {
+    return (
+      <>
+        <Menu.Label>{t('postpone.title')}</Menu.Label>
+        {items}
+      </>
+    );
+  }
+
+  return (
+    <Menu.Sub>
+      <Menu.Sub.Target>
+        <Menu.Sub.Item leftSection={<CalendarChevronsRight size={16} />}>
+          {t('postpone.title')}
+        </Menu.Sub.Item>
+      </Menu.Sub.Target>
+      <Menu.Sub.Dropdown w={180}>{items}</Menu.Sub.Dropdown>
+    </Menu.Sub>
+  );
+}
 
 interface CardMenuProps {
   card: CardModel;
@@ -39,8 +137,10 @@ interface CardMenuProps {
 }
 
 /**
- * CardMenu is the one ⋯ of a Card (P-5, brief 9.3): `card.open`, `card.move`
- * with the Project's Columns, `card.up`, `card.down`, `task.moveToProject`,
+ * CardMenu is the one ⋯ of a Card (P-5, brief 9.3): `card.open`,
+ * `postpone.title` (P-7, 9.15) for a Card with a Deadline that is not Completed
+ * (the Agenda row menu and the Task modal menu show the same `PostponeItems`),
+ * `card.move` with the Project's Columns, `card.up`, `card.down`, `task.moveToProject`,
  * `archive.toArchive` for a Completed Card and the red `common.delete` behind
  * the P-4 confirm. It is the keyboard and mobile alternative to drag & drop, so
  * every move goes through 014's `useMoveCard` — the same optimistic path a drop
@@ -122,6 +222,10 @@ export function CardMenu({ card, columns, columnCardIds, onOpenTask }: CardMenuP
           <Menu.Item leftSection={<Maximize2 size={16} />} onClick={onOpenTask}>
             {t('card.open')}
           </Menu.Item>
+          {/* P-7: only a Task with a Deadline that is not Completed. */}
+          {card.deadlineDate === null || card.completedAt !== null ? null : (
+            <PostponeItems task={card} touch={touch} />
+          )}
           {/* brief 9.3: `Menu.Sub` opens only on hover or ArrowRight, so a touch
               layout lists the Columns inline under the `card.move` label. */}
           {touch ? (

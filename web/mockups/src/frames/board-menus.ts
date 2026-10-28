@@ -27,7 +27,7 @@ const projectActions: PlayTarget = { css: 'header button[aria-label="Дейст�
 
 /**
  * The Board menu and dialog frames of brief §13 (task 063): rows 28 to 33;
- * (phase R, task 045) «Перенести срок» in 29 and the new row 35; (phase C1,
+ * «Перенести срок» in 29 and the row 35 (task 045, built by 069); (phase C1,
  * task 047) «Пул для плана» in 28, «В план…» in 29 and the new row 36; (phase
  * E, task 049) the Final column kinds in 28.
  */
@@ -45,7 +45,7 @@ export const boardMenuFrames: FrameDef[] = [
     variants: ['D/L', 'M/L'],
     url: '/projects/<Работа>',
     instance: 'seed',
-    phases: ['R', 'C1'],
+    phases: ['C1'],
     play: [
       { action: 'click', target: { role: 'tab', name: 'Сделать 2' }, device: 'M' },
       // A mobile Card is `aria-disabled` (Follow-ups); the tap still opens the menu.
@@ -95,7 +95,6 @@ export const boardMenuFrames: FrameDef[] = [
     variants: ['D/L'],
     url: '/projects/<Дом>',
     instance: 'seed',
-    phases: ['R'],
     play: [
       { action: 'click', target: utilitiesCardActions },
       { action: 'hover', target: { role: 'menuitem', name: 'Перенести срок' } },

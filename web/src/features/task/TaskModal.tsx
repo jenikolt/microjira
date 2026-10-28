@@ -29,11 +29,13 @@ import type { Task } from '../../api/gen/model';
 import { t } from '../../i18n/t';
 import { formatMomentDate } from '../../lib/dates';
 import { useIsDesktop } from '../../lib/useIsDesktop';
+import { useIsTouchLayout } from '../../lib/useIsMobile';
 import { useModalPresence } from '../../theme/motion';
 import type { AppFrameSizes } from '../../theme/theme';
 import { ArchivedBanner } from '../archive/ArchivedBanner';
 import { useArchiveTaskAction, useRestoreTaskAction } from '../archive/useArchiveActions';
 import { AttachmentsPanel } from '../attachments/AttachmentsPanel';
+import { PostponeItems } from '../board/CardMenu';
 import { DescriptionEditor } from '../editor/DescriptionEditor';
 import { useOwnerTimeZone } from '../settings/ownerTimeZone';
 import { TimeBlock } from '../time/TimeBlock';
@@ -82,6 +84,7 @@ function DateRow({ label, value }: { label: string; value: string }) {
 export function TaskModal({ task, onClose }: TaskModalProps) {
   const { taskModalWidth, taskModalSidebarWidth } = useMantineTheme().other as TaskModalSizes;
   const desktop = useIsDesktop();
+  const touch = useIsTouchLayout();
   const timeZone = useOwnerTimeZone();
   const queryClient = useQueryClient();
   const projects = useListProjects();
@@ -103,6 +106,9 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
   // Task that is not Archived; any other Task has no such item, and the server
   // answers 409 `task_not_completed` for it.
   const archivable = task.completedAt !== null && !archived;
+  // P-7, brief 8.1, 9.15: `postpone.title` only for a Task with a Deadline that
+  // is neither Completed nor Archived.
+  const postponable = task.deadlineDate !== null && task.completedAt === null && !archived;
   // Brief §16 (041): a close by the Owner runs the close path first and leaves
   // the Task (`onClose`) when it ends; delete and move leave at once.
   const presence = useModalPresence(onClose);
@@ -190,7 +196,20 @@ export function TaskModal({ task, onClose }: TaskModalProps) {
           </Tooltip>
         </Menu.Target>
         <Menu.Dropdown>
-          {/* 022's move item comes first, then the 021 archive item for a
+          {/* `postpone.title` comes first (P-7, 9.15). The pick goes through the
+              autosave of the modal: it queues behind a field save on the wire
+              and sends the `version` the modal holds, and the answer refreshes
+              the Task, the Board and the Agenda as every field save does. */}
+          {postponable ? (
+            <PostponeItems
+              task={task}
+              touch={touch}
+              onPostpone={(date) => {
+                void autosave.save({ deadlineDate: date, deadlineTime: task.deadlineTime });
+              }}
+            />
+          ) : null}
+          {/* 022's move item, then the 021 archive item for a
               Completed Task; the divider belongs to the items that are really
               there, so a menu of one item never opens with one (P-13, brief 8.1). */}
           {task.archivedAt === null ? (

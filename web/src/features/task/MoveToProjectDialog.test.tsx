@@ -341,13 +341,15 @@ describe('MoveToProjectDialog', () => {
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Работа');
     });
 
-    // The Card ⋯ menu of brief 9.3: the item of P-14, enabled, after «Ниже».
+    // The Card ⋯ menu of brief 9.3: the item of P-14, enabled, after «Ниже»;
+    // the Card has a Deadline, so «Перенести срок» of P-7 follows «Открыть» (069).
     await openCardMenu(user, 'Написать ТЗ на лендинг');
 
     const menuItems = await screen.findAllByRole('menuitem');
 
     expect(menuItems.map((node) => node.textContent)).toEqual([
       'Открыть',
+      'Перенести срок',
       'Переместить',
       'Выше',
       'Ниже',

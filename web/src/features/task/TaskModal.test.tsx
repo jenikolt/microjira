@@ -694,4 +694,67 @@ describe('TaskModal', () => {
     });
     expect(within(dialog()).getByRole('switch', { name: 'Не напоминать' })).toBeChecked();
   });
+
+  it('postpone comes first and keeps the time', async () => {
+    const served = serveModal();
+    const user = userEvent.setup({ delay: null });
+    renderApp('/projects/1?task=105');
+    await screen.findByRole('dialog');
+
+    // AC-4: «Перенести срок» is the first item of the ⋯ (P-15, brief 8.1).
+    await user.click(within(dialog()).getByRole('button', { name: 'Действия' }));
+    await screen.findByRole('menuitem', { name: 'Удалить' });
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Перенести срок',
+      'Переместить в проект…',
+      'Удалить',
+    ]);
+
+    // P-7: «На понедельник» from Wed 2026-10-14 is 2026-10-19, at the kept 18:00.
+    screen.getByRole('menuitem', { name: 'Перенести срок' }).focus();
+    await user.keyboard('{ArrowRight}');
+    await user.click(await screen.findByRole('menuitem', { name: 'На понедельник' }));
+
+    await waitFor(() => {
+      expect(served.bodies).toEqual([
+        { deadlineDate: '2026-10-19', deadlineTime: '18:00', version: 1 },
+      ]);
+    });
+    expect(
+      await within(dialog()).findByRole('button', { name: '19 окт., 18:00' }),
+    ).toBeInTheDocument();
+
+    // The next pick sends the `version` the modal holds after the first save.
+    await user.click(within(dialog()).getByRole('button', { name: 'Действия' }));
+    screen.getByRole('menuitem', { name: 'Перенести срок' }).focus();
+    await user.keyboard('{ArrowRight}');
+    await user.click(await screen.findByRole('menuitem', { name: 'На завтра' }));
+
+    await waitFor(() => {
+      expect(served.bodies[1]).toEqual({
+        deadlineDate: '2026-10-15',
+        deadlineTime: '18:00',
+        version: 2,
+      });
+    });
+  });
+
+  it.each([
+    [
+      'without a Deadline',
+      { ...task105, deadlineDate: null, deadlineTime: null, deadlineAt: null },
+    ],
+    ['Completed', { ...task105, completedAt: NOW }],
+    ['Archived', { ...task105, completedAt: NOW, archivedAt: NOW }],
+  ])('no postpone for a Task %s', async (_name, task) => {
+    serveModal(task);
+    const user = userEvent.setup({ delay: null });
+    renderApp('/projects/1?task=105');
+    await screen.findByRole('dialog');
+
+    // AC-4: only a Task with a Deadline that is neither Completed nor Archived.
+    await user.click(within(dialog()).getByRole('button', { name: 'Действия' }));
+    await screen.findByRole('menuitem', { name: 'Удалить' });
+    expect(screen.queryByRole('menuitem', { name: 'Перенести срок' })).toBeNull();
+  });
 });

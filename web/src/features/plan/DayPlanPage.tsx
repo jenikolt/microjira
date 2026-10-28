@@ -10,6 +10,7 @@ import {
   Stack,
   Text,
 } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { useQueryClient } from '@tanstack/react-query';
 import { CalendarCog, CalendarDays, ChevronLeft, ChevronRight, ListPlus } from 'lucide-react';
@@ -29,6 +30,7 @@ import { useIsDesktop } from '../../lib/useIsDesktop';
 import tagClasses from '../board/Card.module.css';
 import { useOwnerTimeZone } from '../settings/ownerTimeZone';
 import { useOpenTask } from '../task/useOpenTask';
+import { AddFromPoolDialog } from './AddFromPoolDialog';
 import { DayPlanRow } from './DayPlanRow';
 import { invalidatePlanQueries } from './planCache';
 
@@ -75,6 +77,7 @@ export function DayPlanPage() {
   const tags = useListTags();
   const names = new Map((tags.data ?? []).map((tag) => [tag.id, tag.name]));
   const openTask = useOpenTask();
+  const [poolOpened, pool] = useDisclosure(false);
   const past = date < today;
 
   return (
@@ -98,9 +101,10 @@ export function DayPlanPage() {
           tz={tz}
           past={past}
           onOpen={openTask}
-          onAddFromPool={() => undefined}
+          onAddFromPool={pool.open}
         />
       )}
+      <AddFromPoolDialog opened={poolOpened} onClose={pool.close} date={date} />
     </Box>
   );
 }

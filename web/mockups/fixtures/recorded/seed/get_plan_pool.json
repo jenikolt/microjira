@@ -1,0 +1,98 @@
+[
+  {
+    "columnId": 1,
+    "columnName": "Сделать",
+    "deadlineAt": 1791925200000,
+    "deadlineDate": "2026-10-13",
+    "deadlineTime": null,
+    "effectiveImportance": "normal",
+    "estimateMinutes": null,
+    "projectColor": "teal",
+    "projectId": 1,
+    "projectName": "Дом",
+    "spentMinutes": 0,
+    "tagIds": [
+      3
+    ],
+    "taskId": 1,
+    "title": "Оплатить коммунальные услуги",
+    "version": 1
+  },
+  {
+    "columnId": 1,
+    "columnName": "Сделать",
+    "deadlineAt": 1792098000000,
+    "deadlineDate": "2026-10-15",
+    "deadlineTime": null,
+    "effectiveImportance": "normal",
+    "estimateMinutes": null,
+    "projectColor": "teal",
+    "projectId": 1,
+    "projectName": "Дом",
+    "spentMinutes": 0,
+    "tagIds": [
+      3
+    ],
+    "taskId": 2,
+    "title": "Купить продукты на неделю",
+    "version": 1
+  },
+  {
+    "columnId": 1,
+    "columnName": "Сделать",
+    "deadlineAt": 1792443600000,
+    "deadlineDate": "2026-10-19",
+    "deadlineTime": null,
+    "effectiveImportance": "normal",
+    "estimateMinutes": 240,
+    "projectColor": "teal",
+    "projectId": 1,
+    "projectName": "Дом",
+    "spentMinutes": 0,
+    "tagIds": [
+      1,
+      3,
+      8
+    ],
+    "taskId": 4,
+    "title": "Разобрать балкон",
+    "version": 1
+  },
+  {
+    "columnId": 4,
+    "columnName": "Бэклог",
+    "deadlineAt": null,
+    "deadlineDate": null,
+    "deadlineTime": null,
+    "effectiveImportance": "normal",
+    "estimateMinutes": null,
+    "projectColor": "blue",
+    "projectId": 2,
+    "projectName": "Работа",
+    "spentMinutes": 0,
+    "tagIds": [
+      6
+    ],
+    "taskId": 8,
+    "title": "Разобрать входящую почту за сентябрь и ответить на письма от бухгалтерии, юристов и отдела закупок",
+    "version": 1
+  },
+  {
+    "columnId": 4,
+    "columnName": "Бэклог",
+    "deadlineAt": 1792616400000,
+    "deadlineDate": "2026-10-21",
+    "deadlineTime": null,
+    "effectiveImportance": "normal",
+    "estimateMinutes": 120,
+    "projectColor": "blue",
+    "projectId": 2,
+    "projectName": "Работа",
+    "spentMinutes": 0,
+    "tagIds": [],
+    "taskId": 9,
+    "title": "Настроить резервное копирование ноутбука",
+    "version": 1
+  }
+]
+

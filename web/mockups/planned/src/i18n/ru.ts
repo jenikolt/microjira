@@ -15,9 +15,6 @@ export const ru = {
   plan: {
     ...productRu.plan,
     // Phase C1 (P-24, brief 9.16–9.18, 12.2).
-    poolEmpty: 'В пулах нет задач',
-    poolColumn: '{project} · {column}',
-    add: 'Добавить',
     dayCapacity: 'Время на задачи в день',
     rulesEmpty: 'Правил пока нет',
     rule: 'Правило дня',

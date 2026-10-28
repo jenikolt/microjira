@@ -9,6 +9,7 @@ import type {
   DayPlan,
   DayPlanTask,
   PlanTasksRequest,
+  PoolTask,
   Settings,
   Tag,
   Task,
@@ -368,6 +369,64 @@ describe('DayPlanPage', () => {
     });
     await waitFor(() => {
       expect(served.dates).toHaveLength(3);
+    });
+  });
+
+  it('adds tasks from the pool from both buttons', async () => {
+    const user = userEvent.setup({ delay: null });
+    const served = servePlan([todayPlan, tomorrowPlan]);
+    // seed.md "Pool columns (phase C1)": one of the five Pool Tasks is enough here.
+    const balcony: PoolTask = {
+      taskId: 104,
+      title: 'Разобрать балкон',
+      projectId: 1,
+      projectName: 'Дом',
+      projectColor: 'teal',
+      columnId: 11,
+      columnName: 'Сделать',
+      deadlineDate: '2026-10-19',
+      deadlineTime: null,
+      deadlineAt: Date.UTC(2026, 9, 19, 21),
+      estimateMinutes: null,
+      spentMinutes: 0,
+      effectiveImportance: 'normal',
+      tagIds: [1, HOME, 8],
+      version: 1,
+    };
+
+    server.use(http.get('/api/v1/plan/pool', () => HttpResponse.json([balcony])));
+
+    renderPlan();
+    await screen.findByText('3 ч 30 мин из 4 ч');
+
+    // The Button of «План (4)» opens the dialog for today.
+    await user.click(screen.getByRole('button', { name: 'Добавить из пула' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Добавить из пула' });
+
+    await user.click(await within(dialog).findByRole('checkbox', { name: 'Разобрать балкон' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Добавить' }));
+
+    await waitFor(() => {
+      expect(served.planned).toEqual([{ date: '2026-10-14', taskIds: [104] }]);
+    });
+    await waitFor(() => {
+      expect(served.dates).toEqual(['2026-10-14', '2026-10-14']);
+    });
+
+    // The Button of the empty state on «Завтра» opens it for the shown date.
+    await user.click(screen.getByRole('button', { name: 'Следующий день' }));
+    await screen.findByText('На этот день задач нет');
+    await user.click(screen.getByRole('button', { name: 'Добавить из пула' }));
+    dialog = await screen.findByRole('dialog', { name: 'Добавить из пула' });
+
+    await user.click(await within(dialog).findByRole('checkbox', { name: 'Разобрать балкон' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Добавить' }));
+
+    await waitFor(() => {
+      expect(served.planned).toEqual([
+        { date: '2026-10-14', taskIds: [104] },
+        { date: '2026-10-15', taskIds: [104] },
+      ]);
     });
   });
 

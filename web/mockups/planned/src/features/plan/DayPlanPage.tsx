@@ -25,6 +25,7 @@ import { getGetTaskQueryKey, updateTask } from '@product/api/gen/endpoints/tasks
 import type { DayPlan, DayPlanTask } from '@product/api/gen/model';
 import { HeaderTitle, PageTitle } from '@product/components/AppShell/HeaderTitle';
 import tagClasses from '@product/features/board/Card.module.css';
+import { AddFromPoolDialog } from '@product/features/plan/AddFromPoolDialog';
 import { DayPlanRow } from '@product/features/plan/DayPlanRow';
 import { invalidatePlanQueries } from '@product/features/plan/planCache';
 import { useOwnerTimeZone } from '@product/features/settings/ownerTimeZone';
@@ -53,7 +54,6 @@ import {
   removePlanDraftItem,
   useListPlanConflicts,
 } from '../../../api/plan';
-import { AddFromPoolDialog } from '../../../features/plan/AddFromPoolDialog';
 import { ConflictRow } from '../../../features/plan/ConflictRow';
 import { DayRulesDialog } from '../../../features/plan/DayRulesDialog';
 import { PlanDraftRow } from '../../../features/plan/PlanDraftRow';

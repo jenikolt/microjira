@@ -8,7 +8,6 @@ import {
   plannedConflicts,
   plannedDayRules,
   plannedDraft,
-  plannedPool,
 } from './plan.ts';
 import { plannedBody as recurrenceBody } from './recurrence.ts';
 import { finalKind, plannedStatistics } from './stats.ts';
@@ -75,7 +74,7 @@ function kindBody(phases: string[], path: string, body: unknown): unknown {
 /**
  * plannedAnswer is the body of a planned request no Instance can record, or
  * `undefined`: phase C1 `listTags` (the Day plan shows the Tags of a date),
- * `listPoolTasks` and `listDayRules`; phase
+ * and `listDayRules`; phase
  * C2 `buildPlanDraft`, from the `date` of the request body; phase E
  * `getStatistics` and `listTags` (the Tag series names); phase D `getCycle`
  * (the seed state for every frame), `listTags` and the Conflicts of frame 19
@@ -122,8 +121,6 @@ export function plannedAnswer(
   switch (path) {
     case '/api/v1/plan/conflicts':
       return d ? plannedConflicts(ids) : [];
-    case '/api/v1/plan/pool':
-      return plannedPool(ids);
     case '/api/v1/day-rules':
       return plannedDayRules;
     default:

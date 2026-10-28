@@ -326,5 +326,13 @@
     "status": 200,
     "contentType": "application/json",
     "file": "get_plan__date-2026-10-16.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/plan/pool",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_plan_pool.json"
   }
 ]

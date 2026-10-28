@@ -1,4 +1,4 @@
-import type { DayPlan, DayPlanTask, ProjectColor } from '@product/api/gen/model';
+import type { DayPlan, DayPlanTask, PoolTask, ProjectColor } from '@product/api/gen/model';
 import type {
   DayRule,
   IsoWeekday,
@@ -6,7 +6,6 @@ import type {
   PlanDraft,
   PlanDraftItem,
   PlanDraftReason,
-  PoolTask,
 } from '../api/plan.ts';
 import { predictedDates } from './cycle.ts';
 import { plannedTags, tagId, taskTagFields } from './tags.ts';
@@ -271,7 +270,7 @@ function lookup(table: Record<string, number>, name: string): number {
   return id;
 }
 
-/** The `PoolTask` fields of one row (block C1/20). */
+/** The `PoolTask` fields of one row. */
 function poolTask(row: PlanTaskRow, ids: PlanIds): PoolTask {
   const { tagIds, effectiveImportance } = taskTagFields(row.title);
   return {
@@ -311,11 +310,6 @@ function dayPlanTask(row: PlanTaskRow, ids: PlanIds): DayPlanTask {
       exceedsDayCapacity: false,
     },
   };
-}
-
-/** The `listPoolTasks` answer (block C1/19). */
-export function plannedPool(ids: PlanIds): PoolTask[] {
-  return poolRows.map((row) => poolTask(row, ids));
 }
 
 /**

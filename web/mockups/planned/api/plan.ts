@@ -95,53 +95,6 @@ export interface PlanDraft {
   items: PlanDraftItem[];
 }
 
-/** Block C1/20 `PoolTask`. */
-export interface PoolTask {
-  taskId: number;
-  title: string;
-  projectId: number;
-  projectName: string;
-  projectColor: ProjectColor;
-  columnId: number;
-  columnName: string;
-  deadlineDate: string | null;
-  deadlineTime: string | null;
-  deadlineAt: number | null;
-  estimateMinutes: number | null;
-  spentMinutes: number;
-  effectiveImportance: Importance;
-  tagIds: number[];
-  version: number;
-}
-
-/** Block C1/20 `PlanTasksRequest`. */
-export interface PlanTasksRequest {
-  date: string;
-  taskIds: number[];
-}
-
-export const getListPoolTasksQueryKey = () => ['/api/v1/plan/pool'] as const;
-
-/** Block C1/19 `listPoolTasks`. */
-export const listPoolTasks = (options?: RequestInit): Promise<PoolTask[]> =>
-  customFetch<PoolTask[]>('/api/v1/plan/pool', { ...options, method: 'GET' });
-
-export function useListPoolTasks(options: { enabled?: boolean } = {}) {
-  return useQuery({
-    queryKey: getListPoolTasksQueryKey(),
-    queryFn: ({ signal }) => listPoolTasks({ signal }),
-    enabled: options.enabled ?? true,
-  });
-}
-
-/** Block C1/19 `planTasks`. */
-export const planTasks = (body: PlanTasksRequest): Promise<void> =>
-  customFetch<void>('/api/v1/plan/tasks', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-
 export const getListDayRulesQueryKey = () => ['/api/v1/day-rules'] as const;
 
 /** Block C1/9 `listDayRules`. */

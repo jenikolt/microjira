@@ -127,6 +127,10 @@ export const ru = {
     warningIncompatible: 'Несовместимо с тегом дня: {tags}',
     warningTooLarge: 'Не помещается в день — разбейте задачу',
     warningSeparator: ' · ',
+    // P-24, brief 9.16: «Добавить из пула».
+    poolEmpty: 'В пулах нет задач',
+    poolColumn: '{project} · {column}',
+    add: 'Добавить',
   },
   archive: {
     toArchive: 'В архив',

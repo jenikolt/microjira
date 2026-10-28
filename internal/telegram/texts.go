@@ -61,6 +61,9 @@ const (
 	// (C2), P-16.4 (C2)); ButtonOpenPlan opens the Plan page.
 	ButtonAcceptPlan = "Принять план"
 	ButtonOpenPlan   = "Открыть план"
+	// TextConflicts is the last paragraph of a Digest while the plan has a
+	// Conflict (P-16.2, phase D). It names no Task, Tag or date (ADR 0007).
+	TextConflicts = "В плане есть конфликты"
 	// TextMore ends a cut Digest section or missed list (P-16.2).
 	TextMore = "и ещё %d"
 

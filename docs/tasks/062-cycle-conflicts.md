@@ -268,3 +268,41 @@ Global DoD in AGENTS.md, plus:
 - The moved YAML is copied contract text: it does not count in the line budget (about 14 lines in Part A and 83 in Part B; each line shows twice in the diff, added to `api/openapi.yaml` and removed from `api-planned.md`). Its oracle is the byte-identical move.
 - This task relies on F-5 and F-13 (docs/spec/api-planned.md, "Open decisions"). The Owner settled them on 2026-10-24 with the "Used now" options, as this file states them.
 - Work the Parts in order, one commit each; do not ask before starting them.
+
+## Report
+
+### What changed
+
+- Part A (`2eb4a38`): blocks D/7…D/9 moved byte-identical into `api/openapi.yaml` (`DayPlan.predictedTagIds`; the Cycle sentences and `Rules:` lines of `getDayPlan` and `buildPlanDraft`); `api-planned.md` keeps each heading and its "Moved into" line. `planning.Calendar` gained `Cycle *CycleDays`; `TagsOn` adds the Cycle Tags, the new `PredictedOn` answers the predicted-only Tags minus the Day rule Tags. `planstore.Load` reads the Cycle while `cycle_enabled` = 1 (periods oldest first, `PredictCycle` at `Inputs.Today`, the mapping with the pre Tag only when Tag and days are both set), adds `MappedTags()` to the binding set and sets `Inputs.LastPredictedDate`. `planstore.Plan.PredictedTagIDs` and `DayPlan.predictedTagIds` (`[]`, never `null`). The Day plan, the Plan draft, its reasons and the morning draft see the Cycle Tags through `Load` only.
+- Part B (`e222cc3`): blocks D/10…D/12 moved byte-identical (`listPlanConflicts`, `PlanConflict`, the `updateTask` sentence and `Rules:` line). `internal/db/queries/conflicts.sql` with the eight queries of the contract. `internal/planstore/conflicts.go`: `Candidates`, `DetectConflicts`, `EndConflicts`, `Conflicts` (order by Plan date, then `SortDayPlan`; `suggestedDate` from today to `LastPredictedDate`; `GetLeftmostCancellationColumn` once per Project). `internal/httpapi/conflicts.go`: `ListPlanConflicts` (location before `inTx`, then `Load`, `EndConflicts`, `Conflicts` in one transaction), `cycleWrite` (steps 1–5 of "Conflict detection") and `inTxEndingConflicts`. The four Cycle writes run through `cycleWrite`; `UpdateTask` deletes the Task's row when the merged Plan date or the Tag set changes (no `version` step); the five completion bodies (`moveTaskRow`, `completeTaskTx`, `moveTaskToProjectRow`, `completeColumnTasks`, `moveColumnTasks`, found next to `copies.spawn`) delete the Completed Task's row; `createDayRule`, `updateDayRule`, `deleteDayRule`, `updateTag` and `deleteTag` end Conflicts in their transaction.
+- Part C: `telegram.TextConflicts` «В плане есть конфликты»; `DigestData.Conflicts`; `RenderDigest` puts the line as the last paragraph after every section and before the buttons, and the 4096-character cut lowers only the sections (`fitSectionsWith`; `fitSections` keeps its signature for `/today`). `sendDigest` calls `planstore.CountActiveConflicts(ctx, Engine.db, …)` (one transaction: `Load`, `EndConflicts`, `CountPlanConflicts`); the skip rule counts the line. `docs/spec/architecture.md`: the Digest line reads "(phase D, built: task 062)".
+- Step 7 / 18 / 23 (ADR 0007): no Bot renderer reads Tags (`/today`, the Digest and the capture reply list Titles only; `internal/telegram/capture.go` only parses `#words`). No new log line: errors of the new code reach the existing `planError` / `cycleError` / `tagsError` / `dayRulesError` loggers as wrapped store errors, which carry no Tag, Cycle date or Title. The Digest line is a constant; `TestDigestConflicts` checks that the text holds no Tag name, date or Title.
+
+### Decisions
+
+- Internal names: `planstore.Candidates` (reads `ListConflictCandidates` + `ListConflictCandidateTags`, the `candidates` argument of `DetectConflicts`); `planstore.CountActiveConflicts` (the Digest transaction on `Engine.db`, the shape of 058's `EnsureMorningDraft`); `httpapi.cycleWrite`, `httpapi.endConflicts`, `Server.inTxEndingConflicts`, `Server.cycleClock`; `telegram.fitSectionsWith`.
+- "The Cycle is on after the write" is read as `after.Calendar.Cycle != nil`, which `Load` sets exactly when `cycle_enabled` = 1.
+- `deleteCyclePeriod`, `deleteDayRule` and `deleteTag` were single statements on the pool; they now run inside `inTx` so the detection or the ending shares their transaction. Their answers do not change (204, 404 for an unknown id).
+- `updateCyclePeriod` with a body that changes nothing still writes nothing and skips the detection; `updateDayRule` and `updateTag` with such a body still run `EndConflicts` (a no-op for the rows unless the clock or another write already ended one).
+- `updateCycle`: the range and Tag checks stay inside the write step of `cycleWrite`, so a 400 or 404 rolls back with nothing recorded.
+- The ending in `inTxEndingConflicts` uses the request's clock value (`time.UnixMilli(now)`), so a write reads the clock once (A-9).
+
+### Deviations
+
+- `internal/planning/suit.go`: comment of `Binding` only ("Task 062 adds …" now says that `planstore.Load` adds the mapped Tags); outside the Files table, no code change.
+- `internal/planstore/conflicts.go` (a Part B file) gained `CountActiveConflicts` in Part C.
+- Counts: production about 860 added / 210 removed lines over 22 hand-written files (contract text moved byte-identical included), tests 728 lines; no Part commit passes 1 000 production lines.
+
+### Follow-ups
+
+- The web task 077: the block «Конфликты (N)», its three actions and the «≈» mark on `predictedTagIds`.
+- The contract close (078): `DayPlan.predictedTagIds` joins `required`.
+
+### Oracles
+
+- AC-1: P-29 (Cycle dates carry the mapped Tags like Day rules; predicted Tags are marked), P-23 phase D (the active mapping binds), blocks D/7 and D/8 as moved into `api/openapi.yaml` (byte-identical to `api-planned.md` at `main`), the Day rules and incompatible lists of `docs/spec/seed.md`. Regression proof: `TestGetDayPlanCycle` (`internal/httpapi/plan_test.go`), `TestCalendarCycle` (`internal/planning/calendar_test.go`), `TestDayPlanCycle` (`internal/planstore/dayplan_test.go`).
+- AC-2: P-25 (a candidate that does not suit the date by Tags is left out), P-29, block D/9 in `api/openapi.yaml`, «Купить продукты на неделю» of `docs/spec/seed.md`. Regression proof: `TestPlanDraftCycle` (`internal/httpapi/plan_drafts_test.go`).
+- AC-3: P-29 (Conflicts come from "the prediction shifts or a start date is logged"; the Cycle off makes none), F-5 (a) and (c) as settled in `api-planned.md`, the `plan_conflicts` schema of `docs/spec/data-model.md`, the Plan dates, Tags and Day rules of `docs/spec/seed.md`. Regression proof: `TestConflictsFromCycle` (`internal/httpapi/conflicts_test.go`), `TestDetectConflicts` (`internal/planstore/conflicts_test.go`).
+- AC-4: P-29 (the actions, `suggestedDate` "no further than the last predicted date", the endings), blocks D/10…D/12 in `api/openapi.yaml` and its generated validator (`PlanConflict`, every property required, the two nullable fields), `docs/spec/seed.md` (Deadlines D+0 and D+4, «Отменено» of «Работа» is the cancellation column, «Ремонт» has none). Regression proof: `TestConflictsEnd` (`internal/httpapi/conflicts_test.go`), `TestEndConflicts` (`internal/planstore/conflicts_test.go`).
+- AC-5: P-16.2 (phase D), ADR 0007, the Digest line of `docs/spec/architecture.md`; the Owner at review for the wording in a real Telegram chat. Regression proof: `TestDigestConflicts` (`internal/reminders/digest_test.go`).
+- No visual criterion: no screenshot.

@@ -115,11 +115,12 @@ func RenderDue(it ReminderItem, buttons []ReminderButton, today, publicURL strin
 // DigestData is the content of one Digest (P-16.2): the three Deadline
 // sections and the Titles of today's Day plan (phase C1). PlanIsDraft marks Plan
 // as the placed Tasks of today's Plan draft, whose date is DraftDate (phase C2,
-// task 058). Task 062 adds its fields here.
+// task 058). Conflicts adds the line TextConflicts (phase D, task 062).
 type DigestData struct {
 	Overdue, Today, Tomorrow, Plan []ReminderItem
 	PlanIsDraft                    bool
 	DraftDate                      string // YYYY-MM-DD, with PlanIsDraft
+	Conflicts                      bool   // the plan has a Conflict (P-29)
 }
 
 // RenderDigest builds the daily Digest of P-16.2: the sections «Просрочено»,
@@ -129,7 +130,8 @@ type DigestData struct {
 // Telegram (A-11). With PlanIsDraft and a Plan line the plan section is titled
 // TextSuggestToday and the keyboard is «Принять план», «Открыть план» and
 // «Открыть «Сроки»», 2 per row; without a public URL only «Принять план»
-// (P-16.2 (C2)).
+// (P-16.2 (C2)). With Conflicts the last paragraph, after every section, is
+// TextConflicts; the cut lowers only the sections (P-16.2, phase D).
 func RenderDigest(data DigestData, today, publicURL string) OutMessage {
 	draft := data.PlanIsDraft && len(data.Plan) > 0
 
@@ -138,12 +140,17 @@ func RenderDigest(data DigestData, today, publicURL string) OutMessage {
 		planTitle = TextSuggestToday
 	}
 
-	out := OutMessage{Text: fitSections([]digestSection{
+	last := ""
+	if data.Conflicts {
+		last = TextConflicts
+	}
+
+	out := OutMessage{Text: fitSectionsWith([]digestSection{
 		{TextOverdue, data.Overdue, lineOverdue},
 		{TextTodayOn, data.Today, lineTimed},
 		{TextTomorrowOn, data.Tomorrow, lineTimed},
 		{planTitle, data.Plan, linePlan},
-	}, today)}
+	}, today, last)}
 
 	switch {
 	case draft:
@@ -261,12 +268,30 @@ type digestSection struct {
 // limit by one line for every section together while the text is too long for
 // Telegram (A-11).
 func fitSections(sections []digestSection, today string) string {
+	return fitSectionsWith(sections, today, "")
+}
+
+// fitSectionsWith is fitSections with a last paragraph after the sections
+// ("" = none); the cut lowers only the sections, the last paragraph stays.
+func fitSectionsWith(sections []digestSection, today, last string) string {
+	render := func(limit int) string {
+		parts := make([]string, 0, 2)
+
+		for _, part := range []string{renderSections(sections, today, limit), last} {
+			if part != "" {
+				parts = append(parts, part)
+			}
+		}
+
+		return strings.Join(parts, "\n\n")
+	}
+
 	limit := digestLineLimit
-	text := renderSections(sections, today, limit)
+	text := render(limit)
 
 	for utf16Len(text) > maxMessageLength && limit > 0 {
 		limit--
-		text = renderSections(sections, today, limit)
+		text = render(limit)
 	}
 
 	return text

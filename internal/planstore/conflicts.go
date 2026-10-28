@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"microjira/internal/db/store"
 	"microjira/internal/planning"
@@ -102,6 +103,41 @@ func EndConflicts(ctx context.Context, q *store.Queries, in Inputs) error {
 	}
 
 	return nil
+}
+
+// CountActiveConflicts deletes the ended Conflicts at now in loc and counts the
+// rest, in one transaction on db (the Digest line of P-16.2, phase D).
+func CountActiveConflicts(ctx context.Context, db *sql.DB, loc *time.Location, now time.Time) (int64, error) {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, fmt.Errorf("planstore: conflicts: begin: %w", err)
+	}
+
+	defer func() {
+		_ = tx.Rollback()
+	}()
+
+	q := store.New(tx)
+
+	in, err := Load(ctx, q, loc, now)
+	if err != nil {
+		return 0, err
+	}
+
+	if err := EndConflicts(ctx, q, in); err != nil {
+		return 0, err
+	}
+
+	count, err := q.CountPlanConflicts(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("planstore: count conflicts: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("planstore: conflicts: commit: %w", err)
+	}
+
+	return count, nil
 }
 
 // Conflict is one Conflict of the list (P-29).

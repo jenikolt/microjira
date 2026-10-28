@@ -52,6 +52,7 @@ type Plan struct {
 	Date                 string
 	Today                string
 	DateTagIDs           []int64 // name order
+	PredictedTagIDs      []int64 // the Tags of DateTagIDs only a predicted Cycle date gives, name order
 	DayCapacityMinutes   int
 	CapacityTotalMinutes int // WorkMinutes of the Planned rows that are not Completed
 	Planned              []DayPlanTask
@@ -110,6 +111,7 @@ func DayPlan(ctx context.Context, q *store.Queries, in Inputs, date string) (Pla
 		Date:               date,
 		Today:              in.Today,
 		DateTagIDs:         planning.InNameOrder(dateTags, in.Tags),
+		PredictedTagIDs:    planning.InNameOrder(in.Calendar.PredictedOn(date), in.Tags),
 		DayCapacityMinutes: capacity,
 		Planned:            make([]DayPlanTask, 0, len(plannedRows)),
 		NotDone:            make([]DayPlanTask, 0, len(notDoneRows)),

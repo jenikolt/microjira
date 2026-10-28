@@ -484,32 +484,15 @@ Moved into `api/openapi.yaml` by task 061 Part B.
 
 Block D/7 — props of `DayPlan` — append to its `properties`:
 
-```yaml
-        predictedTagIds:
-          type: array
-          description: >-
-            The Tags of `dateTagIds` that only a predicted Cycle date gives, in
-            name order. Always sent; optional in the schema until the contract
-            close lists it in `required`.
-          items:
-            type: integer
-            format: int64
-          x-go-type-skip-optional-pointer: true
-          x-omitempty: false
-```
+Moved into `api/openapi.yaml` by task 062 Part A.
 
 Block D/8 — insert into operation `getDayPlan` — before its `Rules:` line; that line becomes `Rules: P-23, P-24, P-25, P-29.`:
 
-```yaml
-        While the Cycle is on, recorded and predicted Cycle dates carry the
-        mapped Tags too, and the mapped Tags bind their Tasks (P-23, P-29).
-```
+Moved into `api/openapi.yaml` by task 062 Part A.
 
 Block D/9 — insert into operation `buildPlanDraft` — before its `Rules:` line; that line becomes `Rules: P-23, P-24, P-25, P-29.`:
 
-```yaml
-        Suitability by Tags includes the Cycle Tags while the Cycle is on.
-```
+Moved into `api/openapi.yaml` by task 062 Part A.
 
 #### Task 062 Part B
 

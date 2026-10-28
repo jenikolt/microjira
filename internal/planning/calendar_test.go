@@ -167,3 +167,60 @@ func TestDates(t *testing.T) {
 		}
 	}
 }
+
+// TestCalendarCycle pins the Cycle Tags of the Calendar (task 062 AC-1, P-29):
+// the Cycle of AC-1 (period Tag «нет сил», a period from 2026-09-21, usual 28
+// and 5) predicts 2026-10-19 – 2026-10-23.
+func TestCalendarCycle(t *testing.T) {
+	periods := []Period{{Start: "2026-09-21"}}
+	prediction := PredictCycle(periods, 28, 5, seedToday)
+
+	cal := seedCalendar()
+	cal.Cycle = NewCycleDays(periods, prediction, CycleMapping{PeriodTag: tagNoEnergy})
+
+	cases := []struct {
+		date            string
+		tags, predicted []int64
+	}{
+		{"2026-10-19", []int64{tagNoEnergy, tagWork}, []int64{tagNoEnergy}}, // predicted Monday
+		{"2026-09-22", []int64{tagNoEnergy, tagWork}, []int64{}},            // recorded Tuesday
+		{"2026-10-24", []int64{tagWeekend}, []int64{}},                      // after the period
+	}
+
+	for _, c := range cases {
+		if got := cal.TagsOn(c.date); !slices.Equal(got, c.tags) {
+			t.Errorf("TagsOn(%s) = %v, want %v", c.date, got, c.tags)
+		}
+
+		if got := cal.PredictedOn(c.date); !slices.Equal(got, c.predicted) {
+			t.Errorf("PredictedOn(%s) = %v, want %v", c.date, got, c.predicted)
+		}
+	}
+
+	// A predicted Tag a Day rule also gives is not predicted on that date.
+	cal.Rules = append(cal.Rules, Rule{TagID: tagNoEnergy, Start: "2026-10-20", End: "2026-10-20"})
+
+	if got := cal.PredictedOn("2026-10-20"); len(got) != 0 {
+		t.Errorf("PredictedOn(2026-10-20) with a Day rule = %v, want []", got)
+	}
+
+	if got := cal.TagsOn("2026-10-20"); !slices.Equal(got, []int64{tagNoEnergy, tagWork}) {
+		t.Errorf("TagsOn(2026-10-20) with a Day rule = %v, want each Tag once", got)
+	}
+
+	// No Cycle: the Day rule Tags only, and nothing predicted.
+	cal.Cycle = nil
+
+	if got := cal.TagsOn("2026-10-19"); !slices.Equal(got, []int64{tagWork}) {
+		t.Errorf("TagsOn(2026-10-19) without the Cycle = %v, want [работа]", got)
+	}
+
+	if got := cal.PredictedOn("2026-10-19"); got == nil || len(got) != 0 {
+		t.Errorf("PredictedOn(2026-10-19) without the Cycle = %#v, want []", got)
+	}
+
+	// The Cycle gives no Day capacity.
+	if got := cal.CapacityOn("2026-10-19"); got != 240 {
+		t.Errorf("CapacityOn(2026-10-19) = %d, want 240", got)
+	}
+}

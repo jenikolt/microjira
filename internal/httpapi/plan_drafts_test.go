@@ -355,3 +355,27 @@ func TestPlanDraftNotPlaced(t *testing.T) {
 		}
 	}
 }
+
+// TestPlanDraftCycle is task 062 AC-2: «нет сил» on the predicted 2026-10-19
+// holds «тяжёлое» in its incompatible list, so the draft leaves out «Купить
+// продукты на неделю» once it has that Tag; with the Cycle off it is listed
+// (P-25, P-29).
+func TestPlanDraftCycle(t *testing.T) {
+	a, _ := cycleOnAPI(t)
+	groceries := seedTaskID(t, a, titleGroceries)
+
+	updatedTask(t, a, groceries, map[string]any{
+		"version": getTask(t, a, groceries).Version,
+		"tagIds":  []int64{seedTagID(t, a, "дом"), seedTagID(t, a, "тяжёлое")},
+	})
+
+	if got := draftTitles(new(builtDraft(t, a, "2026-10-19"))); slices.Contains(got, titleGroceries) {
+		t.Errorf("Cycle on: items %v hold %q", got, titleGroceries)
+	}
+
+	updatedCycle(t, a, map[string]any{"enabled": false})
+
+	if got := draftTitles(new(builtDraft(t, a, "2026-10-19"))); !slices.Contains(got, titleGroceries) {
+		t.Errorf("Cycle off: items %v lack %q", got, titleGroceries)
+	}
+}

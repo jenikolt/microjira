@@ -30,4 +30,6 @@ export interface DayPlan {
   notDone: DayPlanTask[];
   /** The Plan draft of the date; `null` = none. Always sent; optional in the schema until the contract close lists it in `required`. */
   draft?: PlanDraft | null;
+  /** The Tags of `dateTagIds` that only a predicted Cycle date gives, in name order. Always sent; optional in the schema until the contract close lists it in `required`. */
+  predictedTagIds?: number[];
 }

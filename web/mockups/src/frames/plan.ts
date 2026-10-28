@@ -1,9 +1,9 @@
 import type { FrameDef } from './types.ts';
 
 /**
- * The Day plan frames of brief §13 (phase C1, task 047): rows 14, 15, 17 and
- * 18 at `/plan`, on the planned data of `web/mockups/planned/data/plan.ts`.
- * Row 14 also shows the phase C2 Button «Предложить план»; row 16 (phase C2,
+ * The Day plan frames of brief §13 (task 047, built by 072): rows 14, 15, 17
+ * and 18 at `/plan`, on the recorded seed answers. Row 14 also shows the
+ * phase C2 Button «Предложить план»; row 16 (phase C2,
  * task 049) the Plan draft it builds on D+1; row 19 (phase D, task 050) the
  * Conflicts block on the design-only data of brief 10.7, which the phase D
  * planned data gives `/plan`.
@@ -14,14 +14,13 @@ export const planFrames: FrameDef[] = [
     variants: ['D/L', 'D/D', 'M/L', 'M/D'],
     url: '/plan',
     instance: 'seed',
-    phases: ['C1', 'C2'],
+    phases: ['C2'],
   },
   {
     id: '15-plan-empty',
     variants: ['D/L'],
     url: '/plan',
     instance: 'seed',
-    phases: ['C1'],
     play: [{ action: 'click', target: { role: 'button', name: 'Следующий день' } }],
   },
   {
@@ -29,7 +28,7 @@ export const planFrames: FrameDef[] = [
     variants: ['D/L'],
     url: '/plan',
     instance: 'seed',
-    phases: ['C1', 'C2'],
+    phases: ['C2'],
     play: [
       { action: 'click', target: { role: 'button', name: 'Следующий день' } },
       { action: 'click', target: { role: 'button', name: 'Предложить план' } },
@@ -40,7 +39,6 @@ export const planFrames: FrameDef[] = [
     variants: ['D/L'],
     url: '/plan',
     instance: 'seed',
-    phases: ['C1'],
     play: [
       { action: 'click', target: { role: 'button', name: 'Добавить из пула' } },
       { action: 'click', target: { role: 'checkbox', name: 'Разобрать балкон' } },
@@ -55,7 +53,6 @@ export const planFrames: FrameDef[] = [
     variants: ['D/L'],
     url: '/plan',
     instance: 'seed',
-    phases: ['C1'],
     // The pencil of a rule row is the «Изменить» ActionIcon; three rows have one.
     // The hover waits for the rules and shows the pencil, as a pointer does.
     play: [
@@ -74,6 +71,6 @@ export const planFrames: FrameDef[] = [
     variants: ['D/L'],
     url: '/plan',
     instance: 'seed',
-    phases: ['C1', 'C2', 'D'],
+    phases: ['C2', 'D'],
   },
 ];

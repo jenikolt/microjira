@@ -95,7 +95,7 @@ export const settingsFrames: FrameDef[] = [
   },
   {
     // Phase B (brief 9.20): the trash of «работа», a Tag of 6 Tasks and
-    // (phase C1) 1 Day rule.
+    // 1 Day rule (task 047, built by 072).
     id: '83-settings-tag-delete',
     variants: ['D/L'],
     url: '/settings',

@@ -1,35 +1,27 @@
 import type { DayPlan } from '@product/api/gen/model';
 import type { StatisticsPeriod } from '../api/stats.ts';
 import { seedCycle } from './cycle.ts';
-import {
-  cycleDayPlan,
-  dayCapacitySetting,
-  type PlanIds,
-  plannedConflicts,
-  plannedDayRules,
-  plannedDraft,
-} from './plan.ts';
+import { cycleDayPlan, type PlanIds, plannedConflicts, plannedDraft } from './plan.ts';
 import { plannedBody as recurrenceBody } from './recurrence.ts';
 import { finalKind, plannedStatistics } from './stats.ts';
 import { boardPath, plannedTags } from './tags.ts';
 
 /*
  * The planned data of every phase in one place for the fixture API (ADR 0008):
- * phase C1 (`./plan.ts`, task 047), phase P (`./recurrence.ts`, task 048),
- * phase C2 (`./plan.ts`) and phase E (`./stats.ts`, task 049); the seed Tags
+ * phase P (`./recurrence.ts`, task 048), phase C2 (`./plan.ts`) and phase E
+ * (`./stats.ts`, task 049), phase D (`./plan.ts`, `./cycle.ts`, task 050); the seed Tags
  * of `./tags.ts` (task 046) for the phases that read them. A frame gets the
  * planned data of the phases its `phases` hold, and no other.
  */
 
-const settingsPath = '/api/v1/settings';
 const dayPlanPath = '/api/v1/plan';
 
 /**
  * plannedBody adds the planned fields of the frame's phases to a recorded JSON
- * answer: phase C1 the Day capacity setting; phase P the Recurrence of a Card
- * and a Task; phase E `finalKind` on every Column of a Board; phase D the
- * design-only Day plan of frame 19 on the recorded one. The Pool flag, the
- * Plan dates and the Day plan of phase C1 come with the recordings (task 072).
+ * answer: phase P the Recurrence of a Card and a Task; phase E `finalKind` on
+ * every Column of a Board; phase D the design-only Day plan of frame 19 on the
+ * recorded one. The planning fields of task 047 come with the recordings
+ * (task 072).
  */
 export function plannedBody(phases: string[], path: string, body: unknown, ids: PlanIds): unknown {
   if (phases.includes('D') && path === dayPlanPath) {
@@ -37,17 +29,7 @@ export function plannedBody(phases: string[], path: string, body: unknown, ids: 
   }
 
   const withKinds = kindBody(phases, path, body);
-  const withRecurrence = recurrenceBody(phases, path, withKinds);
-
-  if (!phases.includes('C1') || typeof withRecurrence !== 'object' || withRecurrence === null) {
-    return withRecurrence;
-  }
-
-  if (path === settingsPath) {
-    return { ...withRecurrence, dayCapacityMinutes: dayCapacitySetting };
-  }
-
-  return withRecurrence;
+  return recurrenceBody(phases, path, withKinds);
 }
 
 /** Phase E (block E/2): the kind of each Final column of a recorded Board, `null` elsewhere. */
@@ -73,12 +55,11 @@ function kindBody(phases: string[], path: string, body: unknown): unknown {
 
 /**
  * plannedAnswer is the body of a planned request no Instance can record, or
- * `undefined`: phase C1 `listTags` (the Day plan shows the Tags of a date),
- * and `listDayRules`; phase
- * C2 `buildPlanDraft`, from the `date` of the request body; phase E
- * `getStatistics` and `listTags` (the Tag series names); phase D `getCycle`
- * (the seed state for every frame), `listTags` and the Conflicts of frame 19
- * (phase C1 without D: none).
+ * `undefined`: phase C2 `buildPlanDraft`, from the `date` of the request
+ * body; phase E `getStatistics` and `listTags` (the Tag series names); phase
+ * D `getCycle` (the seed state for every frame), `listTags` and the Conflicts
+ * of frame 19, which the planned Day plan page asks on every frame (without
+ * D: none).
  */
 export function plannedAnswer(
   phases: string[],
@@ -97,7 +78,6 @@ export function plannedAnswer(
     return undefined;
   }
 
-  const c1 = phases.includes('C1');
   const e = phases.includes('E');
   const d = phases.includes('D');
 
@@ -105,7 +85,7 @@ export function plannedAnswer(
     return seedCycle;
   }
 
-  if ((c1 || e || d) && path === '/api/v1/tags') {
+  if ((e || d) && path === '/api/v1/tags') {
     return plannedTags;
   }
 
@@ -114,16 +94,9 @@ export function plannedAnswer(
     return plannedStatistics((weeks === 4 || weeks === 12 ? weeks : 8) as StatisticsPeriod, ids);
   }
 
-  if (!c1) {
-    return undefined;
+  if (path === '/api/v1/plan/conflicts') {
+    return d ? plannedConflicts(ids) : [];
   }
 
-  switch (path) {
-    case '/api/v1/plan/conflicts':
-      return d ? plannedConflicts(ids) : [];
-    case '/api/v1/day-rules':
-      return plannedDayRules;
-    default:
-      return undefined;
-  }
+  return undefined;
 }

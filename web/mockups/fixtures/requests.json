@@ -193,6 +193,7 @@
     { "instance": "seed", "method": "GET", "path": "/api/v1/plan", "query": "date=2026-10-15" },
     { "instance": "seed", "method": "GET", "path": "/api/v1/plan", "query": "date=2026-10-16" },
     { "instance": "seed", "method": "GET", "path": "/api/v1/plan/pool" },
+    { "instance": "seed", "method": "GET", "path": "/api/v1/day-rules" },
     { "instance": "fresh", "method": "GET", "path": "/api/v1/auth/session" },
     { "instance": "fresh", "method": "GET", "path": "/api/v1/meta" },
     { "instance": "fresh", "method": "GET", "path": "/api/v1/settings" },

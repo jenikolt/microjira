@@ -27,6 +27,7 @@ import { HeaderTitle, PageTitle } from '@product/components/AppShell/HeaderTitle
 import tagClasses from '@product/features/board/Card.module.css';
 import { AddFromPoolDialog } from '@product/features/plan/AddFromPoolDialog';
 import { DayPlanRow } from '@product/features/plan/DayPlanRow';
+import { DayRulesDialog } from '@product/features/plan/DayRulesDialog';
 import { invalidatePlanQueries } from '@product/features/plan/planCache';
 import { useOwnerTimeZone } from '@product/features/settings/ownerTimeZone';
 import { useOpenTask } from '@product/features/task/useOpenTask';
@@ -55,7 +56,6 @@ import {
   useListPlanConflicts,
 } from '../../../api/plan';
 import { ConflictRow } from '../../../features/plan/ConflictRow';
-import { DayRulesDialog } from '../../../features/plan/DayRulesDialog';
 import { PlanDraftRow } from '../../../features/plan/PlanDraftRow';
 import { t } from '../../i18n/t';
 

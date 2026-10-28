@@ -14,22 +14,6 @@ export const ru = {
   },
   plan: {
     ...productRu.plan,
-    // Phase C1 (P-24, brief 9.16–9.18, 12.2).
-    dayCapacity: 'Время на задачи в день',
-    rulesEmpty: 'Правил пока нет',
-    rule: 'Правило дня',
-    newRule: 'Новое правило дня',
-    deleteRule: 'Удалить правило?',
-    ruleTag: 'Тег',
-    weekdays: 'Дни недели',
-    weekdayNames: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
-    weekdaySeparator: ', ',
-    detailSeparator: ' · ',
-    start: 'Начало',
-    end: 'Конец',
-    noEnd: 'Без конца',
-    openRange: 'с {date}',
-    ownCapacity: 'Своё время на задачи',
     // Phase C2 (P-25, brief 10.7, 12.2).
     suggest: 'Предложить план',
     draft: 'Предложенный план',
@@ -77,11 +61,6 @@ export const ru = {
         next_column: 'В следующую колонку',
         open: 'Открыть',
       },
-    },
-    tags: {
-      ...productRu.settings.tags,
-      // Phase C1 (P-23): the Day rule part of the delete text.
-      deleteDayRules: ['{n} правиле дня', '{n} правилах дня', '{n} правилах дня'],
     },
     // Phase D (P-29, brief 9.21, 10.5, 12.2).
     cycle: {

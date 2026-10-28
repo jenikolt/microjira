@@ -1,39 +1,16 @@
 import { customFetch } from '@product/api/fetcher';
-import type { ProjectColor, Settings } from '@product/api/gen/model';
+import type { ProjectColor } from '@product/api/gen/model';
 import { useQuery } from '@tanstack/react-query';
 import type { Importance } from './tags';
 
 /*
- * The planned Day plan API of phase C1 (ADR 0008, task 047): the types of the
- * `docs/spec/api-planned.md` blocks C1/9, C1/11, C1/12 and C1/20 and their
- * queries, in the shape orval generates them; (phase C2, task 049) the Plan
- * draft of blocks C2/2 to C2/4; (phase D, task 050) the Conflicts of blocks
- * D/10 and D/11. The web task of each phase gets them from `api/openapi.yaml`
- * (`web/src/api/gen`) and drops its part of this file; the Day plan itself
- * (`getDayPlan`, `DayPlan`, `DayPlanTask`) is built (task 072).
+ * The planned Day plan API (ADR 0008): (phase C2, task 049) the Plan draft of
+ * the `docs/spec/api-planned.md` blocks C2/2 to C2/4 and (phase D, task 050)
+ * the Conflicts of blocks D/10 and D/11, in the shape orval generates them.
+ * The web task of each phase gets them from `api/openapi.yaml`
+ * (`web/src/api/gen`) and drops its part of this file; the Day plan, the pool
+ * and the Day rules are built (task 072).
  */
-
-/** Block C1/11: an ISO weekday, 1 = Monday to 7 = Sunday. */
-export type IsoWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
-
-/** Block C1/11 `DayRule`. */
-export interface DayRule {
-  id: number;
-  tagId: number;
-  /** Ascending; empty = any weekday inside the range. */
-  weekdays: IsoWeekday[];
-  startDate: string | null;
-  endDate: string | null;
-  /** 0 to 1440; `null` = the setting applies. */
-  capacityMinutes: number | null;
-  createdAt: number;
-  updatedAt: number;
-}
-
-/** Block C1/12: the planned field of `Settings`. */
-export type PlannedSettings = Settings & {
-  dayCapacityMinutes?: number;
-};
 
 /** Block D/11 `PlanConflict`. */
 export interface PlanConflict {
@@ -94,24 +71,6 @@ export interface PlanDraft {
   /** In draft order, placed or not. */
   items: PlanDraftItem[];
 }
-
-export const getListDayRulesQueryKey = () => ['/api/v1/day-rules'] as const;
-
-/** Block C1/9 `listDayRules`. */
-export const listDayRules = (options?: RequestInit): Promise<DayRule[]> =>
-  customFetch<DayRule[]>('/api/v1/day-rules', { ...options, method: 'GET' });
-
-export function useListDayRules(options: { enabled?: boolean } = {}) {
-  return useQuery({
-    queryKey: getListDayRulesQueryKey(),
-    queryFn: ({ signal }) => listDayRules({ signal }),
-    enabled: options.enabled ?? true,
-  });
-}
-
-/** Block C1/9 `deleteDayRule`. */
-export const deleteDayRule = (ruleId: number): Promise<void> =>
-  customFetch<void>(`/api/v1/day-rules/${ruleId}`, { method: 'DELETE' });
 
 /** Block C2/2 `buildPlanDraft`: the new Plan draft of a date, today or later. */
 export const buildPlanDraft = (body: { date: string }): Promise<PlanDraft> =>

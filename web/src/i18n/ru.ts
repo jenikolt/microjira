@@ -131,6 +131,22 @@ export const ru = {
     poolEmpty: 'В пулах нет задач',
     poolColumn: '{project} · {column}',
     add: 'Добавить',
+    // P-24, brief 9.17, 9.18: «Правила дней» and the Day rule editor.
+    dayCapacity: 'Время на задачи в день',
+    rulesEmpty: 'Правил пока нет',
+    rule: 'Правило дня',
+    newRule: 'Новое правило дня',
+    deleteRule: 'Удалить правило?',
+    ruleTag: 'Тег',
+    weekdays: 'Дни недели',
+    weekdayNames: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
+    weekdaySeparator: ', ',
+    detailSeparator: ' · ',
+    start: 'Начало',
+    end: 'Конец',
+    noEnd: 'Без конца',
+    openRange: 'с {date}',
+    ownCapacity: 'Своё время на задачи',
   },
   archive: {
     toArchive: 'В архив',
@@ -313,6 +329,8 @@ export const ru = {
       partsAnd: ' и ',
       partsComma: ', ',
       deleteTasks: ['{n} задаче', '{n} задачах', '{n} задачах'],
+      // P-23: the Day rule part of the delete text.
+      deleteDayRules: ['{n} правиле дня', '{n} правилах дня', '{n} правилах дня'],
     },
     // P-13, P-18, brief 10.5.
     archive: {

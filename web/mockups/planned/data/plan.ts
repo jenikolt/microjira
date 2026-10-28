@@ -1,25 +1,18 @@
 import type { DayPlan, DayPlanTask, PoolTask, ProjectColor } from '@product/api/gen/model';
-import type {
-  DayRule,
-  IsoWeekday,
-  PlanConflict,
-  PlanDraft,
-  PlanDraftItem,
-  PlanDraftReason,
-} from '../api/plan.ts';
+import type { PlanConflict, PlanDraft, PlanDraftItem, PlanDraftReason } from '../api/plan.ts';
 import { predictedDates } from './cycle.ts';
 import { plannedTags, tagId, taskTagFields } from './tags.ts';
 
 /*
- * The planned data of phase C1 (ADR 0008, task 047): seed.md "Planning data",
- * "Day rules (phase C1)", "Tasks (phases B, C1, P)" and the phase C1 lines of
- * "Expected derived values", as the server will send them once phase C1 is
- * built; (phase C2, task 049) the Plan drafts of "Expected derived values";
- * (phase D, task 050) the design-only Conflicts data of brief 10.7 (frame 19),
- * built on the recorded Day plan (task 072). The fixture API adds it to a
- * frame whose `phases` hold its phase (`plannedBody`, `plannedAnswer` of
- * `./index.ts`). Task, Project and Column ids come from the recorded
- * Instance, so the rows open the recorded Tasks.
+ * The planned Day plan data (ADR 0008): (phase C2, task 049) the Plan drafts
+ * of seed.md "Expected derived values" and (phase D, task 050) the
+ * design-only Conflicts data of brief 10.7 (frame 19), built on the recorded
+ * Day plan. The seed rows below come from seed.md "Planning data" and the
+ * Task table with the Plan dates, as task 047 wrote them; the Day plan, the
+ * pool and the Day rules themselves come with the recordings (task 072). The
+ * fixture API adds the data to a frame whose `phases` hold its phase
+ * (`plannedBody`, `plannedAnswer` of `./index.ts`). Task, Project and Column
+ * ids come from the recorded Instance, so the rows open the recorded Tasks.
  */
 
 /** The ids of the recorded Instance (`ids.json`), by name. */
@@ -35,46 +28,6 @@ const hour = 3_600_000;
 
 /** D+0 of the seed `now` in the Owner time zone. */
 export const seedToday = '2026-10-14';
-
-/** «Время на задачи в день» (seed.md "Settings written by the command"). */
-export const dayCapacitySetting = 240;
-
-/** seed.md "Day rules (phase C1)", in creation order; D+2 – D+4 = 16–18 Oct. */
-const ruleRows: {
-  tag: string;
-  weekdays: IsoWeekday[];
-  startDate: string | null;
-  endDate: string | null;
-  capacityMinutes: number | null;
-}[] = [
-  {
-    tag: 'работа',
-    weekdays: [1, 2, 3, 4, 5],
-    startDate: null,
-    endDate: null,
-    capacityMinutes: null,
-  },
-  { tag: 'выходной', weekdays: [6, 7], startDate: null, endDate: null, capacityMinutes: 120 },
-  {
-    tag: 'дача',
-    weekdays: [],
-    startDate: '2026-10-16',
-    endDate: '2026-10-18',
-    capacityMinutes: null,
-  },
-];
-
-/** The `listDayRules` answer (block C1/9); the ids follow creation order (no seed value). */
-export const plannedDayRules: DayRule[] = ruleRows.map((row, index) => ({
-  id: index + 1,
-  tagId: tagId(row.tag),
-  weekdays: row.weekdays,
-  startDate: row.startDate,
-  endDate: row.endDate,
-  capacityMinutes: row.capacityMinutes,
-  createdAt: seedNow - 240 * hour,
-  updatedAt: seedNow - 240 * hour,
-}));
 
 /** The end of a local date or its local time in Europe/Moscow (UTC+3), Unix ms. */
 function moscowMoment(date: string, time: string | null): number {

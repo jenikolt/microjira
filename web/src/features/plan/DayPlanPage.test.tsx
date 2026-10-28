@@ -430,6 +430,22 @@ describe('DayPlanPage', () => {
     });
   });
 
+  it('opens the day rules', async () => {
+    const user = userEvent.setup({ delay: null });
+    servePlan([todayPlan]);
+    server.use(http.get('/api/v1/day-rules', () => HttpResponse.json([])));
+
+    renderPlan();
+    await screen.findByText('3 ч 30 мин из 4 ч');
+
+    // brief 9.17: the toolbar Button opens «Правила дней».
+    await user.click(screen.getByRole('button', { name: 'Правила дней' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Правила дней' });
+
+    expect(await within(dialog).findByText('Правил пока нет')).toBeInTheDocument();
+  });
+
   it('a failed write shows the error and refreshes the day plan', async () => {
     const user = userEvent.setup({ delay: null });
     const served = servePlan([todayPlan]);

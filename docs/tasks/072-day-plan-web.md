@@ -255,3 +255,155 @@ Global DoD in AGENTS.md, plus:
 - Tests use the fake clock and the Owner zone of the existing tests (Europe/Moscow, the seed `now`); never `Date.now()` in an assertion. Build every answer as a typed literal of `web/src/api/gen` types, transcribed from seed.md: a product test never imports from `web/mockups/` (ADR 0008); the recordings are checked through the shots.
 - `Modal.Stack` is not used for 9.18 (brief 9.18, README §3 22): keep the second Modal one layer up.
 - Work the Parts in order, one commit each; do not ask before starting them.
+
+## Report
+
+### What changed
+
+- Part A (`feat(web): Pool columns and planning from the Board and the Task modal`):
+  - The Pool icon with its tooltip in the Column header (`Column.tsx`, class `poolIcon` in `board.module.css`) and in the mobile tab (`MobileBoard.tsx`).
+  - In the Column ⋯ menu (`ColumnMenu.tsx`): «Пул для плана» (`updateColumn {isPool}`), and «Финальная колонка» disabled on a Pool column.
+  - «В план…» in the Card ⋯ menu with `PlanPickerModal` (`CardMenu.tsx`).
+  - `web/src/features/plan/PlanPicker.tsx` (`planPresets`, `PlanPicker`, `PlanPickerModal`).
+  - The Task modal row «План» (`PlanRow` in `TaskProperties.tsx`), saved through the autosave.
+  - `planCache.ts` (`invalidatePlanQueries`).
+  - Deleted: the overrides `Column.tsx`, `MobileBoard.tsx`, `CardMenu.tsx`, `PoolIcon.module.css` and the planned `PlanPicker.tsx`. Reduced: `ColumnMenu.tsx` to the product module plus phase E, `TaskProperties.tsx` to the product module plus phase P.
+- Part B (`feat(web): the Day plan page`):
+  - «План» in the sidebar after «Сроки», and the route `plan` after the index route.
+  - `DayPlanPage.tsx`: the toolbar, the day header, «Не сделано раньше (N)», «План (N)» and the empty state. «На сегодня» sends `planTasks`; «Убрать из плана» sends `updateTask {version, planDate: null}`.
+  - `DayPlanRow.tsx`: the rows and the shared cells.
+  - The new override `web/mockups/planned/src/features/plan/DayPlanPage.tsx`: the product page plus the C2 parts («Предложить план», `PlanDraftGroup`, the draft in `empty`) and the D parts (the Conflicts block, the predicted Tags).
+  - `PlanDraftRow.tsx` and `ConflictRow.tsx` import the cells from `@product/features/plan/DayPlanRow`; `ConflictRow` uses the generated `useGetDayPlan({date})`.
+  - The planned C1 `DayPlan`, `DayPlanTask`, `PlanWarnings` and `getDayPlan` are removed. The frame 19 data is now `cycleDayPlan`: it is built on the recorded Day plan and applies only under phase `D`.
+- Part C (`feat(web): add Tasks from the Pool columns to a Day plan`):
+  - `AddFromPoolDialog.tsx` moved into the product. «Добавить» sends `planTasks {date: shown date, taskIds}`, closes the dialog, clears it and applies the cache rule.
+  - Both «Добавить из пула» Buttons open the dialog.
+  - The planned `PoolTask`, `listPoolTasks`, `planTasks` and `plannedPool` are removed.
+- Part D (`feat(web): Day rules and the Day capacity`): `DayRulesDialog.tsx` moved into the product, with these writes:
+  - «Время на задачи в день»: on blur or Enter, a value from 1 to 1440 sends `updateSettings {dayCapacityMinutes}`. Any other value shows `time.durationError`. An unchanged value sends nothing.
+  - The editor: `TagsInput maxTags={1}`, where Enter on a new name sends `createTag`; the own capacity is 0–1440 or empty; a new rule sends `createDayRule`; an edit sends `updateDayRule` with the changed fields only; a 400 shows the field errors.
+  - The trash confirm sends `deleteDayRule`.
+  - `tagUse.ts` adds the Day rule part (`settings.tags.deleteDayRules`).
+  - Deleted: the planned `DayRulesDialog.tsx` and `src/features/settings/tagUse.ts`. `CycleSection.tsx` imports `periodRangeText` from the product, and `IsoWeekday` comes from `web/src/api/gen`.
+  - Removed from the planned code: `DayRule`, `IsoWeekday`, `PlannedSettings`, the Day rule calls, `dayCapacitySetting` and `plannedDayRules`. No frame `phases` list holds `C1` any more.
+- Recordings, made only with `go tool task mockups:fixtures`: `GET /api/v1/plan?date=2026-10-14|15|16`, `GET /api/v1/plan/pool`, `GET /api/v1/day-rules`. Each recorded value matches seed.md:
+  - Today's Day plan: 3 ч 30 мин of 4 ч, the Tag «работа».
+  - The pool: the order of "Pool columns (phase C1)".
+  - The Day rules: «работа» Пн–Пт; «выходной» Сб, Вс with 2 ч; «дача» 16–18 Oct.
+
+### Decisions
+
+- Every save of the Task modal autosave also refetches every Day plan and the pool: `useTaskAutosave.invalidateTask` calls `invalidatePlanQueries`. A change of the Plan date, Estimate, Tags or Deadline in the modal changes the Day plan.
+- A Plan date write from the page or from «Добавить» also refetches the Agenda. This is the conservative choice: the Agenda shows Tasks of the same Board.
+- In Part B, «Правила дней» and «Добавить из пула» had no-op handlers (step 13). Parts C and D connected the dialogs.
+- I added one recording that the table does not list: `GET /api/v1/plan?date=2026-10-16`. In frame 19, `ConflictRow` reads the Day plan of the date of each Conflict (2026-10-15 and 2026-10-16) for its warning line.
+- The planned fixture API now answers `listPlanConflicts` on every frame, with `[]` when the frame does not list `D`. The planned page asks for the Conflicts on every frame, and frames 15, 17 and 18 no longer list a phase.
+- «Добавить» closes the dialog at once and runs `planTasks` in the background, as the approved override does. An error shows the red notification. The cache rule refetches every Day plan, the pool, every checked Task and the Board of each Project of those Tasks.
+- The P-12 search reads the letter yo as ye. The two letters are `String.fromCodePoint` constants: `check:cyrillic` forbids Cyrillic letters in `web/src`, and Biome turns `\u` escapes back into the letters.
+- The Day rule editor:
+  - A typed name that matches an existing Tag (case ignored) selects that Tag.
+  - A `createTag` 409 `name_taken` shows `settings.tags.nameTaken` on «Тег», as the Settings Tag dialog does. A field code on `name` shows its field message. Any other error shows the red notification.
+  - The own capacity is checked when you click «Создать» or «Сохранить».
+  - «Сохранить» with no changed field closes the editor and sends no request (A-7).
+  - A 400 maps `tagId`, `weekdays`, `startDate`, `endDate` and `capacityMinutes` to their fields. Any other error shows the red notification.
+- The Day capacity field remounts by `key` when the setting changes, so after a save it shows the formatted server value.
+- Frames whose only phase was `C1` (15, 17, 18, 20, 29, 36, 46) lose their `phases` entry. Their comments now say "task 047, built by 072", like the existing "built by 069/070" notes.
+- Comments keep the seed.md section titles that contain "C1" ("Tasks (phases B, C1, P)", "Slack (phase C1)", "Pool columns (phase C1)"). They name seed.md sections; they are not phase C1 code.
+- For Parts B, C and D, the before-shots are the after-shots of the previous Part. Nothing changed between the two.
+
+### Deviations
+
+- Hand-written files outside the Files table:
+  - Part A: `web/src/features/plan/planCache.ts`, `web/src/features/task/useTaskAutosave.ts`, and `web/mockups/planned/src/features/board/Card.tsx` (its relative import of the deleted `CardMenu` override).
+  - Part D, one-line edits that step 29 and AC-20 require: `planned/api/recurrence.ts` and `planned/features/task/RecurrencePicker.tsx` (`IsoWeekday` from the generated model). Comment-only edits: `planned/data/tags.ts` and `mockups/src/frames/types.ts`.
+  - Tests: `web/src/features/settings/TagsSection.test.tsx`, the Settings «Теги» test of 071 (AC-19).
+- No Part commit has more than 1 000 production lines.
+
+Line counts. Counted: hand-written production code under `web/src`. "Moved" is text copied from the approved override; "new" is code written in this task.
+
+| Part | moved | new | tests | mockups (net) |
+|---|---|---|---|---|
+| A | ≈ 200 (PlanPicker 97, PlanRow ≈ 50, icons, menu items, keys) | ≈ 55 (`planCache`, `changePool` error and cache, autosave hook, adaptations) | +345 | −872 |
+| B | ≈ 730 (DayPlanPage ≈ 320, DayPlanRow 374, sidebar, route, keys) | ≈ 50 (`usePlanWrite`, wiring) | +547 | −52 |
+| C | ≈ 175 (dialog, keys) | ≈ 50 (`add` with the cache rule and error, normalizer) | +304 | −28 |
+| D | ≈ 385 (DayRulesDialog ≈ 360, tagUse part, keys) | ≈ 260 (`CapacityField`, editor writes and errors, delete, cache) | +486 | −545 |
+
+### Shots (AC-1, AC-6, AC-11, AC-14)
+
+`go tool task mockups:shots` ran before and after each Part. The copies are in `docs/tasks/072-screens/part-X/{before,after}/`, and the `sha256sum` lists are in `docs/tasks/072-screens/{a,b,c,d}-{before,after}.sha`. Each run gave 84 PNGs, always with the same names.
+
+| Part | equal | differing (D light) |
+|---|---|---|
+| A | 76 | 30, 31, 32, 40, 41, 56, 57, 58 |
+| B | 77 | 30, 31, 32, 41, 56, 57, 81 |
+| C | 77 | 31, 41, 45, 48, 55, 56, 57 |
+| D | 76 | 30, 32, 40, 45, 55, 56, 58, 81 |
+
+- In all four Parts, every variant of every frame that listed `C1` is byte-identical: 14 ×4, 15, 16, 17, 18, 19, 20 ×2, 21 ×3, 28, 29 ×3, 36, 46, 50 ×4. Frame 83 is byte-identical too (24 PNGs in total, one hash list).
+- No differing PNG belongs to a frame that lists `C1`, and no difference comes from a re-recorded answer.
+  - Most of them differ only inside a Modal or its overlay. The largest channel delta is 38, on the overlay of frame 56.
+  - Frame 81 differs only in the phase of the «Ожидание подключения…» spinner, a 20 × 20 px box.
+  - Cause: animated overlays do not render the same way twice. After Part A, a second run of the same code (`a-after2.sha`) differed from the first run on 30, 45, 57, 58 and 94.
+
+### Acceptance criteria and oracles
+
+- AC-1, AC-6, AC-11, AC-14:
+  - Oracle: the frames that the Owner approved at `7b98376` and `08281fa`. For the listed differences on non-C1 frames: the Owner, with the repeat-run evidence.
+  - Proof: the sha256 tables above. Every C1 frame is equal.
+- AC-2:
+  - Oracle: seed.md "Pool columns (phase C1)", P-3.
+  - Proof: `Column.test.tsx`, `MobileBoard.test.tsx`; shots `part-A/after/20-*` and `21-*`, equal to before.
+- AC-3:
+  - Oracle: P-3, brief 9.2, seed.md "Column ⋯ menus". The body `{isPool: true}` is the generated `ColumnPatch` of `api/openapi.yaml`.
+  - Proof: `Column.test.tsx`; shots `28-*`, `36-*`.
+- AC-4:
+  - Oracle: P-24, brief 8.6, `TaskPatch.planDate` of `api/openapi.yaml`.
+  - Proof: `CardMenu.test.tsx`, `PlanPicker.test.tsx`; shot `29-*`.
+- AC-5:
+  - Oracle: seed.md "Tasks (phases B, C1, P)", brief 8.1, 8.6.
+  - Proof: `TaskModal.test.tsx`; shots `46-*`, `50-*`.
+- AC-7:
+  - Oracle: P-19, brief 6.1, frame 14 (with the sidebar) approved at `7b98376`.
+  - Proof: `AppLayout.test.tsx`; shots `14-plan-today *`.
+- AC-8:
+  - Oracle: seed.md "Today's Day plan (phase C1)" and "Slack". The recorded server answer `get_plan__date-2026-10-14.json` matches them.
+  - Proof: `DayPlanPage.test.tsx`; shot `14-plan-today D light.png`, equal to the approved frame.
+- AC-9:
+  - Oracle: seed.md "Other Day plans (phase C1)", P-24.
+  - Proof: `DayPlanPage.test.tsx`; shot `15-plan-empty D light.png`.
+- AC-10:
+  - Oracle: the request bodies are the generated `PlanTasksRequest` and `TaskPatch` of `api/openapi.yaml`. No seed frame shows the warning texts, their order or the overrun bar: for those, P-24, brief 10.7 and the Owner.
+  - Proof: `DayPlanPage.test.tsx`.
+- AC-12:
+  - Oracle: seed.md "Pool columns (phase C1)" (the recorded `get_plan_pool.json` lists the same five Tasks in the same order), brief 9.16, P-12.
+  - Proof: `AddFromPoolDialog.test.tsx`; shot `17-plan-add-pool D light.png`.
+- AC-13:
+  - Oracle: `PlanTasksRequest` of `api/openapi.yaml`, P-24, brief 9.16.
+  - Proof: `AddFromPoolDialog.test.tsx`, and «adds tasks from the pool from both buttons» in `DayPlanPage.test.tsx`.
+- AC-15:
+  - Oracle: seed.md "Day rules (phase C1)" (the recorded `get_day-rules.json` matches it), brief 9.17, 9.18.
+  - Proof: `DayRulesDialog.test.tsx`; shot `18-plan-day-rules D light.png`.
+- AC-16:
+  - Oracle: `SettingsPatch.dayCapacityMinutes` of `api/openapi.yaml` (minimum 1, maximum 1440), P-24.
+  - Proof: `DayRulesDialog.test.tsx`.
+- AC-17:
+  - Oracle: `DayRuleCreate` of `api/openapi.yaml` (`capacityMinutes` 0–1440), P-24, brief 9.18, 12.1 #19.
+  - Proof: `DayRulesDialog.test.tsx`.
+- AC-18:
+  - Oracle: A-7 and `DayRulePatch` of `api/openapi.yaml`.
+  - Proof: `DayRulesDialog.test.tsx`.
+- AC-19:
+  - Oracle: P-23, seed.md "Tag use (phase B)" (Tasks / Day rules).
+  - Proof: `TagsSection.test.tsx`; shot `83-settings-tag-delete D light.png` («Тег используется в 6 задачах и 1 правиле дня. Удалить?»), equal to before.
+- AC-20:
+  - Oracle: ADR 0008.
+  - Proof: `git diff --stat main -- web/mockups/planned` shows that the listed modules and overrides are deleted. `grep -rn "C1" web/mockups/planned web/mockups/src/frames` finds only seed.md section titles in comments and no `phases` entry. The planned dictionary holds only keys of phases C2, D, E, P and T.
+
+### Verify
+
+Each Part: `go tool task mockups:fixtures`, then `go tool task verify` (exit 0; after Part D: 71 test files, 454 tests), then `go tool task mockups:shots` (84 PNGs). No file changed under `api/`, `internal/` or `web/src/api/gen/`.
+
+### Follow-ups
+
+- 075 (C2) and 077 (D) move their parts out of `web/mockups/planned/src/features/plan/DayPlanPage.tsx`. The frame 19 data (`cycleDayPlan`) moves with 077.
+- The shots of overlay frames (30–32, 40, 41, 45, 48, 55–58, 81, 94) are not byte-stable between runs. If the shot script waited for the end of the overlay transition (or used reduced motion), the comparison would be exact.

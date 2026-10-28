@@ -145,6 +145,6 @@ export interface FrameDef {
    */
   network?: 'offline';
   play?: PlayStep[];
-  /** The brief §13 phase letters of a planned frame (`B`, `C1`, …), for the gallery filter. */
+  /** The brief §13 phase letters of a planned frame (`C2`, `D`, …), for the gallery filter. */
   phases?: string[];
 }

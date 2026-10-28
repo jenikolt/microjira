@@ -32,6 +32,7 @@ import { useOwnerTimeZone } from '../settings/ownerTimeZone';
 import { useOpenTask } from '../task/useOpenTask';
 import { AddFromPoolDialog } from './AddFromPoolDialog';
 import { DayPlanRow } from './DayPlanRow';
+import { DayRulesDialog } from './DayRulesDialog';
 import { invalidatePlanQueries } from './planCache';
 
 /** The list column of brief 10.7: 960 px inside the 24 px page padding, as the Agenda. */
@@ -78,6 +79,7 @@ export function DayPlanPage() {
   const names = new Map((tags.data ?? []).map((tag) => [tag.id, tag.name]));
   const openTask = useOpenTask();
   const [poolOpened, pool] = useDisclosure(false);
+  const [rulesOpened, rules] = useDisclosure(false);
   const past = date < today;
 
   return (
@@ -88,7 +90,7 @@ export function DayPlanPage() {
       <DayToolbar
         label={formatDeadline(date, null, tz, Date.now())}
         onStep={(days) => setDate((current) => addDays(current, days))}
-        onRules={() => undefined}
+        onRules={rules.open}
       />
       {plan.data === undefined ? (
         <Center mt={32}>
@@ -105,6 +107,7 @@ export function DayPlanPage() {
         />
       )}
       <AddFromPoolDialog opened={poolOpened} onClose={pool.close} date={date} />
+      <DayRulesDialog opened={rulesOpened} onClose={rules.close} />
     </Box>
   );
 }

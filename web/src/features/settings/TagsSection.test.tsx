@@ -20,11 +20,11 @@ interface Sent {
  * serveTags answers `listTags` with the seed Tags, records `updateTag` and
  * `deleteTag`, and answers a PATCH with `patchAnswer` when one is given.
  */
-function serveTags(patchAnswer?: () => Response): Sent {
+function serveTags(patchAnswer?: () => Response, list: Tag[] = tags): Sent {
   const sent: Sent = { patches: [], deletes: [] };
 
   server.use(
-    http.get('/api/v1/tags', () => HttpResponse.json(tags)),
+    http.get('/api/v1/tags', () => HttpResponse.json(list)),
     http.patch('/api/v1/tags/:tagId', async ({ request, params }) => {
       const id = Number(params.tagId);
       const body = (await request.json()) as TagPatch;
@@ -35,7 +35,7 @@ function serveTags(patchAnswer?: () => Response): Sent {
         return patchAnswer();
       }
 
-      const tag = tags.find((item) => item.id === id) as Tag;
+      const tag = list.find((item) => item.id === id) as Tag;
 
       return HttpResponse.json({ ...tag, ...body });
     }),
@@ -66,14 +66,14 @@ function precedes(first: Node, second: Node): boolean {
 }
 
 /** renderSection opens the Settings page and waits for the Tag rows. */
-async function renderSection(): Promise<void> {
+async function renderSection(count = tags.length): Promise<void> {
   renderRoute('/settings');
 
   // The page waits for the settings and the Tags; a loaded suite is slow.
   await screen.findByRole('heading', { level: 2, name: 'Теги' }, { timeout: 5000 });
   await waitFor(
     () => {
-      expect(document.querySelectorAll('[data-tag-row]')).toHaveLength(tags.length);
+      expect(document.querySelectorAll('[data-tag-row]')).toHaveLength(count);
     },
     { timeout: 5000 },
   );
@@ -221,5 +221,63 @@ describe('TagsSection', () => {
       expect(sent.deletes).toEqual([3, 5]);
     });
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('the delete question counts the Day rules', async () => {
+    const user = userEvent.setup();
+    // seed.md "Tag use (phase B)", Tasks / Day rules: «выходной» 1 / 1, «дача»
+    // 1 / 1, «работа» 6 / 1; every other Tag is in no Day rule.
+    const dayRules: Record<string, number> = { выходной: 1, дача: 1, работа: 1 };
+    const withRules = tags.map((tag) => ({ ...tag, dayRuleCount: dayRules[tag.name] ?? 0 }));
+    const sent = serveTags(undefined, withRules);
+    await renderSection();
+
+    // AC-19: P-23, the Task part and the Day rule part joined with «и».
+    for (const [tag, text] of [
+      ['работа', 'Тег используется в 6 задачах и 1 правиле дня. Удалить?'],
+      ['дача', 'Тег используется в 1 задаче и 1 правиле дня. Удалить?'],
+    ] as const) {
+      await user.click(within(row(tag)).getByRole('button', { name: 'Удалить' }));
+
+      const dialog = await screen.findByRole('dialog');
+
+      expect(within(dialog).getByText(text)).toBeInTheDocument();
+
+      await user.click(within(dialog).getByRole('button', { name: 'Отмена' }));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+      });
+    }
+
+    // «спорт» (0 / 0) is deleted at once.
+    await user.click(within(row('спорт')).getByRole('button', { name: 'Удалить' }));
+
+    await waitFor(() => {
+      expect(sent.deletes).toEqual([7]);
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a Tag in a Day rule only still asks', async () => {
+    const user = userEvent.setup();
+    // A typed Tag of no seed row: on no Task and in one Day rule.
+    const rest: Tag = {
+      ...tags[0],
+      id: 9,
+      name: 'отпуск',
+      taskCount: 0,
+      dayRuleCount: 1,
+    };
+    const sent = serveTags(undefined, [...tags, rest]);
+    await renderSection(tags.length + 1);
+
+    await user.click(within(row('отпуск')).getByRole('button', { name: 'Удалить' }));
+
+    const dialog = await screen.findByRole('dialog');
+
+    expect(
+      within(dialog).getByText('Тег используется в 1 правиле дня. Удалить?'),
+    ).toBeInTheDocument();
+    expect(sent.deletes).toEqual([]);
   });
 });

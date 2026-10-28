@@ -9,33 +9,12 @@ export const ru = {
   ...productRu,
   nav: {
     ...productRu.nav,
-    // Phase C1 (P-19, P-24, brief 6.1).
-    plan: 'План',
     // Phase E (P-19, P-28, brief 6.1).
     stats: 'Статистика',
   },
-  // Phase C1 (P-24, brief 9.16–9.18, 10.7, 12.2).
   plan: {
-    previousDay: 'Предыдущий день',
-    nextDay: 'Следующий день',
-    suggest: 'Предложить план',
-    dayRules: 'Правила дней',
-    capacity: '{total} из {capacity}',
-    notDone: 'Не сделано раньше ({n})',
-    planned: 'План ({n})',
-    toToday: 'На сегодня',
-    unplan: 'Убрать из плана',
-    addFromPool: 'Добавить из пула',
-    slack: 'Запас {n} д',
-    slackMissed: 'Не успеть к сроку',
-    overdue: 'Просрочена',
-    noEstimate: 'без оценки',
-    empty: 'На этот день задач нет',
-    warningAfterDeadline: 'План позже срока',
-    warningMissingTags: 'Не подходит по тегам: {tags}',
-    warningIncompatible: 'Несовместимо с тегом дня: {tags}',
-    warningTooLarge: 'Не помещается в день — разбейте задачу',
-    warningSeparator: ' · ',
+    ...productRu.plan,
+    // Phase C1 (P-24, brief 9.16–9.18, 12.2).
     poolEmpty: 'В пулах нет задач',
     poolColumn: '{project} · {column}',
     add: 'Добавить',
@@ -55,6 +34,7 @@ export const ru = {
     openRange: 'с {date}',
     ownCapacity: 'Своё время на задачи',
     // Phase C2 (P-25, brief 10.7, 12.2).
+    suggest: 'Предложить план',
     draft: 'Предложенный план',
     draftEmpty: 'Нечего предложить',
     acceptAll: 'Принять всё',

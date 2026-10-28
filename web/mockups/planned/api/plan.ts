@@ -5,11 +5,12 @@ import type { Importance } from './tags';
 
 /*
  * The planned Day plan API of phase C1 (ADR 0008, task 047): the types of the
- * `docs/spec/api-planned.md` blocks C1/9, C1/11, C1/12, C1/19 and C1/20 and
- * their queries, in the shape orval generates them; (phase C2, task 049) the
- * Plan draft of blocks C2/2 to C2/4; (phase D, task 050) the predicted Tags
- * of block D/7 and the Conflicts of blocks D/10 and D/11. The web task of each phase gets them from
- * `api/openapi.yaml` (`web/src/api/gen`) and drops its part of this file.
+ * `docs/spec/api-planned.md` blocks C1/9, C1/11, C1/12 and C1/20 and their
+ * queries, in the shape orval generates them; (phase C2, task 049) the Plan
+ * draft of blocks C2/2 to C2/4; (phase D, task 050) the Conflicts of blocks
+ * D/10 and D/11. The web task of each phase gets them from `api/openapi.yaml`
+ * (`web/src/api/gen`) and drops its part of this file; the Day plan itself
+ * (`getDayPlan`, `DayPlan`, `DayPlanTask`) is built (task 072).
  */
 
 /** Block C1/11: an ISO weekday, 1 = Monday to 7 = Sunday. */
@@ -33,57 +34,6 @@ export interface DayRule {
 export type PlannedSettings = Settings & {
   dayCapacityMinutes?: number;
 };
-
-/** Block C1/20 `PlanWarnings`. */
-export interface PlanWarnings {
-  missingTagIds: number[];
-  incompatibleTagIds: number[];
-  afterDeadline: boolean;
-  exceedsDayCapacity: boolean;
-}
-
-/** Block C1/20 `DayPlanTask`. */
-export interface DayPlanTask {
-  taskId: number;
-  title: string;
-  projectId: number;
-  projectName: string;
-  projectColor: ProjectColor;
-  columnId: number;
-  columnName: string;
-  planDate: string;
-  completedAt: number | null;
-  deadlineDate: string | null;
-  deadlineTime: string | null;
-  deadlineAt: number | null;
-  overdue: boolean;
-  estimateMinutes: number | null;
-  spentMinutes: number;
-  /** Estimate − Spent time, not below 0; 30 without an Estimate. */
-  workMinutes: number;
-  /** `null` = no Slack (no Deadline, or Completed). */
-  slackDays: number | null;
-  effectiveImportance: Importance;
-  tagIds: number[];
-  warnings: PlanWarnings;
-  version: number;
-}
-
-/** Block C1/20 `DayPlan`. */
-export interface DayPlan {
-  date: string;
-  today: string;
-  /** In name order. */
-  dateTagIds: number[];
-  dayCapacityMinutes: number;
-  capacityTotalMinutes: number;
-  planned: DayPlanTask[];
-  notDone: DayPlanTask[];
-  /** Block C2/4: the Plan draft of the date; `null` = none. */
-  draft?: PlanDraft | null;
-  /** Block D/7: the Tags of `dateTagIds` that only a predicted Cycle date gives, in name order. */
-  predictedTagIds?: number[];
-}
 
 /** Block D/11 `PlanConflict`. */
 export interface PlanConflict {
@@ -168,19 +118,6 @@ export interface PoolTask {
 export interface PlanTasksRequest {
   date: string;
   taskIds: number[];
-}
-
-export const getGetDayPlanQueryKey = (date: string) => ['/api/v1/plan', { date }] as const;
-
-/** Block C1/19 `getDayPlan`. */
-export const getDayPlan = (date: string, options?: RequestInit): Promise<DayPlan> =>
-  customFetch<DayPlan>(`/api/v1/plan?date=${date}`, { ...options, method: 'GET' });
-
-export function useGetDayPlan(date: string) {
-  return useQuery({
-    queryKey: getGetDayPlanQueryKey(date),
-    queryFn: ({ signal }) => getDayPlan(date, { signal }),
-  });
 }
 
 export const getListPoolTasksQueryKey = () => ['/api/v1/plan/pool'] as const;

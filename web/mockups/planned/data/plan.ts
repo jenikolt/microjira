@@ -1,7 +1,5 @@
-import type { ProjectColor } from '@product/api/gen/model';
+import type { DayPlan, DayPlanTask, ProjectColor } from '@product/api/gen/model';
 import type {
-  DayPlan,
-  DayPlanTask,
   DayRule,
   IsoWeekday,
   PlanConflict,
@@ -18,9 +16,11 @@ import { plannedTags, tagId, taskTagFields } from './tags.ts';
  * "Day rules (phase C1)", "Tasks (phases B, C1, P)" and the phase C1 lines of
  * "Expected derived values", as the server will send them once phase C1 is
  * built; (phase C2, task 049) the Plan drafts of "Expected derived values";
- * (phase D, task 050) the design-only Conflicts data of brief 10.7 (frame 19). The fixture API adds it to a frame whose `phases` hold `C1`
- * (`plannedBody`, `plannedAnswer` of `./index.ts`). Task, Project and Column
- * ids come from the recorded Instance, so the rows open the recorded Tasks.
+ * (phase D, task 050) the design-only Conflicts data of brief 10.7 (frame 19),
+ * built on the recorded Day plan (task 072). The fixture API adds it to a
+ * frame whose `phases` hold its phase (`plannedBody`, `plannedAnswer` of
+ * `./index.ts`). Task, Project and Column ids come from the recorded
+ * Instance, so the rows open the recorded Tasks.
  */
 
 /** The ids of the recorded Instance (`ids.json`), by name. */
@@ -76,23 +76,6 @@ export const plannedDayRules: DayRule[] = ruleRows.map((row, index) => ({
   createdAt: seedNow - 240 * hour,
   updatedAt: seedNow - 240 * hour,
 }));
-
-/** The ISO weekday of a local date. */
-function weekday(date: string): IsoWeekday {
-  const day = new Date(`${date}T00:00:00Z`).getUTCDay();
-  return (day === 0 ? 7 : day) as IsoWeekday;
-}
-
-/** The Day rules that cover a date (P-24). */
-function coveringRules(date: string): DayRule[] {
-  return plannedDayRules.filter((rule) => {
-    const inRange =
-      rule.startDate === null ||
-      (date >= rule.startDate && (rule.endDate === null || date <= rule.endDate));
-    const onWeekday = rule.weekdays.length === 0 || rule.weekdays.includes(weekday(date));
-    return inRange && onWeekday;
-  });
-}
 
 /** The end of a local date or its local time in Europe/Moscow (UTC+3), Unix ms. */
 function moscowMoment(date: string, time: string | null): number {
@@ -369,8 +352,8 @@ function cycleRows(): PlanTaskRow[] {
 }
 
 /** The Tags of a row in frame 19: the seed Tags plus the design-only ones, in name order. */
-function cycleTagIds(title: string): number[] {
-  const ids = [...taskTagFields(title).tagIds, ...(conflictExtraTags[title] ?? []).map(tagId)];
+function cycleTagIds(title: string, seedTagIds = taskTagFields(title).tagIds): number[] {
+  const ids = [...seedTagIds, ...(conflictExtraTags[title] ?? []).map(tagId)];
   return [...new Set(ids)].sort((a, b) => a - b);
 }
 
@@ -385,29 +368,18 @@ function incompatible(a: number, b: number): boolean {
 }
 
 /**
- * The `getDayPlan` answer of one date (block C1/19): the Tags and the Day
- * capacity of its Day rules, its planned Tasks and, on today, the Tasks not
- * done on an earlier Plan date. With `cycle` (phase D, frame 19) the dates of
- * the predicted period also carry «нет сил» (block D/7), the design-only Plan
- * dates join, and a row gets the warnings of P-24 «План позже срока» and
- * «Несовместимо с тегом дня».
+ * cycleDayPlan is the Day plan of frame 19 (phase D, brief 10.7), built on the
+ * recorded `getDayPlan` answer of its date: the dates of the predicted period
+ * also carry «нет сил» (block D/7), the design-only Plan dates join «План»,
+ * and a row gets the warnings of P-24 «План позже срока» and «Несовместимо с
+ * тегом дня».
  */
-export function plannedDayPlan(date: string, ids: PlanIds, cycle = false): DayPlan {
-  const rules = coveringRules(date);
-  const own = rules
-    .map((rule) => rule.capacityMinutes)
-    .filter((value): value is number => value !== null);
-  const predicted = cycle && predictedDates.includes(date) ? [tagId('нет сил')] : [];
-  const dateTagIds = [...new Set([...rules.map((rule) => rule.tagId), ...predicted])].sort(
-    (a, b) => a - b,
-  );
-  const rows = cycle ? cycleRows() : plannedRows;
-  const toTask = (row: PlanTaskRow): DayPlanTask => {
-    const task = dayPlanTask(row, ids);
-    if (!cycle) {
-      return task;
-    }
-    const tagIds = cycleTagIds(row.title);
+export function cycleDayPlan(recorded: DayPlan, ids: PlanIds): DayPlan {
+  const { date } = recorded;
+  const predicted = predictedDates.includes(date) ? [tagId('нет сил')] : [];
+  const dateTagIds = [...new Set([...recorded.dateTagIds, ...predicted])].sort((a, b) => a - b);
+  const toTask = (task: DayPlanTask): DayPlanTask => {
+    const tagIds = cycleTagIds(task.title, task.tagIds);
     const deadlineAt = task.deadlineAt;
     return {
       ...task,
@@ -415,35 +387,33 @@ export function plannedDayPlan(date: string, ids: PlanIds, cycle = false): DayPl
       overdue: task.completedAt === null && deadlineAt !== null && deadlineAt <= seedNow,
       warnings: {
         ...task.warnings,
-        afterDeadline: row.deadlineDate !== null && task.planDate > row.deadlineDate,
+        afterDeadline: task.deadlineDate !== null && task.planDate > task.deadlineDate,
         incompatibleTagIds: dateTagIds.filter((dateTag) =>
           tagIds.some((taskTag) => incompatible(taskTag, dateTag)),
         ),
       },
     };
   };
-  const planned = rows.filter((row) => row.planDate === date).map(toTask);
-  const notDone =
-    date === seedToday
-      ? rows
-          .filter(
-            (row) =>
-              row.planDate !== null && row.planDate < seedToday && row.completedHoursAgo === null,
-          )
-          .map(toTask)
-      : [];
+  const planned = [...recorded.planned];
+  for (const [title, planDate] of Object.entries(conflictPlanDates)) {
+    const pool = poolRows.find((row) => row.title === title);
+    if (pool === undefined || planDate !== date) {
+      continue;
+    }
+    const row = { ...pool, planDate, slackDays: pool.deadlineDate === null ? null : 0 };
+    const after = planned.findIndex((task) => task.title === 'Подготовить отчёт за квартал');
+    planned.splice(after < 0 ? planned.length : after + 1, 0, dayPlanTask(row, ids));
+  }
+  const tasks = planned.map(toTask);
 
   return {
-    date,
-    today: seedToday,
+    ...recorded,
     dateTagIds,
-    dayCapacityMinutes: own.length > 0 ? Math.min(...own) : dayCapacitySetting,
-    capacityTotalMinutes: planned
+    capacityTotalMinutes: tasks
       .filter((task) => task.completedAt === null)
       .reduce((sum, task) => sum + task.workMinutes, 0),
-    planned,
-    notDone,
-    draft: null,
+    planned: tasks,
+    notDone: recorded.notDone.map(toTask),
     predictedTagIds: predicted,
   };
 }

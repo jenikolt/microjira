@@ -8,6 +8,7 @@ import { ArchivePage } from './features/archive/ArchivePage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RequireSession } from './features/auth/RequireSession';
 import { BoardPage } from './features/board/BoardPage';
+import { DayPlanPage } from './features/plan/DayPlanPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { TaskRedirectPage } from './features/task/TaskRedirectPage';
 import { TimesheetPage } from './features/timesheet/TimesheetPage';
@@ -36,6 +37,7 @@ export const routes: RouteObject[] = [
                 element: <AgendaPage />,
                 handle: { titleKey: 'nav.agenda' } satisfies RouteHandle,
               },
+              { path: 'plan', element: <DayPlanPage /> },
               { path: 'projects/:projectId', element: <BoardPage /> },
               { path: 'projects/:projectId/archive', element: <ArchivePage /> },
               {

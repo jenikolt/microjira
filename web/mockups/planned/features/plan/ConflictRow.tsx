@@ -1,11 +1,12 @@
 import { Box, Button, ColorSwatch, Group, Text, UnstyledButton } from '@mantine/core';
 import { useHover } from '@mantine/hooks';
+import { useGetDayPlan } from '@product/api/gen/endpoints/plan/plan';
+import { ProjectCell, WarningLine, warningText } from '@product/features/plan/DayPlanRow';
 import { formatDeadline } from '@product/lib/dates';
 import { useIsDesktop } from '@product/lib/useIsDesktop';
 import { projectColorVar } from '@product/theme/projectColor';
-import { type PlanConflict, useGetDayPlan } from '../../api/plan';
+import type { PlanConflict } from '../../api/plan';
 import { t } from '../../src/i18n/t';
-import { ProjectCell, WarningLine, warningText } from './DayPlanRow';
 
 /** The Plan date cell of a desktop row (brief 10.7). */
 const PLAN_DATE_WIDTH = 96;
@@ -42,7 +43,7 @@ export function ConflictRow({
   const isDesktop = useIsDesktop();
   const { hovered, ref } = useHover<HTMLDivElement>();
   // PlanConflict carries no warnings: the Day plan of its date holds them (P-24).
-  const day = useGetDayPlan(conflict.planDate);
+  const day = useGetDayPlan({ date: conflict.planDate });
   const row = day.data?.planned.find((task) => task.taskId === conflict.taskId);
   const warning = row === undefined ? null : warningText(row, tagNames);
   const planDate = formatDeadline(conflict.planDate, null, tz, Date.now());

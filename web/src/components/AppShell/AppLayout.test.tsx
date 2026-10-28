@@ -1,6 +1,9 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
+import type { DayPlan } from '../../api/gen/model';
+import { server } from '../../test/msw/server';
 import { mockMatchMedia, renderRoute } from '../../test/render';
 import { AppLayout } from './AppLayout';
 import { HeaderActions, HeaderTitle, PageTitle, type RouteHandle } from './HeaderTitle';
@@ -77,6 +80,48 @@ describe('AppLayout', () => {
     expect(within(nav).getByRole('button', { name: 'Выйти' })).toBeInTheDocument();
   });
 
+  it('plan item', async () => {
+    // An empty Day plan of whatever date the page asks for.
+    server.use(
+      http.get('/api/v1/plan', ({ request }) => {
+        const date = new URL(request.url).searchParams.get('date') ?? '';
+        const plan: DayPlan = {
+          date,
+          today: date,
+          dateTagIds: [],
+          dayCapacityMinutes: 240,
+          capacityTotalMinutes: 0,
+          planned: [],
+          notDone: [],
+        };
+        return HttpResponse.json(plan);
+      }),
+    );
+
+    const agenda = renderRoute('/');
+    const nav = await screen.findByRole('navigation');
+    const links = within(nav)
+      .getAllByRole('link')
+      .map((link) => link.textContent);
+
+    // AC-7: «План» right after «Сроки» (brief 6.1), without a Badge.
+    expect(links.slice(0, 3)).toEqual(['Сроки', 'План', 'Журнал времени']);
+
+    const plan = within(nav).getByRole('link', { name: 'План' });
+
+    expect(plan).toHaveAttribute('href', '/plan');
+    expect(plan.querySelector('.mantine-Badge-root')).toBeNull();
+    expect(plan.querySelector('svg.lucide-calendar-days')).not.toBeNull();
+    agenda.unmount();
+
+    // Active on `/plan`, with the page title.
+    renderRoute('/plan');
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('План');
+    expect(screen.getByRole('link', { name: 'План' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Сроки' })).not.toHaveAttribute('aria-current');
+    expect(await screen.findByText('На этот день задач нет')).toBeInTheDocument();
+  });
+
   it('theme menu sets and persists the color scheme', async () => {
     const user = userEvent.setup();
     renderRoute('/');
@@ -106,6 +151,8 @@ describe('AppLayout', () => {
     expect(within(drawer).getByRole('button', { name: 'Тема' })).toBeInTheDocument();
     expect(within(drawer).getByRole('button', { name: 'Закрыть' })).toBeInTheDocument();
     expect(within(drawer).getByRole('link', { name: 'Сроки' })).toBeInTheDocument();
+    // AC-7: the Drawer holds the sidebar, «План» included.
+    expect(within(drawer).getByRole('link', { name: 'План' })).toHaveAttribute('href', '/plan');
     expect(within(drawer).getByRole('link', { name: 'Настройки' })).toBeInTheDocument();
 
     await user.click(within(drawer).getByRole('link', { name: 'Журнал времени' }));

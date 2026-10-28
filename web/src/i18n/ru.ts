@@ -7,6 +7,8 @@ export const ru = {
   },
   nav: {
     agenda: 'Сроки',
+    // P-19, P-24, brief 6.1.
+    plan: 'План',
     timesheet: 'Журнал времени',
     projects: 'Проекты',
     newProject: 'Проект',
@@ -103,6 +105,28 @@ export const ru = {
       pool: 'Пул для плана',
       poolTooltip: 'Задачи из этой колонки предлагаются для плана',
     },
+  },
+  // P-24, brief 10.7, 12.2: the Day plan page and its rows.
+  plan: {
+    previousDay: 'Предыдущий день',
+    nextDay: 'Следующий день',
+    dayRules: 'Правила дней',
+    capacity: '{total} из {capacity}',
+    notDone: 'Не сделано раньше ({n})',
+    planned: 'План ({n})',
+    toToday: 'На сегодня',
+    unplan: 'Убрать из плана',
+    addFromPool: 'Добавить из пула',
+    slack: 'Запас {n} д',
+    slackMissed: 'Не успеть к сроку',
+    overdue: 'Просрочена',
+    noEstimate: 'без оценки',
+    empty: 'На этот день задач нет',
+    warningAfterDeadline: 'План позже срока',
+    warningMissingTags: 'Не подходит по тегам: {tags}',
+    warningIncompatible: 'Несовместимо с тегом дня: {tags}',
+    warningTooLarge: 'Не помещается в день — разбейте задачу',
+    warningSeparator: ' · ',
   },
   archive: {
     toArchive: 'В архив',

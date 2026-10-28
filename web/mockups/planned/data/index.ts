@@ -1,14 +1,14 @@
+import type { DayPlan } from '@product/api/gen/model';
 import type { StatisticsPeriod } from '../api/stats.ts';
 import { seedCycle } from './cycle.ts';
 import {
+  cycleDayPlan,
   dayCapacitySetting,
   type PlanIds,
   plannedConflicts,
-  plannedDayPlan,
   plannedDayRules,
   plannedDraft,
   plannedPool,
-  seedToday,
 } from './plan.ts';
 import { plannedBody as recurrenceBody } from './recurrence.ts';
 import { finalKind, plannedStatistics } from './stats.ts';
@@ -23,14 +23,20 @@ import { boardPath, plannedTags } from './tags.ts';
  */
 
 const settingsPath = '/api/v1/settings';
+const dayPlanPath = '/api/v1/plan';
 
 /**
  * plannedBody adds the planned fields of the frame's phases to a recorded JSON
  * answer: phase C1 the Day capacity setting; phase P the Recurrence of a Card
- * and a Task; phase E `finalKind` on every Column of a Board. The Pool flag and
- * the Plan dates of phase C1 come with the recordings (task 072).
+ * and a Task; phase E `finalKind` on every Column of a Board; phase D the
+ * design-only Day plan of frame 19 on the recorded one. The Pool flag, the
+ * Plan dates and the Day plan of phase C1 come with the recordings (task 072).
  */
-export function plannedBody(phases: string[], path: string, body: unknown, _ids: PlanIds): unknown {
+export function plannedBody(phases: string[], path: string, body: unknown, ids: PlanIds): unknown {
+  if (phases.includes('D') && path === dayPlanPath) {
+    return cycleDayPlan(body as DayPlan, ids);
+  }
+
   const withKinds = kindBody(phases, path, body);
   const withRecurrence = recurrenceBody(phases, path, withKinds);
 
@@ -69,7 +75,7 @@ function kindBody(phases: string[], path: string, body: unknown): unknown {
 /**
  * plannedAnswer is the body of a planned request no Instance can record, or
  * `undefined`: phase C1 `listTags` (the Day plan shows the Tags of a date),
- * `getDayPlan`, `listPoolTasks` and `listDayRules`; phase
+ * `listPoolTasks` and `listDayRules`; phase
  * C2 `buildPlanDraft`, from the `date` of the request body; phase E
  * `getStatistics` and `listTags` (the Tag series names); phase D `getCycle`
  * (the seed state for every frame), `listTags` and the Conflicts of frame 19
@@ -114,8 +120,6 @@ export function plannedAnswer(
   }
 
   switch (path) {
-    case '/api/v1/plan':
-      return plannedDayPlan(new URLSearchParams(query).get('date') ?? seedToday, ids, d);
     case '/api/v1/plan/conflicts':
       return d ? plannedConflicts(ids) : [];
     case '/api/v1/plan/pool':

@@ -11,8 +11,22 @@ import {
   Text,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
+import { notifications } from '@mantine/notifications';
+import { errorMessage } from '@product/api/errors';
+import { getGetAgendaQueryKey } from '@product/api/gen/endpoints/agenda/agenda';
+import { getGetBoardQueryKey } from '@product/api/gen/endpoints/board/board';
+import {
+  getGetDayPlanQueryKey,
+  planTasks,
+  useGetDayPlan,
+} from '@product/api/gen/endpoints/plan/plan';
+import { useListTags } from '@product/api/gen/endpoints/tags/tags';
+import { getGetTaskQueryKey, updateTask } from '@product/api/gen/endpoints/tasks/tasks';
+import type { DayPlan, DayPlanTask } from '@product/api/gen/model';
 import { HeaderTitle, PageTitle } from '@product/components/AppShell/HeaderTitle';
 import tagClasses from '@product/features/board/Card.module.css';
+import { DayPlanRow } from '@product/features/plan/DayPlanRow';
+import { invalidatePlanQueries } from '@product/features/plan/planCache';
 import { useOwnerTimeZone } from '@product/features/settings/ownerTimeZone';
 import { useOpenTask } from '@product/features/task/useOpenTask';
 import { addDays, formatDeadline, todayLocal } from '@product/lib/dates';
@@ -34,44 +48,76 @@ import {
   acceptPlanDraft,
   acceptPlanDraftItem,
   buildPlanDraft,
-  type DayPlan,
-  getGetDayPlanQueryKey,
   type PlanConflict,
   type PlanDraft,
-  planTasks,
   removePlanDraftItem,
-  useGetDayPlan,
   useListPlanConflicts,
-} from '../../api/plan';
-import { tagNames, useListTags } from '../../api/tags';
-import { t } from '../../src/i18n/t';
-import { AddFromPoolDialog } from './AddFromPoolDialog';
-import { ConflictRow } from './ConflictRow';
-import { DayPlanRow } from './DayPlanRow';
-import { DayRulesDialog } from './DayRulesDialog';
-import { PlanDraftRow } from './PlanDraftRow';
+} from '../../../api/plan';
+import { AddFromPoolDialog } from '../../../features/plan/AddFromPoolDialog';
+import { ConflictRow } from '../../../features/plan/ConflictRow';
+import { DayRulesDialog } from '../../../features/plan/DayRulesDialog';
+import { PlanDraftRow } from '../../../features/plan/PlanDraftRow';
+import { t } from '../../i18n/t';
+
+/*
+ * The planned Day plan page (ADR 0008): the product page of `web/src` plus
+ * (phase C2, task 049) «Предложить план» and the Plan draft block of P-25, and
+ * (phase D, task 050) the Conflicts block and the predicted Cycle Tags of P-29
+ * in the day header.
+ */
+
+/** The planned fields of `DayPlan`: the Plan draft (C2) and the predicted Tags (D). */
+type PlannedDayPlan = DayPlan & {
+  draft?: PlanDraft | null;
+  predictedTagIds?: number[];
+};
 
 /** The list column of brief 10.7: 960 px inside the 24 px page padding, as the Agenda. */
 const CONTENT_WIDTH = 1008;
 
 /**
- * DayPlanPage is «План» at `/plan` (P-24, brief 10.7; phase C1, task 047): one
- * date at a time, today first. The toolbar steps the date and opens
- * «Правила дней» (9.17); (phase C2, task 049) «Предложить план» builds the
- * Plan draft of the date (P-25). Under the day header with the date's Tags
- * (phase D: and its predicted Cycle Tags) and the capacity bar come the
- * Conflicts on every date (phase D, task 050), the Plan draft (phase C2),
- * «Не сделано раньше (N)» (today only) and «План (N)» with «Добавить из пула»
- * (9.16); a date without any of them shows the `EmptyState`.
+ * usePlanWrite runs one Plan date write of the page (`planTasks`,
+ * `updateTask`): an error shows the red notification of the Card menu, and
+ * either way the cache rule of a Plan date write refetches every Day plan, the
+ * pool, the Task and its Board. A 409 `task_archived` or a 404 thereby
+ * refreshes the Day plan.
+ */
+function usePlanWrite() {
+  const queryClient = useQueryClient();
+
+  return (task: Pick<DayPlanTask, 'taskId' | 'projectId'>, write: () => Promise<unknown>) => {
+    write()
+      .catch((error: unknown) => {
+        notifications.show({ color: 'red', message: errorMessage(error) });
+      })
+      .finally(() => {
+        invalidatePlanQueries(queryClient);
+        void queryClient.invalidateQueries({ queryKey: getGetTaskQueryKey(task.taskId) });
+        void queryClient.invalidateQueries({ queryKey: getGetBoardQueryKey(task.projectId) });
+        void queryClient.invalidateQueries({ queryKey: getGetAgendaQueryKey() });
+      });
+  };
+}
+
+/**
+ * DayPlanPage is «План» at `/plan` (P-24, brief 10.7): one date at a time,
+ * today first. The toolbar steps the date and opens «Правила дней» (9.17);
+ * (phase C2) «Предложить план» builds the Plan draft of the date (P-25).
+ * Under the day header with the date's Tags (phase D: and its predicted Cycle
+ * Tags) and the capacity bar come the Conflicts on every date (phase D), the
+ * Plan draft (phase C2), «Не сделано раньше (N)» (today only) and «План (N)»
+ * with «Добавить из пула» (9.16); a date without any of them shows the
+ * `EmptyState`. The shown date is page state; `getDayPlan` always gets it,
+ * today too.
  */
 export function DayPlanPage() {
   const tz = useOwnerTimeZone();
   const today = todayLocal(tz, Date.now());
   const [date, setDate] = useState(today);
-  const plan = useGetDayPlan(date);
+  const plan = useGetDayPlan({ date });
   const conflicts = useListPlanConflicts();
   const tags = useListTags();
-  const names = tagNames(tags.data);
+  const names = new Map((tags.data ?? []).map((tag) => [tag.id, tag.name]));
   const openTask = useOpenTask();
   const queryClient = useQueryClient();
   const [poolOpened, pool] = useDisclosure(false);
@@ -82,7 +128,7 @@ export function DayPlanPage() {
   const suggest = async () => {
     const draft: PlanDraft | undefined = await buildPlanDraft({ date });
     if (draft !== undefined) {
-      queryClient.setQueryData<DayPlan>(getGetDayPlanQueryKey(date), (current) =>
+      queryClient.setQueryData<PlannedDayPlan>(getGetDayPlanQueryKey({ date }), (current) =>
         current === undefined ? current : { ...current, draft },
       );
     }
@@ -206,7 +252,7 @@ function DayToolbar({ label, past, onStep, onSuggest, onRules }: DayToolbarProps
 }
 
 interface DayPlanBodyProps {
-  plan: DayPlan;
+  plan: PlannedDayPlan;
   /** Phase D: the Conflicts, shown on every date. */
   conflicts: PlanConflict[];
   names: Map<number, string>;
@@ -226,7 +272,11 @@ function DayPlanBody({
   onOpen,
   onAddFromPool,
 }: DayPlanBodyProps) {
-  const toToday = (taskIds: number[]) => void planTasks({ date: plan.today, taskIds });
+  const write = usePlanWrite();
+  const toToday = (task: DayPlanTask) =>
+    write(task, () => planTasks({ date: plan.today, taskIds: [task.taskId] }));
+  const unplan = (task: DayPlanTask) =>
+    write(task, () => updateTask(task.taskId, { version: task.version, planDate: null }));
   const draft = plan.draft ?? null;
   const empty =
     plan.planned.length === 0 &&
@@ -291,8 +341,8 @@ function DayPlanBody({
                   tagNames={names}
                   tz={tz}
                   onOpen={onOpen}
-                  onToToday={(row) => toToday([row.taskId])}
-                  onUnplan={() => undefined}
+                  onToToday={toToday}
+                  onUnplan={unplan}
                 />
               ))}
             </PlanGroup>
@@ -332,9 +382,10 @@ function DayPlanBody({
  * The day header of brief 10.7, 12 px under the toolbar: the date's Tags as
  * Tag chips (7.3) in name order, then (phase D) the predicted Cycle Tags as
  * «≈ нет сил», and the capacity «3 ч 30 мин из 4 ч», red over capacity; 8 px
- * under it the capacity bar as the Task modal bar (8.1).
+ * under it the capacity bar as the Task modal bar (8.1), with the overrun
+ * section in `--mj-overdue`.
  */
-function DayHeader({ plan, names }: { plan: DayPlan; names: Map<number, string> }) {
+function DayHeader({ plan, names }: { plan: PlannedDayPlan; names: Map<number, string> }) {
   const predicted = plan.predictedTagIds ?? [];
   const own = plan.dateTagIds.filter((id) => !predicted.includes(id));
   const total = plan.capacityTotalMinutes;
@@ -445,11 +496,11 @@ function PlanDraftGroup({ draft, today, names, onOpen }: PlanDraftGroupProps) {
 
 interface PlanGroupProps {
   title: string;
-  /** (phase C2) An icon before the title. */
+  /** An icon before the title. */
   icon?: ReactNode;
   /** The header bar fill; default `--mj-column-bg`. */
   fill?: string;
-  /** (phase D) The color of the icon and the title; default the text color. */
+  /** The color of the icon and the title; default the text color. */
   color?: string;
   action?: ReactNode;
   children: ReactNode;

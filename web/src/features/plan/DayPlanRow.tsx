@@ -1,14 +1,14 @@
 import { Box, Button, ColorSwatch, Group, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { useHover } from '@mantine/hooks';
-import { DeadlineChip } from '@product/features/board/DeadlineChip';
-import { formatDeadline } from '@product/lib/dates';
-import { formatDuration } from '@product/lib/duration';
-import { useIsDesktop } from '@product/lib/useIsDesktop';
-import { projectColorVar } from '@product/theme/projectColor';
 import { ChevronsUp, CircleCheck, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { DayPlanTask } from '../../api/plan';
-import { t } from '../../src/i18n/t';
+import type { DayPlanTask } from '../../api/gen/model';
+import { t } from '../../i18n/t';
+import { formatDeadline } from '../../lib/dates';
+import { formatDuration } from '../../lib/duration';
+import { useIsDesktop } from '../../lib/useIsDesktop';
+import { projectColorVar } from '../../theme/projectColor';
+import { DeadlineChip } from '../board/DeadlineChip';
 
 /** The width of the fixed cells of a desktop row (brief 10.7). */
 const PROJECT_WIDTH = 120;
@@ -19,7 +19,7 @@ const PLAN_DATE_WIDTH = 96;
 
 /**
  * The fields the shared cells read: a Day plan row (`DayPlanTask`) or a Plan
- * draft row (`PlanDraftItem`, phase C2), which has no `completedAt`.
+ * draft row (`PlanDraftItem`), which has no `completedAt`.
  */
 export type PlanRowTask = Pick<
   DayPlanTask,
@@ -33,7 +33,7 @@ export type PlanRowTask = Pick<
 
 export interface DayPlanRowProps {
   task: DayPlanTask;
-  /** `planned`: a row of «План (N)»; `notDone`: a row of «Не сделано раньше (N)». */
+  /** `planned`: a row of `plan.planned`; `notDone`: a row of `plan.notDone`. */
   kind: 'planned' | 'notDone';
   /** Tag names by id, for the warning line. */
   tagNames: Map<number, string>;
@@ -51,7 +51,7 @@ export interface DayPlanRowProps {
  * plus one for the warning line and one for the Buttons. A Completed row is
  * dimmed, with circle-check before the Title and no Slack, remaining work or
  * warning. The stretched Title button opens the Task modal; the Buttons of a
- * «Не сделано раньше» row sit outside it (brief §11).
+ * `plan.notDone` row sit outside it (brief §11).
  */
 export function DayPlanRow({
   task,
@@ -260,8 +260,8 @@ function Chip({ task }: { task: DayPlanTask }) {
 }
 
 /**
- * slackView is the Slack of P-24: «Запас 3 д» dimmed; «Не успеть к сроку»
- * below 0 and «Просрочена» for an Overdue Task, both `missed`; `null` without
+ * slackView is the Slack of P-24: `plan.slack` dimmed; `plan.slackMissed`
+ * below 0 and `plan.overdue` for an Overdue Task, both `missed`; `null` without
  * a Deadline or on a Completed Task.
  */
 function slackView(task: DayPlanTask): { text: string; missed: boolean } | null {
@@ -277,7 +277,10 @@ function slackView(task: DayPlanTask): { text: string; missed: boolean } | null 
   return { text: t('plan.slack', { n: task.slackDays }), missed: false };
 }
 
-/** workView is the remaining work: «2 ч 30 мин», «без оценки» without an Estimate; `null` when Completed. */
+/**
+ * workView is the remaining work as a duration, `plan.noEstimate` without an
+ * Estimate; `null` when Completed.
+ */
 export function workView(task: PlanRowTask): string | null {
   if (task.completedAt != null) {
     return null;
@@ -341,7 +344,7 @@ export function WarningLine({ text }: { text: string }) {
 
 /**
  * The P-24 warning texts of a row in their order, or `null` when the date suits
- * the Task; (phase D) a Conflict row reads the warnings of its Day plan row.
+ * the Task; a Conflict row reads the warnings of its Day plan row too.
  */
 export function warningText(
   task: Pick<DayPlanTask, 'warnings'>,

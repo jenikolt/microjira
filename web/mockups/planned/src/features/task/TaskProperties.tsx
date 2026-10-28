@@ -20,6 +20,7 @@ import { getGetTaskQueryKey, moveTask } from '@product/api/gen/endpoints/tasks/t
 import { DEADLINE_TEXT_COLOR } from '@product/features/board/DeadlineChip';
 import { useOwnerTimeZone } from '@product/features/settings/ownerTimeZone';
 import { deadlinePresets } from '@product/features/task/deadlinePresets';
+import type { TaskAutosave, TaskFieldsPatch } from '@product/features/task/useTaskAutosave';
 import { calendarLabelFormats, deadlineState, formatDeadline } from '@product/lib/dates';
 import { useQueryClient } from '@tanstack/react-query';
 import { Calendar, CalendarDays, Repeat, TriangleAlert } from 'lucide-react';
@@ -37,7 +38,6 @@ import {
 import { PlanPicker } from '../../../features/plan/PlanPicker';
 import { RecurrencePicker, recurrenceLabel } from '../../../features/task/RecurrencePicker';
 import { type MessageKey, t } from '../../i18n/t';
-import type { TaskAutosave, TaskFieldsPatch } from './useTaskAutosave';
 
 /*
  * The planned Task properties (ADR 0008): the product block of `web/src` plus

@@ -2,10 +2,11 @@ import { designCycle } from '../../planned/data/cycle.ts';
 import type { FrameDef, RequestOverride } from './types.ts';
 
 /**
- * The recorded settings plus the planned fields: (phase A, api-planned.md A/2)
- * `autoArchiveDays`, the P-13 default «Через 7 дней»; (phase T, T/2) the quick
+ * The recorded settings plus the planned fields: (phase T, T/2) the quick
  * capture target «Дом» · «Сделать» (P-26.1) and the P-16.3 Reminder buttons
- * (P-26.3).
+ * (P-26.3). `autoArchiveDays`, the P-13 default «Через 7 дней», is a built
+ * field (task 070); it stays here because this override replaces the whole
+ * Settings answer, until task 073 replaces it with the recorded one.
  */
 const plannedBody = {
   digestTime: '09:00',
@@ -38,10 +39,10 @@ const homeBoard: RequestOverride = {
 };
 
 /**
- * The Settings frames of brief §13 (rows 80–85), task 064 Part B; (phase A) 80
- * of task 045; (phase B) 80, 82 and 83 of task 046; (phase T) 80 and 84 of
- * task 048; (phase D) 80 and 85 of task 050. The Tag dialogs 82 and 83
- * open over the page of frame 80. The page reads the Cycle off and empty, the
+ * The Settings frames of brief §13 (rows 80–85), task 064 Part B; «Архив» in
+ * 80 (task 045, built by 070); (phase B) 80, 82 and 83 of task 046; (phase T)
+ * 80 and 84 of task 048; (phase D) 80 and 85 of task 050. The Tag dialogs 82
+ * and 83 open over the page of frame 80. The page reads the Cycle off and empty, the
  * seed state, from the phase D planned data.
  */
 export const settingsFrames: FrameDef[] = [
@@ -54,7 +55,7 @@ export const settingsFrames: FrameDef[] = [
     url: '/settings',
     instance: 'settings-linked',
     fullPage: true,
-    phases: ['A', 'B', 'T', 'D'],
+    phases: ['B', 'T', 'D'],
     overrides: [plannedSettings, homeBoard],
   },
   {
@@ -88,7 +89,7 @@ export const settingsFrames: FrameDef[] = [
     url: '/settings',
     instance: 'settings-linked',
     fullPage: true,
-    phases: ['A', 'B', 'T', 'D'],
+    phases: ['B', 'T', 'D'],
     overrides: [plannedSettings, homeBoard],
     play: [{ action: 'click', target: { role: 'button', name: 'нет сил' } }],
   },
@@ -100,7 +101,7 @@ export const settingsFrames: FrameDef[] = [
     url: '/settings',
     instance: 'settings-linked',
     fullPage: true,
-    phases: ['A', 'B', 'T', 'D'],
+    phases: ['B', 'T', 'D'],
     overrides: [plannedSettings, homeBoard],
     play: [
       { action: 'hover', target: { css: '[data-tag-row="работа"]' } },

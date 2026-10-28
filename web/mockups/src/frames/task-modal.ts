@@ -20,7 +20,7 @@ const lampTask = '{task:Заменить лампочку в коридоре}';
 
 /**
  * The Task modal frames of brief §13 (rows 45–48, 50–59): task 064 Part A,
- * (phase A) 48 of task 045, (phase B) 45 and 50 of task 046, (phase C1) 46
+ * 48 of task 045 (built by 070), (phase B) 45 and 50 of task 046, (phase C1) 46
  * and the row «План» of 50 of task 047, (phase P) 47 and the row «Повтор» of
  * 50 of task 048.
  */
@@ -59,15 +59,14 @@ export const taskModalFrames: FrameDef[] = [
     play: [{ action: 'click', target: { role: 'button', name: 'Каждый месяц' } }],
   },
   {
-    // Phase A (brief 8.9): the modal loads the seed Task; the one save of the
-    // play steps meets the 409 `task_archived` that the `task-archived`
+    // Brief 8.9 (task 045, built by 070): the modal loads the seed Task; the
+    // one save of the play steps meets the 409 `task_archived` that the `task-archived`
     // Instance recorded (the second tab of brief §13 archived the Task), and
     // from then on the Task reads Archived, as after an auto-archive.
     id: '48-task-auto-archived',
     variants: ['D/L'],
     url: '/projects/<Дом>?task=<Заменить лампочку в коридоре>',
     instance: 'seed',
-    phases: ['A'],
     overrides: [
       {
         method: 'PATCH',

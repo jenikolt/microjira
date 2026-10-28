@@ -1,10 +1,10 @@
 import { notifications } from '@mantine/notifications';
-import { act, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { HttpResponse, http } from 'msw';
 import { useEffect } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { getGetTaskQueryKey } from '../../api/gen/endpoints/tasks/tasks';
-import type { Task, TaskPatch } from '../../api/gen/model';
+import { getGetTaskQueryKey, useGetTask } from '../../api/gen/endpoints/tasks/tasks';
+import type { Problem, Task, TaskPatch } from '../../api/gen/model';
 import { server } from '../../test/msw/server';
 import { createTestQueryClient, renderWithProviders } from '../../test/render';
 import { type TaskAutosave, useTaskAutosave } from './useTaskAutosave';
@@ -47,6 +47,30 @@ function Probe({ task, onValue }: { task: Task; onValue: (value: TaskAutosave) =
 
   useEffect(() => {
     onValue(value);
+  });
+
+  return null;
+}
+
+/**
+ * Holds the engine and watches the Task query, as `TaskModal` does: the watch
+ * makes an invalidated Task refetch, and `onTask` sees the answer.
+ */
+function WatchingProbe({
+  task,
+  onValue,
+  onTask,
+}: {
+  task: Task;
+  onValue: (value: TaskAutosave) => void;
+  onTask: (value: Task | undefined) => void;
+}) {
+  const value = useTaskAutosave(task);
+  const { data } = useGetTask(task.id);
+
+  useEffect(() => {
+    onValue(value);
+    onTask(data);
   });
 
   return null;
@@ -210,5 +234,97 @@ describe('useTaskAutosave', () => {
     });
 
     expect(bodies[1]).toEqual({ muted: true, version: 2 });
+  });
+
+  it('AC-3 drops a save on a Task archived meanwhile', async () => {
+    const archived: Task = { ...task105, completedAt: 1791964800000, archivedAt: 1791964800000 };
+    const archivedProblem: Problem = {
+      type: 'about:blank',
+      title: 'Conflict',
+      status: 409,
+      code: 'task_archived',
+    };
+    const bodies: TaskPatch[] = [];
+    let serverTask = task105;
+    let archive = true;
+
+    server.use(
+      http.get(patchUrl, () => HttpResponse.json(serverTask)),
+      http.patch(patchUrl, async ({ request }) => {
+        const body = (await request.json()) as TaskPatch;
+        bodies.push(body);
+
+        // The first save meets a Task that another tab archived (block A/6:
+        // the Archived check comes before the version check).
+        if (archive) {
+          archive = false;
+          serverTask = { ...archived, version: 2 };
+
+          return HttpResponse.json(archivedProblem, {
+            status: 409,
+            headers: { 'Content-Type': 'application/problem+json' },
+          });
+        }
+
+        serverTask = { ...serverTask, ...body, version: serverTask.version + 1 };
+
+        return HttpResponse.json(serverTask);
+      }),
+    );
+
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(getGetTaskQueryKey(105), task105);
+    let api: TaskAutosave | null = null;
+    let seen: Task | undefined;
+
+    renderWithProviders(
+      <WatchingProbe
+        task={task105}
+        onValue={(value) => {
+          api = value;
+        }}
+        onTask={(value) => {
+          seen = value;
+        }}
+      />,
+      { queryClient },
+    );
+
+    const engine = (): TaskAutosave => {
+      if (api === null) {
+        throw new Error('the engine did not render');
+      }
+
+      return api;
+    };
+
+    await act(async () => {
+      await engine().save({ title: 'Новое имя' });
+    });
+
+    // P-15, brief 8.9: the red notification, no conflict alert, no «Не сохранено».
+    expect(await screen.findByText('Задача ушла в архив. Изменения не сохранены.')).toBeVisible();
+    expect(engine().conflict).toBe(false);
+    expect(engine().status).toBe('saved');
+    expect(engine().isFieldPending('title')).toBe(false);
+
+    // The refetch brings the Archived Task, which the modal shows read-only.
+    await waitFor(() => {
+      expect(seen?.archivedAt).toBe(1791964800000);
+    });
+    expect(seen?.title).toBe('Починить кран на кухне');
+
+    // The patch is dropped: no retry.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(bodies).toEqual([{ title: 'Новое имя', version: 1 }]);
+
+    // A later save is not blocked by the failed one and sends the new version.
+    await act(async () => {
+      await engine().save({ muted: true });
+    });
+
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]).toEqual({ muted: true, version: 2 });
+    expect(engine().status).toBe('saved');
   });
 });

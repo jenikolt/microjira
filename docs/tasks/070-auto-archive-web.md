@@ -107,3 +107,44 @@ Global DoD in AGENTS.md, plus:
 - `autoArchiveDays` stays optional in the generated type until the contract close; never add it to a `required` list and never edit `web/src/api/gen`.
 - The P-15 order is the server's (block A/6): an Archived Task answers `task_archived` even with a stale `version`, so the client needs no version logic for it.
 - If a frame PNG differs, find the cause before the Report; a phase A move that changes a pixel is a defect of the move, not an expected difference.
+
+## Report
+
+### What changed
+
+- `web/src/features/settings/ArchiveSection.tsx` (new): `ArchiveSection` and `autoArchiveOptions`, moved from the planned `SettingsPage.tsx` (comments kept, the "planned" and "task 045" wording dropped). The generated `AutoArchiveDays`, `Settings` and `SettingsPatch` replace the planned types. The field is read as optional (`settings.autoArchiveDays ?? null`): a missing value shows an empty Select.
+- `web/src/features/settings/SettingsPage.tsx`: `<ArchiveSection settings={data} />` after `NotificationsSection`, before `BackupSection`.
+- `web/src/features/task/useTaskAutosave.ts`: the `task_archived` branch of `handleFailure`, after the `version_conflict` branch and before the generic one. It drops the patch, keeps the queue running (`halted = false`), and shows the red triangle-alert notification `task.archivedMeanwhile`. The Task refetch at the top of `handleFailure` brings the Archived Task.
+- `web/src/i18n/ru.ts`: `settings.archive.*` (after `settings.notifications`) and `task.archivedMeanwhile`.
+- Planned overrides (ADR 0008): `web/mockups/planned/src/features/task/useTaskAutosave.ts` is deleted. The planned `SettingsPage.tsx` has no phase A code now. It renders `ArchiveSection` from `@product/features/settings/ArchiveSection` at the same place (after «Теги», before «Цикл»). The phase B and D code is unchanged; only the unused imports (`Select`, `useEffect`, `useSaveSettings`, `Settings`/`SettingsPatch`) and the header comments changed. The phase A keys are gone from the planned dictionary. `A` is removed from the `phases` of frames 80, 82 and 83. Frame 48 had only `A`, so its `phases` line is gone, as 069 did for its R-only frames. The `plannedSettings` comment now says that `autoArchiveDays` is a built field. The field stays because the override replaces the whole Settings answer, until task 073.
+- Tests: `ArchiveSection.test.tsx` (AC-2), `useTaskAutosave.test.tsx` 'AC-3 drops a save on a Task archived meanwhile', and `TaskModal.test.tsx` 'save on a Task archived meanwhile' (AC-3 at modal level).
+
+### Decisions
+
+- `Section` helper (Step 2): the product `SettingsPage.tsx` keeps `Section` private. `ArchiveSection` writes the same 12-line markup inline (`Box` > `Title order={2}` > `Stack gap={12} mt={12}`), as the sibling section modules `BackupSection`, `NotificationsSection` and `TelegramSection` do. No shared module was added. The DOM is the same as the `Section` of the approved override, and frame 80 is byte-identical.
+- Frame 48: its only phase was `A`, so the `phases` property is removed, not left as `[]` (the gallery reads a missing list as `[]`; task 069 did the same).
+- The modal-level AC-3 test is in `TaskModal.test.tsx`. That file is not in the Files table, but a test file does not count in the budget. The engine test in `useTaskAutosave.test.tsx` proves the queue: the patch is dropped, there is no retry, no conflict and no «Не сохранено» indicator, the refetch brings the Archived Task, and a later save goes out with the new version. Only the modal itself can show the Archived view (banner «Задача в архиве», «Восстановить», no indicator), so that proof needs the modal-level test.
+
+### Deviations
+
+- `web/mockups/planned/src/features/task/TaskProperties.tsx` is not in the Files table (1 file beyond it, a 1-line change). It imported the deleted override by relative path (`./useTaskAutosave`), so `tsc -b` failed. Now it imports the types from `@product/features/task/useTaskAutosave`. This follows the rule in the planned files: a sibling with no override comes from `@product/`.
+- AC-1 (every PNG byte-identical) does not hold for every file, for the cause that 069 found: `go tool task mockups:shots` is not deterministic for dialog, modal and popover frames. Evidence (hash lists in `docs/tasks/070-screens/sha256-before.txt`, `sha256-after.txt`, `sha256-after2.txt`, git-ignored):
+  - `before/` against `after/`: the same set of 84 PNGs. 73 are byte-identical and 11 differ: 02, 17, 18, 30, 32, 40, 53, 56, 57, 58, 81. This task changes none of these frames. All 11 are in the unstable set that 069 measured on unchanged base code (02, 17, 18, 30, 31, 32, 40, 41, 45, 50 D/D, 53, 56, 57, 58, 81, 94).
+  - Two runs on the same changed code (`after` against `after2`) differ in 10 PNGs: 02, 17, 18, 25, 31, 32, 40, 41, 45, 81. `before` against `after2` differs in 9: 25, 30, 31, 41, 45, 53, 56, 57, 58. So 25 D/L, a loading-skeleton frame, is unstable too.
+  - The frames of this phase are byte-identical in all three runs: 48 D/L `51f2fbe88e96…`, 80 D/L `2770f07708a2…`, 80 D/D `12291429b290…`, 80 M/L `fd3ce2e039ac…`, 80 M/D `8edaeab2de73…`. The same holds for the Settings frames that render the moved code (82 `5b32d2a5b99b…`, 83 `f28f2b2bd9bd…`, 84, 85) and for 55 (Archived view).
+- Budget: about 110 hand-written production lines added and 100 removed (the move), 12 files. Well under the budget.
+
+### Follow-ups
+
+- The same as 069: make `mockups:shots` deterministic for dialog, modal, popover, drawer and loading frames, so that a byte comparison of every PNG can prove a move. The web tasks 071–078 have the same proof step.
+
+### Acceptance criteria and oracles
+
+| AC | Oracle | Proof |
+|---|---|---|
+| AC-1 | Frames 48 and 80 approved by the Owner at `0c994b1` (ADR 0008), from screenshots of the base and of the change, taken by the same command. | `docs/tasks/070-screens/before/` and `after/` (git-ignored) and the three hash lists: 84 = 84 files, 73 equal. The 11 differing files are not phase A frames; they are listed under Deviations with the evidence of nondeterminism. 48 D/L and 80 D/L, D/D, M/L, M/D are equal in every run. |
+| AC-2 | P-13 and P-18 (phase A): the five values, the default and the help text are in `docs/spec/product.md`. Brief 10.5: the Select is saved at once, with the description under the input. `docs/spec/seed.md` "Settings written by the command": «Через 7 дней». `api/openapi.yaml`: `AutoArchiveDays` enum `[0, 3, 7, 14, 30]` and `SettingsPatch.autoArchiveDays`. Frame 80, approved at `0c994b1`, is the look. The task-reviewer runs on the implementation model and is not counted as an oracle. | `ArchiveSection.test.tsx`: the order «Уведомления» < «Архив» < «Резервные копии»; the value «Через 7 дней»; the description after the input and set as its accessible description; the five options in order. A pick of the selected option sends nothing. «Через 14 дней» sends `{autoArchiveDays: 14}` and «Никогда» sends `{autoArchiveDays: 0}`. A rejected save (400) shows «Проверьте введённые данные» and «Через 7 дней» again. A missing field shows an empty Select. |
+| AC-3 | P-15 (phase A) and brief 8.9: the notification text and the Archived view. `api/openapi.yaml` `updateTask`, block A/6: 409 `task_archived` comes before the version check. Frame 48, approved at `0c994b1`, is the look; it is byte-identical. | `useTaskAutosave.test.tsx` 'AC-3 drops a save on a Task archived meanwhile': the notification text, `conflict` false, `status` `saved`, no pending field, the refetched Task has `archivedAt` set, exactly one request (no retry), and a later save is sent with `version: 2`. `TaskModal.test.tsx` 'save on a Task archived meanwhile': the notification, then the banner «Задача в архиве» with «Восстановить», the server Title, no «Сохранено» or «Не сохранено», no conflict alert. |
+| AC-4 | ADR 0008: the web task moves and deletes the overrides of its phase. | `git diff --stat`: the planned `useTaskAutosave.ts` is deleted. A grep for `AutoArchiveDays`, `PlannedSettings`, `function ArchiveSection` and `autoArchiveOptions` in the planned `SettingsPage.tsx` finds 0. A grep for `archive: {` and `archivedMeanwhile` in the planned `ru.ts` finds 0. A grep for a `phases` list with `'A'` in `web/mockups/src/frames` finds 0. |
+
+Verify: `go tool task test:web:one` passes for `ArchiveSection.test.tsx` (4 tests) and for `useTaskAutosave.test.tsx` (4 tests). `go tool task verify` passes (66 web test files, 407 tests). `go tool task mockups:shots` writes 84 PNGs. No file under `api/`, `internal/`, `web/src/api/gen/` or `web/mockups/fixtures/` changed.

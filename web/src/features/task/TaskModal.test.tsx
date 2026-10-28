@@ -452,6 +452,47 @@ describe('TaskModal', () => {
     expect(served.bodies[1]).toEqual(served.bodies[0]);
   });
 
+  it('save on a Task archived meanwhile', async () => {
+    const served = serveModal();
+    server.use(
+      http.patch(taskPath, async ({ request }) => {
+        served.bodies.push((await request.json()) as TaskPatch);
+        // Another tab archived the Task: the server answers `task_archived`
+        // before it checks `version` (block A/6) and the Task reads Archived.
+        served.setTask({ ...task105, completedAt: NOW, archivedAt: NOW, version: 2 });
+
+        return HttpResponse.json(problem('task_archived', 409), {
+          status: 409,
+          headers: { 'Content-Type': 'application/problem+json' },
+        });
+      }),
+    );
+
+    const user = userEvent.setup({ delay: null });
+    renderApp('/projects/1?task=105');
+    await screen.findByRole('dialog');
+
+    await user.click(titleElement());
+    const input = screen.getByLabelText('Название');
+    await user.clear(input);
+    await user.type(input, 'Другое имя');
+    await user.keyboard('{Enter}');
+
+    // P-15, brief 8.9: the red notification, then the Archived view of 8.1.
+    expect(
+      await screen.findByText('Задача ушла в архив. Изменения не сохранены.'),
+    ).toBeInTheDocument();
+    expect(await within(dialog()).findByText('Задача в архиве')).toBeInTheDocument();
+    expect(within(dialog()).getByRole('button', { name: 'Восстановить' })).toBeInTheDocument();
+
+    // The patch is dropped: the server Title, no indicator, no conflict alert.
+    expect(within(dialog()).getByText('Починить кран на кухне')).toBeInTheDocument();
+    expect(screen.queryByText('Не сохранено')).toBeNull();
+    expect(screen.queryByText('Сохранено')).toBeNull();
+    expect(screen.queryByText('Задача изменена в другом окне')).toBeNull();
+    expect(served.bodies).toEqual([{ title: 'Другое имя', version: 1 }]);
+  });
+
   it('description debounce and flush on close', async () => {
     const served = serveModal();
     const user = userEvent.setup({ delay: null });

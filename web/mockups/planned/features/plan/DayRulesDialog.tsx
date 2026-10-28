@@ -111,7 +111,7 @@ export function DayRulesDialog({ opened, onClose }: DayRulesDialogProps) {
   const tz = useOwnerTimeZone();
   const settings = useGetSettings();
   const rules = useListDayRules({ enabled: opened });
-  const tags = useListTags({ enabled: opened });
+  const tags = useListTags({ query: { enabled: opened } });
   const names = tagNames(tags.data);
   const currentYear = dayjs(todayLocal(tz, Date.now())).year();
   const capacity = (settings.data as PlannedSettings | undefined)?.dayCapacityMinutes;

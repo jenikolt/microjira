@@ -263,6 +263,21 @@ export const ru = {
       quietFrom: 'с',
       quietTo: 'до',
     },
+    // P-23, brief 9.19, 9.20, 10.5.
+    tags: {
+      title: 'Теги',
+      empty: 'Тегов пока нет',
+      defaultImportance: 'Важность по умолчанию',
+      incompatible: 'Несовместим с тегами',
+      detail: '{label}: {value}',
+      detailSeparator: ' · ',
+      editTitle: 'Редактировать тег',
+      nameTaken: 'Тег с таким названием уже есть',
+      deleteText: 'Тег используется в {parts}. Удалить?',
+      partsAnd: ' и ',
+      partsComma: ', ',
+      deleteTasks: ['{n} задаче', '{n} задачах', '{n} задачах'],
+    },
     // P-13, P-18, brief 10.5.
     archive: {
       title: 'Архив',

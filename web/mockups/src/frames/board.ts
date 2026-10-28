@@ -15,7 +15,6 @@ export const boardFrames: FrameDef[] = [
     variants: ['D/L'],
     url: '/projects/<Ремонт>',
     instance: 'seed',
-    phases: ['B'],
   },
   {
     id: '23-board-filter-overdue',
@@ -60,14 +59,13 @@ export const boardFrames: FrameDef[] = [
     variants: ['D/L'],
     url: `/projects/<Дом>?tag=${tagId('дом')}`,
     instance: 'seed',
-    phases: ['B'],
   },
   {
     id: '39-card-states',
     variants: ['D/L', 'D/D'],
     url: '/',
     instance: 'seed',
-    phases: ['B', 'P'],
+    phases: ['P'],
     element: () => import('./CardStatesSheet.tsx'),
     // The sheet focuses the focus Card and marks the drag placeholder itself.
     play: [{ action: 'hover', target: { css: '[data-sheet-state="hover"] > [role="button"]' } }],

@@ -32,7 +32,6 @@ export const taskModalFrames: FrameDef[] = [
     variants: ['D/L'],
     url: landingUrl,
     instance: 'seed',
-    phases: ['B'],
     play: [
       { action: 'click', target: { role: 'combobox', name: 'Теги' } },
       { action: 'type', target: { role: 'combobox', name: 'Теги' }, text: 'д' },
@@ -45,7 +44,7 @@ export const taskModalFrames: FrameDef[] = [
     variants: ['D/L'],
     url: landingUrl,
     instance: 'seed',
-    phases: ['B', 'C1'],
+    phases: ['C1'],
     play: [{ action: 'click', target: { role: 'button', name: 'Не запланирована' } }],
   },
   {
@@ -55,7 +54,7 @@ export const taskModalFrames: FrameDef[] = [
     variants: ['D/L'],
     url: '/projects/<Дом>?task=<Оплатить коммунальные услуги>',
     instance: 'seed',
-    phases: ['B', 'C1', 'P'],
+    phases: ['C1', 'P'],
     play: [{ action: 'click', target: { role: 'button', name: 'Каждый месяц' } }],
   },
   {
@@ -95,7 +94,7 @@ export const taskModalFrames: FrameDef[] = [
     variants: ['D/L', 'D/D', 'M/L', 'M/D'],
     url: landingUrl,
     instance: 'seed',
-    phases: ['B', 'C1', 'P'],
+    phases: ['C1', 'P'],
   },
   {
     id: '51-task-modal-checklist',

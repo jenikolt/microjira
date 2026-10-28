@@ -14,39 +14,39 @@ import {
 } from './plan.ts';
 import { plannedBody as recurrenceBody } from './recurrence.ts';
 import { finalKind, plannedStatistics } from './stats.ts';
-import { boardPath, plannedTags, plannedBody as tagsBody, taskPath } from './tags.ts';
+import { boardPath, plannedTags, taskPath } from './tags.ts';
 
 /*
  * The planned data of every phase in one place for the fixture API (ADR 0008):
- * phase B (`./tags.ts`, task 046), phase C1 (`./plan.ts`, task 047), phase P
- * (`./recurrence.ts`, task 048), phase C2 (`./plan.ts`) and phase E
- * (`./stats.ts`, task 049). A frame
- * gets the planned data of the phases its `phases` hold, and no other.
+ * phase C1 (`./plan.ts`, task 047), phase P (`./recurrence.ts`, task 048),
+ * phase C2 (`./plan.ts`) and phase E (`./stats.ts`, task 049); the seed Tags
+ * of `./tags.ts` (task 046) for the phases that read them. A frame gets the
+ * planned data of the phases its `phases` hold, and no other.
  */
 
 const settingsPath = '/api/v1/settings';
 
 /**
  * plannedBody adds the planned fields of the frame's phases to a recorded JSON
- * answer: phase B the Tags and Importance; phase C1 the Day capacity setting,
+ * answer: phase C1 the Day capacity setting,
  * `isPool` on every Column and `planDate` on every Card of a Board, and
  * `planDate` on a Task; phase P the Recurrence of a Card and a Task; phase E
  * `finalKind` on every Column of a Board.
  */
 export function plannedBody(phases: string[], path: string, body: unknown, _ids: PlanIds): unknown {
   const withKinds = kindBody(phases, path, body);
-  const withTags = recurrenceBody(phases, path, tagsBody(phases, path, withKinds));
+  const withRecurrence = recurrenceBody(phases, path, withKinds);
 
-  if (!phases.includes('C1') || typeof withTags !== 'object' || withTags === null) {
-    return withTags;
+  if (!phases.includes('C1') || typeof withRecurrence !== 'object' || withRecurrence === null) {
+    return withRecurrence;
   }
 
   if (path === settingsPath) {
-    return { ...withTags, dayCapacityMinutes: dayCapacitySetting };
+    return { ...withRecurrence, dayCapacityMinutes: dayCapacitySetting };
   }
 
-  if (boardPath.test(path) && 'columns' in withTags && 'cards' in withTags) {
-    const board = withTags as {
+  if (boardPath.test(path) && 'columns' in withRecurrence && 'cards' in withRecurrence) {
+    const board = withRecurrence as {
       project: { name: string };
       columns: { name: string }[];
       cards: { title: string }[];
@@ -61,11 +61,15 @@ export function plannedBody(phases: string[], path: string, body: unknown, _ids:
     };
   }
 
-  if (taskPath.test(path) && 'title' in withTags && typeof withTags.title === 'string') {
-    return { ...withTags, planDate: planDates[withTags.title] ?? null };
+  if (
+    taskPath.test(path) &&
+    'title' in withRecurrence &&
+    typeof withRecurrence.title === 'string'
+  ) {
+    return { ...withRecurrence, planDate: planDates[withRecurrence.title] ?? null };
   }
 
-  return withTags;
+  return withRecurrence;
 }
 
 /** Phase E (block E/2): the kind of each Final column of a recorded Board, `null` elsewhere. */
@@ -91,8 +95,8 @@ function kindBody(phases: string[], path: string, body: unknown): unknown {
 
 /**
  * plannedAnswer is the body of a planned request no Instance can record, or
- * `undefined`: phase B `listTags`; phase C1 `listTags` too (the Day plan shows
- * the Tags of a date), `getDayPlan`, `listPoolTasks` and `listDayRules`; phase
+ * `undefined`: phase C1 `listTags` (the Day plan shows the Tags of a date),
+ * `getDayPlan`, `listPoolTasks` and `listDayRules`; phase
  * C2 `buildPlanDraft`, from the `date` of the request body; phase E
  * `getStatistics` and `listTags` (the Tag series names); phase D `getCycle`
  * (the seed state for every frame), `listTags` and the Conflicts of frame 19
@@ -123,7 +127,7 @@ export function plannedAnswer(
     return seedCycle;
   }
 
-  if ((phases.includes('B') || c1 || e || d) && path === '/api/v1/tags') {
+  if ((c1 || e || d) && path === '/api/v1/tags') {
     return plannedTags;
   }
 

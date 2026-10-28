@@ -7,6 +7,7 @@ import {
   ArrowRightLeft,
   ArrowUp,
   CalendarChevronsRight,
+  CalendarPlus,
   Ellipsis,
   FolderInput,
   Maximize2,
@@ -26,6 +27,7 @@ import { t } from '../../i18n/t';
 import type { LocalDate } from '../../lib/dates';
 import { useIsTouchLayout } from '../../lib/useIsMobile';
 import { useArchiveTaskAction } from '../archive/useArchiveActions';
+import { PlanPickerModal } from '../plan/PlanPicker';
 import { useOwnerTimeZone } from '../settings/ownerTimeZone';
 import { deadlinePresets } from '../task/deadlinePresets';
 import { MoveToProjectDialog } from '../task/MoveToProjectDialog';
@@ -140,6 +142,7 @@ interface CardMenuProps {
  * CardMenu is the one ⋯ of a Card (P-5, brief 9.3): `card.open`,
  * `postpone.title` (P-7, 9.15) for a Card with a Deadline that is not Completed
  * (the Agenda row menu and the Task modal menu show the same `PostponeItems`),
+ * `card.toPlan` with the `task.plan` picker (P-24, brief 8.6) on every Card,
  * `card.move` with the Project's Columns, `card.up`, `card.down`, `task.moveToProject`,
  * `archive.toArchive` for a Completed Card and the red `common.delete` behind
  * the P-4 confirm. It is the keyboard and mobile alternative to drag & drop, so
@@ -154,6 +157,7 @@ export function CardMenu({ card, columns, columnCardIds, onOpenTask }: CardMenuP
   const touch = useIsTouchLayout();
   const [opened, setOpened] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [planning, setPlanning] = useState(false);
 
   // A Card is never Archived, so the item is always available on the Board; it
   // is off while the Task has nowhere to go (brief 9.1).
@@ -226,6 +230,10 @@ export function CardMenu({ card, columns, columnCardIds, onOpenTask }: CardMenuP
           {card.deadlineDate === null || card.completedAt !== null ? null : (
             <PostponeItems task={card} touch={touch} />
           )}
+          {/* P-24: every Card, Completed ones too. */}
+          <Menu.Item leftSection={<CalendarPlus size={16} />} onClick={() => setPlanning(true)}>
+            {t('card.toPlan')}
+          </Menu.Item>
           {/* brief 9.3: `Menu.Sub` opens only on hover or ArrowRight, so a touch
               layout lists the Columns inline under the `card.move` label. */}
           {touch ? (
@@ -310,6 +318,7 @@ export function CardMenu({ card, columns, columnCardIds, onOpenTask }: CardMenuP
           onClose={() => setMoving(false)}
         />
       ) : null}
+      {planning ? <PlanPickerModal card={card} onClose={() => setPlanning(false)} /> : null}
     </Box>
   );
 }

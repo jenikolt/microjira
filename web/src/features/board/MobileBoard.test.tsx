@@ -256,6 +256,27 @@ describe('MobileBoard', () => {
     expect(screen.getAllByRole('region')).toHaveLength(1);
   });
 
+  it('shows the pool icon on the tab of the pool column', async () => {
+    // seed.md "Pool columns (phase C1)": «Сделать» of «Дом» is the Pool column.
+    serveBoard(() => ({
+      ...home,
+      columns: home.columns.map((item) => ({ ...item, isPool: item.name === 'Сделать' })),
+    }));
+    renderRoute('/projects/1', { routes });
+
+    await screen.findByRole('heading', { level: 1 });
+
+    // AC-2: the `inbox` icon of brief 7.6 on «Сделать 4» only; it is
+    // `aria-hidden`, so the accessible name stays the name and the count.
+    const [make, doing, done] = screen.getAllByRole('tab');
+
+    expect(make).toHaveAccessibleName('Сделать 4');
+    expect(make.querySelector('svg.lucide-inbox[aria-hidden="true"]')).not.toBeNull();
+    expect(doing.querySelector('svg.lucide-inbox')).toBeNull();
+    expect(done.querySelector('svg.lucide-inbox')).toBeNull();
+    expect(done.querySelector('svg.lucide-circle-check')).not.toBeNull();
+  });
+
   it('switches the shown column', async () => {
     const user = userEvent.setup({ delay: null });
 

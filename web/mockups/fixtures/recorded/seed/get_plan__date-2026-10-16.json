@@ -1,0 +1,47 @@
+{
+  "capacityTotalMinutes": 180,
+  "date": "2026-10-16",
+  "dateTagIds": [
+    2,
+    6
+  ],
+  "dayCapacityMinutes": 240,
+  "draft": null,
+  "notDone": [],
+  "planned": [
+    {
+      "columnId": 12,
+      "columnName": "Работы",
+      "completedAt": null,
+      "deadlineAt": 1792357200000,
+      "deadlineDate": "2026-10-18",
+      "deadlineTime": null,
+      "effectiveImportance": "normal",
+      "estimateMinutes": 480,
+      "overdue": false,
+      "planDate": "2026-10-16",
+      "projectColor": "orange",
+      "projectId": 3,
+      "projectName": "Ремонт",
+      "slackDays": 4,
+      "spentMinutes": 300,
+      "tagIds": [
+        2,
+        8
+      ],
+      "taskId": 19,
+      "title": "Покрасить стены в спальне",
+      "version": 1,
+      "warnings": {
+        "afterDeadline": false,
+        "exceedsDayCapacity": false,
+        "incompatibleTagIds": [],
+        "missingTagIds": []
+      },
+      "workMinutes": 180
+    }
+  ],
+  "predictedTagIds": [],
+  "today": "2026-10-14"
+}
+

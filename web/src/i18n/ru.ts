@@ -7,6 +7,8 @@ export const ru = {
   },
   nav: {
     agenda: 'Сроки',
+    // P-19, P-24, brief 6.1.
+    plan: 'План',
     timesheet: 'Журнал времени',
     projects: 'Проекты',
     newProject: 'Проект',
@@ -99,7 +101,52 @@ export const ru = {
         ', из них {n} вернутся из архива',
         ', из них {n} вернутся из архива',
       ],
+      // P-3, brief 7.2, 9.2.
+      pool: 'Пул для плана',
+      poolTooltip: 'Задачи из этой колонки предлагаются для плана',
     },
+  },
+  // P-24, brief 10.7, 12.2: the Day plan page and its rows.
+  plan: {
+    previousDay: 'Предыдущий день',
+    nextDay: 'Следующий день',
+    dayRules: 'Правила дней',
+    capacity: '{total} из {capacity}',
+    notDone: 'Не сделано раньше ({n})',
+    planned: 'План ({n})',
+    toToday: 'На сегодня',
+    unplan: 'Убрать из плана',
+    addFromPool: 'Добавить из пула',
+    slack: 'Запас {n} д',
+    slackMissed: 'Не успеть к сроку',
+    overdue: 'Просрочена',
+    noEstimate: 'без оценки',
+    empty: 'На этот день задач нет',
+    warningAfterDeadline: 'План позже срока',
+    warningMissingTags: 'Не подходит по тегам: {tags}',
+    warningIncompatible: 'Несовместимо с тегом дня: {tags}',
+    warningTooLarge: 'Не помещается в день — разбейте задачу',
+    warningSeparator: ' · ',
+    // P-24, brief 9.16: «Добавить из пула».
+    poolEmpty: 'В пулах нет задач',
+    poolColumn: '{project} · {column}',
+    add: 'Добавить',
+    // P-24, brief 9.17, 9.18: «Правила дней» and the Day rule editor.
+    dayCapacity: 'Время на задачи в день',
+    rulesEmpty: 'Правил пока нет',
+    rule: 'Правило дня',
+    newRule: 'Новое правило дня',
+    deleteRule: 'Удалить правило?',
+    ruleTag: 'Тег',
+    weekdays: 'Дни недели',
+    weekdayNames: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
+    weekdaySeparator: ', ',
+    detailSeparator: ' · ',
+    start: 'Начало',
+    end: 'Конец',
+    noEnd: 'Без конца',
+    openRange: 'с {date}',
+    ownCapacity: 'Своё время на задачи',
   },
   archive: {
     toArchive: 'В архив',
@@ -125,6 +172,8 @@ export const ru = {
     // P-23, brief 7.3: the Importance icon and the «+N» Tag chip.
     highImportance: 'Высокая важность',
     moreTags: '+{n}',
+    // P-5, P-24, brief 9.3.
+    toPlan: 'В план…',
   },
   agenda: {
     group: {
@@ -203,6 +252,9 @@ export const ru = {
     tags: 'Теги',
     addTag: 'Добавить тег',
     tooManyTags: 'Не больше 10 тегов',
+    // P-24, brief 8.1, 8.6.
+    plan: 'План',
+    notPlanned: 'Не запланирована',
   },
   deadline: {
     nextMonday: 'Понедельник',
@@ -277,6 +329,8 @@ export const ru = {
       partsAnd: ' и ',
       partsComma: ', ',
       deleteTasks: ['{n} задаче', '{n} задачах', '{n} задачах'],
+      // P-23: the Day rule part of the delete text.
+      deleteDayRules: ['{n} правиле дня', '{n} правилах дня', '{n} правилах дня'],
     },
     // P-13, P-18, brief 10.5.
     archive: {

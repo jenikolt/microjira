@@ -1,0 +1,164 @@
+{
+  "capacityTotalMinutes": 210,
+  "date": "2026-10-14",
+  "dateTagIds": [
+    6
+  ],
+  "dayCapacityMinutes": 240,
+  "draft": null,
+  "notDone": [
+    {
+      "columnId": 1,
+      "columnName": "Сделать",
+      "completedAt": null,
+      "deadlineAt": null,
+      "deadlineDate": null,
+      "deadlineTime": null,
+      "effectiveImportance": "high",
+      "estimateMinutes": null,
+      "overdue": false,
+      "planDate": "2026-10-13",
+      "projectColor": "teal",
+      "projectId": 1,
+      "projectName": "Дом",
+      "slackDays": null,
+      "spentMinutes": 0,
+      "tagIds": [
+        4
+      ],
+      "taskId": 3,
+      "title": "Записаться к стоматологу",
+      "version": 1,
+      "warnings": {
+        "afterDeadline": false,
+        "exceedsDayCapacity": false,
+        "incompatibleTagIds": [],
+        "missingTagIds": []
+      },
+      "workMinutes": 30
+    }
+  ],
+  "planned": [
+    {
+      "columnId": 6,
+      "columnName": "В работе",
+      "completedAt": null,
+      "deadlineAt": 1792227600000,
+      "deadlineDate": "2026-10-17",
+      "deadlineTime": "12:00",
+      "effectiveImportance": "high",
+      "estimateMinutes": 360,
+      "overdue": false,
+      "planDate": "2026-10-14",
+      "projectColor": "blue",
+      "projectId": 2,
+      "projectName": "Работа",
+      "slackDays": 3,
+      "spentMinutes": 210,
+      "tagIds": [
+        6
+      ],
+      "taskId": 12,
+      "title": "Подготовить отчёт за квартал",
+      "version": 1,
+      "warnings": {
+        "afterDeadline": false,
+        "exceedsDayCapacity": false,
+        "incompatibleTagIds": [],
+        "missingTagIds": []
+      },
+      "workMinutes": 150
+    },
+    {
+      "columnId": 2,
+      "columnName": "В работе",
+      "completedAt": null,
+      "deadlineAt": 1791990000000,
+      "deadlineDate": "2026-10-14",
+      "deadlineTime": "18:00",
+      "effectiveImportance": "normal",
+      "estimateMinutes": 60,
+      "overdue": false,
+      "planDate": "2026-10-14",
+      "projectColor": "teal",
+      "projectId": 1,
+      "projectName": "Дом",
+      "slackDays": 0,
+      "spentMinutes": 30,
+      "tagIds": [
+        3
+      ],
+      "taskId": 5,
+      "title": "Починить кран на кухне",
+      "version": 1,
+      "warnings": {
+        "afterDeadline": false,
+        "exceedsDayCapacity": false,
+        "incompatibleTagIds": [],
+        "missingTagIds": []
+      },
+      "workMinutes": 30
+    },
+    {
+      "columnId": 10,
+      "columnName": "Идеи",
+      "completedAt": null,
+      "deadlineAt": 1792184400000,
+      "deadlineDate": "2026-10-16",
+      "deadlineTime": null,
+      "effectiveImportance": "normal",
+      "estimateMinutes": null,
+      "overdue": false,
+      "planDate": "2026-10-14",
+      "projectColor": "orange",
+      "projectId": 3,
+      "projectName": "Ремонт",
+      "slackDays": 3,
+      "spentMinutes": 0,
+      "tagIds": [],
+      "taskId": 16,
+      "title": "Выбрать плитку для ванной",
+      "version": 1,
+      "warnings": {
+        "afterDeadline": false,
+        "exceedsDayCapacity": false,
+        "incompatibleTagIds": [],
+        "missingTagIds": []
+      },
+      "workMinutes": 30
+    },
+    {
+      "columnId": 3,
+      "columnName": "Готово",
+      "completedAt": 1791792000000,
+      "deadlineAt": 1791838800000,
+      "deadlineDate": "2026-10-12",
+      "deadlineTime": null,
+      "effectiveImportance": "low",
+      "estimateMinutes": 15,
+      "overdue": false,
+      "planDate": "2026-10-14",
+      "projectColor": "teal",
+      "projectId": 1,
+      "projectName": "Дом",
+      "slackDays": null,
+      "spentMinutes": 10,
+      "tagIds": [
+        3
+      ],
+      "taskId": 6,
+      "title": "Заменить лампочку в коридоре",
+      "version": 1,
+      "warnings": {
+        "afterDeadline": false,
+        "exceedsDayCapacity": false,
+        "incompatibleTagIds": [],
+        "missingTagIds": []
+      },
+      "workMinutes": 5
+    }
+  ],
+  "predictedTagIds": [],
+  "today": "2026-10-14"
+}
+

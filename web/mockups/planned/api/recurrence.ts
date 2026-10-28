@@ -1,4 +1,4 @@
-import type { IsoWeekday } from './plan';
+import type { IsoWeekday } from '@product/api/gen/model';
 
 /*
  * The planned Recurrence types of phase P (ADR 0008, task 048): the

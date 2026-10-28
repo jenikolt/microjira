@@ -16,6 +16,7 @@ import { DatePickerInput } from '@mantine/dates';
 import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
 import { errorMessage } from '@product/api/errors';
+import { periodRangeText } from '@product/features/plan/DayRulesDialog';
 import { useOwnerTimeZone } from '@product/features/settings/ownerTimeZone';
 import {
   EditTimeEntryButton,
@@ -43,7 +44,6 @@ import {
 import { type Tag, useListTags } from '../../api/tags';
 import { ru } from '../../src/i18n/ru';
 import { format, t } from '../../src/i18n/t';
-import { periodRangeText } from '../plan/DayRulesDialog';
 
 /** The widths of brief 10.5 «Цикл». */
 const LENGTH_WIDTH = 120;

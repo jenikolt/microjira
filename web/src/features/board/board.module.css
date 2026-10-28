@@ -113,6 +113,12 @@
   color: var(--mj-final);
 }
 
+/* The Pool icon of a Column header (brief 7.2): the Final icon's box, dimmed. */
+.poolIcon {
+  display: flex;
+  color: var(--mantine-color-dimmed);
+}
+
 .headerSpacer {
   flex: 1 1 auto;
 }

@@ -1,7 +1,7 @@
 import { Chip, Group, NumberInput, Radio, Stack } from '@mantine/core';
+import type { IsoWeekday } from '@product/api/gen/model';
 import { plural } from '@product/i18n/plural';
 import { useState } from 'react';
-import type { IsoWeekday } from '../../api/plan';
 import type { Recurrence, RecurrenceKind } from '../../api/recurrence';
 import { ru } from '../../src/i18n/ru';
 import { format, t } from '../../src/i18n/t';

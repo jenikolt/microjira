@@ -10,6 +10,7 @@ import {
   MAX_TAG_CHIPS,
 } from '@product/features/board/Card';
 import classes from '@product/features/board/Card.module.css';
+import { CardMenu } from '@product/features/board/CardMenu';
 import { DeadlineChip } from '@product/features/board/DeadlineChip';
 import { useOpenTask } from '@product/features/task/useOpenTask';
 import { SpentEstimate } from '@product/features/time/SpentEstimateItem';
@@ -19,7 +20,6 @@ import { BellOff, ChevronsUp, CircleCheck, ListChecks, Paperclip, Repeat } from 
 import { useCallback } from 'react';
 import type { RecurrenceCardField } from '../../../api/recurrence';
 import { t } from '../../i18n/t';
-import { CardMenu } from './CardMenu';
 
 /*
  * The planned Card (ADR 0008): the product Card of `web/src` plus the phase P

@@ -9,26 +9,28 @@ import type { Task } from '@product/api/gen/model';
 import { DEADLINE_TEXT_COLOR } from '@product/features/board/DeadlineChip';
 import { useOwnerTimeZone } from '@product/features/settings/ownerTimeZone';
 import { deadlinePresets } from '@product/features/task/deadlinePresets';
-import { MAX_TAGS, TAG_NAME_MAX_LENGTH, TagRows } from '@product/features/task/TaskProperties';
+import {
+  MAX_TAGS,
+  PlanRow,
+  TAG_NAME_MAX_LENGTH,
+  TagRows,
+} from '@product/features/task/TaskProperties';
 import type { TaskAutosave, TaskFieldsPatch } from '@product/features/task/useTaskAutosave';
 import { calendarLabelFormats, deadlineState, formatDeadline } from '@product/lib/dates';
 import { useQueryClient } from '@tanstack/react-query';
-import { Calendar, CalendarDays, Repeat, TriangleAlert } from 'lucide-react';
+import { Calendar, Repeat, TriangleAlert } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
-import type { PlanDateField } from '../../../api/plan';
 import type { Recurrence, RecurrenceField } from '../../../api/recurrence';
-import { PlanPicker } from '../../../features/plan/PlanPicker';
 import { RecurrencePicker, recurrenceLabel } from '../../../features/task/RecurrencePicker';
 import { t } from '../../i18n/t';
 
 /*
  * The planned Task properties (ADR 0008): the product block of `web/src` plus
- * the phase C1 row «План» of brief 8.1 and 8.6 (task 047) before «Важность»,
- * and the phase P row «Повтор» of brief 8.1 and 8.7 (task 048) before «План».
- * A Task without the planned fields shows no planned row (brief §14 rule 5).
+ * the phase P row «Повтор» of brief 8.1 and 8.7 (task 048) before «План».
+ * A Task without the planned field shows no planned row (brief §14 rule 5).
  */
 
-export { MAX_TAGS, TAG_NAME_MAX_LENGTH, TagRows };
+export { MAX_TAGS, PlanRow, TAG_NAME_MAX_LENGTH, TagRows };
 
 /** The `HH:mm` of a Time entry value that is complete enough to save (A-7). */
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -37,7 +39,7 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const LABEL_WIDTH = 104;
 
 export interface TaskPropertiesProps {
-  task: Task & PlanDateField & RecurrenceField;
+  task: Task & RecurrenceField;
   autosave: TaskAutosave;
 }
 
@@ -59,9 +61,11 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
  * TaskProperties is the property block of the right pane (P-15, brief 8.1, 8.2):
  * `task.column` as a Select of the Board Columns that moves the Task,
  * `task.deadline` as a button with the Deadline in its state color and the P-7
- * popover, and `task.mute`. The move runs through `runExclusive`, so it never
- * races a save of the same Task (P-5, P-6). An Archived Task is read-only
- * (P-13): all three controls are disabled and the popover never opens.
+ * popover, `task.plan` with the «План» popover of P-24 (brief 8.1, 8.6), the
+ * Importance and Tags rows of P-23 (brief 8.1, 8.8), and
+ * `task.mute`. The move runs through `runExclusive`, so it never races a save
+ * of the same Task (P-5, P-6). An Archived Task is read-only (P-13): every
+ * control is disabled and the popover never opens.
  */
 export function TaskProperties({ task, autosave }: TaskPropertiesProps) {
   const queryClient = useQueryClient();
@@ -202,15 +206,13 @@ export function TaskProperties({ task, autosave }: TaskPropertiesProps) {
           }}
         />
       )}
-      {task.planDate === undefined ? null : (
-        <PlanRow
-          planDate={task.planDate}
-          archived={archived}
-          onPick={(planDate) => {
-            void autosave.save({ planDate } as TaskFieldsPatch);
-          }}
-        />
-      )}
+      <PlanRow
+        planDate={task.planDate ?? null}
+        archived={archived}
+        onPick={(planDate) => {
+          void autosave.save({ planDate });
+        }}
+      />
       <TagRows task={task} archived={archived} autosave={autosave} />
       <Row label={t('task.mute')}>
         <Box style={{ flex: 1 }} />
@@ -268,53 +270,6 @@ function RecurrenceRow({ recurrence, archived, onChange }: RecurrenceRowProps) {
         </Popover.Target>
         <Popover.Dropdown p={12}>
           <RecurrencePicker value={recurrence} onChange={onChange} />
-        </Popover.Dropdown>
-      </Popover>
-    </Row>
-  );
-}
-
-interface PlanRowProps {
-  planDate: string | null;
-  archived: boolean;
-  onPick: (planDate: string | null) => void;
-}
-
-/**
- * PlanRow is the phase C1 row «План» of brief 8.1: a Button like «Срок» with
- * the Plan date in the P-7 date display and in text color, because a Plan
- * date has no state colors; without one `task.notPlanned`. The «План» popover
- * of 8.6 saves a pick at once and closes.
- */
-function PlanRow({ planDate, archived, onPick }: PlanRowProps) {
-  const timeZone = useOwnerTimeZone();
-  const [open, setOpen] = useState(false);
-
-  return (
-    <Row label={t('task.plan')}>
-      <Popover position="bottom-end" offset={8} opened={open} onChange={setOpen} trapFocus>
-        <Popover.Target>
-          <Button
-            style={{ flex: 1 }}
-            variant="default"
-            justify="flex-start"
-            leftSection={<CalendarDays size={16} />}
-            disabled={archived}
-            onClick={() => setOpen((value) => !value)}
-          >
-            {planDate === null
-              ? t('task.notPlanned')
-              : formatDeadline(planDate, null, timeZone, Date.now())}
-          </Button>
-        </Popover.Target>
-        <Popover.Dropdown>
-          <PlanPicker
-            value={planDate}
-            onPick={(value) => {
-              setOpen(false);
-              onPick(value);
-            }}
-          />
         </Popover.Dropdown>
       </Popover>
     </Row>

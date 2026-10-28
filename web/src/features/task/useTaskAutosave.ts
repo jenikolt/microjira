@@ -10,6 +10,7 @@ import { getListProjectsQueryKey } from '../../api/gen/endpoints/projects/projec
 import { getGetTaskQueryKey, updateTask } from '../../api/gen/endpoints/tasks/tasks';
 import type { Task, TaskPatch } from '../../api/gen/model';
 import { t } from '../../i18n/t';
+import { invalidatePlanQueries } from '../plan/planCache';
 
 /** The fields a field of the Task modal may change; the engine adds `version`. */
 export type TaskFieldsPatch = Omit<TaskPatch, 'version'>;
@@ -125,6 +126,8 @@ export function useTaskAutosave(task: Task) {
     ]) {
       void queryClient.invalidateQueries({ queryKey }, { cancelRefetch: false });
     }
+    // A Day plan row shows the Title, the Plan date and the Time fields of its Task.
+    invalidatePlanQueries(queryClient);
   }
 
   /** The optimistic merge of the four fields of `OPTIMISTIC_FIELDS`. */

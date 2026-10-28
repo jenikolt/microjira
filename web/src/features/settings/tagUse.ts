@@ -46,14 +46,19 @@ export function tagDetails(tag: Tag, names: Map<number, string>): string {
 /**
  * tagUseParts are the parts of the delete question of P-23, each in its
  * one/few/many form: the Tasks that have the Tag (`taskCount` counts Archived
- * Tasks too). A part with 0 is dropped, so a Tag is used when the list is not
- * empty, and an unused Tag is deleted at once.
+ * Tasks too), then the Day rules that give it. A part with 0 is dropped, so a
+ * Tag is used when the list is not empty, and an unused Tag is deleted at once.
  */
 export function tagUseParts(tag: Tag): string[] {
   const parts: string[] = [];
+  const dayRules = tag.dayRuleCount ?? 0;
 
   if (tag.taskCount > 0) {
     parts.push(format(plural(tag.taskCount, ru.settings.tags.deleteTasks), { n: tag.taskCount }));
+  }
+
+  if (dayRules > 0) {
+    parts.push(format(plural(dayRules, ru.settings.tags.deleteDayRules), { n: dayRules }));
   }
 
   return parts;

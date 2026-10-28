@@ -436,3 +436,133 @@ describe('Column', () => {
     });
   });
 });
+
+/**
+ * seed.md "Pool columns (phase C1)": «Сделать» of «Дом» is the Pool column;
+ * «Готово» stays the Final one. The Pool flag is optional until the contract
+ * close, so every Column carries it here as the server sends it.
+ */
+const poolHome: Board = {
+  ...homeBoard,
+  columns: homeBoard.columns.map((item) => ({ ...item, isPool: item.name === 'Сделать' })),
+};
+
+/** seed.md «Работа»: «Бэклог» is the Pool column, «Готово» and «Отменено» are Final. */
+const poolWork: Board = {
+  project: { ...homeBoard.project, id: 2, name: 'Работа', color: 'blue', position: 1 },
+  columns: [
+    { ...column(21, 'Бэклог', 0, 2), projectId: 2, isPool: true },
+    { ...column(22, 'Сделать', 1, 2), projectId: 2, isPool: false },
+    { ...column(23, 'В работе', 2, 1), projectId: 2, isPool: false },
+    { ...column(24, 'На проверке', 3, 1), projectId: 2, isPool: false },
+    { ...column(25, 'Готово', 4, 1), projectId: 2, isFinal: true, isPool: false },
+    { ...column(26, 'Отменено', 5, 1), projectId: 2, isFinal: true, isPool: false },
+  ],
+  cards: [],
+};
+
+describe('Pool column', () => {
+  it('shows the pool icon with its tooltip on the pool column only', async () => {
+    const user = userEvent.setup();
+
+    server.use(
+      http.get(boardPath, () => HttpResponse.json(poolHome)),
+      http.get('/api/v1/projects/2/board', () => HttpResponse.json(poolWork)),
+    );
+
+    const page = renderRoute('/projects/1');
+
+    await screen.findByRole('heading', { level: 1 });
+
+    // AC-2: the `inbox` icon of P-3 on «Сделать» of «Дом» and on no other Column.
+    const withIcon = screen
+      .getAllByRole('region')
+      .filter((region) => region.querySelector(`.${classes.poolIcon} svg.lucide-inbox`) !== null)
+      .map((region) => region.getAttribute('aria-label'));
+
+    expect(withIcon).toEqual(['Сделать']);
+
+    const icon = screen
+      .getByRole('region', { name: 'Сделать' })
+      .querySelector(`.${classes.poolIcon} svg`);
+
+    await user.hover(icon as Element);
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Задачи из этой колонки предлагаются для плана',
+    );
+
+    // «Бэклог» of «Работа» is the other Pool column of the seed.
+    await act(async () => {
+      await page.router.navigate('/projects/2');
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Работа');
+    });
+
+    const workIcons = screen
+      .getAllByRole('region')
+      .filter((region) => region.querySelector(`.${classes.poolIcon}`) !== null)
+      .map((region) => region.getAttribute('aria-label'));
+
+    expect(workIcons).toEqual(['Бэклог']);
+  });
+
+  it('menu pool item', async () => {
+    const user = userEvent.setup();
+    const patches: { columnId: number; body: unknown }[] = [];
+
+    server.use(
+      http.get(boardPath, () => HttpResponse.json(poolHome)),
+      http.patch('/api/v1/columns/:columnId', async ({ request, params }) => {
+        const body = await request.json();
+        const columnId = Number(params.columnId);
+
+        patches.push({ columnId, body });
+
+        return HttpResponse.json({
+          ...poolHome.columns.find((item) => item.id === columnId),
+          isPool: true,
+        });
+      }),
+    );
+
+    renderRoute('/projects/1');
+
+    await screen.findByRole('heading', { level: 1 });
+
+    // AC-3: the Pool column is never Final, so «Финальная колонка» is off there.
+    await openMenu(user, 'Сделать');
+
+    expect(
+      await screen.findByRole('menuitemcheckbox', { name: 'Финальная колонка' }),
+    ).toBeDisabled();
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Пул для плана' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await user.keyboard('{Escape}');
+
+    // A Final column is never the Pool column.
+    await openMenu(user, 'Готово');
+
+    expect(await screen.findByRole('menuitemcheckbox', { name: 'Пул для плана' })).toBeDisabled();
+    await user.keyboard('{Escape}');
+
+    // P-3: a check moves the flag at once, without a dialog; the server moves
+    // it off the other Column, so the request carries only the flag.
+    await openMenu(user, 'В работе');
+
+    const pool = await screen.findByRole('menuitemcheckbox', { name: 'Пул для плана' });
+
+    expect(pool).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Финальная колонка' })).toBeEnabled();
+
+    await user.click(pool);
+
+    await waitFor(() => {
+      expect(patches).toEqual([{ columnId: 12, body: { isPool: true } }]);
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});

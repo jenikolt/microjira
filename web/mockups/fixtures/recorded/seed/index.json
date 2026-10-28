@@ -302,5 +302,45 @@
     "status": 200,
     "contentType": "application/json",
     "file": "get_timesheet__week-2026-W43.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/plan",
+    "query": "date=2026-10-14",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_plan__date-2026-10-14.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/plan",
+    "query": "date=2026-10-15",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_plan__date-2026-10-15.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/plan",
+    "query": "date=2026-10-16",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_plan__date-2026-10-16.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/plan/pool",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_plan_pool.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/day-rules",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_day-rules.json"
   }
 ]

@@ -1,0 +1,42 @@
+[
+  {
+    "capacityMinutes": null,
+    "createdAt": 1791100800000,
+    "endDate": null,
+    "id": 1,
+    "startDate": null,
+    "tagId": 6,
+    "updatedAt": 1791100800000,
+    "weekdays": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ]
+  },
+  {
+    "capacityMinutes": 120,
+    "createdAt": 1791100800000,
+    "endDate": null,
+    "id": 2,
+    "startDate": null,
+    "tagId": 1,
+    "updatedAt": 1791100800000,
+    "weekdays": [
+      6,
+      7
+    ]
+  },
+  {
+    "capacityMinutes": null,
+    "createdAt": 1791100800000,
+    "endDate": "2026-10-18",
+    "id": 3,
+    "startDate": "2026-10-16",
+    "tagId": 2,
+    "updatedAt": 1791100800000,
+    "weekdays": []
+  }
+]
+

@@ -17,9 +17,8 @@ interface SidebarProps {
 
 /*
  * The planned Sidebar (ADR 0008): the product Sidebar of `web/src` plus the
- * phase C1 item «План» of brief 6.1 (task 047), after «Сроки», and the phase
- * E item «Статистика» (task 049), after «Журнал времени», both without a
- * Badge. Brief §13 gives them to every frame with the sidebar or the mobile
+ * phase E item «Статистика» (task 049), after «Журнал времени», without a
+ * Badge. Brief §13 gives it to every frame with the sidebar or the mobile
  * Drawer.
  */
 
@@ -73,7 +72,7 @@ export function Sidebar({ inDrawer = false, onNavigate }: SidebarProps) {
             leftSection={<CalendarClock size={16} />}
             rightSection={<AgendaBadge />}
           />
-          {/* Phase C1 (P-19, P-24): the Day plan, no Badge. */}
+          {/* P-19, P-24: the Day plan, no Badge. */}
           <NavLink
             component={RouterNavLink}
             to="/plan"

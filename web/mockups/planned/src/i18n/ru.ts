@@ -9,52 +9,13 @@ export const ru = {
   ...productRu,
   nav: {
     ...productRu.nav,
-    // Phase C1 (P-19, P-24, brief 6.1).
-    plan: 'План',
     // Phase E (P-19, P-28, brief 6.1).
     stats: 'Статистика',
   },
-  // Phase C1 (P-24, brief 9.16–9.18, 10.7, 12.2).
   plan: {
-    previousDay: 'Предыдущий день',
-    nextDay: 'Следующий день',
-    suggest: 'Предложить план',
-    dayRules: 'Правила дней',
-    capacity: '{total} из {capacity}',
-    notDone: 'Не сделано раньше ({n})',
-    planned: 'План ({n})',
-    toToday: 'На сегодня',
-    unplan: 'Убрать из плана',
-    addFromPool: 'Добавить из пула',
-    slack: 'Запас {n} д',
-    slackMissed: 'Не успеть к сроку',
-    overdue: 'Просрочена',
-    noEstimate: 'без оценки',
-    empty: 'На этот день задач нет',
-    warningAfterDeadline: 'План позже срока',
-    warningMissingTags: 'Не подходит по тегам: {tags}',
-    warningIncompatible: 'Несовместимо с тегом дня: {tags}',
-    warningTooLarge: 'Не помещается в день — разбейте задачу',
-    warningSeparator: ' · ',
-    poolEmpty: 'В пулах нет задач',
-    poolColumn: '{project} · {column}',
-    add: 'Добавить',
-    dayCapacity: 'Время на задачи в день',
-    rulesEmpty: 'Правил пока нет',
-    rule: 'Правило дня',
-    newRule: 'Новое правило дня',
-    deleteRule: 'Удалить правило?',
-    ruleTag: 'Тег',
-    weekdays: 'Дни недели',
-    weekdayNames: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
-    weekdaySeparator: ', ',
-    detailSeparator: ' · ',
-    start: 'Начало',
-    end: 'Конец',
-    noEnd: 'Без конца',
-    openRange: 'с {date}',
-    ownCapacity: 'Своё время на задачи',
+    ...productRu.plan,
     // Phase C2 (P-25, brief 10.7, 12.2).
+    suggest: 'Предложить план',
     draft: 'Предложенный план',
     draftEmpty: 'Нечего предложить',
     acceptAll: 'Принять всё',
@@ -73,18 +34,10 @@ export const ru = {
     ...productRu.board,
     column: {
       ...productRu.board.column,
-      // Phase C1 (P-3, brief 7.2, 9.2).
-      pool: 'Пул для плана',
-      poolTooltip: 'Задачи из этой колонки предлагаются для плана',
       // Phase E (P-6, brief 9.2): the kind of a Final column.
       kindCompletion: 'Выполнено',
       kindCancellation: 'Отменено',
     },
-  },
-  card: {
-    ...productRu.card,
-    // Phase C1 (P-5, P-24, brief 9.3).
-    toPlan: 'В план…',
   },
   settings: {
     ...productRu.settings,
@@ -108,11 +61,6 @@ export const ru = {
         next_column: 'В следующую колонку',
         open: 'Открыть',
       },
-    },
-    tags: {
-      ...productRu.settings.tags,
-      // Phase C1 (P-23): the Day rule part of the delete text.
-      deleteDayRules: ['{n} правиле дня', '{n} правилах дня', '{n} правилах дня'],
     },
     // Phase D (P-29, brief 9.21, 10.5, 12.2).
     cycle: {
@@ -138,9 +86,6 @@ export const ru = {
   },
   task: {
     ...productRu.task,
-    // Phase C1 (P-24, brief 8.1, 8.6, 12.2).
-    plan: 'План',
-    notPlanned: 'Не запланирована',
     // Phase P (P-27, brief 7.3, 8.1, 8.7, 12.2).
     recurrence: 'Повтор',
     noRecurrence: 'Без повтора',

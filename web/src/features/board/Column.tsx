@@ -2,7 +2,7 @@ import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Text, TextInput, Tooltip } from '@mantine/core';
-import { CircleCheck } from 'lucide-react';
+import { CircleCheck, Inbox } from 'lucide-react';
 import { useState } from 'react';
 import type { Card as CardModel, Column as ColumnModel } from '../../api/gen/model';
 import { t } from '../../i18n/t';
@@ -39,7 +39,7 @@ interface ColumnProps {
 
 /**
  * Column is one Column of the Board (P-3, brief 7.2): the header with the name,
- * the Task count, the Final icon and the ⋯ menu, then its Cards with 6 px
+ * the Task count, the Final or the Pool icon and the ⋯ menu, then its Cards with 6 px
  * between them and the quick add under the last one. An empty Column is its
  * header and the quick add. The Card list is the droppable of A-14.8, so a Card
  * drops into an empty Column as well; the header is the drag surface of the
@@ -195,6 +195,14 @@ export function Column({
           <Tooltip label={t('board.column.finalTooltip')}>
             <span className={classes.finalIcon}>
               <CircleCheck size={14} />
+            </span>
+          </Tooltip>
+        ) : null}
+        {/* A Column is never both a Final and a Pool column (P-3). */}
+        {column.isPool === true ? (
+          <Tooltip label={t('board.column.poolTooltip')}>
+            <span className={classes.poolIcon}>
+              <Inbox size={14} />
             </span>
           </Tooltip>
         ) : null}

@@ -9,34 +9,51 @@ import {
   TextInput,
   UnstyledButton,
 } from '@mantine/core';
-import { DeadlineChip } from '@product/features/board/DeadlineChip';
-import { useIsDesktop } from '@product/lib/useIsDesktop';
-import { projectColorVar } from '@product/theme/projectColor';
+import { notifications } from '@mantine/notifications';
+import { useQueryClient } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { useState } from 'react';
-import { type PoolTask, planTasks, useListPoolTasks } from '../../api/plan';
-import { t } from '../../src/i18n/t';
+import { errorMessage } from '../../api/errors';
+import { getGetAgendaQueryKey } from '../../api/gen/endpoints/agenda/agenda';
+import { getGetBoardQueryKey } from '../../api/gen/endpoints/board/board';
+import { planTasks, useListPoolTasks } from '../../api/gen/endpoints/plan/plan';
+import { getGetTaskQueryKey } from '../../api/gen/endpoints/tasks/tasks';
+import type { PoolTask } from '../../api/gen/model';
+import { t } from '../../i18n/t';
+import { useIsDesktop } from '../../lib/useIsDesktop';
+import { projectColorVar } from '../../theme/projectColor';
+import { DeadlineChip } from '../board/DeadlineChip';
+import { invalidatePlanQueries } from './planCache';
 
 export interface AddFromPoolDialogProps {
   opened: boolean;
   onClose: () => void;
-  /** The shown date: «Добавить» makes it the Plan date of every checked Task. */
+  /** The shown date: `plan.add` makes it the Plan date of every checked Task. */
   date: string;
 }
 
-/** P-12 search: ignoring case, «ё» = «е». */
+/** The letters yo and ye: the P-12 search reads the first as the second. */
+const YO = String.fromCodePoint(0x0451);
+const YE = String.fromCodePoint(0x0435);
+
+/** P-12 search: ignoring case, yo = ye. */
 function normalize(value: string): string {
-  return value.toLowerCase().replaceAll('ё', 'е');
+  return value.toLowerCase().replaceAll(YO, YE);
 }
 
 /**
- * AddFromPoolDialog is «Добавить из пула» of brief 9.16 (P-24): the search, the
+ * AddFromPoolDialog is `plan.addFromPool` of brief 9.16 (P-24): the search, the
  * list of the Pool Tasks without a Plan date in sidebar order and Position, a
- * Checkbox per row that a click anywhere on the row toggles, and «Добавить»,
- * disabled until a row is checked.
+ * Checkbox per row that a click anywhere on the row toggles, and `plan.add`,
+ * disabled until a row is checked. `plan.add` plans the checked Tasks on the
+ * shown date in one `planTasks`, closes the dialog and clears the search and
+ * the checks; an error shows the red notification of the Card menu, and either
+ * way the cache rule of a Plan date write refetches every Day plan, the pool,
+ * the Tasks and their Boards.
  */
 export function AddFromPoolDialog({ opened, onClose, date }: AddFromPoolDialogProps) {
-  const pool = useListPoolTasks({ enabled: opened });
+  const queryClient = useQueryClient();
+  const pool = useListPoolTasks({ query: { enabled: opened } });
   const [query, setQuery] = useState('');
   const [checked, setChecked] = useState<number[]>([]);
   const tasks = pool.data ?? [];
@@ -51,6 +68,26 @@ export function AddFromPoolDialog({ opened, onClose, date }: AddFromPoolDialogPr
     setQuery('');
     setChecked([]);
     onClose();
+  };
+
+  const add = () => {
+    const planned = tasks.filter((task) => checked.includes(task.taskId));
+
+    planTasks({ date, taskIds: checked })
+      .catch((error: unknown) => {
+        notifications.show({ color: 'red', message: errorMessage(error) });
+      })
+      .finally(() => {
+        invalidatePlanQueries(queryClient);
+        void queryClient.invalidateQueries({ queryKey: getGetAgendaQueryKey() });
+        for (const task of planned) {
+          void queryClient.invalidateQueries({ queryKey: getGetTaskQueryKey(task.taskId) });
+        }
+        for (const projectId of new Set(planned.map((task) => task.projectId))) {
+          void queryClient.invalidateQueries({ queryKey: getGetBoardQueryKey(projectId) });
+        }
+      });
+    close();
   };
 
   return (
@@ -82,13 +119,7 @@ export function AddFromPoolDialog({ opened, onClose, date }: AddFromPoolDialogPr
         <Button variant="default" onClick={close}>
           {t('common.cancel')}
         </Button>
-        <Button
-          disabled={checked.length === 0}
-          onClick={() => {
-            void planTasks({ date, taskIds: checked });
-            close();
-          }}
-        >
+        <Button disabled={checked.length === 0} onClick={add}>
           {t('plan.add')}
         </Button>
       </Group>

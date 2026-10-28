@@ -1,12 +1,18 @@
 import { Box, Button, ColorSwatch, Group, Text, UnstyledButton } from '@mantine/core';
 import { useHover } from '@mantine/hooks';
 import { DeadlineChip } from '@product/features/board/DeadlineChip';
+import {
+  ProjectCell,
+  TitleLine,
+  WarningLine,
+  WorkText,
+  workView,
+} from '@product/features/plan/DayPlanRow';
 import { useIsDesktop } from '@product/lib/useIsDesktop';
 import { projectColorVar } from '@product/theme/projectColor';
 import dayjs from 'dayjs';
 import type { PlanDraftItem } from '../../api/plan';
 import { t } from '../../src/i18n/t';
-import { ProjectCell, TitleLine, WarningLine, WorkText, workView } from './DayPlanRow';
 import classes from './PlanDraft.module.css';
 
 /** The width of the fixed cells of a desktop row (brief 10.7). */

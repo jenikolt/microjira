@@ -1,7 +1,7 @@
 import { Box, Button, Scroller, Tabs, TextInput } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useQueryClient } from '@tanstack/react-query';
-import { CircleCheck, Plus } from 'lucide-react';
+import { CircleCheck, Inbox, Plus } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../../api/errors';
 import { ApiError } from '../../api/fetcher';
@@ -117,6 +117,9 @@ export function MobileBoard({ projectId, columns, filter, renderColumn }: Mobile
                   <span className={classes.mobileTabCount}>{count}</span>
                   {column.isFinal ? (
                     <CircleCheck size={14} color="var(--mj-final)" aria-hidden />
+                  ) : null}
+                  {column.isPool === true ? (
+                    <Inbox size={14} color="var(--mantine-color-dimmed)" aria-hidden />
                   ) : null}
                 </span>
               </Tabs.Tab>

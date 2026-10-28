@@ -20,9 +20,9 @@ const lampTask = '{task:Заменить лампочку в коридоре}';
 
 /**
  * The Task modal frames of brief §13 (rows 45–48, 50–59): task 064 Part A,
- * 48 of task 045 (built by 070), (phase B) 45 and 50 of task 046, (phase C1) 46
- * and the row «План» of 50 of task 047, (phase P) 47 and the row «Повтор» of
- * 50 of task 048.
+ * 48 of task 045 (built by 070), (phase B) 45 and 50 of task 046, 46 and the
+ * row «План» of 50 of task 047 (built by 072), (phase P) 47 and the row
+ * «Повтор» of 50 of task 048.
  */
 export const taskModalFrames: FrameDef[] = [
   {
@@ -38,13 +38,12 @@ export const taskModalFrames: FrameDef[] = [
     ],
   },
   {
-    // Phase C1 (brief 8.6): the «План» popover of «Написать ТЗ на лендинг»,
+    // Brief 8.6 (task 047, built by 072): the «План» popover of «Написать ТЗ на лендинг»,
     // which has no Plan date.
     id: '46-task-plan-picker',
     variants: ['D/L'],
     url: landingUrl,
     instance: 'seed',
-    phases: ['C1'],
     play: [{ action: 'click', target: { role: 'button', name: 'Не запланирована' } }],
   },
   {
@@ -54,7 +53,7 @@ export const taskModalFrames: FrameDef[] = [
     variants: ['D/L'],
     url: '/projects/<Дом>?task=<Оплатить коммунальные услуги>',
     instance: 'seed',
-    phases: ['C1', 'P'],
+    phases: ['P'],
     play: [{ action: 'click', target: { role: 'button', name: 'Каждый месяц' } }],
   },
   {
@@ -94,7 +93,7 @@ export const taskModalFrames: FrameDef[] = [
     variants: ['D/L', 'D/D', 'M/L', 'M/D'],
     url: landingUrl,
     instance: 'seed',
-    phases: ['C1', 'P'],
+    phases: ['P'],
   },
   {
     id: '51-task-modal-checklist',

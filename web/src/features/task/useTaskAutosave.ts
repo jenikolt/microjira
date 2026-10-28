@@ -9,6 +9,7 @@ import { getGetBoardQueryKey } from '../../api/gen/endpoints/board/board';
 import { getListProjectsQueryKey } from '../../api/gen/endpoints/projects/projects';
 import { getGetTaskQueryKey, updateTask } from '../../api/gen/endpoints/tasks/tasks';
 import type { Task, TaskPatch } from '../../api/gen/model';
+import { t } from '../../i18n/t';
 
 /** The fields a field of the Task modal may change; the engine adds `version`. */
 export type TaskFieldsPatch = Omit<TaskPatch, 'version'>;
@@ -165,6 +166,22 @@ export function useTaskAutosave(task: Task) {
         setConflict(true);
         setStatus('error');
       }
+      return;
+    }
+
+    // P-15, brief 8.9: a save on a Task archived meanwhile is not applied. The
+    // server answers `task_archived` before it checks `version` (block A/6).
+    // The patch is dropped, the refetch above brings the Archived Task, and
+    // the modal shows its read-only view without an indicator.
+    if (error instanceof ApiError && error.code === 'task_archived') {
+      q.pending = null;
+      q.baseVersion = undefined;
+      q.halted = false;
+      notifications.show({
+        color: 'red',
+        icon: createElement(TriangleAlert, { size: 16 }),
+        message: t('task.archivedMeanwhile'),
+      });
       return;
     }
 

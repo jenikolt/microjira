@@ -187,6 +187,8 @@ export const ru = {
     descriptionPlaceholder: 'Описание',
     moveToProject: 'Переместить в проект…',
     moveToProjectTitle: 'Переместить в проект',
+    // P-15, brief 8.9: a save on a Task archived meanwhile.
+    archivedMeanwhile: 'Задача ушла в архив. Изменения не сохранены.',
   },
   deadline: {
     nextMonday: 'Понедельник',
@@ -246,6 +248,18 @@ export const ru = {
       quiet: 'Тихие часы',
       quietFrom: 'с',
       quietTo: 'до',
+    },
+    // P-13, P-18, brief 10.5.
+    archive: {
+      title: 'Архив',
+      autoArchive: 'Архивировать выполненные задачи',
+      autoArchiveHelp:
+        'Выполненная задача уходит в архив, если её не меняли столько дней. Проверка — в полночь.',
+      never: 'Никогда',
+      days3: 'Через 3 дня',
+      days7: 'Через 7 дней',
+      days14: 'Через 14 дней',
+      days30: 'Через 30 дней',
     },
     backup: {
       title: 'Резервные копии',

@@ -150,15 +150,6 @@ export const ru = {
   },
   task: {
     ...productRu.task,
-    // Phase B (P-23, brief 8.1, 8.8, 12.2).
-    importance: 'Важность',
-    importanceInherit: 'По тегам',
-    importanceLow: 'Низкая',
-    importanceNormal: 'Обычная',
-    importanceHigh: 'Высокая',
-    tags: 'Теги',
-    addTag: 'Добавить тег',
-    tooManyTags: 'Не больше 10 тегов',
     // Phase C1 (P-24, brief 8.1, 8.6, 12.2).
     plan: 'План',
     notPlanned: 'Не запланирована',

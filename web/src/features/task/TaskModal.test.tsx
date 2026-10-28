@@ -11,10 +11,13 @@ import type {
   MoveTaskRequest,
   Problem,
   Settings,
+  Tag,
+  TagCreate,
   Task,
   TaskPatch,
 } from '../../api/gen/model';
 import homeBoard from '../../test/fixtures/board-home.json';
+import seedTags from '../../test/fixtures/tags.json';
 import { server } from '../../test/msw/server';
 import { mockMatchMedia, renderRoute } from '../../test/render';
 
@@ -797,5 +800,186 @@ describe('TaskModal', () => {
     await user.click(within(dialog()).getByRole('button', { name: 'Действия' }));
     await screen.findByRole('menuitem', { name: 'Удалить' });
     expect(screen.queryByRole('menuitem', { name: 'Перенести срок' })).toBeNull();
+  });
+
+  describe('Importance and Tags (P-23)', () => {
+    /**
+     * The seed Tags of seed.md "Tags (phase B)", ids in name order (6 «работа»),
+     * plus the Tags this test creates; `createTag` answers the next id.
+     */
+    function serveTags(): TagCreate[] {
+      const created: TagCreate[] = [];
+      const tags: Tag[] = [...(seedTags as Tag[])];
+
+      server.use(
+        http.get('/api/v1/tags', () => HttpResponse.json(tags)),
+        http.post('/api/v1/tags', async ({ request }) => {
+          const body = (await request.json()) as TagCreate;
+          const tag: Tag = {
+            id: tags.length + 1,
+            name: body.name,
+            defaultImportance: null,
+            incompatibleTagIds: [],
+            taskCount: 0,
+            createdAt: NOW,
+            updatedAt: NOW,
+          };
+
+          created.push(body);
+          tags.push(tag);
+
+          return HttpResponse.json(tag, { status: 201 });
+        }),
+      );
+
+      return created;
+    }
+
+    /** One seed Task with its phase B values, on the place of Task 105. */
+    function seedTask(title: string, importance: Task['importance'], tagIds: number[]): Task {
+      return { ...task105, title, importance, tagIds };
+    }
+
+    /** The «Важность» option of the modal that is checked. */
+    function checkedImportance(): string | undefined {
+      return within(dialog())
+        .getAllByRole('radio')
+        .find((radio) => (radio as HTMLInputElement).checked)
+        ?.closest('.mantine-SegmentedControl-control')?.textContent;
+    }
+
+    it('AC-4 importance segmented control', async () => {
+      serveTags();
+      const user = userEvent.setup({ delay: null });
+
+      // seed.md "Importance (phase B)": the Task values of the three seed Tasks.
+      for (const [title, importance, label] of [
+        ['Подготовить отчёт за квартал', 'high', 'Высокая'],
+        ['Заменить лампочку в коридоре', 'low', 'Низкая'],
+        ['Написать ТЗ на лендинг', null, 'По тегам'],
+      ] as const) {
+        serveModal(seedTask(title, importance, [6]));
+        const { unmount } = renderApp('/projects/1?task=105');
+        await screen.findByRole('dialog');
+
+        await waitFor(() => {
+          expect(checkedImportance()).toBe(label);
+        });
+        await settle();
+        unmount();
+      }
+
+      // brief 8.1: the four values in order; each change saves at once.
+      const served = serveModal(seedTask('Подготовить отчёт за квартал', 'high', [6]));
+      renderApp('/projects/1?task=105');
+      await screen.findByRole('dialog');
+
+      const group = within(dialog());
+
+      expect(
+        group
+          .getAllByRole('radio')
+          .map((radio) => radio.closest('.mantine-SegmentedControl-control')?.textContent),
+      ).toEqual(['По тегам', 'Низкая', 'Обычная', 'Высокая']);
+
+      // «По тегам» is `null`: the Task inherits from its Tags again.
+      await user.click(group.getByRole('radio', { name: 'По тегам' }));
+      await waitFor(() => {
+        expect(served.bodies).toEqual([{ importance: null, version: 1 }]);
+      });
+
+      await user.click(group.getByRole('radio', { name: 'Высокая' }));
+      await waitFor(() => {
+        expect(served.bodies[1]).toEqual({ importance: 'high', version: 2 });
+      });
+    });
+
+    it('AC-4 archived Task shows both rows disabled', async () => {
+      serveTags();
+      serveModal({ ...seedTask('Заменить лампочку в коридоре', 'low', [3]), archivedAt: NOW });
+      renderApp('/projects/1?task=105');
+      await screen.findByRole('dialog');
+
+      // P-13: an Archived Task is read-only.
+      for (const radio of within(dialog()).getAllByRole('radio')) {
+        expect(radio).toBeDisabled();
+      }
+      expect(within(dialog()).getByRole('combobox', { name: 'Теги' })).toBeDisabled();
+    });
+
+    it('AC-5 tags input suggests, attaches and creates', async () => {
+      const created = serveTags();
+      const served = serveModal(seedTask('Написать ТЗ на лендинг', null, [6]));
+      const user = userEvent.setup({ delay: null });
+      renderApp('/projects/1?task=105');
+      await screen.findByRole('dialog');
+
+      const input = within(dialog()).getByRole('combobox', { name: 'Теги' });
+
+      // The attached «работа» is a pill; the suggestions are the other Tags.
+      await waitFor(() => {
+        expect(within(dialog()).getByText('работа')).toBeInTheDocument();
+      });
+
+      // brief 8.8, frame 45: «д» suggests these four Tags, in name order.
+      await user.click(input);
+      await user.type(input, 'д');
+
+      await waitFor(() => {
+        expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+          'выходной',
+          'дача',
+          'дом',
+          'здоровье',
+        ]);
+      });
+
+      // Enter on a known name in another case attaches the Tag: no `createTag`.
+      await user.clear(input);
+      await user.type(input, 'Дом{Enter}');
+
+      await waitFor(() => {
+        expect(served.bodies).toEqual([{ tagIds: [6, 3], version: 1 }]);
+      });
+      expect(created).toEqual([]);
+
+      // Enter on a new name creates the Tag first, then saves old and new ids.
+      await user.type(input, 'отпуск{Enter}');
+
+      await waitFor(() => {
+        expect(served.bodies[1]).toEqual({ tagIds: [6, 3, 9], version: 2 });
+      });
+      expect(created).toEqual([{ name: 'отпуск' }]);
+      await waitFor(() => {
+        expect(within(dialog()).getByText('отпуск')).toBeInTheDocument();
+      });
+
+      // P-23: a name has at most 40 characters; a longer one sends nothing.
+      await user.type(input, `${'я'.repeat(41)}{Enter}`);
+
+      expect(await within(dialog()).findByText('Слишком длинное значение')).toBeInTheDocument();
+      expect(served.bodies).toHaveLength(2);
+      expect(created).toHaveLength(1);
+    });
+
+    it('AC-5 at most 10 tags', async () => {
+      const tags: Tag[] = Array.from({ length: 11 }, (_, index) => ({
+        id: index + 1,
+        name: `tag ${String(index + 1).padStart(2, '0')}`,
+        defaultImportance: null,
+        incompatibleTagIds: [],
+        taskCount: 0,
+        createdAt: NOW,
+        updatedAt: NOW,
+      }));
+
+      server.use(http.get('/api/v1/tags', () => HttpResponse.json(tags)));
+      serveModal(seedTask('Написать ТЗ на лендинг', null, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]));
+      renderApp('/projects/1?task=105');
+      await screen.findByRole('dialog');
+
+      // P-23: a Task has at most 10 Tags (brief 8.8).
+      expect(await within(dialog()).findByText('Не больше 10 тегов')).toBeInTheDocument();
+    });
   });
 });

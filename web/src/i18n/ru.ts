@@ -194,6 +194,15 @@ export const ru = {
     moveToProjectTitle: 'Переместить в проект',
     // P-15, brief 8.9: a save on a Task archived meanwhile.
     archivedMeanwhile: 'Задача ушла в архив. Изменения не сохранены.',
+    // P-23, brief 8.1, 8.8.
+    importance: 'Важность',
+    importanceInherit: 'По тегам',
+    importanceLow: 'Низкая',
+    importanceNormal: 'Обычная',
+    importanceHigh: 'Высокая',
+    tags: 'Теги',
+    addTag: 'Добавить тег',
+    tooManyTags: 'Не больше 10 тегов',
   },
   deadline: {
     nextMonday: 'Понедельник',

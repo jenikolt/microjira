@@ -1,25 +1,15 @@
-import {
-  Box,
-  Button,
-  Group,
-  Popover,
-  SegmentedControl,
-  Select,
-  Stack,
-  Switch,
-  TagsInput,
-  Text,
-} from '@mantine/core';
+import { Box, Button, Group, Popover, Select, Stack, Switch, Text } from '@mantine/core';
 import { DatePicker, TimeInput } from '@mantine/dates';
 import { notifications } from '@mantine/notifications';
-import { errorMessage } from '@product/api/errors';
 import { getGetAgendaQueryKey } from '@product/api/gen/endpoints/agenda/agenda';
 import { getGetBoardQueryKey, useGetBoard } from '@product/api/gen/endpoints/board/board';
 import { getListProjectsQueryKey } from '@product/api/gen/endpoints/projects/projects';
 import { getGetTaskQueryKey, moveTask } from '@product/api/gen/endpoints/tasks/tasks';
+import type { Task } from '@product/api/gen/model';
 import { DEADLINE_TEXT_COLOR } from '@product/features/board/DeadlineChip';
 import { useOwnerTimeZone } from '@product/features/settings/ownerTimeZone';
 import { deadlinePresets } from '@product/features/task/deadlinePresets';
+import { MAX_TAGS, TAG_NAME_MAX_LENGTH, TagRows } from '@product/features/task/TaskProperties';
 import type { TaskAutosave, TaskFieldsPatch } from '@product/features/task/useTaskAutosave';
 import { calendarLabelFormats, deadlineState, formatDeadline } from '@product/lib/dates';
 import { useQueryClient } from '@tanstack/react-query';
@@ -27,26 +17,18 @@ import { Calendar, CalendarDays, Repeat, TriangleAlert } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { PlanDateField } from '../../../api/plan';
 import type { Recurrence, RecurrenceField } from '../../../api/recurrence';
-import {
-  createTag,
-  getListTagsQueryKey,
-  type Importance,
-  type PlannedTask,
-  type PlannedTaskPatch,
-  useListTags,
-} from '../../../api/tags';
 import { PlanPicker } from '../../../features/plan/PlanPicker';
 import { RecurrencePicker, recurrenceLabel } from '../../../features/task/RecurrencePicker';
-import { type MessageKey, t } from '../../i18n/t';
+import { t } from '../../i18n/t';
 
 /*
  * The planned Task properties (ADR 0008): the product block of `web/src` plus
- * the phase B rows «Важность» and «Теги» of brief 8.1 and 8.8 (task 046),
- * between «Срок» and «Не напоминать», and the phase C1 row «План» of brief
- * 8.1 and 8.6 (task 047) before them, and the phase P row «Повтор» of brief
- * 8.1 and 8.7 (task 048) before «План». A Task without the planned fields shows no planned row (brief §14
- * rule 5).
+ * the phase C1 row «План» of brief 8.1 and 8.6 (task 047) before «Важность»,
+ * and the phase P row «Повтор» of brief 8.1 and 8.7 (task 048) before «План».
+ * A Task without the planned fields shows no planned row (brief §14 rule 5).
  */
+
+export { MAX_TAGS, TAG_NAME_MAX_LENGTH, TagRows };
 
 /** The `HH:mm` of a Time entry value that is complete enough to save (A-7). */
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -55,7 +37,7 @@ const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const LABEL_WIDTH = 104;
 
 export interface TaskPropertiesProps {
-  task: PlannedTask & PlanDateField & RecurrenceField;
+  task: Task & PlanDateField & RecurrenceField;
   autosave: TaskAutosave;
 }
 
@@ -229,9 +211,7 @@ export function TaskProperties({ task, autosave }: TaskPropertiesProps) {
           }}
         />
       )}
-      {task.tagIds === undefined ? null : (
-        <TagRows task={task} archived={archived} autosave={autosave} />
-      )}
+      <TagRows task={task} archived={archived} autosave={autosave} />
       <Row label={t('task.mute')}>
         <Box style={{ flex: 1 }} />
         <Switch
@@ -338,131 +318,5 @@ function PlanRow({ planDate, archived, onPick }: PlanRowProps) {
         </Popover.Dropdown>
       </Popover>
     </Row>
-  );
-}
-
-/** The «Важность» value `null` of P-23 («По тегам») in the SegmentedControl. */
-const INHERIT = 'inherit';
-
-/** P-23: the four values of «Важность», in the order of brief 8.1. */
-const IMPORTANCE_OPTIONS: { value: Importance | typeof INHERIT; label: MessageKey }[] = [
-  { value: INHERIT, label: 'task.importanceInherit' },
-  { value: 'low', label: 'task.importanceLow' },
-  { value: 'normal', label: 'task.importanceNormal' },
-  { value: 'high', label: 'task.importanceHigh' },
-];
-
-/** P-23: a Task has at most 10 Tags; a Tag name has at most 40 characters. */
-const MAX_TAGS = 10;
-const TAG_NAME_MAX_LENGTH = 40;
-
-interface TagRowsProps {
-  task: PlannedTask;
-  archived: boolean;
-  autosave: TaskAutosave;
-}
-
-/**
- * TagRows are the phase B rows of brief 8.1: «Важность», its label on its own
- * 24 px line over a full-width `SegmentedControl`, and «Теги», a `TagsInput`
- * with the Tags not attached yet as suggestions (8.8). Each change saves at
- * once; a new name creates the Tag first (P-23). Neither field is guarded by
- * `version` (api-planned.md B/8).
- */
-function TagRows({ task, archived, autosave }: TagRowsProps) {
-  const queryClient = useQueryClient();
-  const tags = useListTags();
-  const all = tags.data ?? [];
-  const attached = (task.tagIds ?? [])
-    .map((id) => all.find((tag) => tag.id === id)?.name)
-    .filter((name) => name !== undefined);
-  const [tooLong, setTooLong] = useState(false);
-
-  function save(patch: Omit<PlannedTaskPatch, 'version'>): void {
-    void autosave.save(patch as TaskFieldsPatch);
-  }
-
-  async function changeTags(names: string[]): Promise<void> {
-    const fresh = names.find((name) => name.trim().length > TAG_NAME_MAX_LENGTH);
-    setTooLong(fresh !== undefined);
-
-    if (fresh !== undefined) {
-      return;
-    }
-
-    const ids: number[] = [];
-
-    for (const name of names) {
-      const known = all.find((tag) => tag.name.toLowerCase() === name.trim().toLowerCase());
-
-      if (known !== undefined) {
-        ids.push(known.id);
-        continue;
-      }
-
-      try {
-        ids.push((await createTag({ name: name.trim() })).id);
-      } catch (failure) {
-        notifications.show({ color: 'red', message: errorMessage(failure) });
-
-        return;
-      }
-    }
-
-    void queryClient.invalidateQueries({ queryKey: getListTagsQueryKey() });
-    save({ tagIds: ids });
-  }
-
-  const error = tooLong
-    ? t('errors.field.too_long')
-    : attached.length >= MAX_TAGS
-      ? t('task.tooManyTags')
-      : undefined;
-
-  return (
-    <>
-      <Box>
-        <Group h={24} align="center">
-          <Text fz="sm" lh="sm" c="dimmed">
-            {t('task.importance')}
-          </Text>
-        </Group>
-        <SegmentedControl
-          size="xs"
-          fullWidth
-          disabled={archived}
-          aria-label={t('task.importance')}
-          value={task.importance ?? INHERIT}
-          data={IMPORTANCE_OPTIONS.map((option) => ({
-            value: option.value,
-            label: t(option.label),
-          }))}
-          onChange={(value) => {
-            save({ importance: value === INHERIT ? null : (value as Importance) });
-          }}
-        />
-      </Box>
-      <Group gap="sm" wrap="nowrap" mih={36} align="flex-start">
-        <Box w={LABEL_WIDTH} pt={9} style={{ flexShrink: 0 }}>
-          <Text fz="sm" lh="sm" c="dimmed">
-            {t('task.tags')}
-          </Text>
-        </Box>
-        <TagsInput
-          style={{ flex: 1, minWidth: 0 }}
-          aria-label={t('task.tags')}
-          placeholder={attached.length === 0 ? t('task.addTag') : undefined}
-          disabled={archived}
-          maxTags={MAX_TAGS}
-          acceptValueOnBlur={false}
-          value={attached}
-          data={all.filter((tag) => !attached.includes(tag.name)).map((tag) => tag.name)}
-          error={error}
-          onChange={(names) => {
-            void changeTags(names);
-          }}
-        />
-      </Group>
-    </>
   );
 }

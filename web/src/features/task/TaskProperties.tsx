@@ -1,20 +1,33 @@
-import { Box, Button, Group, Popover, Select, Stack, Switch, Text } from '@mantine/core';
+import {
+  Box,
+  Button,
+  Group,
+  Popover,
+  SegmentedControl,
+  Select,
+  Stack,
+  Switch,
+  TagsInput,
+  Text,
+} from '@mantine/core';
 import { DatePicker, TimeInput } from '@mantine/dates';
 import { notifications } from '@mantine/notifications';
 import { useQueryClient } from '@tanstack/react-query';
 import { Calendar, TriangleAlert } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
+import { errorMessage } from '../../api/errors';
 import { getGetAgendaQueryKey } from '../../api/gen/endpoints/agenda/agenda';
 import { getGetBoardQueryKey, useGetBoard } from '../../api/gen/endpoints/board/board';
 import { getListProjectsQueryKey } from '../../api/gen/endpoints/projects/projects';
+import { createTag, getListTagsQueryKey, useListTags } from '../../api/gen/endpoints/tags/tags';
 import { getGetTaskQueryKey, moveTask } from '../../api/gen/endpoints/tasks/tasks';
-import type { Task } from '../../api/gen/model';
-import { t } from '../../i18n/t';
+import type { Importance, Task } from '../../api/gen/model';
+import { type MessageKey, t } from '../../i18n/t';
 import { calendarLabelFormats, deadlineState, formatDeadline } from '../../lib/dates';
 import { DEADLINE_TEXT_COLOR } from '../board/DeadlineChip';
 import { useOwnerTimeZone } from '../settings/ownerTimeZone';
 import { deadlinePresets } from './deadlinePresets';
-import type { TaskAutosave } from './useTaskAutosave';
+import type { TaskAutosave, TaskFieldsPatch } from './useTaskAutosave';
 
 /** The `HH:mm` of a Time entry value that is complete enough to save (A-7). */
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -45,9 +58,10 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
  * TaskProperties is the property block of the right pane (P-15, brief 8.1, 8.2):
  * `task.column` as a Select of the Board Columns that moves the Task,
  * `task.deadline` as a button with the Deadline in its state color and the P-7
- * popover, and `task.mute`. The move runs through `runExclusive`, so it never
- * races a save of the same Task (P-5, P-6). An Archived Task is read-only
- * (P-13): all three controls are disabled and the popover never opens.
+ * popover, the Importance and Tags rows of P-23 (brief 8.1, 8.8), and
+ * `task.mute`. The move runs through `runExclusive`, so it never races a save
+ * of the same Task (P-5, P-6). An Archived Task is read-only (P-13): every
+ * control is disabled and the popover never opens.
  */
 export function TaskProperties({ task, autosave }: TaskPropertiesProps) {
   const queryClient = useQueryClient();
@@ -179,6 +193,7 @@ export function TaskProperties({ task, autosave }: TaskPropertiesProps) {
           </Popover.Dropdown>
         </Popover>
       </Row>
+      <TagRows task={task} archived={archived} autosave={autosave} />
       <Row label={t('task.mute')}>
         <Box style={{ flex: 1 }} />
         <Switch
@@ -191,5 +206,132 @@ export function TaskProperties({ task, autosave }: TaskPropertiesProps) {
         />
       </Row>
     </Stack>
+  );
+}
+
+/** The Importance value `null` of P-23 (`task.importanceInherit`) in the SegmentedControl. */
+const INHERIT = 'inherit';
+
+/** P-23: the four Importance values, in the order of brief 8.1. */
+const IMPORTANCE_OPTIONS: { value: Importance | typeof INHERIT; label: MessageKey }[] = [
+  { value: INHERIT, label: 'task.importanceInherit' },
+  { value: 'low', label: 'task.importanceLow' },
+  { value: 'normal', label: 'task.importanceNormal' },
+  { value: 'high', label: 'task.importanceHigh' },
+];
+
+/** P-23: a Task has at most 10 Tags; a Tag name has at most 40 characters. */
+export const MAX_TAGS = 10;
+export const TAG_NAME_MAX_LENGTH = 40;
+
+interface TagRowsProps {
+  task: Task;
+  archived: boolean;
+  autosave: TaskAutosave;
+}
+
+/**
+ * TagRows are the rows of brief 8.1 for P-23: `task.importance`, its label on
+ * its own 24 px line over a full-width `SegmentedControl`, and `task.tags`, a
+ * `TagsInput` with the Tags not attached yet as suggestions (8.8). Each change
+ * saves at once; a new name creates the Tag first (P-23). The Tag fields are optional
+ * until the contract close (api-planned.md, rule 3): no `tagIds` reads as no
+ * Tags, no `importance` as `task.importanceInherit`.
+ */
+export function TagRows({ task, archived, autosave }: TagRowsProps) {
+  const queryClient = useQueryClient();
+  const tags = useListTags();
+  const all = tags.data ?? [];
+  const attached = (task.tagIds ?? [])
+    .map((id) => all.find((tag) => tag.id === id)?.name)
+    .filter((name) => name !== undefined);
+  const [tooLong, setTooLong] = useState(false);
+
+  function save(patch: TaskFieldsPatch): void {
+    void autosave.save(patch);
+  }
+
+  async function changeTags(names: string[]): Promise<void> {
+    const fresh = names.find((name) => name.trim().length > TAG_NAME_MAX_LENGTH);
+    setTooLong(fresh !== undefined);
+
+    if (fresh !== undefined) {
+      return;
+    }
+
+    const ids: number[] = [];
+
+    for (const name of names) {
+      const known = all.find((tag) => tag.name.toLowerCase() === name.trim().toLowerCase());
+
+      if (known !== undefined) {
+        ids.push(known.id);
+        continue;
+      }
+
+      try {
+        ids.push((await createTag({ name: name.trim() })).id);
+      } catch (failure) {
+        notifications.show({ color: 'red', message: errorMessage(failure) });
+
+        return;
+      }
+    }
+
+    void queryClient.invalidateQueries({ queryKey: getListTagsQueryKey() });
+    save({ tagIds: ids });
+  }
+
+  const error = tooLong
+    ? t('errors.field.too_long')
+    : attached.length >= MAX_TAGS
+      ? t('task.tooManyTags')
+      : undefined;
+
+  return (
+    <>
+      <Box>
+        <Group h={24} align="center">
+          <Text fz="sm" lh="sm" c="dimmed">
+            {t('task.importance')}
+          </Text>
+        </Group>
+        <SegmentedControl
+          size="xs"
+          fullWidth
+          disabled={archived}
+          aria-label={t('task.importance')}
+          value={task.importance ?? INHERIT}
+          data={IMPORTANCE_OPTIONS.map((option) => ({
+            value: option.value,
+            label: t(option.label),
+          }))}
+          onChange={(value) => {
+            save({ importance: value === INHERIT ? null : (value as Importance) });
+          }}
+        />
+      </Box>
+      <Group gap="sm" wrap="nowrap" mih={36} align="flex-start">
+        <Box w={LABEL_WIDTH} pt={9} style={{ flexShrink: 0 }}>
+          <Text fz="sm" lh="sm" c="dimmed">
+            {t('task.tags')}
+          </Text>
+        </Box>
+        <TagsInput
+          style={{ flex: 1, minWidth: 0 }}
+          aria-label={t('task.tags')}
+          placeholder={attached.length === 0 ? t('task.addTag') : undefined}
+          disabled={archived}
+          maxTags={MAX_TAGS}
+          acceptValueOnBlur={false}
+          value={attached}
+          data={all.filter((tag) => !attached.includes(tag.name)).map((tag) => tag.name)}
+          error={error}
+          onChange={(names) => {
+            void changeTags(names);
+          }}
+        />
+      </Group>
+    </>
   );
 }

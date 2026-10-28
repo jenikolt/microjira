@@ -395,6 +395,11 @@ func TestSeedDerivedValues(t *testing.T) {
 		}
 	})
 
+	// 060 AC-3: seed.md "Statistics (phase E)"; before the subtests that write.
+	t.Run("statistics", func(t *testing.T) {
+		seedStatisticsValues(t, a)
+	})
+
 	// 052 AC-8 (API): seed.md "Card Tag chips", "Importance" and "Tag use"
 	// (phase B). Tags are found by name and Tasks by Title.
 	t.Run("tags", func(t *testing.T) {
@@ -774,6 +779,87 @@ func seedDayPlanValues(t *testing.T, a *testAPI) {
 	if settings.DayCapacityMinutes != 240 {
 		t.Errorf("settings.dayCapacityMinutes = %d, want 240", settings.DayCapacityMinutes)
 	}
+}
+
+// seedStatisticsValues proves 060 AC-3 on the seeded Instance: seed.md
+// "Expected derived values", Statistics (phase E), through getStatistics. Tags
+// and Projects are found by name. «Перейти на новую CRM» is Completed in the
+// cancellation column «Отменено» in 2026-W41, so that week counts 3, not 4.
+func seedStatisticsValues(t *testing.T, a *testAPI) {
+	t.Helper()
+
+	tagIDs := make(map[string]int64)
+	for _, tag := range listTags(t, a) {
+		tagIDs[tag.Name] = tag.Id
+	}
+
+	home := seedProject(t, a, "Дом").Id
+	work := seedProject(t, a, "Работа").Id
+	repair := seedProject(t, a, "Ремонт").Id
+
+	// October: «Заменить лампочку в коридоре» 10 / 15 and «Демонтаж старой
+	// плитки» 330 / 300.
+	october := (10.0/15.0 + 330.0/300.0) / 2
+
+	stats, _ := getStatistics(t, a, "")
+
+	if stats.Period != apigen.StatisticsPeriodWeeks8 || stats.From != "2026-08-24" || stats.To != "2026-10-18" {
+		t.Errorf("period: got %d, %s … %s; want 8, 2026-08-24 … 2026-10-18", stats.Period, stats.From, stats.To)
+	}
+
+	wantStatisticsSeries(t, "tagSeries", stats.TagSeries,
+		statisticsSeries{apigen.StatisticsSeriesKindTag, tagIDs["тяжёлое"], 630},
+		statisticsSeries{apigen.StatisticsSeriesKindTag, tagIDs["работа"], 435},
+		statisticsSeries{apigen.StatisticsSeriesKindTag, tagIDs["дача"], 300},
+		statisticsSeries{apigen.StatisticsSeriesKindTag, tagIDs["дом"], 40},
+		statisticsSeries{apigen.StatisticsSeriesKindOther, 0, 0},
+		statisticsSeries{apigen.StatisticsSeriesKindUntagged, 0, 0})
+
+	wantStatisticsSeries(t, "projectSeries", stats.ProjectSeries,
+		statisticsSeries{apigen.StatisticsSeriesKindProject, repair, 630},
+		statisticsSeries{apigen.StatisticsSeriesKindProject, work, 435},
+		statisticsSeries{apigen.StatisticsSeriesKindProject, home, 40},
+		statisticsSeries{apigen.StatisticsSeriesKindOther, 0, 0})
+
+	recent := map[string]statisticsWeekWant{
+		"2026-W41": {tags: []int32{450, 0, 120, 0, 0, 0}, projects: []int32{450, 0, 0, 0}, completed: 3, withDeadline: 3},
+		"2026-W42": {tags: []int32{180, 435, 180, 40, 0, 0}, projects: []int32{180, 435, 40, 0}, completed: 1, withDeadline: 1},
+	}
+
+	wantStatisticsWeeks(t, stats, []string{
+		"2026-W35", "2026-W36", "2026-W37", "2026-W38", "2026-W39", "2026-W40", "2026-W41", "2026-W42",
+	}, recent)
+
+	wantStatisticsMonths(t, stats,
+		statisticsMonthWant{"2026-08", 0, nil},
+		statisticsMonthWant{"2026-09", 0, nil},
+		statisticsMonthWant{"2026-10", 2, &october})
+
+	// The W42 Project values together are the Timesheet total of W42 (655).
+	res := a.do(http.MethodGet, "/api/v1/timesheet?week=2026-W42", nil)
+	if res.Status != http.StatusOK {
+		t.Fatalf("get the Timesheet: status %d (body %q)", res.Status, res.Body)
+	}
+
+	var w42 int32
+	for _, minutes := range stats.Weeks[len(stats.Weeks)-1].ProjectMinutes {
+		w42 += minutes
+	}
+
+	if sheet := decodeJSON[apigen.Timesheet](t, res); w42 != sheet.TotalMinutes || w42 != 655 {
+		t.Errorf("2026-W42 projectMinutes sum %d, Timesheet total %d; want both 655", w42, sheet.TotalMinutes)
+	}
+
+	four, _ := getStatistics(t, a, "weeks=4")
+
+	if four.Period != apigen.StatisticsPeriodWeeks4 || four.From != "2026-09-21" || four.To != "2026-10-18" {
+		t.Errorf("weeks=4: got %d, %s … %s; want 4, 2026-09-21 … 2026-10-18", four.Period, four.From, four.To)
+	}
+
+	wantStatisticsWeeks(t, four, []string{"2026-W39", "2026-W40", "2026-W41", "2026-W42"}, recent)
+	wantStatisticsMonths(t, four,
+		statisticsMonthWant{"2026-09", 0, nil},
+		statisticsMonthWant{"2026-10", 2, &october})
 }
 
 // seedProject answers the Project of one name through listProjects.

@@ -180,3 +180,93 @@ Global DoD in AGENTS.md, plus:
 - Compare the median in tests with a tolerance (for example `math.Abs(got − want) < 1e-9`).
 - The moved YAML is copied contract text: it does not count in the line budget of Part B (about 151 lines; each line shows twice in the diff, added to `api/openapi.yaml` and removed from `api-planned.md`). Its oracle is the byte-identical move.
 - Work the Parts in order, one commit each; do not ask before starting them.
+
+## Report
+
+### What changed
+
+Part A, the pure aggregation (`f8044c8`):
+
+- `internal/planning/stats.go`: `StatsRange(today, weeks)` and `Aggregate(StatsInput) Stats`, as in Contracts › Period and Aggregation. The input types are `StatsInput`, `StatsEntry` and `StatsCompletion`, as the task names them. The output types are `Stats`, `StatsSeries`, `StatsWeek` and `StatsMonth`, with the series kinds `StatsSeriesTag`, `StatsSeriesProject`, `StatsSeriesOther` and `StatsSeriesUntagged`. The code is pure: no clock, no location, no I/O. It uses only `AddDays`, `IsoWeekday` and `tz.IsoWeek`.
+- `internal/planning/stats_test.go`: `TestStatsRange` and `TestAggregate` with the subtests `seed`, `series` and `medians_and_late`. The seed inputs are copied from seed.md: the Time entries with `D±n` at 2026-10-14, the Task Tags, and the four completions of the kind completion with `completedAt` = now − H h converted to Europe/Moscow local dates. Every expected value comes from seed.md "Expected derived values", Statistics.
+
+Part B, `getStatistics`:
+
+- Blocks E/8…E/10 are moved into `api/openapi.yaml` in the listed order: the tag `statistics` at the end of `tags:`, `/statistics` at the end of `paths:`, and the six schemas at the end of `components/schemas`. A script compared each block of the old `api-planned.md` with the new `api/openapi.yaml`: all three are byte-identical. In `docs/spec/api-planned.md` each block keeps its heading line and the line "Moved into `api/openapi.yaml` by task 060 Part B.".
+- `internal/db/queries/statistics.sql`: `ListStatisticsTimeEntries`, `ListStatisticsCompletions` and `ListAllTaskTags`, copied verbatim from Contracts › Database. `go tool task gen` generated `internal/db/store/statistics.sql.go`, `internal/apigen` and `web/src/api/gen`.
+- `internal/httpapi/statistics.go`: `GetStatistics`. Absent `weeks` means 8. The handler reads the Owner location before any query. It computes the period with `StatsRange` from `tz.LocalToday(loc, clock.Now())`. It runs the five reads without a transaction (`ListStatisticsTimeEntries`, `ListStatisticsCompletions`, `ListAllTaskTags`, `ListTags`, `ListProjects`). `from_ms` and `to_ms` are the local midnights from `tz.DeadlineAt(…, "00:00", loc)`. Each `completed_at` becomes its local date through `tz.LocalToday`. The handler then calls `Aggregate` and maps the result to `apigen.Statistics`. Every list is built with `make`. `id` of `other` / `untagged` and `medianRatio` without Tasks stay nil, so they are `null`. The `statisticsError` mapper turns any other error into a logged 500.
+- `internal/httpapi/handler.go`: `widenEnumIntegerParams` (see Decisions and Deviations). Without it, the validator answers 400 for `weeks=4`, `8` and `12`.
+- `internal/httpapi/statistics_test.go`: `TestGetStatistics` with the subtests `weeks_on_an_empty_instance`, `owner_time_zone_at_a_week_boundary` and `archived_tasks_count`.
+- `internal/httpapi/seed_test.go`: the subtest `statistics` (`seedStatisticsValues`). It runs after `timesheet` and before every subtest that writes data. It finds Tags and Projects by name.
+- `docs/spec/architecture.md` is not changed: it has no mark of task 060 (`grep -n "060"` finds nothing).
+
+### Acceptance criteria and oracles
+
+- AC-1: the oracles are seed.md "Expected derived values", Statistics (phase E), P-28 and block E/10 (`months`, `StatisticsMonth`). The minutes are the seed.md hour values: «7 ч 30 мин» = 450, «7 ч 15 мин» = 435, «3 ч» = 180, «40 мин» = 40, «2 ч» = 120. The period is the W41/W42 dates of seed.md and the P-28 rule. Proof: `internal/planning/stats_test.go` `TestStatsRange`, `TestAggregate/seed`.
+- AC-2: the oracles are P-28 and the descriptions of blocks E/9 (`getStatistics`) and E/10 (`Statistics.tagSeries` / `projectSeries`: "up to 6 …, ties in name order / sidebar order, then `other` …, always present"; `StatisticsMonth.medianRatio`; `completedLateCount`: "after the Deadline moment"). Proof: `TestAggregate/series` (5 subtests), `TestAggregate/medians_and_late`, `TestStatsRange` (also 2026-W50 … 2026-W53 with the months 2026-12 and 2027-01).
+- AC-3: the oracles are seed.md "Expected derived values", Statistics (the W41/W42 values, «Перейти на новую CRM» is not counted, and the W42 Project values together equal the Timesheet total «10 ч 55 мин» = 655), block E/9 in `api/openapi.yaml` with the generated request validator (enum 4/8/12: `weeks=5` gives 400 `validation_failed`), and P-28 (ISO weeks in the Owner time zone, Archived Tasks count). Proof: `internal/httpapi/seed_test.go` `TestSeedDerivedValues/statistics`; `internal/httpapi/statistics_test.go` `TestGetStatistics` (the `weeks` rules on an empty Instance; Europe/Moscow 2026-10-11 23:30 → 2026-W41 and 2026-10-12 00:30 → 2026-W42, both still 2026-10-11 in UTC; 2026-08-23 23:30 → outside the period and 2026-08-24 00:30 → 2026-W35; an Archived Task's Time entry and its completion count).
+
+The task-reviewer runs on the same model as this session, so it is not named as an oracle. No criterion is visual, so there are no screenshots.
+
+### Decisions
+
+- Internal names: the output types and series-kind constants named above. `StatsSeriesKind` holds the same strings as `apigen.StatisticsSeriesKind`, and the handler converts one to the other.
+- `Aggregate` does not count an entry or a completion dated outside `From … To`. The queries never return one. With this rule the pure function gives the same answer on any input.
+- A Tag or Project id that is missing from `TagOrder` / `ProjectOrder` ranks after the listed ones, in ascending id order. The foreign keys prevent this case; the rule only keeps the order deterministic.
+- `GetStatistics` keeps a `Valid()` check on `weeks` (400 `validation_failed`, `out_of_range`). The request validator rejects such a value first, so this check only protects against a bypassed validator.
+- The seed subtest `statistics` runs before `tags`, `day_plan` and `recurrence`, because `recurrence` completes a seed Task and adds a W42 completion.
+
+### Deviations
+
+- `internal/httpapi/handler.go` is changed, and it is not in the Files table (1 file beyond the table). The cause: kin-openapi v0.149.0 decodes an `int32` query parameter into a Go `int32`. Its enum check (`openapi3.Schema.visitEnumOperation`) matches only a `float64`, a `json.Number` or an `int64` against the `float64` enum members. So with the contract text of block E/10 (`StatisticsPeriod`: `type: integer`, `format: int32`, `enum: [4, 8, 12]`), every valid `weeks` value failed with 400 `invalid_format`. The contract stays byte-identical. `widenEnumIntegerParams` changes only the validator's in-memory copy of the spec: each parameter whose schema is an `int32` integer enum gets a new schema with the same type, enum and bounds and no format. The value is then decoded as `int64`, and the enum still rejects every other value (`weeks=5`, `weeks=0`). The shared component schema, the generated `int32` binding and the response type do not change. Today `weeks` is the only such parameter.
+- Line counts: Part A has 377 production lines and 478 test lines. Part B has about 300 production lines (`statistics.go` 241, `handler.go` +46, SQL 14), about 350 test lines, and 151 YAML lines that were moved as contract text.
+
+### Follow-ups
+
+- When kin-openapi compares an `int32` parameter with an enum, remove `widenEnumIntegerParams`. A dependency change is the Owner's decision (A-2).
+- The mockup fixtures (`web/mockups/fixtures/recorded/**`) have no `getStatistics` recording yet. The web task of phase E (076) needs one from `go tool task mockups:fixtures`.
+
+## Report
+
+### What changed
+
+Part A, the pure aggregation (`f8044c8`):
+
+- `internal/planning/stats.go`: `StatsRange(today, weeks)` and `Aggregate(StatsInput) Stats`, as in Contracts › Period and Aggregation. The input types are `StatsInput`, `StatsEntry` and `StatsCompletion`, as the task names them. The output types are `Stats`, `StatsSeries`, `StatsWeek` and `StatsMonth`, with the series kinds `StatsSeriesTag`, `StatsSeriesProject`, `StatsSeriesOther` and `StatsSeriesUntagged`. The code is pure: no clock, no location, no I/O. It uses only `AddDays`, `IsoWeekday` and `tz.IsoWeek`.
+- `internal/planning/stats_test.go`: `TestStatsRange` and `TestAggregate` with the subtests `seed`, `series` and `medians_and_late`. The seed inputs are copied from seed.md: the Time entries with `D±n` at 2026-10-14, the Task Tags, and the four completions of the kind completion with `completedAt` = now − H h converted to Europe/Moscow local dates. Every expected value comes from seed.md "Expected derived values", Statistics.
+
+Part B, `getStatistics`:
+
+- Blocks E/8…E/10 are moved into `api/openapi.yaml` in the listed order: the tag `statistics` at the end of `tags:`, `/statistics` at the end of `paths:`, and the six schemas at the end of `components/schemas`. A script compared each block of the old `api-planned.md` with the new `api/openapi.yaml`: all three are byte-identical. In `docs/spec/api-planned.md` each block keeps its heading line and the line "Moved into `api/openapi.yaml` by task 060 Part B.".
+- `internal/db/queries/statistics.sql`: `ListStatisticsTimeEntries`, `ListStatisticsCompletions` and `ListAllTaskTags`, copied verbatim from Contracts › Database. `go tool task gen` generated `internal/db/store/statistics.sql.go`, `internal/apigen` and `web/src/api/gen`.
+- `internal/httpapi/statistics.go`: `GetStatistics`. Absent `weeks` means 8. The handler reads the Owner location before any query. It computes the period with `StatsRange` from `tz.LocalToday(loc, clock.Now())`. It runs the five reads without a transaction (`ListStatisticsTimeEntries`, `ListStatisticsCompletions`, `ListAllTaskTags`, `ListTags`, `ListProjects`). `from_ms` and `to_ms` are the local midnights from `tz.DeadlineAt(…, "00:00", loc)`. Each `completed_at` becomes its local date through `tz.LocalToday`. The handler then calls `Aggregate` and maps the result to `apigen.Statistics`. Every list is built with `make`. `id` of `other` / `untagged` and `medianRatio` without Tasks stay nil, so they are `null`. The `statisticsError` mapper turns any other error into a logged 500.
+- `internal/httpapi/handler.go`: `widenEnumIntegerParams` (see Decisions and Deviations). Without it, the validator answers 400 for `weeks=4`, `8` and `12`.
+- `internal/httpapi/statistics_test.go`: `TestGetStatistics` with the subtests `weeks_on_an_empty_instance`, `owner_time_zone_at_a_week_boundary` and `archived_tasks_count`.
+- `internal/httpapi/seed_test.go`: the subtest `statistics` (`seedStatisticsValues`). It runs after `timesheet` and before every subtest that writes data. It finds Tags and Projects by name.
+- `docs/spec/architecture.md` is not changed: it has no mark of task 060 (`grep -n "060"` finds nothing).
+
+### Acceptance criteria and oracles
+
+- AC-1: the oracles are seed.md "Expected derived values", Statistics (phase E), P-28 and block E/10 (`months`, `StatisticsMonth`). The minutes are the seed.md hour values: «7 ч 30 мин» = 450, «7 ч 15 мин» = 435, «3 ч» = 180, «40 мин» = 40, «2 ч» = 120. The period is the W41/W42 dates of seed.md and the P-28 rule. Proof: `internal/planning/stats_test.go` `TestStatsRange`, `TestAggregate/seed`.
+- AC-2: the oracles are P-28 and the descriptions of blocks E/9 (`getStatistics`) and E/10 (`Statistics.tagSeries` / `projectSeries`: "up to 6 …, ties in name order / sidebar order, then `other` …, always present"; `StatisticsMonth.medianRatio`; `completedLateCount`: "after the Deadline moment"). Proof: `TestAggregate/series` (5 subtests), `TestAggregate/medians_and_late`, `TestStatsRange` (also 2026-W50 … 2026-W53 with the months 2026-12 and 2027-01).
+- AC-3: the oracles are seed.md "Expected derived values", Statistics (the W41/W42 values, «Перейти на новую CRM» is not counted, and the W42 Project values together equal the Timesheet total «10 ч 55 мин» = 655), block E/9 in `api/openapi.yaml` with the generated request validator (enum 4/8/12: `weeks=5` gives 400 `validation_failed`), and P-28 (ISO weeks in the Owner time zone, Archived Tasks count). Proof: `internal/httpapi/seed_test.go` `TestSeedDerivedValues/statistics`; `internal/httpapi/statistics_test.go` `TestGetStatistics` (the `weeks` rules on an empty Instance; Europe/Moscow 2026-10-11 23:30 → 2026-W41 and 2026-10-12 00:30 → 2026-W42, both still 2026-10-11 in UTC; 2026-08-23 23:30 → outside the period and 2026-08-24 00:30 → 2026-W35; an Archived Task's Time entry and its completion count).
+
+The task-reviewer runs on the same model as this session, so it is not named as an oracle. No criterion is visual, so there are no screenshots.
+
+### Decisions
+
+- Internal names: the output types and series-kind constants named above. `StatsSeriesKind` holds the same strings as `apigen.StatisticsSeriesKind`, and the handler converts one to the other.
+- `Aggregate` does not count an entry or a completion dated outside `From … To`. The queries never return one. With this rule the pure function gives the same answer on any input.
+- A Tag or Project id that is missing from `TagOrder` / `ProjectOrder` ranks after the listed ones, in ascending id order. The foreign keys prevent this case; the rule only keeps the order deterministic.
+- `GetStatistics` keeps a `Valid()` check on `weeks` (400 `validation_failed`, `out_of_range`). The request validator rejects such a value first, so this check only protects against a bypassed validator.
+- The seed subtest `statistics` runs before `tags`, `day_plan` and `recurrence`, because `recurrence` completes a seed Task and adds a W42 completion.
+
+### Deviations
+
+- `internal/httpapi/handler.go` is changed, and it is not in the Files table (1 file beyond the table). The cause: kin-openapi v0.149.0 decodes an `int32` query parameter into a Go `int32`. Its enum check (`openapi3.Schema.visitEnumOperation`) matches only a `float64`, a `json.Number` or an `int64` against the `float64` enum members. So with the contract text of block E/10 (`StatisticsPeriod`: `type: integer`, `format: int32`, `enum: [4, 8, 12]`), every valid `weeks` value failed with 400 `invalid_format`. The contract stays byte-identical. `widenEnumIntegerParams` changes only the validator's in-memory copy of the spec: each parameter whose schema is an `int32` integer enum gets a new schema with the same type, enum and bounds and no format. The value is then decoded as `int64`, and the enum still rejects every other value (`weeks=5`, `weeks=0`). The shared component schema, the generated `int32` binding and the response type do not change. Today `weeks` is the only such parameter.
+- Line counts: Part A has 377 production lines and 478 test lines. Part B has about 300 production lines (`statistics.go` 241, `handler.go` +46, SQL 14), about 350 test lines, and 151 YAML lines that were moved as contract text.
+
+### Follow-ups
+
+- When kin-openapi compares an `int32` parameter with an enum, remove `widenEnumIntegerParams`. A dependency change is the Owner's decision (A-2).
+- The mockup fixtures (`web/mockups/fixtures/recorded/**`) have no `getStatistics` recording yet. The web task of phase E (076) needs one from `go tool task mockups:fixtures`.

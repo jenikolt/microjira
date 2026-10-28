@@ -10,6 +10,7 @@ export * from './meta/meta';
 export * from './plan/plan';
 export * from './projects/projects';
 export * from './settings/settings';
+export * from './statistics/statistics';
 export * from './tags/tags';
 export * from './tasks/tasks';
 export * from './telegram/telegram';

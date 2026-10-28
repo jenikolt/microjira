@@ -67,6 +67,8 @@ tags:
     description: Day rules that give Tags and Day capacity to dates (P-24).
   - name: plan
     description: The Day plan, its Plan drafts and Conflicts (P-24, P-25, P-29).
+  - name: statistics
+    description: Statistics of recent weeks (P-28).
 paths:
   /auth/login:
     post:
@@ -1855,6 +1857,45 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /statistics:
+    get:
+      tags: [statistics]
+      operationId: getStatistics
+      summary: Get the Statistics of recent weeks
+      description: >-
+        Returns the Statistics of the last `weeks` ISO weeks, Monday to Sunday
+        in the Owner time zone, the current week included (absent = 8). Spent
+        time per week by Time entry date, split by Tag (the 6 Tags with the
+        most Spent time in the period, then all other Tags, then Tasks
+        without Tags; a Task with several Tags counts in full for each) and
+        by Project (the 6 Projects with the most Spent time, then all other
+        Projects). Tasks Completed per week by completion date, counting only
+        Tasks in a Final column of the kind `completion`, with how many of
+        them had a Deadline and how many became Completed after it. Per
+        calendar month of the period, the median of Spent time / Estimate
+        over those Completed Tasks that have an Estimate. Archived Tasks
+        count everywhere.
+        Rules: P-6, P-28.
+      parameters:
+        - name: weeks
+          in: query
+          required: false
+          description: Number of weeks; absent = 8.
+          schema:
+            $ref: '#/components/schemas/StatisticsPeriod'
+      responses:
+        '200':
+          description: The Statistics.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Statistics'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '500':
           $ref: '#/components/responses/Internal'
 components:
@@ -3929,3 +3970,113 @@ components:
         The kind of a Final column (P-6). Both make a Task Completed; only
         `completion` is the target of the done action and counts in
         Statistics.
+    StatisticsPeriod:
+      type: integer
+      format: int32
+      enum: [4, 8, 12]
+      x-enum-varnames: [Weeks4, Weeks8, Weeks12]
+      description: The number of ISO weeks the Statistics cover.
+    StatisticsSeriesKind:
+      type: string
+      enum: [tag, project, other, untagged]
+      description: >-
+        `tag` and `project`: one Tag or Project (`id`); `other`: every other
+        Tag or Project; `untagged`: Tasks without Tags.
+    StatisticsSeries:
+      type: object
+      required: [kind, id, totalMinutes]
+      properties:
+        kind:
+          $ref: '#/components/schemas/StatisticsSeriesKind'
+        id:
+          type: integer
+          format: int64
+          nullable: true
+          description: The Tag or Project id; `null` for `other` and `untagged`.
+        totalMinutes:
+          type: integer
+          format: int32
+          description: Spent time of the series over the whole period.
+    StatisticsWeek:
+      type: object
+      required: [week, from, tagMinutes, projectMinutes, completedCount, completedWithDeadlineCount, completedLateCount]
+      properties:
+        week:
+          $ref: '#/components/schemas/IsoWeek'
+        from:
+          $ref: '#/components/schemas/LocalDate'
+        tagMinutes:
+          type: array
+          description: Spent time of the week for each `tagSeries` item, in the same order.
+          items:
+            type: integer
+            format: int32
+        projectMinutes:
+          type: array
+          description: Spent time of the week for each `projectSeries` item, in the same order.
+          items:
+            type: integer
+            format: int32
+        completedCount:
+          type: integer
+          format: int32
+          description: Tasks Completed in the week in a Final column of the kind `completion`.
+        completedWithDeadlineCount:
+          type: integer
+          format: int32
+          description: Of `completedCount`, the Tasks that have a Deadline.
+        completedLateCount:
+          type: integer
+          format: int32
+          description: Of `completedWithDeadlineCount`, the Tasks Completed after the Deadline moment.
+    StatisticsMonth:
+      type: object
+      required: [month, taskCount, medianRatio]
+      properties:
+        month:
+          type: string
+          pattern: '^\d{4}-\d{2}$'
+          description: The calendar month `YYYY-MM`.
+        taskCount:
+          type: integer
+          format: int32
+          description: Tasks Completed in the month (inside the period) that have an Estimate.
+        medianRatio:
+          type: number
+          format: double
+          nullable: true
+          description: Median of Spent time / Estimate over those Tasks; `null` when there are none.
+    Statistics:
+      type: object
+      required: [period, from, to, tagSeries, projectSeries, weeks, months]
+      properties:
+        period:
+          $ref: '#/components/schemas/StatisticsPeriod'
+        from:
+          $ref: '#/components/schemas/LocalDate'
+        to:
+          $ref: '#/components/schemas/LocalDate'
+        tagSeries:
+          type: array
+          description: >-
+            Up to 6 `tag` series by Spent time in the period (most first, ties
+            in name order), then `other` and `untagged`, both always present.
+          items:
+            $ref: '#/components/schemas/StatisticsSeries'
+        projectSeries:
+          type: array
+          description: >-
+            Up to 6 `project` series by Spent time in the period (most first,
+            ties in sidebar order), then `other`, always present.
+          items:
+            $ref: '#/components/schemas/StatisticsSeries'
+        weeks:
+          type: array
+          description: The weeks of the period, oldest first.
+          items:
+            $ref: '#/components/schemas/StatisticsWeek'
+        months:
+          type: array
+          description: Every calendar month that overlaps the period, oldest first.
+          items:
+            $ref: '#/components/schemas/StatisticsMonth'

@@ -104,3 +104,45 @@ Global DoD in AGENTS.md, plus:
 - The planned override keeps the phase C1 insert byte for byte; only its phase R part goes, so frame 29 still shows «В план…» in the mockups.
 - The Task modal item has no frame: its look follows 9.15 and the Card menu; the reviewer checks it.
 - A test uses the fake clock and the Owner zone of the existing menu tests; never `Date.now()` in an assertion.
+
+## Report
+
+### What changed
+
+- `web/src/features/board/CardMenu.tsx`: `PostponeTask`, `postponeTargets` and `PostponeItems` moved from the planned override (relative imports, comments kept, the "planned" and "task 045" wording dropped). «Перенести срок» shows right after «Открыть» for a Card with a Deadline that is not Completed: a desktop `Menu.Sub` of 180 px, a `Menu.Label` with three inline items on a touch layout (brief 9.3, 9.15).
+- `web/src/features/agenda/AgendaRow.tsx`: the Agenda row of the planned override. Every row shows the ⋯ and the 28 px spacer is gone. «Готово» shows only with a Final column, then `PostponeItems` (brief 9.4, 12.1 #16).
+- `web/src/features/task/TaskModal.tsx`: «Перенести срок» is the first item of the ⋯ menu, only for a Task with a Deadline that is neither Completed nor Archived (brief 8.1, 9.15). It is a desktop `Menu.Sub` or touch inline items, like the Card menu.
+- `web/src/i18n/ru.ts`: `postpone.title`, `postpone.tomorrow`, `postpone.nextMonday`. «Через неделю» stays `deadline.inWeek`.
+- Planned overrides (ADR 0008): `web/mockups/planned/src/features/agenda/AgendaRow.tsx` is deleted. The planned `CardMenu.tsx` is now the product menu plus the phase C1 item «В план…» only: it imports `PostponeItems` from `@product/…` and re-exports `PostponeItems` and `PostponeTask` (`planned.test.ts` passes). The `postpone` keys are gone from the planned dictionary. `R` is removed from the `phases` of frames 11, 29 and 35.
+- Tests: `CardMenu.test.tsx` (AC-2, desktop and touch), `AgendaPage.test.tsx` (AC-3, plus a pick that keeps the time), `TaskModal.test.tsx` (AC-4).
+
+### Decisions
+
+- Task modal version (Step 5): the modal pick goes through the modal autosave, `autosave.save({ deadlineDate, deadlineTime })`, not through a direct `updateTask`. The patch queues behind a field save that is still on the wire. It sends the `version` the modal holds: a 409 base version, or else the newest one in the cache. It applies the Deadline at once and refreshes the Task, the Board, the Agenda and the Projects like every field save (A-14.3). For this, `PostponeItems` takes an optional `onPostpone(date)`. Without that prop, the Card and the Agenda row keep the direct `updateTask` of the approved override, with the `version` of the Card or the row. The test proves it: the second pick sends `version: 2` after the first save.
+- Comments in product code may not use Cyrillic (`check:cyrillic`, A-14.9). The moved comments therefore name the item by its key, `postpone.title`, not by «Перенести срок».
+- `postponeTargets` stays unexported, as it was in the override.
+
+### Deviations
+
+- AC-1 (byte-identical PNGs) does not hold for every file. The cause is that `go tool task mockups:shots` is not deterministic: it already differs from run to run on the unchanged base code. Evidence, all hash lists in `docs/tasks/069-screens/sha256-*.txt`:
+  - Base code (the branch start, sources restored with `git checkout`), three runs: `before` against `base1` differs in 10 PNGs, `base1` against `base2` in 8, `before` against `base2` in 13. Over those runs, 16 frame variants change their bytes and 68 stay stable. All 16 are dialogs, modals, popovers or the drawer: 02, 17, 18, 30, 31, 32, 40, 41, 45, 50 D/D, 53, 56, 57, 58, 81, 94.
+  - Final comparison, `before/` against `after/`: the same set of 84 PNGs. 75 are byte-identical and 9 differ: 02, 17, 18, 30, 45, 50 D/D, 56, 57, 58. All 9 also changed on the base code alone. A pixel diff shows small deltas (for example 02: 4 px, max channel delta 35; 17: 10 px, max 12; 50 D/D: max 24 over the modal area). For 6 of the 9 (02, 17, 18, 30, 45, 50 D/D), the `after` hash is one that a base run also produced. 56, 57 and 58 had 2 or 3 different hashes in the three base runs alone, and their `after` hash is one more variant.
+  - The phase R frames 11 D/L, 29 D/L, 29 M/L and 35 D/L are byte-identical to `before` in the final set, and in 7 of 8 changed-code runs. In one run, 35 D/L differed (31 363 px). Three more runs of `node mockups/scripts/shots.ts` on the same build gave the `before` hash `e41a88ae3b64…` again, so that single run was a flake of the hover step.
+- `web/src/features/task/MoveToProjectDialog.test.tsx` (not in the Files table): its 'menu entries' test lists the whole Card menu of «Написать ТЗ на лендинг», a Card with a Deadline. The test now expects «Перенести срок» after «Открыть».
+- Budget: about 160 hand-written production lines added and 400 removed. Well under the budget.
+
+### Follow-ups
+
+- Make `mockups:shots` deterministic for dialog, modal and drawer frames, for example by waiting for transitions to end or turning them off in the frame build. Until then, a byte comparison of every PNG cannot prove a move. The web tasks 070–078 have the same proof step.
+
+### Acceptance criteria and oracles
+
+| AC | Oracle | Proof |
+|---|---|---|
+| AC-1 | The frames 11, 29, 35 approved by the Owner at `dc848f5` (ADR 0008), from screenshots of the base and the change taken by the same command. | `docs/tasks/069-screens/before/` and `after/` (git-ignored), hash lists `sha256-069b.txt` and `sha256-069after.txt`: 84 = 84 files, 75 equal, the 9 differing files are listed under Deviations. 11 D/L, 29 D/L, 29 M/L and 35 D/L are equal. |
+| AC-2 | P-7 (phase R), brief 9.3, 9.15. The `updateTask` body shape (`version`, `deadlineDate`, `deadlineTime`) comes from `api/openapi.yaml`. The dates are derived values of `docs/spec/seed.md`: D-1 15:00 is 2026-10-13 15:00, now is Wed 2026-10-14, so 2026-10-15 / 2026-10-19 / 2026-10-21. | `CardMenu.test.tsx`, «CardMenu postpone»: the item order, none for «Записаться к стоматологу» (no Deadline) or «Заменить лампочку в коридоре» (Completed), the three bodies `{version: 4, deadlineDate, deadlineTime: '15:00'}`, and the touch inline list. |
+| AC-3 | P-8 (phase R), brief 9.4, 12.1 #16. Frame 11 approved at `dc848f5`. | `AgendaPage.test.tsx`: 'every row has the menu' (12 rows, each with «Действия»), 'postpone without a final column' («Перенести срок» shown, «Готово» not), 'postpone keeps the time'. |
+| AC-4 | P-15 and P-7 (phase R), brief 8.1, 9.15, `api/openapi.yaml` `updateTask`. There is no frame, so the Owner checks the look. The task-reviewer runs on the implementation model and is not counted as an oracle. | `TaskModal.test.tsx`: 'postpone comes first and keeps the time' (menu `['Перенести срок', 'Переместить в проект…', 'Удалить']`, body `{deadlineDate: '2026-10-19', deadlineTime: '18:00', version: 1}`, then `version: 2`), and 'no postpone for a Task without a Deadline / Completed / Archived'. |
+| AC-5 | ADR 0008: the web task moves and deletes the overrides of its phase. | `git diff --stat`: the planned `AgendaRow.tsx` is deleted. A grep for `postpone`, `updateTask`, `deadlinePresets` and `phase R` finds nothing in the planned `CardMenu.tsx` or the planned `ru.ts`. |
+
+Verify: `go tool task verify` passes (65 web test files, 401 tests). `go tool task mockups:shots` writes 84 PNGs. No file under `api/`, `internal/`, `web/src/api/gen/` or `web/mockups/fixtures/` changed.

@@ -216,12 +216,6 @@ export const ru = {
     percent: '{n} %',
     taskCount: ['{n} задача', '{n} задачи', '{n} задач'],
   },
-  // Phase R (P-7, brief 9.15); «Через неделю» is `deadline.inWeek`.
-  postpone: {
-    title: 'Перенести срок',
-    tomorrow: 'На завтра',
-    nextMonday: 'На понедельник',
-  },
 } as const;
 
 export type Dictionary = typeof ru;

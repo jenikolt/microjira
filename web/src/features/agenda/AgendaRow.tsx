@@ -14,7 +14,9 @@ import { type CSSProperties, useState } from 'react';
 import type { AgendaItem } from '../../api/gen/model';
 import { t } from '../../i18n/t';
 import { useIsDesktop } from '../../lib/useIsDesktop';
+import { useIsTouchLayout } from '../../lib/useIsMobile';
 import { projectColorVar } from '../../theme/projectColor';
+import { PostponeItems } from '../board/CardMenu';
 import { DeadlineChip } from '../board/DeadlineChip';
 import { spentEstimateView } from '../time/spentEstimate';
 import { useRowActionsVisible } from '../time/TimeEntryRow';
@@ -24,7 +26,7 @@ const PROJECT_WIDTH = 120;
 const COLUMN_WIDTH = 120;
 const CHIP_WIDTH = 128;
 const TIME_WIDTH = 120;
-/** The side of the ⋯ ActionIcon; the spacer of a Project without a Final column. */
+/** The side of the ⋯ ActionIcon. */
 const MENU_SIZE = 28;
 
 export interface AgendaRowProps {
@@ -39,9 +41,8 @@ export interface AgendaRowProps {
  * AgendaRow is one row of the Agenda (P-8, brief 10.2): 40 px on a desktop and
  * two 56 px lines below 48em. On a desktop one `UnstyledButton` holds every left
  * cell and opens the Task modal; the ⋯ sits next to it, outside the button,
- * because a button may not wrap a button (brief §11). The ⋯ and its done
- * menu render only when the Project has a Final column; a 28 px spacer keeps the
- * cells aligned otherwise (brief 9.4).
+ * because a button may not wrap a button (brief §11). Every row has the ⋯:
+ * `postpone.title` applies to every Agenda Task (brief 9.4, 12.1 #16).
  */
 export function AgendaRow({ item, onOpen, onDone }: AgendaRowProps) {
   const isDesktop = useIsDesktop();
@@ -50,20 +51,17 @@ export function AgendaRow({ item, onOpen, onDone }: AgendaRowProps) {
   const ref = useMergedRef(hoverRef, actionsRef);
   const [menuOpened, setMenuOpened] = useState(false);
 
-  const menu =
-    item.hasFinalColumn === false ? (
-      <Box w={MENU_SIZE} style={{ flexShrink: 0 }} />
-    ) : (
-      <AgendaRowMenu
-        item={item}
-        opened={menuOpened}
-        onOpenedChange={setMenuOpened}
-        onDone={onDone}
-        // Desktop hides the ⋯ until the row is hovered or holds the focus; a
-        // touch layout and the mobile row always show it (brief 10.2).
-        shown={visible || menuOpened || !isDesktop}
-      />
-    );
+  const menu = (
+    <AgendaRowMenu
+      item={item}
+      opened={menuOpened}
+      onOpenedChange={setMenuOpened}
+      onDone={onDone}
+      // Desktop hides the ⋯ until the row is hovered or holds the focus; a
+      // touch layout and the mobile row always show it (brief 10.2).
+      shown={visible || menuOpened || !isDesktop}
+    />
+  );
 
   if (isDesktop) {
     return (
@@ -219,8 +217,13 @@ interface AgendaRowMenuProps {
   shown: boolean;
 }
 
-/** The ⋯ of an Agenda row and its done item (P-8, brief 9.1, 9.4, D2). */
+/**
+ * The ⋯ of an Agenda row: the done item when the Project has a Final column
+ * (P-8, brief 9.1, 9.4, D2), then `postpone.title` (P-7, 9.15).
+ */
 function AgendaRowMenu({ item, opened, onOpenedChange, onDone, shown }: AgendaRowMenuProps) {
+  const touch = useIsTouchLayout();
+
   // Mantine sets the hover of a subtle ActionIcon through `--ai-hover`; a row
   // has no CSS module, so the variable arrives inline (brief 10.2).
   const vars = { '--ai-hover': 'var(--mj-card-hover)' } as CSSProperties;
@@ -244,12 +247,23 @@ function AgendaRowMenu({ item, opened, onOpenedChange, onDone, shown }: AgendaRo
         </Tooltip>
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Item
-          leftSection={<CircleCheck size={16} color="var(--mantine-color-dimmed)" />}
-          onClick={() => onDone(item)}
-        >
-          {t('agenda.done')}
-        </Menu.Item>
+        {item.hasFinalColumn ? (
+          <Menu.Item
+            leftSection={<CircleCheck size={16} color="var(--mantine-color-dimmed)" />}
+            onClick={() => onDone(item)}
+          >
+            {t('agenda.done')}
+          </Menu.Item>
+        ) : null}
+        <PostponeItems
+          task={{
+            id: item.taskId,
+            projectId: item.projectId,
+            version: item.version,
+            deadlineTime: item.deadlineTime,
+          }}
+          touch={touch}
+        />
       </Menu.Dropdown>
     </Menu>
   );

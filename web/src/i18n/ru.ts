@@ -194,6 +194,12 @@ export const ru = {
     clear: 'Убрать',
     withTime: 'Указать время',
   },
+  // P-7, brief 9.15; «Через неделю» is `deadline.inWeek`.
+  postpone: {
+    title: 'Перенести срок',
+    tomorrow: 'На завтра',
+    nextMonday: 'На понедельник',
+  },
   login: {
     password: 'Пароль',
     submit: 'Войти',

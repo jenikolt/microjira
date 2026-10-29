@@ -195,6 +195,7 @@
     { "instance": "seed", "method": "GET", "path": "/api/v1/plan", "query": "date=2026-10-15" },
     { "instance": "seed", "method": "GET", "path": "/api/v1/plan", "query": "date=2026-10-16" },
     { "instance": "seed", "method": "GET", "path": "/api/v1/plan/pool" },
+    { "instance": "seed", "method": "GET", "path": "/api/v1/plan/conflicts" },
     { "instance": "seed", "method": "GET", "path": "/api/v1/day-rules" },
     { "instance": "fresh", "method": "GET", "path": "/api/v1/auth/session" },
     { "instance": "fresh", "method": "GET", "path": "/api/v1/meta" },
@@ -234,6 +235,7 @@
     { "instance": "settings-linked", "method": "GET", "path": "/api/v1/projects" },
     { "instance": "settings-linked", "method": "GET", "path": "/api/v1/agenda" },
     { "instance": "settings-linked", "method": "GET", "path": "/api/v1/tags" },
+    { "instance": "settings-linked", "method": "GET", "path": "/api/v1/cycle" },
     {
       "instance": "plan-draft",
       "method": "POST",

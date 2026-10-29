@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import type { InstanceIds } from '../fixtures/api.ts';
 
 /**
  * The frame registry types of the mockup app (task 044, ADR 0008). One entry is
@@ -71,6 +72,12 @@ export interface RequestOverride {
    * another server version (frame 92).
    */
   body?: unknown;
+  /**
+   * Answer with the recorded JSON body rebuilt by this function from the ids
+   * of the Instance (`ids.json`); for design-only data that names recorded
+   * Tasks, Projects or Columns (frame 19), whose ids the recorder assigns.
+   */
+  transform?: (recorded: unknown, ids: InstanceIds) => unknown;
   /**
    * The wait of a 429: the Problem field `retryAfterSeconds` and the
    * `Retry-After` header, as the login throttle answers (A-8; frame 03).
@@ -147,6 +154,9 @@ export interface FrameDef {
    */
   network?: 'offline';
   play?: PlayStep[];
-  /** The brief §13 phase letters of a planned frame (`C2`, `D`, …), for the gallery filter. */
+  /**
+   * The brief §13 phase letters of a frame a phase changed (`C2`, `D`, …), for
+   * the gallery filter.
+   */
   phases?: string[];
 }

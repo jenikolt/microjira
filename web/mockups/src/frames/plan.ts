@@ -1,12 +1,30 @@
-import type { FrameDef } from './types.ts';
+import type { DayPlan } from '../../../src/api/gen/model';
+import { cycleDayPlan, designConflicts } from './designData.ts';
+import type { FrameDef, RequestOverride } from './types.ts';
+
+/**
+ * The design-only data of frame 19 (brief 10.7, `./designData.ts`): the Day
+ * plan of each date the page asks for (D+0, and D+1 and D+2 for the warning
+ * line of a Conflict row) built on its seed recording, and the two Conflicts.
+ */
+const conflictOverrides: RequestOverride[] = [
+  ...['2026-10-14', '2026-10-15', '2026-10-16'].map(
+    (date): RequestOverride => ({
+      path: '/api/v1/plan',
+      query: `date=${date}`,
+      transform: (recorded, ids) => cycleDayPlan(recorded as DayPlan, ids),
+    }),
+  ),
+  { path: '/api/v1/plan/conflicts', transform: (_recorded, ids) => designConflicts(ids) },
+];
 
 /**
  * The Day plan frames of brief §13 (task 047, built by 072): rows 14, 15, 17
  * and 18 at `/plan`, on the recorded seed answers. Row 14 also shows the
  * Button «Предложить план»; row 16 (task 049, built by 075) the Plan draft it
  * builds on D+1, which the `plan-draft` Instance recorded; row 19 (phase D,
- * task 050) the Conflicts block on the design-only data of brief 10.7, which
- * the phase D planned data gives `/plan`.
+ * task 050, built by 077) the Conflicts block on the design-only data of
+ * brief 10.7, which its overrides give `/plan`.
  */
 export const planFrames: FrameDef[] = [
   {
@@ -79,5 +97,6 @@ export const planFrames: FrameDef[] = [
     url: '/plan',
     instance: 'seed',
     phases: ['D'],
+    overrides: conflictOverrides,
   },
 ];

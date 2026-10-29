@@ -21,6 +21,7 @@ import {
   ChevronRight,
   ListPlus,
   Sparkles,
+  TriangleAlert,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { errorMessage } from '../../api/errors';
@@ -31,13 +32,16 @@ import {
   acceptPlanDraftItem,
   buildPlanDraft,
   getGetDayPlanQueryKey,
+  getListPlanConflictsQueryKey,
   planTasks,
   removePlanDraftItem,
   useGetDayPlan,
+  useListPlanConflicts,
 } from '../../api/gen/endpoints/plan/plan';
+import { getListProjectsQueryKey } from '../../api/gen/endpoints/projects/projects';
 import { useListTags } from '../../api/gen/endpoints/tags/tags';
-import { getGetTaskQueryKey, updateTask } from '../../api/gen/endpoints/tasks/tasks';
-import type { DayPlan, DayPlanTask, PlanDraft } from '../../api/gen/model';
+import { getGetTaskQueryKey, moveTask, updateTask } from '../../api/gen/endpoints/tasks/tasks';
+import type { DayPlan, DayPlanTask, PlanConflict, PlanDraft } from '../../api/gen/model';
 import { HeaderTitle, PageTitle } from '../../components/AppShell/HeaderTitle';
 import { t } from '../../i18n/t';
 import { addDays, formatDeadline, todayLocal } from '../../lib/dates';
@@ -47,16 +51,11 @@ import tagClasses from '../board/Card.module.css';
 import { useOwnerTimeZone } from '../settings/ownerTimeZone';
 import { useOpenTask } from '../task/useOpenTask';
 import { AddFromPoolDialog } from './AddFromPoolDialog';
+import { ConflictRow } from './ConflictRow';
 import { DayPlanRow } from './DayPlanRow';
 import { DayRulesDialog } from './DayRulesDialog';
 import { PlanDraftRow } from './PlanDraftRow';
 import { invalidatePlanQueries } from './planCache';
-
-/*
- * Besides the page, the module exports the parts that the planned override of
- * the mockup app (ADR 0008) builds its phase D page from: the toolbar, the Plan
- * draft block, the group and the Plan date write.
- */
 
 /** The list column of brief 10.7: 960 px inside the 24 px page padding, as the Agenda. */
 const CONTENT_WIDTH = 1008;
@@ -71,7 +70,7 @@ const BOARD_KEY = /^\/api\/v1\/projects\/\d+\/board$/;
  * pool, the Task and its Board. A 409 `task_archived` or a 404 thereby
  * refreshes the Day plan.
  */
-export function usePlanWrite() {
+function usePlanWrite() {
   const queryClient = useQueryClient();
 
   return (task: Pick<DayPlanTask, 'taskId' | 'projectId'>, write: () => Promise<unknown>) => {
@@ -85,6 +84,29 @@ export function usePlanWrite() {
         void queryClient.invalidateQueries({ queryKey: getGetBoardQueryKey(task.projectId) });
         void queryClient.invalidateQueries({ queryKey: getGetAgendaQueryKey() });
       });
+  };
+}
+
+/**
+ * useConflictWrite runs one action of a Conflict row (P-29): `updateTask` with
+ * the Conflict `version` for `plan.moveTo` and `plan.toPool`, `moveTask` into
+ * the cancellation column for `plan.cancelTask`. It is a Plan date write, so an
+ * error shows the red notification and never retries; either way the
+ * Conflicts and the Projects refetch too, because an action ends the Conflict
+ * and a move into a Final column changes the Project counts.
+ */
+function useConflictWrite() {
+  const queryClient = useQueryClient();
+  const write = usePlanWrite();
+
+  return (conflict: PlanConflict, action: () => Promise<unknown>) => {
+    write(conflict, () =>
+      action().finally(() => {
+        for (const queryKey of [getListPlanConflictsQueryKey(), getListProjectsQueryKey()]) {
+          void queryClient.invalidateQueries({ queryKey }, { cancelRefetch: false });
+        }
+      }),
+    );
   };
 }
 
@@ -144,7 +166,8 @@ function useBuildDraft(date: string) {
  * DayPlanPage is `nav.plan` at `/plan` (P-24, brief 10.7): one date at a
  * time, today first. The toolbar steps the date, builds the Plan draft of the
  * date with `plan.suggest` (P-25) and opens `plan.dayRules` (9.17). Under the
- * day header with the date's Tags and the capacity bar come the Plan draft,
+ * day header with the date's Tags (and its predicted Cycle Tags) and the
+ * capacity bar come the Conflicts on every date (P-29), the Plan draft,
  * `plan.notDone` (today only) and `plan.planned` with `plan.addFromPool`
  * (9.16); a date without any of them shows the `EmptyState`. The shown date is
  * page state; `getDayPlan` always gets it, today too.
@@ -154,6 +177,7 @@ export function DayPlanPage() {
   const today = todayLocal(tz, Date.now());
   const [date, setDate] = useState(today);
   const plan = useGetDayPlan({ date });
+  const conflicts = useListPlanConflicts();
   const tags = useListTags();
   const names = new Map((tags.data ?? []).map((tag) => [tag.id, tag.name]));
   const openTask = useOpenTask();
@@ -173,13 +197,14 @@ export function DayPlanPage() {
         onStep={(days) => setDate((current) => addDays(current, days))}
         onRules={rules.open}
       />
-      {plan.data === undefined ? (
+      {plan.data === undefined || conflicts.data === undefined ? (
         <Center mt={32}>
           <Loader size="sm" />
         </Center>
       ) : (
         <DayPlanBody
           plan={plan.data}
+          conflicts={conflicts.data}
           names={names}
           tz={tz}
           past={past}
@@ -208,7 +233,7 @@ interface DayToolbarProps {
  * `plan.dayRules` at the right; below 48em the two Buttons take a second row,
  * half width each.
  */
-export function DayToolbar({ date, label, past, onStep, onRules }: DayToolbarProps) {
+function DayToolbar({ date, label, past, onStep, onRules }: DayToolbarProps) {
   const isDesktop = useIsDesktop();
   const suggest = useBuildDraft(date);
 
@@ -282,6 +307,8 @@ export function DayToolbar({ date, label, past, onStep, onRules }: DayToolbarPro
 
 interface DayPlanBodyProps {
   plan: DayPlan;
+  /** The Conflicts of P-29, shown on every date. */
+  conflicts: PlanConflict[];
   names: Map<number, string>;
   tz: string;
   past: boolean;
@@ -290,14 +317,47 @@ interface DayPlanBodyProps {
 }
 
 /** Everything under the toolbar: the day header, then the blocks or the empty state. */
-function DayPlanBody({ plan, names, tz, past, onOpen, onAddFromPool }: DayPlanBodyProps) {
+function DayPlanBody({
+  plan,
+  conflicts,
+  names,
+  tz,
+  past,
+  onOpen,
+  onAddFromPool,
+}: DayPlanBodyProps) {
   const write = usePlanWrite();
+  const conflictWrite = useConflictWrite();
   const toToday = (task: DayPlanTask) =>
     write(task, () => planTasks({ date: plan.today, taskIds: [task.taskId] }));
   const unplan = (task: DayPlanTask) =>
     write(task, () => updateTask(task.taskId, { version: task.version, planDate: null }));
+  const moveConflict = (conflict: PlanConflict) => {
+    const { suggestedDate } = conflict;
+    if (suggestedDate !== null) {
+      conflictWrite(conflict, () =>
+        updateTask(conflict.taskId, { version: conflict.version, planDate: suggestedDate }),
+      );
+    }
+  };
+  const conflictToPool = (conflict: PlanConflict) =>
+    conflictWrite(conflict, () =>
+      updateTask(conflict.taskId, { version: conflict.version, planDate: null }),
+    );
+  const cancelConflict = (conflict: PlanConflict) => {
+    const { cancelColumnId } = conflict;
+    if (cancelColumnId !== null) {
+      conflictWrite(conflict, () =>
+        moveTask(conflict.taskId, { columnId: cancelColumnId, placement: 'end' }),
+      );
+    }
+  };
   const draft = plan.draft ?? null;
-  const empty = plan.planned.length === 0 && plan.notDone.length === 0 && draft === null;
+  const empty =
+    plan.planned.length === 0 &&
+    plan.notDone.length === 0 &&
+    draft === null &&
+    conflicts.length === 0;
 
   return (
     <>
@@ -318,6 +378,27 @@ function DayPlanBody({ plan, names, tz, past, onOpen, onAddFromPool }: DayPlanBo
         </EmptyState>
       ) : (
         <Stack gap={16} mt={16}>
+          {conflicts.length === 0 ? null : (
+            <PlanGroup
+              title={t('plan.conflicts', { n: conflicts.length })}
+              icon={<TriangleAlert size={14} />}
+              fill="var(--mantine-color-orange-light)"
+              color="var(--mantine-color-orange-text)"
+            >
+              {conflicts.map((conflict) => (
+                <ConflictRow
+                  key={conflict.taskId}
+                  conflict={conflict}
+                  tagNames={names}
+                  tz={tz}
+                  onOpen={onOpen}
+                  onMove={moveConflict}
+                  onToPool={conflictToPool}
+                  onCancel={cancelConflict}
+                />
+              ))}
+            </PlanGroup>
+          )}
           {draft === null ? null : (
             <PlanDraftGroup draft={draft} today={plan.today} names={names} onOpen={onOpen} />
           )}
@@ -370,11 +451,15 @@ function DayPlanBody({ plan, names, tz, past, onOpen, onAddFromPool }: DayPlanBo
 
 /**
  * The day header of brief 10.7, 12 px under the toolbar: the date's Tags as
- * Tag chips (7.3) in name order and the capacity `plan.capacity`, red over
+ * Tag chips (7.3) in name order, then the predicted Cycle Tags as
+ * `plan.predictedTag` (P-29), and the capacity `plan.capacity`, red over
  * capacity; 8 px under it the capacity bar as the Task modal bar (8.1), with
  * the overrun section in `--mj-overdue`.
  */
 function DayHeader({ plan, names }: { plan: DayPlan; names: Map<number, string> }) {
+  // `predictedTagIds` is always sent; optional in the schema until the contract close.
+  const predicted = plan.predictedTagIds ?? [];
+  const own = plan.dateTagIds.filter((id) => !predicted.includes(id));
   const total = plan.capacityTotalMinutes;
   const capacity = plan.dayCapacityMinutes;
   const over = total > capacity;
@@ -392,9 +477,14 @@ function DayHeader({ plan, names }: { plan: DayPlan; names: Map<number, string> 
     <Box mt={12}>
       <Group h={28} gap={8} wrap="nowrap" align="center">
         <Group gap={4} wrap="nowrap" style={{ flex: 1, minWidth: 0 }}>
-          {plan.dateTagIds.map((id) => (
+          {own.map((id) => (
             <span key={id} className={tagClasses.tag}>
               {names.get(id)}
+            </span>
+          ))}
+          {predicted.map((id) => (
+            <span key={id} className={tagClasses.tag}>
+              {t('plan.predictedTag', { tag: names.get(id) ?? '' })}
             </span>
           ))}
         </Group>
@@ -439,7 +529,7 @@ interface PlanDraftGroupProps {
  * disabled while no Task is placed; the draft Tasks in draft order, or
  * `plan.draftEmpty`.
  */
-export function PlanDraftGroup({ draft, today, names, onOpen }: PlanDraftGroupProps) {
+function PlanDraftGroup({ draft, today, names, onOpen }: PlanDraftGroupProps) {
   const write = useDraftWrite();
   const placed = draft.items.filter((item) => item.placed).map((item) => item.taskId);
 
@@ -498,7 +588,7 @@ interface PlanGroupProps {
 }
 
 /** A group of brief §10: the 32 px header bar with its title and an optional Button at the right. */
-export function PlanGroup({ title, icon, fill, color, action, children }: PlanGroupProps) {
+function PlanGroup({ title, icon, fill, color, action, children }: PlanGroupProps) {
   return (
     <Box data-testid="plan-group">
       <Group

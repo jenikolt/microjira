@@ -1,19 +1,163 @@
-import type { DayPlan, DayPlanTask, PoolTask, ProjectColor } from '@product/api/gen/model';
-import type { PlanConflict } from '../api/plan.ts';
-import { predictedDates } from './cycle.ts';
-import { plannedTags, tagId, taskTagFields } from './tags.ts';
+import type {
+  Cycle,
+  DayPlan,
+  DayPlanTask,
+  Importance,
+  PlanConflict,
+  PoolTask,
+  ProjectColor,
+  Tag,
+} from '../../../src/api/gen/model';
 
 /*
- * The planned Day plan data (ADR 0008): (phase D, task 050) the design-only
- * Conflicts data of brief 10.7 (frame 19), built on the recorded Day plan.
- * The seed rows below come from seed.md "Planning data" and the Task table
- * with the Plan dates, as task 047 wrote them; the Day plan, the pool, the Day
- * rules (task 072) and the Plan draft (task 075) themselves come with the
- * recordings. The fixture API adds the data to a frame whose `phases` hold
- * its phase (`plannedBody`, `plannedAnswer` of `./index.ts`). Task, Project
- * and Column ids come from the recorded Instance, so the rows open the
- * recorded Tasks.
+ * The design-only data of the frames (brief §13 «design-only»; ADR 0008). The
+ * seed has no Cycle data (P-22, P-29), so no Instance records it: frame 85
+ * shows the Cycle of brief 10.5 through an override, and frame 19 the
+ * Conflicts data of brief 10.7, built on the recorded seed answers. The seed
+ * Tags below serve the frames that name a Tag (`tagId`). This file holds plain
+ * data, so the Node screenshot script can read the registry that imports it.
  */
+
+/** The seed `now` (brief §13): Wed 2026-10-14 11:00 Europe/Moscow. */
+const seedNow = Date.UTC(2026, 9, 14, 8, 0);
+const hour = 3_600_000;
+
+/** D+0 of the seed `now` in the Owner time zone. */
+const seedToday = '2026-10-14';
+
+/** seed.md "Tags (phase B)", in name order; the ids follow that order (no seed value). */
+const tagRows: {
+  name: string;
+  defaultImportance: Importance | null;
+  incompatible: string[];
+  dayRuleCount: number;
+}[] = [
+  { name: 'выходной', defaultImportance: null, incompatible: [], dayRuleCount: 1 },
+  { name: 'дача', defaultImportance: null, incompatible: [], dayRuleCount: 1 },
+  { name: 'дом', defaultImportance: null, incompatible: [], dayRuleCount: 0 },
+  { name: 'здоровье', defaultImportance: 'high', incompatible: [], dayRuleCount: 0 },
+  { name: 'нет сил', defaultImportance: null, incompatible: ['спорт', 'тяжёлое'], dayRuleCount: 0 },
+  { name: 'работа', defaultImportance: null, incompatible: [], dayRuleCount: 1 },
+  { name: 'спорт', defaultImportance: null, incompatible: [], dayRuleCount: 0 },
+  { name: 'тяжёлое', defaultImportance: null, incompatible: [], dayRuleCount: 0 },
+];
+
+/**
+ * seed.md "Tasks (phases B, C1, P)": the Tags and the own Importance of each
+ * Task, by Title. A Task not listed has no Tags and «По тегам».
+ */
+const taskRows: Record<string, { tags: string[]; importance: Importance | null }> = {
+  'Оплатить коммунальные услуги': { tags: ['дом'], importance: null },
+  'Купить продукты на неделю': { tags: ['дом'], importance: null },
+  'Записаться к стоматологу': { tags: ['здоровье'], importance: null },
+  'Разобрать балкон': { tags: ['выходной', 'дом', 'тяжёлое'], importance: null },
+  'Починить кран на кухне': { tags: ['дом'], importance: null },
+  'Заменить лампочку в коридоре': { tags: ['дом'], importance: 'low' },
+  'Разобрать входящую почту за сентябрь и ответить на письма от бухгалтерии, юристов и отдела закупок':
+    { tags: ['работа'], importance: null },
+  'Созвон с подрядчиком': { tags: ['работа'], importance: null },
+  'Написать ТЗ на лендинг': { tags: ['работа'], importance: null },
+  'Подготовить отчёт за квартал': { tags: ['работа'], importance: 'high' },
+  'Обновить презентацию для клиента': { tags: ['работа'], importance: 'high' },
+  'Перейти на новую CRM': { tags: ['работа'], importance: null },
+  'Покрасить стены в спальне': { tags: ['дача', 'тяжёлое'], importance: null },
+  'Демонтаж старой плитки': { tags: ['тяжёлое'], importance: null },
+};
+
+/** tagId answers the id of a seed Tag by name (frame 34: `?tag=<дом>`). */
+export function tagId(name: string): number {
+  const index = tagRows.findIndex((row) => row.name === name);
+  if (index < 0) {
+    throw new Error(`no seed Tag named ${name}`);
+  }
+  return index + 1;
+}
+
+/** The seed Tags as `listTags` sends them (block B/2), `taskCount` from the Tasks. */
+const seedTags: Tag[] = tagRows.map((row, index) => ({
+  id: index + 1,
+  name: row.name,
+  defaultImportance: row.defaultImportance,
+  incompatibleTagIds: row.incompatible.map(tagId),
+  taskCount: Object.values(taskRows).filter((task) => task.tags.includes(row.name)).length,
+  dayRuleCount: row.dayRuleCount,
+  createdAt: seedNow,
+  updatedAt: seedNow,
+}));
+
+const rank: Record<Importance, number> = { low: 0, normal: 1, high: 2 };
+
+/**
+ * The Tag fields of one Task (blocks B/5, B/6): effective Importance = the
+ * Task value, else the highest default Importance of its Tags, else normal (P-23).
+ */
+function taskTagFields(title: string): {
+  tagIds: number[];
+  importance: Importance | null;
+  effectiveImportance: Importance;
+} {
+  const row = taskRows[title] ?? { tags: [], importance: null };
+  const defaults = row.tags
+    .map((name) => seedTags[tagId(name) - 1]?.defaultImportance ?? null)
+    .filter((value): value is Importance => value !== null);
+  const inherited = defaults.reduce<Importance | null>(
+    (best, value) => (best === null || rank[value] > rank[best] ? value : best),
+    null,
+  );
+
+  return {
+    tagIds: row.tags.map(tagId),
+    importance: row.importance,
+    effectiveImportance: row.importance ?? inherited ?? 'normal',
+  };
+}
+
+/** The recorded periods of frame 85 (brief 10.5), newest first. */
+const periodRows: [string, string][] = [
+  ['2026-09-16', '2026-09-19'],
+  ['2026-08-19', '2026-08-22'],
+  ['2026-07-22', '2026-07-25'],
+];
+
+/**
+ * The Cycle of frame 85 (brief 10.5), also behind frame 19: on, «Обычная длина
+ * цикла» 28, «Обычная длительность» 4, three periods 28 days apart, «нет сил»
+ * on period days, no «За N дней до начала» Tag. Two recorded cycles are fewer
+ * than 3, so the prediction uses the usual values: 14–17 Oct, then every 28
+ * days. Both cycles are 28 days long, so the band is ±1 day (P-29).
+ */
+export const designCycle: Cycle = {
+  enabled: true,
+  usualLengthDays: 28,
+  usualPeriodDays: 4,
+  periodTagId: tagId('нет сил'),
+  preTagId: null,
+  preDays: null,
+  periods: periodRows.map(([startDate, endDate], index) => ({
+    id: periodRows.length - index,
+    startDate,
+    endDate,
+    createdAt: Date.parse(`${startDate}T09:00:00Z`),
+    updatedAt: Date.parse(`${startDate}T09:00:00Z`),
+  })),
+  prediction: {
+    cycleLengthDays: 28,
+    periodDays: 4,
+    recordedCycles: 2,
+    bandDays: 1,
+    periods: [
+      { startDate: '2026-10-14', endDate: '2026-10-17' },
+      { startDate: '2026-11-11', endDate: '2026-11-14' },
+      { startDate: '2026-12-09', endDate: '2026-12-12' },
+    ],
+  },
+};
+
+/**
+ * The dates of the first predicted period of `designCycle` that carry the Tag
+ * «нет сил» (D+0 to D+3).
+ */
+const predictedDates = ['2026-10-14', '2026-10-15', '2026-10-16', '2026-10-17'];
 
 /** The ids of the recorded Instance (`ids.json`), by name. */
 export interface PlanIds {
@@ -21,13 +165,6 @@ export interface PlanIds {
   columns: Record<string, number>;
   tasks: Record<string, number>;
 }
-
-/** The seed `now` (brief §13): Wed 2026-10-14 11:00 Europe/Moscow. */
-const seedNow = Date.UTC(2026, 9, 14, 8, 0);
-const hour = 3_600_000;
-
-/** D+0 of the seed `now` in the Owner time zone. */
-export const seedToday = '2026-10-14';
 
 /** The end of a local date or its local time in Europe/Moscow (UTC+3), Unix ms. */
 function moscowMoment(date: string, time: string | null): number {
@@ -39,6 +176,7 @@ function moscowMoment(date: string, time: string | null): number {
   return Date.UTC(year, month - 1, day, h, m) - 3 * hour;
 }
 
+/** One seed Task of the frame 19 rows, by name. */
 interface PlanTaskRow {
   title: string;
   project: string;
@@ -306,8 +444,8 @@ function cycleTagIds(title: string, seedTagIds = taskTagFields(title).tagIds): n
 
 /** Two Tags are incompatible when either lists the other (P-23). */
 function incompatible(a: number, b: number): boolean {
-  const first = plannedTags[a - 1];
-  const second = plannedTags[b - 1];
+  const first = seedTags[a - 1];
+  const second = seedTags[b - 1];
   return (
     (first?.incompatibleTagIds.includes(b) ?? false) ||
     (second?.incompatibleTagIds.includes(a) ?? false)
@@ -316,10 +454,10 @@ function incompatible(a: number, b: number): boolean {
 
 /**
  * cycleDayPlan is the Day plan of frame 19 (phase D, brief 10.7), built on the
- * recorded `getDayPlan` answer of its date: the dates of the predicted period
- * also carry «нет сил» (block D/7), the design-only Plan dates join «План»,
- * and a row gets the warnings of P-24 «План позже срока» and «Несовместимо с
- * тегом дня».
+ * recorded `getDayPlan` answer of its date (a frame 19 override): the dates of
+ * the predicted period also carry «нет сил» (block D/7), the design-only Plan
+ * dates join «План», and a row gets the warnings of P-24 «План позже срока»
+ * and «Несовместимо с тегом дня».
  */
 export function cycleDayPlan(recorded: DayPlan, ids: PlanIds): DayPlan {
   const { date } = recorded;
@@ -366,13 +504,14 @@ export function cycleDayPlan(recorded: DayPlan, ids: PlanIds): DayPlan {
 }
 
 /**
- * The `listPlanConflicts` answer of frame 19 (block D/11, brief 10.7): the two
+ * The `listPlanConflicts` answer of frame 19 (block D/11, brief 10.7), built
+ * from the ids of the recorded Instance (a frame 19 override): the two
  * Tasks the predicted «нет сил» no longer suits, by Plan date. «Разобрать
  * входящую почту…» suits 19 Oct first (18 Oct has no «работа»); «Покрасить
  * стены в спальне» suits 18 Oct, a band day without Tags (Q34). «Ремонт» has
  * no cancellation column.
  */
-export function plannedConflicts(ids: PlanIds): PlanConflict[] {
+export function designConflicts(ids: PlanIds): PlanConflict[] {
   const conflicts: { title: string; suggestedDate: string; cancel: string | null }[] = [
     {
       title:

@@ -1,0 +1,11 @@
+{
+  "enabled": false,
+  "periodTagId": null,
+  "periods": [],
+  "preDays": null,
+  "preTagId": null,
+  "prediction": null,
+  "usualLengthDays": 28,
+  "usualPeriodDays": 5
+}
+

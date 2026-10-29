@@ -33,11 +33,7 @@ document.title = frameName(frame.id, variant.key);
 installClock();
 installTimeZone(frame.timeZone ?? defaultTimeZone);
 installColorScheme(variant.scheme);
-installFixtureApi({
-  instance: frame.instance,
-  overrides: frame.overrides ?? [],
-  phases: frame.phases ?? [],
-});
+installFixtureApi({ instance: frame.instance, overrides: frame.overrides ?? [] });
 
 const url = resolveRouteNames(frame.url, instanceIds(frame.instance));
 

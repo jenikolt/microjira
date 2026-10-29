@@ -1,12 +1,12 @@
 import { Box, Button, ColorSwatch, Group, Text, UnstyledButton } from '@mantine/core';
 import { useHover } from '@mantine/hooks';
-import { useGetDayPlan } from '@product/api/gen/endpoints/plan/plan';
-import { ProjectCell, WarningLine, warningText } from '@product/features/plan/DayPlanRow';
-import { formatDeadline } from '@product/lib/dates';
-import { useIsDesktop } from '@product/lib/useIsDesktop';
-import { projectColorVar } from '@product/theme/projectColor';
-import type { PlanConflict } from '../../api/plan';
-import { t } from '../../src/i18n/t';
+import { useGetDayPlan } from '../../api/gen/endpoints/plan/plan';
+import type { PlanConflict } from '../../api/gen/model';
+import { t } from '../../i18n/t';
+import { formatDeadline } from '../../lib/dates';
+import { useIsDesktop } from '../../lib/useIsDesktop';
+import { projectColorVar } from '../../theme/projectColor';
+import { ProjectCell, WarningLine, warningText } from './DayPlanRow';
 
 /** The Plan date cell of a desktop row (brief 10.7). */
 const PLAN_DATE_WIDTH = 96;
@@ -25,11 +25,12 @@ export interface ConflictRowProps {
 }
 
 /**
- * ConflictRow is one row of «Конфликты (N)» (P-29, brief 10.7; phase D): the
+ * ConflictRow is one row of `plan.conflicts` (P-29, brief 10.7; phase D): the
  * Project, the Title with the warning line of its Day plan row, the Plan date,
- * then «Перенести на …» (hidden without a suitable date), «Вернуть в пул» and
- * «Отменить» (hidden without a cancellation column). On a desktop one 56 px
- * line; below 48em the Title, the meta line, the warning line and the Buttons.
+ * then `plan.moveTo` (hidden without a suitable date), `plan.toPool` and
+ * `plan.cancelTask` (hidden without a cancellation column). On a desktop one
+ * 56 px line; below 48em the Title, the meta line, the warning line and the
+ * Buttons.
  */
 export function ConflictRow({
   conflict,
@@ -155,7 +156,7 @@ export function ConflictRow({
   );
 }
 
-/** P-29: the date of «Перенести на …» as in P-7, in lower case («Перенести на завтра»). */
+/** P-29: the date of `plan.moveTo` as in P-7, in lower case (`dates.tomorrow` in lower case). */
 function lowerFirst(value: string): string {
   return value.charAt(0).toLocaleLowerCase('ru') + value.slice(1);
 }

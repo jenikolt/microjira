@@ -15,6 +15,7 @@ import type { AppFrameSizes } from '../../theme/theme';
 import { afterLogout } from '../auth/session';
 import { ArchiveSection } from './ArchiveSection';
 import { BackupSection } from './BackupSection';
+import { CycleSection } from './CycleSection';
 import { GeneralSection } from './GeneralSection';
 import { NotificationsSection } from './NotificationsSection';
 import { TagsSection } from './TagsSection';
@@ -33,9 +34,10 @@ const narrowQuery = '(max-width: 47.99em)';
 
 /**
  * SettingsPage is the `/settings` page of P-18 and brief §10.5: the sections in
- * the P-18 order — general, Telegram, notifications, Tags, archive, backups,
- * security, about. 025 adds the notifications section before backups; 070 adds
- * the archive section after it; 071 the Tags section before the archive.
+ * the P-18 order — general, Telegram, notifications, Tags, archive, Cycle,
+ * backups, security, about. 025 adds the notifications section before backups;
+ * 070 adds the archive section after it; 071 the Tags section before the
+ * archive; 077 the Cycle section after the archive.
  */
 export function SettingsPage() {
   const { settingsMaxWidth, pagePadding, pagePaddingMobile } = useMantineTheme()
@@ -57,6 +59,7 @@ export function SettingsPage() {
         <NotificationsSection settings={data} />
         <TagsSection />
         <ArchiveSection settings={data} />
+        <CycleSection />
         <BackupSection lastBackupAt={data.lastBackupAt} timeZone={data.timeZone ?? 'UTC'} />
         <SecuritySection />
         <AboutSection />

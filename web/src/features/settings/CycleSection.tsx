@@ -15,24 +15,11 @@ import {
 import { DatePickerInput } from '@mantine/dates';
 import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
-import { errorMessage } from '@product/api/errors';
-import { periodRangeText } from '@product/features/plan/DayRulesDialog';
-import { useOwnerTimeZone } from '@product/features/settings/ownerTimeZone';
-import {
-  EditTimeEntryButton,
-  stoppableProps,
-  useRowActionsVisible,
-} from '@product/features/time/TimeEntryRow';
-import { plural } from '@product/i18n/plural';
-import { calendarLabelFormats, formatDeadline, todayLocal } from '@product/lib/dates';
-import { useIsTouchLayout } from '@product/lib/useIsMobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { errorMessage } from '../../api/errors';
 import {
-  type Cycle,
-  type CyclePatch,
-  type CyclePeriod,
   createCyclePeriod,
   deleteCycleData,
   deleteCyclePeriod,
@@ -40,12 +27,19 @@ import {
   updateCycle,
   updateCyclePeriod,
   useGetCycle,
-} from '../../api/cycle';
-import { type Tag, useListTags } from '../../api/tags';
-import { ru } from '../../src/i18n/ru';
-import { format, t } from '../../src/i18n/t';
+} from '../../api/gen/endpoints/cycle/cycle';
+import { getListTagsQueryKey, useListTags } from '../../api/gen/endpoints/tags/tags';
+import type { Cycle, CyclePatch, CyclePeriod, Tag } from '../../api/gen/model';
+import { plural } from '../../i18n/plural';
+import { ru } from '../../i18n/ru';
+import { format, t } from '../../i18n/t';
+import { calendarLabelFormats, formatDeadline, todayLocal } from '../../lib/dates';
+import { useIsTouchLayout } from '../../lib/useIsMobile';
+import { periodRangeText } from '../plan/DayRulesDialog';
+import { EditTimeEntryButton, stoppableProps, useRowActionsVisible } from '../time/TimeEntryRow';
+import { useOwnerTimeZone } from './ownerTimeZone';
 
-/** The widths of brief 10.5 «Цикл». */
+/** The widths of brief 10.5 `settings.cycle.title`. */
 const LENGTH_WIDTH = 120;
 const TAG_WIDTH = 200;
 const DAYS_WIDTH = 80;
@@ -57,10 +51,11 @@ const DATE_WIDTH = 196;
 const TAG_FIELD_MIN_WIDTH = 40;
 
 /**
- * CycleSection is the Settings section «Цикл» of P-29 and brief 10.5 (phase D,
- * task 050): the switch «Учитывать цикл», drawn as «Тихие часы»; while it is
- * on, the usual lengths, «Даты цикла» newest first, the Tag mapping; and,
- * while any Cycle data exists, «Удалить все данные цикла» with the confirm of
+ * CycleSection is the Settings section `settings.cycle.title` of P-29 and
+ * brief 10.5 (phase D): the switch `settings.cycle.enabled`, drawn as
+ * `settings.notifications.quiet`; while it is on, the usual lengths,
+ * `settings.cycle.dates` newest first, the Tag mapping; and, while any Cycle
+ * data exists, `settings.cycle.deleteAll` with the confirm of
  * 9.21 (12.1 #28). Every field saves at once.
  */
 export function CycleSection() {
@@ -80,7 +75,12 @@ function CycleFields({ cycle, tags }: { cycle: Cycle; tags: Tag[] }) {
 
   useEffect(() => setEnabled(cycle.enabled), [cycle.enabled]);
 
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: getGetCycleQueryKey() });
+  // The Tags section on the same page reads `usedByCycle` (P-23), so a Cycle
+  // write refetches the Tags too.
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: getGetCycleQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: getListTagsQueryKey() });
+  };
   const fail = (failure: unknown) =>
     notifications.show({ color: 'red', message: errorMessage(failure) });
   const save = (patch: CyclePatch) => {
@@ -164,7 +164,10 @@ interface DaysInputProps {
   onCommit: (value: number) => void;
 }
 
-/** A day count of brief 10.5: a 120 px `NumberInput` with «д» at the right, saved on blur. */
+/**
+ * A day count of brief 10.5: a 120 px `NumberInput` with `settings.cycle.dayUnit` at the
+ * right, saved on blur.
+ */
 function DaysInput({ label, value, min, max, onCommit }: DaysInputProps) {
   const [draft, setDraft] = useState<string | number>(value);
 
@@ -205,9 +208,10 @@ interface CycleDatesProps {
 }
 
 /**
- * «Даты цикла» of brief 10.5: 32 px rows, newest first, each with the period
- * as the Timesheet week label and pencil and trash; under them «+ Начало
- * цикла», which adds a row of «Начало» and «Конец» saved once «Начало» is set.
+ * `settings.cycle.dates` of brief 10.5: 32 px rows, newest first, each with
+ * the period as the Timesheet week label and pencil and trash; under them
+ * `settings.cycle.addStart` with a plus, which adds a row of `plan.start` and
+ * `plan.end` saved once `plan.start` is set.
  */
 function CycleDates({ periods, onChange, onError }: CycleDatesProps) {
   const [editing, setEditing] = useState<number | 'new' | null>(null);
@@ -272,7 +276,10 @@ interface PeriodRowProps {
   onDelete: () => void;
 }
 
-/** One recorded period: «16–19 сент.» or «с 16 сент.», pencil and trash as the Time entry rows. */
+/**
+ * One recorded period as `periodRangeText` writes it (a range, or `plan.openRange`
+ * without an end), pencil and trash as the Time entry rows.
+ */
 function PeriodRow({ period, onEdit, onDelete }: PeriodRowProps) {
   const tz = useOwnerTimeZone();
   const touch = useIsTouchLayout();
@@ -313,9 +320,9 @@ interface PeriodFieldsProps {
 }
 
 /**
- * The inputs of a new or edited period (brief 10.5): «Начало» (required) and
- * «Конец» (optional) of 9.18, today or earlier (F-14); saved once «Начало» is
- * set and on each later change.
+ * The inputs of a new or edited period (brief 10.5): `plan.start` (required)
+ * and `plan.end` (optional) of 9.18, today or earlier (F-14); saved once
+ * `plan.start` is set and on each later change.
  */
 function PeriodFields({ period, onSave, onCancel }: PeriodFieldsProps) {
   const tz = useOwnerTimeZone();
@@ -373,9 +380,11 @@ interface TagMappingProps {
 }
 
 /**
- * The Tag mapping of P-29 and brief 10.5: «Дни менструации → тег …» and
- * «За N дней до начала → тег …», N in its one/few/many form (the letter N
- * while empty), each with one Tag; a new name creates a Tag on Enter (12.1 #19).
+ * The Tag mapping of P-29 and brief 10.5: `settings.cycle.periodTag` and
+ * `settings.cycle.preTag`, N in its one/few/many form (the letter N
+ * while empty), each with one existing Tag. A name that matches no Tag
+ * (ignoring case) is not taken: P-23 lets only the Task modal create a Tag,
+ * and 12.1 #19 waits for the Owner (brief 12.3, Open).
  */
 function TagMapping({ cycle, tags, onSave }: TagMappingProps) {
   const names = tags.map((tag) => tag.name);
@@ -384,13 +393,46 @@ function TagMapping({ cycle, tags, onSave }: TagMappingProps) {
   const [periodTag, setPeriodTag] = useState(nameOf(cycle.periodTagId));
   const [preTag, setPreTag] = useState(nameOf(cycle.preTagId));
   const [preDays, setPreDays] = useState<string | number>(cycle.preDays ?? '');
+
+  // A Tag delete in the Tags section clears the mapping on the server (P-23);
+  // the refetched Cycle then empties the field.
+  useEffect(() => {
+    const names = (id: number | null) => tags.filter((tag) => tag.id === id).map((tag) => tag.name);
+
+    setPeriodTag(names(cycle.periodTagId));
+    setPreTag(names(cycle.preTagId));
+  }, [cycle.periodTagId, cycle.preTagId, tags]);
   const forms = ru.settings.cycle.preTag;
   const preLabel =
     typeof preDays === 'number'
       ? format(plural(preDays, forms), { n: preDays })
       : format(forms[2], { n: 'N' });
-  // The id of a chosen name; a name without a Tag is sent once the Tag exists.
-  const idOf = (value: string[]) => tags.find((tag) => tag.name === value[0])?.id ?? null;
+  /**
+   * choose saves the field value: none clears the mapping, an existing Tag
+   * (ignoring case) is shown by its own name and saved by id, and a new name
+   * changes nothing and sends nothing.
+   */
+  const choose = (
+    value: string[],
+    show: (names: string[]) => void,
+    field: 'periodTagId' | 'preTagId',
+  ) => {
+    const name = value[0];
+
+    if (name === undefined) {
+      show([]);
+      onSave({ [field]: null });
+
+      return;
+    }
+
+    const tag = tags.find((item) => item.name.toLowerCase() === name.trim().toLowerCase());
+
+    if (tag !== undefined) {
+      show([tag.name]);
+      onSave({ [field]: tag.id });
+    }
+  };
 
   return (
     <>
@@ -400,10 +442,7 @@ function TagMapping({ cycle, tags, onSave }: TagMappingProps) {
         data={names}
         value={periodTag}
         styles={{ wrapper: { width: TAG_WIDTH }, inputField: { minWidth: TAG_FIELD_MIN_WIDTH } }}
-        onChange={(value) => {
-          setPeriodTag(value);
-          onSave({ periodTagId: idOf(value) });
-        }}
+        onChange={(value) => choose(value, setPeriodTag, 'periodTagId')}
       />
       <Input.Wrapper label={preLabel}>
         <Group gap={8} wrap="nowrap" align="flex-start" mt={4}>
@@ -426,10 +465,7 @@ function TagMapping({ cycle, tags, onSave }: TagMappingProps) {
             maxTags={1}
             data={names}
             value={preTag}
-            onChange={(value) => {
-              setPreTag(value);
-              onSave({ preTagId: idOf(value) });
-            }}
+            onChange={(value) => choose(value, setPreTag, 'preTagId')}
           />
         </Group>
       </Input.Wrapper>

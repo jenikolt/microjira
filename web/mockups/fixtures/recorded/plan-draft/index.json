@@ -1,0 +1,10 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/plan/drafts",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "post_plan_drafts.json"
+  }
+]

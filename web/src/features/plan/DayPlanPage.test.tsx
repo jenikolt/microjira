@@ -6,8 +6,11 @@ import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   Board,
+  BuildPlanDraftRequest,
   DayPlan,
   DayPlanTask,
+  PlanDraft,
+  PlanDraftItem,
   PlanTasksRequest,
   PoolTask,
   Settings,
@@ -571,5 +574,251 @@ describe('DayPlanPage', () => {
     expect(style(0, '--progress-section-size')).toBe('80%');
     expect(style(1, '--progress-section-size')).toBe('20%');
     expect(style(1, '--progress-section-color')).toBe('var(--mj-overdue)');
+  });
+
+  describe('the Plan draft', () => {
+    /** One draft item; the fields a test does not name are those of a plain seed Task. */
+    function draftItem(
+      fields: Partial<PlanDraftItem> & Pick<PlanDraftItem, 'taskId' | 'title'>,
+    ): PlanDraftItem {
+      return {
+        projectId: 1,
+        projectName: 'Дом',
+        projectColor: 'teal',
+        columnId: 11,
+        columnName: 'Сделать',
+        placed: true,
+        deadlineDate: null,
+        deadlineTime: null,
+        deadlineAt: null,
+        overdue: false,
+        estimateMinutes: null,
+        spentMinutes: 0,
+        workMinutes: 30,
+        slackDays: null,
+        effectiveImportance: 'normal',
+        tagIds: [],
+        reason: 'none',
+        reasonDate: null,
+        reasonTagId: null,
+        version: 1,
+        ...fields,
+      };
+    }
+
+    /** seed.md "Plan draft (phase C2)": the first two Tasks of the D+1 draft. */
+    const dentistItem = draftItem({
+      taskId: 103,
+      title: 'Записаться к стоматологу',
+      effectiveImportance: 'high',
+      tagIds: [HEALTH],
+      reason: 'not_done',
+      reasonDate: '2026-10-13',
+    });
+    const utilitiesItem = draftItem({
+      taskId: 101,
+      title: 'Оплатить коммунальные услуги',
+      deadlineDate: '2026-10-13',
+      deadlineAt: Date.UTC(2026, 9, 13, 21),
+      overdue: true,
+      slackDays: 0,
+      reason: 'slack',
+    });
+    const tooLarge = draftItem({
+      taskId: 104,
+      title: 'Разобрать балкон',
+      placed: false,
+      estimateMinutes: 300,
+      workMinutes: 300,
+    });
+
+    interface DraftServed {
+      builds: BuildPlanDraftRequest[];
+      /** `METHOD path` of every accept and remove, in order. */
+      writes: string[];
+    }
+
+    /** serveDraft answers the four draft calls; `build` is the answer of `buildPlanDraft`. */
+    function serveDraft(build: (date: string) => PlanDraft, status = 204): DraftServed {
+      const served: DraftServed = { builds: [], writes: [] };
+      const write = (request: Request) => {
+        served.writes.push(`${request.method} ${new URL(request.url).pathname}`);
+        return status === 204
+          ? new HttpResponse(null, { status: 204 })
+          : HttpResponse.json(
+              { type: 'about:blank', title: 'Not found', status, code: 'not_found' },
+              { status },
+            );
+      };
+
+      server.use(
+        http.post('/api/v1/plan/drafts', async ({ request }) => {
+          const body = (await request.json()) as BuildPlanDraftRequest;
+          served.builds.push(body);
+          return HttpResponse.json(build(body.date));
+        }),
+        http.post('/api/v1/plan/drafts/:date/accept', ({ request }) => write(request)),
+        http.post('/api/v1/plan/drafts/:date/items/:taskId/accept', ({ request }) =>
+          write(request),
+        ),
+        http.delete('/api/v1/plan/drafts/:date/items/:taskId', ({ request }) => write(request)),
+        http.get('/api/v1/plan/pool', () => HttpResponse.json([])),
+      );
+
+      return served;
+    }
+
+    /** The draft block: its header bar and rows. */
+    function draftGroup(): HTMLElement {
+      const group = screen
+        .getAllByTestId('plan-group')
+        .find((node) => node.textContent?.startsWith('Предложенный план'));
+
+      if (group === undefined) {
+        throw new Error('no draft group');
+      }
+
+      return group;
+    }
+
+    function draftTitles(): string[] {
+      return within(draftGroup()).queryAllByTestId('plan-draft-row').map(rowTitle);
+    }
+
+    it('builds the draft of the shown date without a refetch', async () => {
+      const user = userEvent.setup({ delay: null });
+      const served = servePlan([todayPlan, tomorrowPlan]);
+      const draft = serveDraft((date) => ({ date, items: [dentistItem, utilitiesItem] }));
+
+      renderPlan();
+      await screen.findByText('3 ч 30 мин из 4 ч');
+      await user.click(screen.getByRole('button', { name: 'Следующий день' }));
+      await screen.findByText('На этот день задач нет');
+
+      // AC-2: the shown date goes to `buildPlanDraft`; the answer is the block.
+      await user.click(screen.getByRole('button', { name: 'Предложить план' }));
+
+      await waitFor(() => {
+        expect(draftTitles()).toEqual(['Записаться к стоматологу', 'Оплатить коммунальные услуги']);
+      });
+      expect(draft.builds).toEqual([{ date: '2026-10-15' }]);
+      expect(within(draftGroup()).getByText('Не сделано 13 окт.')).toBeInTheDocument();
+      expect(within(draftGroup()).getByText('Просрочена')).toBeInTheDocument();
+      // «План (0)» stays with the draft, and the date is not fetched again.
+      expect(groupRows('План (0)')).toEqual([]);
+      expect(served.dates).toEqual(['2026-10-14', '2026-10-15']);
+    });
+
+    it('is disabled on a past date', async () => {
+      const user = userEvent.setup({ delay: null });
+      servePlan([todayPlan, yesterdayPlan]);
+
+      renderPlan();
+      await screen.findByText('3 ч 30 мин из 4 ч');
+
+      expect(screen.getByRole('button', { name: 'Предложить план' })).toBeEnabled();
+
+      await user.click(screen.getByRole('button', { name: 'Предыдущий день' }));
+      await screen.findByText('30 мин из 4 ч');
+
+      expect(screen.getByRole('button', { name: 'Предложить план' })).toBeDisabled();
+    });
+
+    it('shows the morning draft of today without a press', async () => {
+      servePlan([{ ...todayPlan, draft: { date: '2026-10-14', items: [utilitiesItem] } }]);
+      const draft = serveDraft((date) => ({ date, items: [] }));
+
+      renderPlan();
+      await screen.findByText('3 ч 30 мин из 4 ч');
+
+      // AC-2: the block sits before «Не сделано раньше» (brief 10.7).
+      expect(draftTitles()).toEqual(['Оплатить коммунальные услуги']);
+      expect(
+        screen.getAllByTestId('plan-group').map((node) => node.textContent?.split(' ')[0]),
+      ).toEqual(['Предложенный', 'Не', 'План']);
+      expect(draft.builds).toEqual([]);
+    });
+
+    it('accepts all, accepts one and removes one', async () => {
+      const user = userEvent.setup({ delay: null });
+      const served = servePlan([
+        { ...todayPlan, draft: { date: '2026-10-14', items: [dentistItem, utilitiesItem] } },
+      ]);
+      const draft = serveDraft((date) => ({ date, items: [] }));
+
+      renderPlan();
+      await screen.findByText('3 ч 30 мин из 4 ч');
+
+      // AC-5: each call names the draft date; the Day plan is fetched again after each.
+      await user.click(screen.getByRole('button', { name: 'Принять всё' }));
+      await waitFor(() => {
+        expect(served.dates).toHaveLength(2);
+      });
+
+      const [first, second] = within(draftGroup()).getAllByTestId('plan-draft-row');
+
+      await user.click(within(first).getByRole('button', { name: 'Принять' }));
+      await waitFor(() => {
+        expect(served.dates).toHaveLength(3);
+      });
+      await user.click(within(second).getByRole('button', { name: 'Убрать' }));
+      await waitFor(() => {
+        expect(served.dates).toHaveLength(4);
+      });
+
+      expect(draft.writes).toEqual([
+        'POST /api/v1/plan/drafts/2026-10-14/accept',
+        'POST /api/v1/plan/drafts/2026-10-14/items/103/accept',
+        'DELETE /api/v1/plan/drafts/2026-10-14/items/101',
+      ]);
+    });
+
+    it('a gone draft shows the error and refreshes the day plan', async () => {
+      const user = userEvent.setup({ delay: null });
+      const served = servePlan([
+        { ...todayPlan, draft: { date: '2026-10-14', items: [dentistItem] } },
+      ]);
+      serveDraft((date) => ({ date, items: [] }), 404);
+
+      renderPlan();
+      await screen.findByText('3 ч 30 мин из 4 ч');
+
+      const [row] = within(draftGroup()).getAllByTestId('plan-draft-row');
+
+      // AC-5: P-25, a discarded draft answers 404.
+      await user.click(within(row).getByRole('button', { name: 'Принять' }));
+
+      expect(await screen.findByText('Не найдено')).toBeInTheDocument();
+      await waitFor(() => {
+        expect(served.dates).toHaveLength(2);
+      });
+    });
+
+    it('shows «Нечего предложить» and disables «Принять всё» without a placed task', async () => {
+      const user = userEvent.setup({ delay: null });
+      servePlan([todayPlan, tomorrowPlan]);
+      serveDraft((date) => ({ date, items: [] }));
+
+      renderPlan();
+      await screen.findByText('3 ч 30 мин из 4 ч');
+      await user.click(screen.getByRole('button', { name: 'Следующий день' }));
+      await screen.findByText('На этот день задач нет');
+      await user.click(screen.getByRole('button', { name: 'Предложить план' }));
+
+      // AC-6: the header bar and one line.
+      expect(await screen.findByText('Нечего предложить')).toBeInTheDocument();
+      expect(draftTitles()).toEqual([]);
+      expect(within(draftGroup()).getByRole('button', { name: 'Принять всё' })).toBeDisabled();
+    });
+
+    it('disables «Принять всё» when no task is placed', async () => {
+      servePlan([{ ...todayPlan, draft: { date: '2026-10-14', items: [tooLarge] } }]);
+
+      renderPlan();
+      await screen.findByText('3 ч 30 мин из 4 ч');
+
+      expect(draftTitles()).toEqual(['Разобрать балкон']);
+      expect(within(draftGroup()).getByRole('button', { name: 'Принять всё' })).toBeDisabled();
+    });
   });
 });

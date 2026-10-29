@@ -225,8 +225,7 @@ export interface FixtureApiOptions {
  * and a console warning; a write is a no-op: the recorded GET of the same path
  * for PATCH and PUT, else 204. A frame with planned `phases` gets their planned
  * data (`web/mockups/planned/data/`) in the recorded JSON answers, and the
- * planned answers that no Instance can record (a planned POST such as
- * `buildPlanDraft` too).
+ * planned answers that no Instance can record (a planned POST too).
  */
 export function installFixtureApi({ instance, overrides, phases }: FixtureApiOptions): void {
   const realFetch = window.fetch.bind(window);
@@ -348,8 +347,7 @@ export function installFixtureApi({ instance, overrides, phases }: FixtureApiOpt
     }
 
     if (method === 'POST') {
-      const body = await request.json().catch(() => undefined);
-      const planned = plannedAnswer(phases, method, path, query, ids, body);
+      const planned = plannedAnswer(phases, method, path, query, ids);
       if (planned !== undefined) {
         return HttpResponse.json(planned as Record<string, unknown>);
       }

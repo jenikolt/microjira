@@ -5,7 +5,7 @@ import type { Importance, Tag } from '../api/tags.ts';
  * seed.md "Planning data", "Tags (phase B)" and "Tasks (phases B, C1, P)", as
  * the server sends them. Phase B is built (task 071): the recordings carry the
  * Tags, so the fixture API no longer adds them; the planned data of phases
- * C2, E and D still reads them from here. This file holds plain data, so the
+ * E and D still reads them from here. This file holds plain data, so the
  * Node screenshot script can read the registry that imports `tagId`.
  */
 

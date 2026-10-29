@@ -3,10 +3,10 @@ import type { FrameDef } from './types.ts';
 /**
  * The Day plan frames of brief §13 (task 047, built by 072): rows 14, 15, 17
  * and 18 at `/plan`, on the recorded seed answers. Row 14 also shows the
- * phase C2 Button «Предложить план»; row 16 (phase C2,
- * task 049) the Plan draft it builds on D+1; row 19 (phase D, task 050) the
- * Conflicts block on the design-only data of brief 10.7, which the phase D
- * planned data gives `/plan`.
+ * Button «Предложить план»; row 16 (task 049, built by 075) the Plan draft it
+ * builds on D+1, which the `plan-draft` Instance recorded; row 19 (phase D,
+ * task 050) the Conflicts block on the design-only data of brief 10.7, which
+ * the phase D planned data gives `/plan`.
  */
 export const planFrames: FrameDef[] = [
   {
@@ -14,7 +14,6 @@ export const planFrames: FrameDef[] = [
     variants: ['D/L', 'D/D', 'M/L', 'M/D'],
     url: '/plan',
     instance: 'seed',
-    phases: ['C2'],
   },
   {
     id: '15-plan-empty',
@@ -24,11 +23,19 @@ export const planFrames: FrameDef[] = [
     play: [{ action: 'click', target: { role: 'button', name: 'Следующий день' } }],
   },
   {
+    // The draft is stored, so the `plan-draft` Instance records the build;
+    // the seed Day plan of D+1 stays without a draft.
     id: '16-plan-draft',
     variants: ['D/L'],
     url: '/plan',
     instance: 'seed',
-    phases: ['C2'],
+    overrides: [
+      {
+        method: 'POST',
+        path: '/api/v1/plan/drafts',
+        recording: { instance: 'plan-draft', method: 'POST', path: '/api/v1/plan/drafts' },
+      },
+    ],
     play: [
       { action: 'click', target: { role: 'button', name: 'Следующий день' } },
       { action: 'click', target: { role: 'button', name: 'Предложить план' } },
@@ -71,6 +78,6 @@ export const planFrames: FrameDef[] = [
     variants: ['D/L'],
     url: '/plan',
     instance: 'seed',
-    phases: ['C2', 'D'],
+    phases: ['D'],
   },
 ];

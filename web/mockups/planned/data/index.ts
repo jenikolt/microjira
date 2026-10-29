@@ -1,16 +1,15 @@
 import type { DayPlan } from '@product/api/gen/model';
 import type { StatisticsPeriod } from '../api/stats.ts';
 import { seedCycle } from './cycle.ts';
-import { cycleDayPlan, type PlanIds, plannedConflicts, plannedDraft } from './plan.ts';
+import { cycleDayPlan, type PlanIds, plannedConflicts } from './plan.ts';
 import { finalKind, plannedStatistics } from './stats.ts';
 import { boardPath, plannedTags } from './tags.ts';
 
 /*
  * The planned data of every phase in one place for the fixture API (ADR 0008):
- * phase C2 (`./plan.ts`) and phase E
- * (`./stats.ts`, task 049), phase D (`./plan.ts`, `./cycle.ts`, task 050); the seed Tags
- * of `./tags.ts` (task 046) for the phases that read them. A frame gets the
- * planned data of the phases its `phases` hold, and no other.
+ * phase E (`./stats.ts`, task 049), phase D (`./plan.ts`, `./cycle.ts`, task
+ * 050); the seed Tags of `./tags.ts` (task 046) for the phases that read them.
+ * A frame gets the planned data of the phases its `phases` hold, and no other.
  */
 
 const dayPlanPath = '/api/v1/plan';
@@ -53,11 +52,10 @@ function kindBody(phases: string[], path: string, body: unknown): unknown {
 
 /**
  * plannedAnswer is the body of a planned request no Instance can record, or
- * `undefined`: phase C2 `buildPlanDraft`, from the `date` of the request
- * body; phase E `getStatistics` and `listTags` (the Tag series names); phase
- * D `getCycle` (the seed state for every frame), `listTags` and the Conflicts
- * of frame 19, which the planned Day plan page asks on every frame (without
- * D: none).
+ * `undefined`: phase E `getStatistics` and `listTags` (the Tag series names);
+ * phase D `getCycle` (the seed state for every frame), `listTags` and the
+ * Conflicts of frame 19, which the planned Day plan page asks on every frame
+ * (without D: none).
  */
 export function plannedAnswer(
   phases: string[],
@@ -65,13 +63,7 @@ export function plannedAnswer(
   path: string,
   query: string,
   ids: PlanIds,
-  body?: unknown,
 ): unknown {
-  if (method === 'POST' && path === '/api/v1/plan/drafts' && phases.includes('C2')) {
-    const date = (body as { date?: unknown } | undefined)?.date;
-    return typeof date === 'string' ? plannedDraft(date, ids) : undefined;
-  }
-
   if (method !== 'GET') {
     return undefined;
   }

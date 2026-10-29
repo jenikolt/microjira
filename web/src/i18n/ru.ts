@@ -147,6 +147,15 @@ export const ru = {
     noEnd: 'Без конца',
     openRange: 'с {date}',
     ownCapacity: 'Своё время на задачи',
+    // P-25, brief 10.7, 12.2: «Предложить план» and the Plan draft block.
+    suggest: 'Предложить план',
+    draft: 'Предложенный план',
+    draftEmpty: 'Нечего предложить',
+    acceptAll: 'Принять всё',
+    accept: 'Принять',
+    remove: 'Убрать',
+    reasonNotDone: 'Не сделано {date}',
+    reasonDayTag: 'Тег дня: {tag}',
   },
   archive: {
     toArchive: 'В архив',

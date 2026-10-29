@@ -62,6 +62,7 @@
         }
       ]
     },
+    { "name": "plan-draft", "seed": true },
     { "name": "telegram-token-invalid", "seed": false, "telegram": "token_invalid" },
     { "name": "telegram-none", "seed": false, "telegram": "none" },
     { "name": "telegram-pending", "seed": false, "telegram": "pending" },
@@ -230,6 +231,12 @@
     { "instance": "settings-linked", "method": "GET", "path": "/api/v1/projects" },
     { "instance": "settings-linked", "method": "GET", "path": "/api/v1/agenda" },
     { "instance": "settings-linked", "method": "GET", "path": "/api/v1/tags" },
+    {
+      "instance": "plan-draft",
+      "method": "POST",
+      "path": "/api/v1/plan/drafts",
+      "body": { "date": "2026-10-15" }
+    },
     { "instance": "telegram-token-invalid", "method": "GET", "path": "/api/v1/telegram" },
     { "instance": "telegram-none", "method": "GET", "path": "/api/v1/telegram" },
     { "instance": "telegram-pending", "method": "GET", "path": "/api/v1/telegram" },

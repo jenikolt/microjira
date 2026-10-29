@@ -110,8 +110,7 @@ export function filterBoard(cards: Card[], options: BoardFilterOptions): BoardFi
       continue;
     }
 
-    // The Tag fields are optional until the contract close (api-planned.md, rule 3).
-    if (tagId !== null && !(card.tagIds ?? []).includes(tagId)) {
+    if (tagId !== null && !card.tagIds.includes(tagId)) {
       continue;
     }
 

@@ -6,7 +6,17 @@ import { applyMove, dropTarget, neighborMove } from './moveCard';
 const NOW = 1791964800000;
 
 function column(id: number, name: string, position: number, isFinal: boolean): Column {
-  return { id, projectId: 1, name, isFinal, position, taskCount: 0, archivedCount: 0 };
+  return {
+    id,
+    projectId: 1,
+    name,
+    isFinal,
+    position,
+    taskCount: 0,
+    archivedCount: 0,
+    isPool: false,
+    finalKind: isFinal ? 'completion' : null,
+  };
 }
 
 function card(id: number, columnId: number, position: number, completedAt: number | null = null) {
@@ -28,6 +38,10 @@ function card(id: number, columnId: number, position: number, completedAt: numbe
     muted: false,
     completedAt,
     version: 1,
+    tagIds: [],
+    effectiveImportance: 'normal' as const,
+    planDate: null,
+    hasRecurrence: false,
   };
 }
 

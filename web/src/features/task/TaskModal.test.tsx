@@ -37,6 +37,12 @@ const settings: Settings = {
   quietFrom: '23:00',
   quietTo: '08:00',
   lastBackupAt: null,
+  autoArchiveDays: 7,
+  dayCapacityMinutes: 240,
+  telegramCaptureProjectId: null,
+  telegramCaptureColumnId: null,
+  reminderButtonsBefore: [],
+  reminderButtonsDue: [],
 };
 
 /** The «Дом» Board of brief 7.7 (the 014 fixture), with Task 105 in «В работе». */
@@ -70,6 +76,11 @@ const task105: Task = {
   version: 1,
   createdAt: 1791100800000,
   updatedAt: 1791100800000,
+  tagIds: [],
+  importance: null,
+  effectiveImportance: 'normal',
+  planDate: null,
+  recurrence: null,
 };
 
 /** The RFC 9457 body of one error (A-7). */
@@ -814,12 +825,8 @@ describe('TaskModal', () => {
       ).toBeInTheDocument();
     });
 
-    it.each([
-      ['without a Recurrence', { ...task105, recurrence: null }],
-      // The field is optional until the contract close (api-planned.md, rule 3).
-      ['without the field', task105],
-    ])('AC-4 a Task %s reads «Без повтора»', async (_name, task) => {
-      serveModal(task);
+    it('AC-4 a Task without a Recurrence reads «Без повтора»', async () => {
+      serveModal({ ...task105, recurrence: null });
       renderApp('/projects/1?task=105');
       await screen.findByRole('dialog');
 
@@ -941,6 +948,8 @@ describe('TaskModal', () => {
             taskCount: 0,
             createdAt: NOW,
             updatedAt: NOW,
+            dayRuleCount: 0,
+            usedByCycle: false,
           };
 
           created.push(body);
@@ -1089,6 +1098,8 @@ describe('TaskModal', () => {
         taskCount: 0,
         createdAt: NOW,
         updatedAt: NOW,
+        dayRuleCount: 0,
+        usedByCycle: false,
       }));
 
       server.use(http.get('/api/v1/tags', () => HttpResponse.json(tags)));

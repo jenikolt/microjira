@@ -52,8 +52,8 @@ export function confirmArchiveAll(column: ColumnModel, onConfirm: () => void): v
 export function ColumnMenu({ column, columns, onRename }: ColumnMenuProps) {
   const index = columns.findIndex((item) => item.id === column.id);
   const { moveColumn, setFinal, setFinalKind, deleteColumn } = useColumnMutations(column.projectId);
-  // Optional in the schema until the contract close; `null` on a Column that is not Final.
-  const finalKind = column.finalKind ?? null;
+  // `null` on a Column that is not Final.
+  const finalKind = column.finalKind;
   const archiveColumn = useArchiveColumnAction(column.projectId);
   const [deleting, setDeleting] = useState(false);
   const heldTasks = column.taskCount + column.archivedCount;
@@ -61,7 +61,7 @@ export function ColumnMenu({ column, columns, onRename }: ColumnMenuProps) {
 
   /** P-3: checking the flag moves it to this Column at once, without a dialog. */
   function changePool() {
-    updateColumn(column.id, { isPool: column.isPool !== true })
+    updateColumn(column.id, { isPool: !column.isPool })
       .catch((error: unknown) => {
         notifications.show({ color: 'red', message: errorMessage(error) });
       })
@@ -148,7 +148,7 @@ export function ColumnMenu({ column, columns, onRename }: ColumnMenuProps) {
               `closeMenuOnClick` closes the menu like every other item (9.2). */}
           <Menu.CheckboxItem
             checked={column.isFinal}
-            disabled={column.isPool === true}
+            disabled={column.isPool}
             closeMenuOnClick
             onClick={changeFinal}
           >
@@ -167,7 +167,7 @@ export function ColumnMenu({ column, columns, onRename }: ColumnMenuProps) {
           ) : null}
           {/* P-3: never on a Final column. */}
           <Menu.CheckboxItem
-            checked={column.isPool === true}
+            checked={column.isPool}
             disabled={column.isFinal}
             closeMenuOnClick
             onClick={changePool}

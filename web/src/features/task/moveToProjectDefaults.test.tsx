@@ -17,8 +17,25 @@ function project(id: number, name: string, position: number): Project {
 }
 
 /** One Column of a Board (P-3); `position` decides the Board order. */
-function column(id: number, projectId: number, name: string, position: number, isFinal = false) {
-  return { id, projectId, name, isFinal, position, taskCount: 0, archivedCount: 0 };
+function column(
+  id: number,
+  projectId: number,
+  name: string,
+  position: number,
+  isFinal = false,
+  isPool = false,
+): Column {
+  return {
+    id,
+    projectId,
+    name,
+    isFinal,
+    position,
+    taskCount: 0,
+    archivedCount: 0,
+    isPool,
+    finalKind: isFinal ? (name === 'Отменено' ? 'cancellation' : 'completion') : null,
+  };
 }
 
 /** The three Projects of the seed, in the sidebar order of seed.md. */
@@ -28,7 +45,7 @@ const repair = project(3, 'Ремонт', 2);
 
 /** The Columns of «Работа» (seed.md): six, «Готово» and «Отменено» are Final. */
 const workColumns: Column[] = [
-  column(21, 2, 'Бэклог', 0),
+  column(21, 2, 'Бэклог', 0, false, true),
   column(22, 2, 'Сделать', 1),
   column(23, 2, 'В работе', 2),
   column(24, 2, 'На проверке', 3),
@@ -46,7 +63,7 @@ const repairColumns: Column[] = [
 
 /** The Columns of «Дом» (seed.md): three, «Готово» is Final. */
 const homeColumns: Column[] = [
-  column(11, 1, 'Сделать', 0),
+  column(11, 1, 'Сделать', 0, false, true),
   column(12, 1, 'В работе', 1),
   column(13, 1, 'Готово', 2, true),
 ];
@@ -110,8 +127,5 @@ describe('moveToProjectDefaults', () => {
 
     // A Task that is not Completed: the first Column.
     expect(defaultTargetColumnId([kind(open, null), cancelled, done], false)).toBe(51);
-
-    // A Final column without `finalKind` (a server before phase E) counts as completion.
-    expect(defaultTargetColumnId([open, column(56, 5, 'Готово', 1, true)], true)).toBe(56);
   });
 });

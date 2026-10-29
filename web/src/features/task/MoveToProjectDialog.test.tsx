@@ -27,6 +27,12 @@ const settings: Settings = {
   quietFrom: '23:00',
   quietTo: '08:00',
   lastBackupAt: null,
+  autoArchiveDays: 7,
+  dayCapacityMinutes: 240,
+  telegramCaptureProjectId: null,
+  telegramCaptureColumnId: null,
+  reminderButtonsBefore: [],
+  reminderButtonsDue: [],
 };
 
 /** One Project of the sidebar (P-2), in the seed order. */
@@ -44,8 +50,25 @@ function project(id: number, name: string, position: number, color: Project['col
 }
 
 /** One Column of a Board (P-3). */
-function column(id: number, projectId: number, name: string, position: number, isFinal = false) {
-  return { id, projectId, name, isFinal, position, taskCount: 0, archivedCount: 0 };
+function column(
+  id: number,
+  projectId: number,
+  name: string,
+  position: number,
+  isFinal = false,
+  isPool = false,
+): Column {
+  return {
+    id,
+    projectId,
+    name,
+    isFinal,
+    position,
+    taskCount: 0,
+    archivedCount: 0,
+    isPool,
+    finalKind: isFinal ? (name === 'Отменено' ? 'cancellation' : 'completion') : null,
+  };
 }
 
 const home = project(1, 'Дом', 0, 'teal');
@@ -57,7 +80,7 @@ const projects: Project[] = [home, work, repair];
 
 /** The six Columns of «Работа» (seed.md); «Готово» is the first Final column. */
 const workColumns: Column[] = [
-  column(21, 2, 'Бэклог', 0),
+  column(21, 2, 'Бэклог', 0, false, true),
   column(22, 2, 'Сделать', 1),
   column(23, 2, 'В работе', 2),
   column(24, 2, 'На проверке', 3),
@@ -67,7 +90,7 @@ const workColumns: Column[] = [
 
 /** The three Columns of «Дом» (seed.md); «Сделать» is the first one. */
 const homeColumns: Column[] = [
-  column(11, 1, 'Сделать', 0),
+  column(11, 1, 'Сделать', 0, false, true),
   column(12, 1, 'В работе', 1),
   column(13, 1, 'Готово', 2, true),
 ];
@@ -100,6 +123,11 @@ const landing: Task = {
   version: 1,
   createdAt: 1791100800000,
   updatedAt: 1791100800000,
+  tagIds: [],
+  importance: null,
+  effectiveImportance: 'normal',
+  planDate: null,
+  recurrence: null,
 };
 
 /** Task 204 made Archived (P-13), the state P-14 hides the item in. */
@@ -136,6 +164,10 @@ function boardOf(item: Project, columns: Column[], tasks: Task[]): Board {
       muted: task.muted,
       completedAt: task.completedAt,
       version: task.version,
+      tagIds: task.tagIds,
+      effectiveImportance: task.effectiveImportance,
+      planDate: task.planDate,
+      hasRecurrence: task.recurrence !== null,
     })),
   };
 }

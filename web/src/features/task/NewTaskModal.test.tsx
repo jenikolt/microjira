@@ -18,6 +18,12 @@ const settings: Settings = {
   quietFrom: '23:00',
   quietTo: '08:00',
   lastBackupAt: null,
+  autoArchiveDays: 7,
+  dayCapacityMinutes: 240,
+  telegramCaptureProjectId: null,
+  telegramCaptureColumnId: null,
+  reminderButtonsBefore: [],
+  reminderButtonsDue: [],
 };
 
 const home = homeBoard as unknown as Board;
@@ -37,7 +43,17 @@ function project(id: number, name: string, position: number): Project {
 }
 
 function column(id: number, projectId: number, name: string, position: number): Column {
-  return { id, projectId, name, isFinal: false, position, taskCount: 0, archivedCount: 0 };
+  return {
+    id,
+    projectId,
+    name,
+    isFinal: false,
+    position,
+    taskCount: 0,
+    archivedCount: 0,
+    isPool: false,
+    finalKind: null,
+  };
 }
 
 /** The two Projects of the dialog, in sidebar order. */

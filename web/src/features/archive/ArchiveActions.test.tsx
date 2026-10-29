@@ -24,6 +24,12 @@ const settings: Settings = {
   quietFrom: '23:00',
   quietTo: '08:00',
   lastBackupAt: null,
+  autoArchiveDays: 7,
+  dayCapacityMinutes: 240,
+  telegramCaptureProjectId: null,
+  telegramCaptureColumnId: null,
+  reminderButtonsBefore: [],
+  reminderButtonsDue: [],
 };
 
 /** The «Дом» Board of brief 7.7: «Готово» is Final with one Completed Card. */
@@ -57,6 +63,11 @@ const lamp: Task = {
   version: 2,
   createdAt: 1791100800000,
   updatedAt: 1791792000000,
+  tagIds: [],
+  importance: null,
+  effectiveImportance: 'normal',
+  planDate: null,
+  recurrence: null,
 };
 
 /** Task 5 «Вызвать мастера по стиральной машине»: Archived (brief 8.5 row 4). */

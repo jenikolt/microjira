@@ -93,6 +93,8 @@ describe('AppLayout', () => {
           capacityTotalMinutes: 0,
           planned: [],
           notDone: [],
+          draft: null,
+          predictedTagIds: [],
         };
         return HttpResponse.json(plan);
       }),

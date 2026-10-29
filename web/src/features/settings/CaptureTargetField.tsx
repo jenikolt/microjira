@@ -32,8 +32,8 @@ function CaptureTarget({ settings }: { settings: Settings }) {
   const mobile = useIsMobile();
   const { save } = useSaveSettings();
   const projects = useListProjects();
-  const [projectId, setProjectId] = useState(settings.telegramCaptureProjectId ?? null);
-  const [columnId, setColumnId] = useState(settings.telegramCaptureColumnId ?? null);
+  const [projectId, setProjectId] = useState(settings.telegramCaptureProjectId);
+  const [columnId, setColumnId] = useState(settings.telegramCaptureColumnId);
   const board = useGetBoard(projectId ?? 0, { query: { enabled: projectId !== null } });
   const columns = board.data?.columns ?? [];
 
@@ -44,7 +44,7 @@ function CaptureTarget({ settings }: { settings: Settings }) {
       return;
     }
 
-    const pool = columns.find((column) => column.isPool === true);
+    const pool = columns.find((column) => column.isPool);
     choose((pool ?? columns[0]).id);
   });
 

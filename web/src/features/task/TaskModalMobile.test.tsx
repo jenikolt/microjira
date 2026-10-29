@@ -25,6 +25,12 @@ const settings: Settings = {
   quietFrom: '23:00',
   quietTo: '08:00',
   lastBackupAt: null,
+  autoArchiveDays: 7,
+  dayCapacityMinutes: 240,
+  telegramCaptureProjectId: null,
+  telegramCaptureColumnId: null,
+  reminderButtonsBefore: [],
+  reminderButtonsDue: [],
 };
 
 /** The «Дом» Board of brief 7.7 (the 014 fixture), with Task 105 in «В работе». */
@@ -58,6 +64,11 @@ const task105: Task = {
   version: 1,
   createdAt: 1791100800000,
   updatedAt: 1791100800000,
+  tagIds: [],
+  importance: null,
+  effectiveImportance: 'normal',
+  planDate: null,
+  recurrence: null,
 };
 
 /** The Task modal of the app, which carries `aria-modal` (brief 8.2). */

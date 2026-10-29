@@ -49,12 +49,12 @@ export function ReminderButtonsField() {
       <Stack gap={12} mt={8}>
         <ButtonList
           label={t('settings.telegram.before')}
-          stored={data.reminderButtonsBefore ?? []}
+          stored={data.reminderButtonsBefore}
           patch={(buttons) => ({ reminderButtonsBefore: buttons })}
         />
         <ButtonList
           label={t('settings.telegram.due')}
-          stored={data.reminderButtonsDue ?? []}
+          stored={data.reminderButtonsDue}
           patch={(buttons) => ({ reminderButtonsDue: buttons })}
         />
       </Stack>

@@ -18,7 +18,17 @@ function column(
   archivedCount = 0,
   isFinal = false,
 ): ColumnModel {
-  return { id, projectId: 1, name, isFinal, position, taskCount, archivedCount };
+  return {
+    id,
+    projectId: 1,
+    name,
+    isFinal,
+    position,
+    taskCount,
+    archivedCount,
+    isPool: false,
+    finalKind: isFinal ? 'completion' : null,
+  };
 }
 
 /** One Card of the Board; 012 shows only its Title (brief 7.3). */
@@ -41,6 +51,10 @@ function card(id: number, columnId: number, position: number, title: string): Ca
     muted: false,
     completedAt: null,
     version: 1,
+    tagIds: [],
+    effectiveImportance: 'normal',
+    planDate: null,
+    hasRecurrence: false,
   };
 }
 

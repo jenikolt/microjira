@@ -27,7 +27,17 @@ const home: Project = {
 
 /** One Column of the Board; the counts are what the header shows. */
 function column(id: number, name: string, position: number, taskCount: number): Column {
-  return { id, projectId: 1, name, isFinal: false, position, taskCount, archivedCount: 0 };
+  return {
+    id,
+    projectId: 1,
+    name,
+    isFinal: false,
+    position,
+    taskCount,
+    archivedCount: 0,
+    isPool: false,
+    finalKind: null,
+  };
 }
 
 /** One Card of the Board; 012 shows only its Title (brief 7.3). */
@@ -50,6 +60,10 @@ function card(id: number, columnId: number, position: number, title: string): Ca
     muted: false,
     completedAt: null,
     version: 1,
+    tagIds: [],
+    effectiveImportance: 'normal',
+    planDate: null,
+    hasRecurrence: false,
   };
 }
 
@@ -59,7 +73,7 @@ const homeBoard: Board = {
   columns: [
     column(11, 'Сделать', 0, 4),
     column(12, 'В работе', 1, 1),
-    { ...column(13, 'Готово', 2, 1), isFinal: true, archivedCount: 1 },
+    { ...column(13, 'Готово', 2, 1), isFinal: true, finalKind: 'completion', archivedCount: 1 },
   ],
   cards: [
     card(101, 11, 0, 'Оплатить коммунальные услуги'),
@@ -351,6 +365,12 @@ describe('BoardPage', () => {
         quietFrom: '23:00',
         quietTo: '08:00',
         lastBackupAt: null,
+        autoArchiveDays: 7,
+        dayCapacityMinutes: 240,
+        telegramCaptureProjectId: null,
+        telegramCaptureColumnId: null,
+        reminderButtonsBefore: [],
+        reminderButtonsDue: [],
       };
       // seed.md "Card Tag chips (phase B)" on the «Дом» Board, by the seed Tag
       // ids in name order (1 «выходной», 3 «дом», 4 «здоровье», 8 «тяжёлое»).

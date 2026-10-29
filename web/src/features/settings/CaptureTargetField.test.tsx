@@ -36,6 +36,7 @@ function column(id: number, projectId: number, name: string, position: number): 
     taskCount: 0,
     archivedCount: 0,
     isPool: false,
+    finalKind: name === 'Готово' ? 'completion' : name === 'Отменено' ? 'cancellation' : null,
   };
 }
 
@@ -78,6 +79,7 @@ const seedSettings: Settings = {
   telegramCaptureColumnId: 11,
   reminderButtonsBefore: ['done', 'open'],
   reminderButtonsDue: ['done', 'tomorrow', 'open'],
+  dayCapacityMinutes: 240,
 };
 
 /** serveSeed answers the settings, the Projects and the Boards, and records every patch. */

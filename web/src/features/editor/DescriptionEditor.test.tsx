@@ -63,6 +63,11 @@ function task105(description: string = SEED_B, version = 1): Task {
     version,
     createdAt: 1791100800000,
     updatedAt: 1791100800000,
+    tagIds: [],
+    importance: null,
+    effectiveImportance: 'normal',
+    planDate: null,
+    recurrence: null,
   };
 }
 

@@ -39,6 +39,12 @@ const settings: Settings = {
   quietFrom: '23:00',
   quietTo: '08:00',
   lastBackupAt: null,
+  autoArchiveDays: 7,
+  dayCapacityMinutes: 240,
+  telegramCaptureProjectId: null,
+  telegramCaptureColumnId: null,
+  reminderButtonsBefore: [],
+  reminderButtonsDue: [],
 };
 
 /** seed.md "Tags (phase B)", ids in name order: «дом» 3, «здоровье» 4, «работа» 6. */
@@ -163,6 +169,8 @@ const todayPlan: DayPlan = {
   capacityTotalMinutes: 210,
   planned: [report, faucet, tiles, lamp],
   notDone: [dentist],
+  draft: null,
+  predictedTagIds: [],
 };
 
 /** D+1 «Завтра»: empty, «работа», 4 ч. */
@@ -509,6 +517,10 @@ describe('DayPlanPage', () => {
       version: 1,
       createdAt: 1791100800000,
       updatedAt: 1791100800000,
+      tagIds: [],
+      importance: null,
+      effectiveImportance: 'normal',
+      recurrence: null,
     };
 
     server.use(

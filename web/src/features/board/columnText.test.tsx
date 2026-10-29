@@ -4,7 +4,17 @@ import { finalChangeText, moveTasksText } from './columnText';
 
 /** One Column of the «Дом» Board with the counts the dialogs read. */
 function column(taskCount: number, archivedCount: number, isFinal: boolean): Column {
-  return { id: 1, projectId: 1, name: 'Колонка', isFinal, position: 0, taskCount, archivedCount };
+  return {
+    id: 1,
+    projectId: 1,
+    name: 'Колонка',
+    isFinal,
+    position: 0,
+    taskCount,
+    archivedCount,
+    isPool: false,
+    finalKind: isFinal ? 'completion' : null,
+  };
 }
 
 describe('columnText', () => {

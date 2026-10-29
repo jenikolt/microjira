@@ -34,6 +34,12 @@ const settings: Settings = {
   quietFrom: '23:00',
   quietTo: '08:00',
   lastBackupAt: null,
+  autoArchiveDays: 7,
+  dayCapacityMinutes: 240,
+  telegramCaptureProjectId: null,
+  telegramCaptureColumnId: null,
+  reminderButtonsBefore: [],
+  reminderButtonsDue: [],
 };
 
 /** The empty «Дом» Board: the modal only needs the Project for its breadcrumb. */
@@ -57,6 +63,8 @@ const board: Board = {
       position: 0,
       taskCount: 1,
       archivedCount: 0,
+      isPool: false,
+      finalKind: null,
     },
   ],
   cards: [],
@@ -90,6 +98,11 @@ const task105: Task = {
   version: 1,
   createdAt: NOW,
   updatedAt: NOW,
+  tagIds: [],
+  importance: null,
+  effectiveImportance: 'normal',
+  planDate: null,
+  recurrence: null,
 };
 
 /** The single Time entry of the fixture: yesterday, 45 minutes, «Структура». */

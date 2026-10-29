@@ -28,7 +28,7 @@ export function defaultTargetColumnId(columns: Column[], completed: boolean): nu
 
   if (completed) {
     const completion = columns.find(
-      (column) => column.isFinal && (column.finalKind ?? 'completion') === 'completion',
+      (column) => column.isFinal && column.finalKind === 'completion',
     );
 
     if (completion !== undefined) {

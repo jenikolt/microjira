@@ -125,7 +125,7 @@ describe('boardFilter', () => {
 
     expect(titles(both.visibleIds)).toEqual(['Оплатить коммунальные услуги']);
 
-    // A Card whose answer has no `tagIds` (contract rule 3) has no Tag.
+    // The fixture Cards have no Tags, so no Card has Tag 3.
     const untagged = filterBoard(board.cards, {
       searchIds: null,
       due: null,

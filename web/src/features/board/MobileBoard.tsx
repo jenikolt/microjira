@@ -118,7 +118,7 @@ export function MobileBoard({ projectId, columns, filter, renderColumn }: Mobile
                   {column.isFinal ? (
                     <CircleCheck size={14} color="var(--mj-final)" aria-hidden />
                   ) : null}
-                  {column.isPool === true ? (
+                  {column.isPool ? (
                     <Inbox size={14} color="var(--mantine-color-dimmed)" aria-hidden />
                   ) : null}
                 </span>

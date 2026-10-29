@@ -510,46 +510,7 @@ Moved into `api/openapi.yaml` by task 062 Part B.
 
 ## Contract close
 
-The contract close is one contract-only task after 062 and every web task of phases A–D. Its task file is written
-together with the last web task of phase D and takes the next free task number then; until then this section is its
-plan.
-
-Goal: once the web tasks of every phase are done, the planned response fields of contract rule 3 become `required`
-in the contract, and the web types stop treating them as optional. Besides the server tasks 051–062 it is the only
-task that edits the spec, and it runs after every web task of the phases, so no web branch conflicts with a server
-branch in `api/openapi.yaml` or in the embedded spec of `internal/apigen/apigen.gen.go`. Cites: A-7, contract rule 3,
-ADR 0004.
-
-Dependencies: 062 and every web task of phases A–D.
-
-What changes (one Part, ≤ 15 hand-written files, ≈ 300 lines):
-
-- Every property whose description says "Always sent; optional in the schema until the contract close lists it in
-  `required`." or "Always sent (planned field, as `<field>`)." joins the `required` list of its schema, and that
-  sentence becomes "Always sent.". These are, by schema:
-  - `Settings`: `autoArchiveDays` (A/2), `dayCapacityMinutes` (C1/12), `telegramCaptureProjectId`,
-    `telegramCaptureColumnId`, `reminderButtonsBefore`, `reminderButtonsDue` (T/2);
-  - `Task`: `tagIds`, `importance`, `effectiveImportance` (B/5), `planDate` (C1/4), `recurrence` (P/2);
-  - `Card`: `tagIds`, `effectiveImportance` (B/6), `planDate` (C1/5), `hasRecurrence` (P/3);
-  - `Column`: `isPool` (C1/1), `finalKind` (E/2);
-  - `Tag`: `dayRuleCount` (C1/14), `usedByCycle` (D/5);
-  - `DayPlan`: `draft` (C2/4), `predictedTagIds` (D/7).
-- The web fixtures that build these schemas as typed literals gain the fields; the worker lists the files from the
-  `tsc -b` errors after the spec change. The `?? []` and `?? null` fallbacks that web code kept for these fields may
-  go.
-- Files: `api/openapi.yaml` (the `required` lists and the descriptions above), `web/src/**/*.test.ts(x)` fixtures.
-  Generated: `internal/apigen/apigen.gen.go` (doc comments and the embedded spec only; the Go types have their final
-  shape already), `web/src/api/gen/**`.
-
-Acceptance criteria:
-
-- AC-1: no property description in `api/openapi.yaml` says "until the contract close" or "planned field"; each
-  property of the list above is in the `required` list of its schema. Oracle: contract rule 3, this section.
-- AC-2: the diff of `internal/apigen/apigen.gen.go` changes only doc comments (the descriptions) and the embedded
-  spec, no Go declaration: the Go shape is final from the start. Oracle: contract rule 3 (verified Go types).
-- AC-3: `go tool task verify` passes with the unchanged server tests and the updated web fixtures. Oracle: the gate.
-
-Verify: `go tool task gen:check`; `go tool task verify`.
+Done by task 078: the planned response fields are `required` in `api/openapi.yaml`.
 
 ## Open decisions
 

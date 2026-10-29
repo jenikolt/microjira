@@ -127,6 +127,8 @@ function tag(id: number, name: string): Tag {
     taskCount: 0,
     createdAt: NOW,
     updatedAt: NOW,
+    dayRuleCount: 0,
+    usedByCycle: false,
   };
 }
 

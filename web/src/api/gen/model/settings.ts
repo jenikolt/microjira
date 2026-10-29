@@ -40,22 +40,22 @@ export interface Settings {
      * @nullable
      */
   lastBackupAt: number | null;
-  /** Auto-archive setting (P-13). Always sent; optional in the schema until the contract close lists it in `required`. */
-  autoArchiveDays?: AutoArchiveDays;
-  /** Day capacity setting in minutes, 1 to 1440 (P-24). Always sent; optional in the schema until the contract close lists it in `required`. */
-  dayCapacityMinutes?: number;
+  /** Auto-archive setting (P-13). Always sent. */
+  autoArchiveDays: AutoArchiveDays;
+  /** Day capacity setting in minutes, 1 to 1440 (P-24). Always sent. */
+  dayCapacityMinutes: number;
   /**
-     * Project of `telegramCaptureColumnId`; `null` when no Project exists. Always sent; optional in the schema until the contract close lists it in `required`.
+     * Project of `telegramCaptureColumnId`; `null` when no Project exists. Always sent.
      * @nullable
      */
-  telegramCaptureProjectId?: number | null;
+  telegramCaptureProjectId: number | null;
   /**
-     * The Column that quick capture writes to: the chosen one, else the Pool column of the first Project in sidebar order, else that Project's first Column; `null` when no Project exists. Always sent (planned field, as `telegramCaptureProjectId`).
+     * The Column that quick capture writes to: the chosen one, else the Pool column of the first Project in sidebar order, else that Project's first Column; `null` when no Project exists. Always sent.
      * @nullable
      */
-  telegramCaptureColumnId?: number | null;
-  /** Buttons of a before Reminder, in order, at most 6 (shown 2 per row). Always sent (planned field, as `telegramCaptureProjectId`). */
-  reminderButtonsBefore?: ReminderButton[];
-  /** Buttons of a due Reminder, in order, at most 6 (shown 2 per row). Always sent (planned field, as `telegramCaptureProjectId`). */
-  reminderButtonsDue?: ReminderButton[];
+  telegramCaptureColumnId: number | null;
+  /** Buttons of a before Reminder, in order, at most 6 (shown 2 per row). Always sent. */
+  reminderButtonsBefore: ReminderButton[];
+  /** Buttons of a due Reminder, in order, at most 6 (shown 2 per row). Always sent. */
+  reminderButtonsDue: ReminderButton[];
 }

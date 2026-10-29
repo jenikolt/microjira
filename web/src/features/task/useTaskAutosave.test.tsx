@@ -37,6 +37,11 @@ const task105: Task = {
   version: 1,
   createdAt: 1791100800000,
   updatedAt: 1791100800000,
+  tagIds: [],
+  importance: null,
+  effectiveImportance: 'normal',
+  planDate: null,
+  recurrence: null,
 };
 
 const patchUrl = '/api/v1/tasks/105';

@@ -17,7 +17,8 @@ export type VariantKey = 'D/L' | 'D/D' | 'M/L' | 'M/D';
  * `task-conflict` (seed, then the Title of «Написать ТЗ на лендинг»
  * saved from a second tab; frame 54), `task-archived` (seed, then «Заменить
  * лампочку в коридоре» archived; frame 48), `settings-linked` (seed with a Linked
- * Telegram chat, «Адрес приложения» and a daily copy; frame 80), and one
+ * Telegram chat, «Адрес приложения» and a daily copy; frame 80), `plan-draft`
+ * (seed, then the Plan draft of D+1 built; frame 16), and one
  * `telegram-<state>` per Bot state of sheet 81 (no seed).
  */
 export type Instance =
@@ -27,6 +28,7 @@ export type Instance =
   | 'task-conflict'
   | 'task-archived'
   | 'settings-linked'
+  | 'plan-draft'
   | 'telegram-token-invalid'
   | 'telegram-none'
   | 'telegram-pending'

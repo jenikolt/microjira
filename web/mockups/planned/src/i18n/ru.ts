@@ -14,15 +14,6 @@ export const ru = {
   },
   plan: {
     ...productRu.plan,
-    // Phase C2 (P-25, brief 10.7, 12.2).
-    suggest: 'Предложить план',
-    draft: 'Предложенный план',
-    draftEmpty: 'Нечего предложить',
-    acceptAll: 'Принять всё',
-    accept: 'Принять',
-    remove: 'Убрать',
-    reasonNotDone: 'Не сделано {date}',
-    reasonDayTag: 'Тег дня: {tag}',
     // Phase D (P-29, brief 10.7): the predicted Tags and the Conflicts block.
     predictedTag: '≈ {tag}',
     conflicts: 'Конфликты ({n})',

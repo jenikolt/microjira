@@ -115,3 +115,93 @@ Global DoD in AGENTS.md, plus:
 - Do not refetch the shown date after `buildPlanDraft`: the 049 rule, and frame 16 depends on it (the instance `seed` answers that date without a draft).
 - Tests use the fake clock and the Owner zone of the existing Day plan tests; never `Date.now()` in an assertion.
 - If the recorded draft of D+1 differs from seed.md "Plan draft (phase C2)", the server and the spec disagree: stop and ask (AGENTS.md, Ambiguity).
+
+## Report
+
+### What changed
+
+- `web/src/features/plan/PlanDraftRow.tsx` and `PlanDraft.module.css`: moved with `git mv` from `web/mockups/planned/features/plan/`. The imports now point to `web/src/api/gen/model`, `./DayPlanRow` and `../../i18n/t`. The comments drop the "phase C2, task 049" wording and use dictionary keys in place of Cyrillic (A-14.9 `check:cyrillic`). The row and the reason chip logic did not change.
+- `web/src/features/plan/DayPlanPage.tsx`:
+  - The toolbar has «Предложить план» (sparkles, disabled on a past date, desktop and mobile).
+  - `PlanDraftGroup` comes first in the block order, before «Не сделано раньше». The draft counts in the empty-state check.
+  - The four draft calls come from `web/src/api/gen`. `useBuildDraft` puts the answer of `buildPlanDraft` into the `getDayPlan` cache as `draft` of the shown date, with no refetch. When the build fails, it shows the red notification and refetches that date.
+  - `useDraftWrite` runs `acceptPlanDraft`, `acceptPlanDraftItem` and `removePlanDraftItem`. An error (for example the 404 of a discarded draft) shows `errorMessage` in a red notification. After every call, success or error, it invalidates every `getDayPlan`, `listPoolTasks`, every `getBoard` (a predicate on the board key), the `getTask` of each touched Task, and `getAgenda`.
+  - «Принять всё» is disabled while no item is `placed` (AC-6).
+- `web/src/i18n/ru.ts`: the C2 keys `plan.suggest`, `draft`, `draftEmpty`, `acceptAll`, `accept`, `remove`, `reasonNotDone` and `reasonDayTag`. They are removed from `web/mockups/planned/src/i18n/ru.ts`.
+- `web/mockups/planned/src/features/plan/DayPlanPage.tsx`: now the product page plus phase D only (the Conflicts block and the predicted Tags). It re-exports the product module with `export *` and takes `DayToolbar`, `PlanDraftGroup`, `PlanGroup` and `usePlanWrite` from `@product/features/plan/DayPlanPage`.
+- The planned C2 stand-ins are removed:
+  - the C2 types and calls of `web/mockups/planned/api/plan.ts`;
+  - `DraftRow`, `draftRows`, `draftItem` and `plannedDraft` of `data/plan.ts`;
+  - the C2 POST answer of `data/index.ts`, together with the `body` argument of `plannedAnswer`, which nothing reads any more.
+- Fixtures:
+  - `requests.json` has the Instance `{ "name": "plan-draft", "seed": true }` and its request `POST /api/v1/plan/drafts` `{ "date": "2026-10-15" }`.
+  - `go tool task mockups:fixtures` recorded `web/mockups/fixtures/recorded/plan-draft/`.
+  - The recordings of `seed` did not change: their `GET /api/v1/plan` answers keep `"draft": null`.
+- Frame 16 (`web/mockups/src/frames/plan.ts`) has the override `{ method: 'POST', path: '/api/v1/plan/drafts', recording: { instance: 'plan-draft', … } }` and no `phases`. `'plan-draft'` is added to the `Instance` union of `web/mockups/src/frames/types.ts`.
+- Tests: `PlanDraftRow.test.tsx` (new, 10 tests) and 7 new tests in `DayPlanPage.test.tsx`.
+
+The recorded D+1 draft matches seed.md "Plan draft (phase C2)". All five Tasks are placed, and «Разобрать балкон» is left out:
+
+| Task | Reason |
+|---|---|
+| «Записаться к стоматологу» | `not_done` 2026-10-13 |
+| «Оплатить коммунальные услуги» | `slack` 0, `overdue`, so «Просрочена» |
+| «Купить продукты на неделю» | `slack` 2 |
+| «Настроить резервное копирование ноутбука» | `slack` 7 |
+| «Разобрать входящую почту…» | `day_tag` 6 («работа») |
+
+The server and the spec agree, so no question was needed.
+
+### Decisions
+
+- The planned override must hold no C2 code (AC-7), so it cannot be a full copy of the product page, as it was after 072. Instead, the product module also exports the parts that the phase D override builds from: `DayToolbar`, `PlanDraftGroup`, `PlanGroup` and `usePlanWrite`. The override re-exports all of them with `export *`, which satisfies `web/mockups/src/planned.test.ts`. `DayToolbar` takes the shown `date` and builds the draft itself, so the override never names a draft call.
+- `C2` is also removed from `phases` of frames 14 and 19, not only frame 16. The phase is built and has no planned data left, so the label only mis-filtered the gallery. The fixture API reads `phases` only for planned data, so the shots do not change.
+- The draft writes also invalidate `getAgenda`, the same as the 072 cache rule of a Plan date write (`usePlanWrite`).
+- A failed `buildPlanDraft` gets the same red notification and refetches the shown date. Step 3 names only the three write calls, and the planned build had no error path.
+- The `--mj-overdue` color of a missed chip comes from `data-missed` and the rule `.reason[data-missed]` of `PlanDraft.module.css`. The test environment applies no stylesheet, and a raw import of a CSS module is not a string under vitest. So `PlanDraftRow.test.tsx` checks `data-missed`, and the color itself is proven by frame 16 («Просрочена»).
+- Two stale comments are updated: the comment of `installFixtureApi` (`web/mockups/src/fixtures/api.ts`) and the C2 remark of `web/mockups/planned/data/tags.ts`.
+
+### Deviations
+
+- Three hand-written files are outside the Files table, within the AGENTS.md limit of 3:
+  - `web/mockups/src/frames/types.ts`: the `Instance` union;
+  - `web/mockups/src/fixtures/api.ts`: the dropped `body` argument and the comment;
+  - `web/mockups/planned/data/tags.ts`: the comment.
+- The AC-7 grep (`grep -rn "C2\|PlanDraft\|plannedDraft" web/mockups/planned`) still finds 2 lines in the override: the import of `PlanDraftGroup` from `@product/features/plan/DayPlanPage` and its JSX use. Both point to the built product block. No file under `web/mockups/planned/` defines C2 code, types, data or keys.
+- Size: about 230 hand-written production lines added and about 420 removed; 408 test lines.
+
+### Follow-ups
+
+- 077 (phase D web) moves the Conflicts block into the product page and deletes the override. After that, the exports of `DayPlanPage.tsx` other than `DayPlanPage` can become internal again.
+
+### AC-1: PNG hash comparison
+
+- `go tool task mockups:shots` writes the same 84 file names before (base `6e8e1df`) and after. The PNGs are in `docs/tasks/075-screens/before/` and `after/`, and their hashes in `docs/tasks/075-screens/b.sum` and `a.sum`.
+- **16-plan-draft D/L is byte-identical**: `81e84266d20f…efe2` in both. 14-plan-today (D/L, D/D, M/L, M/D), 15, 17 and 19 are byte-identical too.
+- 76 of the 84 files are equal on the first after run. A second after run (`a2.sum`) shows that most of the differences change between two runs of the same tree.
+- Every differing PNG, with its cause. No recorded field causes any of them: none of these frames reads `DayPlan.draft` or a planned C2 value, and the `seed` recordings did not change.
+
+| Frame | Difference | Cause |
+|---|---|---|
+| 18 | 18 px, max 3 levels per channel | blurred backdrop band at the top of the second Modal |
+| 48 | 6 px, max 3 levels | rendering noise |
+| 81 | a 20×20 px area | the Loader caught at a different spin angle |
+| 30, 32, 41, 55, 56, 57, 58, 94 | varies | Modal and Drawer animation frames; 30, 41, 55–58 and 94 also change between two after runs of the same tree |
+
+### Oracles
+
+| AC | Oracle | Proof |
+|---|---|---|
+| AC-1 | Frame 16-plan-draft, approved by the Owner at `62be042`, and its data in brief 10.7 "Plan draft data" and seed.md "Plan draft (phase C2)". The recording comes from the real server (058) and matches seed.md (table above). | `16-plan-draft D light.png` has the same hash before and after. Screenshot: `docs/tasks/075-screens/after/16-plan-draft D light.png` |
+| AC-2 | P-25 (the button, today or later; the morning draft); brief 10.7 (block order, disabled on a past date); `buildPlanDraft` and `DayPlan.draft` in `api/openapi.yaml` | `DayPlanPage.test.tsx`: «builds the draft of the shown date without a refetch», «is disabled on a past date», «shows the morning draft of today without a press» |
+| AC-3 | P-25 (the reason chip rule), P-24 (Slack texts, «Просрочена»), P-7 (date form), brief 10.7, the generated `PlanDraftReason`; for the color, frame 16 («Просрочена» in `--mj-overdue`) | `PlanDraftRow.test.tsx`: «PlanDraftRow reason chip» |
+| AC-4 | P-24, P-25, brief 12.1 #24 and 10.7; the generated `PlanDraftItem.placed` | `PlanDraftRow.test.tsx`: «PlanDraftRow placement» |
+| AC-5 | P-25 (a discarded draft answers 404); the paths and the 404 of `acceptPlanDraft`, `acceptPlanDraftItem` and `removePlanDraftItem` in `api/openapi.yaml` (`web/src/api/gen`) | `DayPlanPage.test.tsx`: «accepts all, accepts one and removes one», «a gone draft shows the error and refreshes the day plan» |
+| AC-6 | brief 10.7 («Нечего предложить», the 40 px line) and P-25 («Принять всё» accepts placed Tasks only). No frame shows this state, so the Owner. | `DayPlanPage.test.tsx`: «shows «Нечего предложить» and disables «Принять всё» without a placed task», «disables «Принять всё» when no task is placed» |
+| AC-7 | ADR 0008 (the web task of a phase moves its planned code into the product) | The grep under Deviations; `PlanDraftRow.tsx` and `PlanDraft.module.css` exist only in `web/src/features/plan/` |
+
+### Verify
+
+- `go tool task mockups:fixtures`: pass; it changes only `recorded/plan-draft/`.
+- `go tool task verify`: pass.
+- `go tool task mockups:shots`: pass, 84 PNGs.

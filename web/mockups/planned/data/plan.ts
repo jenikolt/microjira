@@ -1,18 +1,18 @@
 import type { DayPlan, DayPlanTask, PoolTask, ProjectColor } from '@product/api/gen/model';
-import type { PlanConflict, PlanDraft, PlanDraftItem, PlanDraftReason } from '../api/plan.ts';
+import type { PlanConflict } from '../api/plan.ts';
 import { predictedDates } from './cycle.ts';
 import { plannedTags, tagId, taskTagFields } from './tags.ts';
 
 /*
- * The planned Day plan data (ADR 0008): (phase C2, task 049) the Plan drafts
- * of seed.md "Expected derived values" and (phase D, task 050) the
- * design-only Conflicts data of brief 10.7 (frame 19), built on the recorded
- * Day plan. The seed rows below come from seed.md "Planning data" and the
- * Task table with the Plan dates, as task 047 wrote them; the Day plan, the
- * pool and the Day rules themselves come with the recordings (task 072). The
- * fixture API adds the data to a frame whose `phases` hold its phase
- * (`plannedBody`, `plannedAnswer` of `./index.ts`). Task, Project and Column
- * ids come from the recorded Instance, so the rows open the recorded Tasks.
+ * The planned Day plan data (ADR 0008): (phase D, task 050) the design-only
+ * Conflicts data of brief 10.7 (frame 19), built on the recorded Day plan.
+ * The seed rows below come from seed.md "Planning data" and the Task table
+ * with the Plan dates, as task 047 wrote them; the Day plan, the pool, the Day
+ * rules (task 072) and the Plan draft (task 075) themselves come with the
+ * recordings. The fixture API adds the data to a frame whose `phases` hold
+ * its phase (`plannedBody`, `plannedAnswer` of `./index.ts`). Task, Project
+ * and Column ids come from the recorded Instance, so the rows open the
+ * recorded Tasks.
  */
 
 /** The ids of the recorded Instance (`ids.json`), by name. */
@@ -404,79 +404,4 @@ export function plannedConflicts(ids: PlanIds): PlanConflict[] {
       version: 1,
     };
   });
-}
-
-/** One Task of a seed Plan draft: its Title, the Slack for its order and its reason chip. */
-interface DraftRow {
-  title: string;
-  slackDays: number | null;
-  reason: PlanDraftReason;
-  reasonDate?: string;
-  reasonTag?: string;
-}
-
-/**
- * seed.md "Plan draft (phase C2)": the Tasks of «Предложить план» on D+1 and
- * on D+0, in draft order, every one placed. «Оплатить коммунальные услуги» is
- * Overdue: Slack 0 for the order, «Просрочена» in place of it (P-24). The
- * other Slack values are the reason chips of seed.md.
- */
-const draftRows: Record<string, DraftRow[]> = {
-  '2026-10-15': [
-    {
-      title: 'Записаться к стоматологу',
-      slackDays: null,
-      reason: 'not_done',
-      reasonDate: '2026-10-13',
-    },
-    { title: 'Оплатить коммунальные услуги', slackDays: 0, reason: 'slack' },
-    { title: 'Купить продукты на неделю', slackDays: 2, reason: 'slack' },
-    { title: 'Настроить резервное копирование ноутбука', slackDays: 7, reason: 'slack' },
-    {
-      title:
-        'Разобрать входящую почту за сентябрь и ответить на письма от бухгалтерии, юристов и отдела закупок',
-      slackDays: null,
-      reason: 'day_tag',
-      reasonTag: 'работа',
-    },
-  ],
-  [seedToday]: [
-    {
-      title: 'Записаться к стоматологу',
-      slackDays: null,
-      reason: 'not_done',
-      reasonDate: '2026-10-13',
-    },
-  ],
-};
-
-/** The `PlanDraftItem` fields of one draft row (block C2/3). */
-function draftItem(row: DraftRow, ids: PlanIds): PlanDraftItem {
-  const task = [...plannedRows, ...poolRows].find((candidate) => candidate.title === row.title);
-  if (task === undefined) {
-    throw new Error(`no seed row for ${row.title}`);
-  }
-  const deadlineAt =
-    task.deadlineDate === null ? null : moscowMoment(task.deadlineDate, task.deadlineTime);
-  return {
-    ...poolTask(task, ids),
-    placed: true,
-    overdue: deadlineAt !== null && deadlineAt <= seedNow,
-    workMinutes:
-      task.estimateMinutes === null ? 30 : Math.max(task.estimateMinutes - task.spentMinutes, 0),
-    slackDays: row.slackDays,
-    reason: row.reason,
-    reasonDate: row.reasonDate ?? null,
-    reasonTagId: row.reasonTag === undefined ? null : tagId(row.reasonTag),
-  };
-}
-
-/**
- * The `buildPlanDraft` answer of one date (block C2/2): the seed drafts of D+0
- * and D+1; seed.md derives no other date, so another date gets `undefined`
- * and the fixture API answers 204.
- */
-export function plannedDraft(date: string, ids: PlanIds): PlanDraft | undefined {
-  const rows = draftRows[date];
-  return rows === undefined ? undefined : { date, items: rows.map((row) => draftItem(row, ids)) };
 }

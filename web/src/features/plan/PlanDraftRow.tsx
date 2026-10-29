@@ -1,18 +1,12 @@
 import { Box, Button, ColorSwatch, Group, Text, UnstyledButton } from '@mantine/core';
 import { useHover } from '@mantine/hooks';
-import { DeadlineChip } from '@product/features/board/DeadlineChip';
-import {
-  ProjectCell,
-  TitleLine,
-  WarningLine,
-  WorkText,
-  workView,
-} from '@product/features/plan/DayPlanRow';
-import { useIsDesktop } from '@product/lib/useIsDesktop';
-import { projectColorVar } from '@product/theme/projectColor';
 import dayjs from 'dayjs';
-import type { PlanDraftItem } from '../../api/plan';
-import { t } from '../../src/i18n/t';
+import type { PlanDraftItem } from '../../api/gen/model';
+import { t } from '../../i18n/t';
+import { useIsDesktop } from '../../lib/useIsDesktop';
+import { projectColorVar } from '../../theme/projectColor';
+import { DeadlineChip } from '../board/DeadlineChip';
+import { ProjectCell, TitleLine, WarningLine, WorkText, workView } from './DayPlanRow';
 import classes from './PlanDraft.module.css';
 
 /** The width of the fixed cells of a desktop row (brief 10.7). */
@@ -21,9 +15,9 @@ const WORK_WIDTH = 96;
 
 export interface PlanDraftRowProps {
   item: PlanDraftItem;
-  /** Today in the Owner time zone: the year of «Не сделано 13 окт.» shows only when it differs. */
+  /** Today in the Owner time zone: the year of `plan.reasonNotDone` shows only when it differs. */
   today: string;
-  /** Tag names by id, for «Тег дня: работа». */
+  /** Tag names by id, for `plan.reasonDayTag`. */
   tagNames: Map<number, string>;
   /** Opens the Task modal through `?task=<id>` (P-15). */
   onOpen: (taskId: number) => void;
@@ -32,11 +26,11 @@ export interface PlanDraftRowProps {
 }
 
 /**
- * PlanDraftRow is one Task of the Plan draft (P-25, brief 10.7; phase C2, task
- * 049): Project · Title · Deadline chip · reason chip · remaining work, then
- * «Принять» and «Убрать». A placed Task has the 2 px primary bar inside the
- * left edge; a Task larger than the whole Day capacity has no bar, the warning
- * line «Не помещается в день — разбейте задачу» and only «Убрать» (12.1 #24).
+ * PlanDraftRow is one Task of the Plan draft (P-25, brief 10.7): Project ·
+ * Title · Deadline chip · reason chip · remaining work, then `plan.accept`
+ * and `plan.remove`. A placed Task has the 2 px primary bar inside the left
+ * edge; a Task larger than the whole Day capacity has no bar, the warning line
+ * `plan.warningTooLarge` and only `plan.remove` (12.1 #24).
  */
 export function PlanDraftRow({
   item,
@@ -184,10 +178,11 @@ function Chip({ item }: { item: PlanDraftItem }) {
 }
 
 /**
- * reasonView is the one reason chip of P-25: «Не сделано 13 окт.» (the day-month
- * form of P-7, the year only when not the current one, never «Вчера»); the
- * Slack, with «Не успеть к сроку» below 0 and «Просрочена» for an Overdue Task,
- * both `missed`; «Высокая важность»; «Тег дня: работа»; `null` for none.
+ * reasonView is the one reason chip of P-25: `plan.reasonNotDone` (the
+ * day-month form of P-7, the year only when not the current one, never
+ * `dates.yesterday`); the Slack, with `plan.slackMissed` below 0 and
+ * `plan.overdue` for an Overdue Task, both `missed`; `card.highImportance`;
+ * `plan.reasonDayTag`; `null` for none.
  */
 function reasonView(
   item: PlanDraftItem,

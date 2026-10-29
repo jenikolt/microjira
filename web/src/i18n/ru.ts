@@ -376,6 +376,8 @@ export const ru = {
       deleteTasks: ['{n} задаче', '{n} задачах', '{n} задачах'],
       // P-23: the Day rule part of the delete text.
       deleteDayRules: ['{n} правиле дня', '{n} правилах дня', '{n} правилах дня'],
+      // P-23 (phase D): the Cycle part of the delete text, always the last one.
+      deleteCycle: 'настройках цикла',
     },
     // P-13, P-18, brief 10.5.
     archive: {
@@ -388,6 +390,27 @@ export const ru = {
       days7: 'Через 7 дней',
       days14: 'Через 14 дней',
       days30: 'Через 30 дней',
+    },
+    // P-29, brief 9.21, 10.5, 12.2.
+    cycle: {
+      title: 'Цикл',
+      enabled: 'Учитывать цикл',
+      usualLength: 'Обычная длина цикла',
+      usualPeriod: 'Обычная длительность',
+      // The P-24 day unit of «Запас 3 д».
+      dayUnit: 'д',
+      dates: 'Даты цикла',
+      addStart: 'Начало цикла',
+      periodTag: 'Дни менструации → тег …',
+      preTag: [
+        'За {n} день до начала → тег …',
+        'За {n} дня до начала → тег …',
+        'За {n} дней до начала → тег …',
+      ],
+      deleteAll: 'Удалить все данные цикла',
+      deleteTitle: 'Удалить все данные цикла?',
+      deleteText:
+        'Данные цикла будут удалены навсегда. Ежедневные резервные копии хранят их до 7 дней, скачанные архивы — до их удаления.',
     },
     backup: {
       title: 'Резервные копии',

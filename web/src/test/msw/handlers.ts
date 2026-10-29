@@ -2,6 +2,7 @@ import type { HttpHandler } from 'msw';
 import { HttpResponse, http } from 'msw';
 import type {
   Agenda,
+  Cycle,
   Meta,
   SessionStatus,
   Settings,
@@ -50,6 +51,22 @@ const telegram: TelegramStatus = {
  * of 0 (P-8), which is what the sidebar badge and `/` read on every route.
  */
 const emptyAgenda: Agenda = { overdue: [], today: [], upcoming: [], overdueTotal: 0 };
+
+/**
+ * The Cycle of a fresh or seeded Instance (P-29, F-2): off, the usual 28 and 5
+ * days, no mapping, no periods and no prediction. The Settings page renders the
+ * section `settings.cycle.title` on every render (077).
+ */
+const freshCycle: Cycle = {
+  enabled: false,
+  usualLengthDays: 28,
+  usualPeriodDays: 5,
+  periodTagId: null,
+  preTagId: null,
+  preDays: null,
+  periods: [],
+  prediction: null,
+};
 
 /** The week a Timesheet request falls back to when it sends none (P-9). */
 const defaultWeek = '2026-W42';
@@ -116,4 +133,8 @@ export const defaultHandlers: HttpHandler[] = [
   // (P-23), so an Instance without Tags answers the empty list until a test
   // adds its own handler (071).
   http.get('/api/v1/tags', () => HttpResponse.json([])),
+  // Every `/settings` render shows the Cycle section (P-29), so an Instance
+  // without Cycle data answers the fresh Cycle until a test adds its own handler
+  // (077).
+  http.get('/api/v1/cycle', () => HttpResponse.json(freshCycle)),
 ];

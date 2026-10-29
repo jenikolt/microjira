@@ -1,25 +1,12 @@
-import type { Cycle } from '../api/cycle.ts';
-import { tagId } from './tags.ts';
+import type { Cycle } from '../../../src/api/gen/model';
+import { tagId } from '../../planned/data/tags.ts';
 
 /*
- * The planned data of phase D (ADR 0008, task 050). The seed has no Cycle
- * data (P-22, P-29), so phase D has no seed data of its own: its planned data
- * is the design-only data of brief 10.5 (frame 85) and 10.7 (frame 19), which
- * only those two frames show. The Settings frames answer `getCycle` with
- * `seedCycle` through an override instead.
+ * The design-only data of the frames (brief §13 «design-only»; ADR 0008). The
+ * seed has no Cycle data (P-22, P-29), so no Instance records it: frame 85
+ * shows the data of brief 10.5 through an override. This file holds plain
+ * data, so the Node screenshot script can read the registry that imports it.
  */
-
-/** The Cycle of a fresh or seeded Instance (frame 80): off, no data, the F-2 defaults. */
-export const seedCycle: Cycle = {
-  enabled: false,
-  usualLengthDays: 28,
-  usualPeriodDays: 5,
-  periodTagId: null,
-  preTagId: null,
-  preDays: null,
-  periods: [],
-  prediction: null,
-};
 
 /** The recorded periods of frame 85 (brief 10.5), newest first. */
 const periodRows: [string, string][] = [
@@ -61,6 +48,3 @@ export const designCycle: Cycle = {
     ],
   },
 };
-
-/** The dates of the first predicted period that carry the Tag «нет сил» (D+0 to D+3). */
-export const predictedDates = ['2026-10-14', '2026-10-15', '2026-10-16', '2026-10-17'];

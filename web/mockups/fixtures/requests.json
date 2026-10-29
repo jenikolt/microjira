@@ -234,6 +234,7 @@
     { "instance": "settings-linked", "method": "GET", "path": "/api/v1/projects" },
     { "instance": "settings-linked", "method": "GET", "path": "/api/v1/agenda" },
     { "instance": "settings-linked", "method": "GET", "path": "/api/v1/tags" },
+    { "instance": "settings-linked", "method": "GET", "path": "/api/v1/cycle" },
     {
       "instance": "plan-draft",
       "method": "POST",

@@ -1,6 +1,5 @@
 import type { DayPlan, DayPlanTask, PoolTask, ProjectColor } from '@product/api/gen/model';
 import type { PlanConflict } from '../api/plan.ts';
-import { predictedDates } from './cycle.ts';
 import { plannedTags, tagId, taskTagFields } from './tags.ts';
 
 /*
@@ -28,6 +27,12 @@ const hour = 3_600_000;
 
 /** D+0 of the seed `now` in the Owner time zone. */
 export const seedToday = '2026-10-14';
+
+/**
+ * The dates of the first predicted period of the frame 85 Cycle that carry the
+ * Tag «нет сил» (D+0 to D+3).
+ */
+const predictedDates = ['2026-10-14', '2026-10-15', '2026-10-16', '2026-10-17'];
 
 /** The end of a local date or its local time in Europe/Moscow (UTC+3), Unix ms. */
 function moscowMoment(date: string, time: string | null): number {

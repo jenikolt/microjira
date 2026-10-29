@@ -1,4 +1,4 @@
-import { designCycle } from '../../planned/data/cycle.ts';
+import { designCycle } from './designData.ts';
 import type { FrameDef, RequestOverride } from './types.ts';
 
 /**
@@ -39,9 +39,9 @@ const homeBoard: RequestOverride = {
  * The Settings frames of brief §13 (rows 80–85), task 064 Part B; «Архив» in
  * 80 (task 045, built by 070); (phase B) 80, 82 and 83 of task 046; the
  * Telegram settings in 80 and 84 (task 048, built by 073); (phase D) 80 and 85
- * of task 050. The Tag dialogs 82
+ * of task 050, built by 077. The Tag dialogs 82
  * and 83 open over the page of frame 80. The page reads the Cycle off and empty, the
- * seed state, from the phase D planned data.
+ * seed state, from the `settings-linked` recording (task 077).
  */
 export const settingsFrames: FrameDef[] = [
   {

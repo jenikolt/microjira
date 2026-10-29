@@ -1,11 +1,10 @@
 import type { DayPlan } from '@product/api/gen/model';
-import { seedCycle } from './cycle.ts';
 import { cycleDayPlan, type PlanIds, plannedConflicts } from './plan.ts';
 import { plannedTags } from './tags.ts';
 
 /*
  * The planned data of every phase in one place for the fixture API (ADR 0008):
- * phase D (`./plan.ts`, `./cycle.ts`, task 050); the seed Tags of `./tags.ts`
+ * phase D (`./plan.ts`, task 050); the seed Tags of `./tags.ts`
  * (task 046) for the phases that read them. The Statistics and the Final
  * column kinds come with the recordings (task 076). A frame gets the planned
  * data of the phases its `phases` hold, and no other.
@@ -29,8 +28,7 @@ export function plannedBody(phases: string[], path: string, body: unknown, ids: 
 
 /**
  * plannedAnswer is the body of a planned request no Instance can record, or
- * `undefined`: phase D `getCycle` (the seed state for every frame), `listTags`
- * and the Conflicts of frame 19, which the planned Day plan page asks on every
+ * `undefined`: phase D `listTags` and the Conflicts of frame 19, which the planned Day plan page asks on every
  * frame (without D: none). No planned answer reads the query any more.
  */
 export function plannedAnswer(
@@ -45,10 +43,6 @@ export function plannedAnswer(
   }
 
   const d = phases.includes('D');
-
-  if (path === '/api/v1/cycle') {
-    return seedCycle;
-  }
 
   if (d && path === '/api/v1/tags') {
     return plannedTags;

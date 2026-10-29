@@ -54,5 +54,13 @@
     "status": 200,
     "contentType": "application/json",
     "file": "get_tags.json"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/cycle",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_cycle.json"
   }
 ]

@@ -280,4 +280,53 @@ describe('TagsSection', () => {
     ).toBeInTheDocument();
     expect(sent.deletes).toEqual([]);
   });
+
+  it('AC-4 the delete question names the Cycle mapping last', async () => {
+    const user = userEvent.setup();
+    // Typed Tags of no seed row (the seed has no Cycle data, P-29): «работа»
+    // 6 / 1 with the Cycle mapping, «нет сил» used by the Cycle only, and
+    // «дача» 1 / 0 without it.
+    const list = tags.map((tag) => {
+      switch (tag.name) {
+        case 'работа':
+          return { ...tag, taskCount: 6, dayRuleCount: 1, usedByCycle: true };
+        case 'нет сил':
+          return { ...tag, taskCount: 0, dayRuleCount: 0, usedByCycle: true };
+        case 'дача':
+          return { ...tag, taskCount: 6, dayRuleCount: 1, usedByCycle: false };
+        default:
+          return { ...tag, dayRuleCount: 0, usedByCycle: false };
+      }
+    });
+    const sent = serveTags(undefined, list);
+    await renderSection();
+
+    // P-23 (phase D): «настройках цикла» is the last part, joined with «и».
+    for (const [tag, text] of [
+      ['работа', 'Тег используется в 6 задачах, 1 правиле дня и настройках цикла. Удалить?'],
+      ['нет сил', 'Тег используется в настройках цикла. Удалить?'],
+      ['дача', 'Тег используется в 6 задачах и 1 правиле дня. Удалить?'],
+    ] as const) {
+      await user.click(within(row(tag)).getByRole('button', { name: 'Удалить' }));
+
+      const dialog = await screen.findByRole('dialog');
+
+      expect(within(dialog).getByText(text)).toBeInTheDocument();
+
+      await user.click(within(dialog).getByRole('button', { name: 'Отмена' }));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+      });
+    }
+
+    expect(sent.deletes).toEqual([]);
+
+    // «спорт» (0 / 0, no Cycle mapping) is deleted at once.
+    await user.click(within(row('спорт')).getByRole('button', { name: 'Удалить' }));
+
+    await waitFor(() => {
+      expect(sent.deletes).toEqual([7]);
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });

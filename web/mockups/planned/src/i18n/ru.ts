@@ -16,30 +16,6 @@ export const ru = {
     toPool: 'Вернуть в пул',
     cancelTask: 'Отменить',
   },
-  settings: {
-    ...productRu.settings,
-    // Phase D (P-29, brief 9.21, 10.5, 12.2).
-    cycle: {
-      title: 'Цикл',
-      enabled: 'Учитывать цикл',
-      usualLength: 'Обычная длина цикла',
-      usualPeriod: 'Обычная длительность',
-      // The P-24 day unit of «Запас 3 д».
-      dayUnit: 'д',
-      dates: 'Даты цикла',
-      addStart: 'Начало цикла',
-      periodTag: 'Дни менструации → тег …',
-      preTag: [
-        'За {n} день до начала → тег …',
-        'За {n} дня до начала → тег …',
-        'За {n} дней до начала → тег …',
-      ],
-      deleteAll: 'Удалить все данные цикла',
-      deleteTitle: 'Удалить все данные цикла?',
-      deleteText:
-        'Данные цикла будут удалены навсегда. Ежедневные резервные копии хранят их до 7 дней, скачанные архивы — до их удаления.',
-    },
-  },
 } as const;
 
 export type Dictionary = typeof ru;

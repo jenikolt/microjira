@@ -15,6 +15,7 @@ import {
 } from '../../api/gen/endpoints/telegram/telegram';
 import { t } from '../../i18n/t';
 import { CaptureTargetField } from './CaptureTargetField';
+import { ReminderButtonsField } from './ReminderButtonsField';
 
 /** The status line of brief §10.5: an icon 16 next to a 13/20 text, 8 px apart. */
 const statusGap = 8;
@@ -250,6 +251,7 @@ export function TelegramSection() {
       {data?.state === 'linked' ? (
         <Stack gap={16} mt={16}>
           <CaptureTargetField />
+          <ReminderButtonsField />
         </Stack>
       ) : null}
     </Box>

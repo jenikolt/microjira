@@ -26,7 +26,7 @@ const frame84Base = {
 };
 
 /**
- * Phase T: the Column Select of «Задачи из Telegram» reads the «Дом» Board,
+ * The Column Select of «Задачи из Telegram» (task 073) reads the «Дом» Board,
  * which the `settings-linked` Instance does not record; the seed one has the
  * same Columns.
  */
@@ -37,8 +37,9 @@ const homeBoard: RequestOverride = {
 
 /**
  * The Settings frames of brief §13 (rows 80–85), task 064 Part B; «Архив» in
- * 80 (task 045, built by 070); (phase B) 80, 82 and 83 of task 046; (phase T)
- * 80 and 84 of task 048; (phase D) 80 and 85 of task 050. The Tag dialogs 82
+ * 80 (task 045, built by 070); (phase B) 80, 82 and 83 of task 046; the
+ * Telegram settings in 80 and 84 (task 048, built by 073); (phase D) 80 and 85
+ * of task 050. The Tag dialogs 82
  * and 83 open over the page of frame 80. The page reads the Cycle off and empty, the
  * seed state, from the phase D planned data.
  */
@@ -52,7 +53,7 @@ export const settingsFrames: FrameDef[] = [
     url: '/settings',
     instance: 'settings-linked',
     fullPage: true,
-    phases: ['T', 'D'],
+    phases: ['D'],
     overrides: [homeBoard],
   },
   {
@@ -86,7 +87,7 @@ export const settingsFrames: FrameDef[] = [
     url: '/settings',
     instance: 'settings-linked',
     fullPage: true,
-    phases: ['T', 'D'],
+    phases: ['D'],
     overrides: [homeBoard],
     play: [{ action: 'click', target: { role: 'button', name: 'нет сил' } }],
   },
@@ -98,7 +99,7 @@ export const settingsFrames: FrameDef[] = [
     url: '/settings',
     instance: 'settings-linked',
     fullPage: true,
-    phases: ['T', 'D'],
+    phases: ['D'],
     overrides: [homeBoard],
     play: [
       { action: 'hover', target: { css: '[data-tag-row="работа"]' } },
@@ -106,7 +107,7 @@ export const settingsFrames: FrameDef[] = [
     ],
   },
   {
-    // Phase T, design-only sheet: the Telegram section of the Linked chat with
+    // Design-only sheet (task 048, built by 073): the Telegram section of the Linked chat with
     // the frame 84 data of brief 10.5, three buttons «До срока» and six
     // «Срок наступил».
     id: '84-settings-bot-buttons',
@@ -115,7 +116,6 @@ export const settingsFrames: FrameDef[] = [
     instance: 'settings-linked',
     element: () => import('./BotButtonsSheet.tsx'),
     fullPage: true,
-    phases: ['T'],
     overrides: [
       {
         path: '/api/v1/settings',

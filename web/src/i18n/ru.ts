@@ -303,6 +303,23 @@ export const ru = {
       testFailed: 'Не удалось отправить тестовое сообщение',
       // P-26.1: the quick capture target, a Project and a Column.
       capture: 'Задачи из Telegram',
+      // P-26.3: the buttons of each Reminder kind, before and due.
+      reminderButtons: 'Кнопки в напоминаниях',
+      reminderButtonsHelp: 'До 6 кнопок, по две в ряд',
+      before: 'До срока',
+      due: 'Срок наступил',
+      addButton: 'Добавить кнопку',
+      // The P-26.3 buttons, by their `ReminderButton` value.
+      button: {
+        done: 'Готово',
+        tomorrow: 'На завтра',
+        plus_hour: 'Через 1 ч',
+        week: 'Через неделю',
+        mute: 'Не напоминать',
+        plan_today: 'В план на сегодня',
+        next_column: 'В следующую колонку',
+        open: 'Открыть',
+      },
     },
     notifications: {
       title: 'Уведомления',

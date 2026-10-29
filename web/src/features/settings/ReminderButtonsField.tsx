@@ -1,59 +1,40 @@
 import { ActionIcon, Box, Input, Select, SimpleGrid, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { errorMessage } from '@product/api/errors';
-import { useGetSettings } from '@product/api/gen/endpoints/settings/settings';
-import { useGetTelegramStatus } from '@product/api/gen/endpoints/telegram/telegram';
-import type { ReminderButton, SettingsPatch } from '@product/api/gen/model';
-import { TelegramSection as ProductTelegramSection } from '@product/features/settings/TelegramSection';
-import { useSaveSettings } from '@product/features/settings/useSaveSettings';
-import { useIsMobile } from '@product/lib/useIsMobile';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { errorMessage } from '../../api/errors';
+import { useGetSettings } from '../../api/gen/endpoints/settings/settings';
+import { ReminderButton, type SettingsPatch } from '../../api/gen/model';
 import { t } from '../../i18n/t';
+import { useIsMobile } from '../../lib/useIsMobile';
+import { useSaveSettings } from './useSaveSettings';
 
-/*
- * The planned Telegram section (ADR 0008): the product section of `web/src`,
- * which holds «Задачи из Telegram» (task 073), and, in the `linked` state only
- * (brief 12.1 #20), the phase T setting of P-26.3 (task 048), 16 px under it.
- */
-
-/** api-planned.md block T/1: a Reminder button of P-26.3, in the P-26.3 order. */
-const REMINDER_BUTTONS = [
-  'done',
-  'tomorrow',
-  'plus_hour',
-  'week',
-  'mute',
-  'plan_today',
-  'next_column',
-  'open',
-] as const satisfies readonly ReminderButton[];
+/** The Reminder buttons in the P-26.3 order, the order of the add Select. */
+const REMINDER_BUTTONS: readonly ReminderButton[] = [
+  ReminderButton.done,
+  ReminderButton.tomorrow,
+  ReminderButton.plus_hour,
+  ReminderButton.week,
+  ReminderButton.mute,
+  ReminderButton.plan_today,
+  ReminderButton.next_column,
+  ReminderButton.open,
+];
 
 /** P-26.3: at most 6 buttons per Reminder kind. */
 const MAX_BUTTONS = 6;
 /** brief 10.5: the add Select; the button grid. */
 const selectWidth = 196;
 // brief 10.5 gave 400; the Owner widened it to 480 in the 048 review, so the
-// longest P-26.3 name «В следующую колонку» fits its 236 px item.
+// longest P-26.3 name (`next_column`) fits its 236 px item.
 const gridWidth = 480;
 
 /**
- * TelegramSection is the Telegram block of P-18: the product section, plus
- * «Кнопки в напоминаниях» while a chat is Linked.
+ * ReminderButtonsField is the Reminder button setting of P-26.3 in the Telegram
+ * section (P-18), `settings.telegram.reminderButtons`: one list per Reminder
+ * kind, before and due, each saved at once.
  */
-export function TelegramSection() {
-  const status = useGetTelegramStatus();
-
-  return (
-    <Box>
-      <ProductTelegramSection />
-      {status.data?.state === 'linked' ? <TelegramAdditions /> : null}
-    </Box>
-  );
-}
-
-/** The phase T setting of brief 10.5, 16 px under the product section; each change saves at once. */
-function TelegramAdditions() {
+export function ReminderButtonsField() {
   const { data } = useGetSettings();
 
   if (data === undefined) {
@@ -61,30 +42,28 @@ function TelegramAdditions() {
   }
 
   return (
-    <Stack gap={16} mt={16}>
-      <Input.Wrapper
-        label={t('settings.telegram.reminderButtons')}
-        description={t('settings.telegram.reminderButtonsHelp')}
-      >
-        <Stack gap={12} mt={8}>
-          <ButtonList
-            label={t('settings.telegram.before')}
-            stored={data.reminderButtonsBefore ?? []}
-            patch={(buttons) => ({ reminderButtonsBefore: buttons })}
-          />
-          <ButtonList
-            label={t('settings.telegram.due')}
-            stored={data.reminderButtonsDue ?? []}
-            patch={(buttons) => ({ reminderButtonsDue: buttons })}
-          />
-        </Stack>
-      </Input.Wrapper>
-    </Stack>
+    <Input.Wrapper
+      label={t('settings.telegram.reminderButtons')}
+      description={t('settings.telegram.reminderButtonsHelp')}
+    >
+      <Stack gap={12} mt={8}>
+        <ButtonList
+          label={t('settings.telegram.before')}
+          stored={data.reminderButtonsBefore ?? []}
+          patch={(buttons) => ({ reminderButtonsBefore: buttons })}
+        />
+        <ButtonList
+          label={t('settings.telegram.due')}
+          stored={data.reminderButtonsDue ?? []}
+          patch={(buttons) => ({ reminderButtonsDue: buttons })}
+        />
+      </Stack>
+    </Input.Wrapper>
   );
 }
 
 interface ButtonListProps {
-  /** The sub-label: «До срока» or «Срок наступил». */
+  /** The sub-label of the Reminder kind: `settings.telegram.before` or `due`. */
   label: string;
   stored: ReminderButton[];
   patch: (buttons: ReminderButton[]) => SettingsPatch;
@@ -92,7 +71,7 @@ interface ButtonListProps {
 
 /**
  * ButtonList is the buttons of one Reminder kind (P-26.3, brief 10.5): a grid
- * in the order the Bot shows them, two per row (desktop), and «Добавить кнопку»
+ * in the order the Bot shows them, two per row (desktop), and the add Select
  * with the buttons not chosen yet, hidden at six.
  */
 function ButtonList({ label, stored, patch }: ButtonListProps) {

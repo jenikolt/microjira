@@ -65,7 +65,6 @@ export const boardFrames: FrameDef[] = [
     variants: ['D/L', 'D/D'],
     url: '/',
     instance: 'seed',
-    phases: ['P'],
     element: () => import('./CardStatesSheet.tsx'),
     // The sheet focuses the focus Card and marks the drag placeholder itself.
     play: [{ action: 'hover', target: { css: '[data-sheet-state="hover"] > [role="button"]' } }],

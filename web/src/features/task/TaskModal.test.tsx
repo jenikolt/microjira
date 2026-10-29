@@ -771,6 +771,74 @@ describe('TaskModal', () => {
     }
   });
 
+  describe('Recurrence row (P-27)', () => {
+    /** seed.md "Tasks (phases B, C1, P)": «Оплатить коммунальные услуги» repeats every month. */
+    const utilities: Task = {
+      ...task105,
+      title: 'Оплатить коммунальные услуги',
+      recurrence: { kind: 'monthly', weekdays: [], intervalDays: null },
+    };
+
+    /** The property row (brief 8.1) that holds one control of the modal. */
+    function propertyRow(control: HTMLElement): HTMLElement {
+      return control.closest('.mantine-Group-root') as HTMLElement;
+    }
+
+    it('AC-4 the row after «Срок» reads the rule and saves a change', async () => {
+      const served = serveModal(utilities);
+      const user = userEvent.setup({ delay: null });
+      renderApp('/projects/1?task=105');
+      await screen.findByRole('dialog');
+
+      // brief 8.1: «Повтор» right after «Срок», a Button with the rule label.
+      const button = within(dialog()).getByRole('button', { name: 'Каждый месяц' });
+      const row = propertyRow(button);
+
+      expect(row).toHaveTextContent(/^ПовторКаждый месяц$/);
+      expect(propertyRow(within(dialog()).getByRole('button', { name: 'Сегодня, 18:00' }))).toBe(
+        row.previousElementSibling,
+      );
+      expect(button).toBeEnabled();
+
+      // brief 8.7: the popover checks the rule; «Без повтора» clears it at once.
+      await user.click(button);
+
+      expect(await screen.findByRole('radio', { name: 'Каждый месяц' })).toBeChecked();
+
+      await user.click(screen.getByRole('radio', { name: 'Без повтора' }));
+      await waitFor(() => {
+        expect(served.bodies).toEqual([{ recurrence: null, version: 1 }]);
+      });
+      expect(
+        await within(dialog()).findByRole('button', { name: 'Без повтора' }),
+      ).toBeInTheDocument();
+    });
+
+    it.each([
+      ['without a Recurrence', { ...task105, recurrence: null }],
+      // The field is optional until the contract close (api-planned.md, rule 3).
+      ['without the field', task105],
+    ])('AC-4 a Task %s reads «Без повтора»', async (_name, task) => {
+      serveModal(task);
+      renderApp('/projects/1?task=105');
+      await screen.findByRole('dialog');
+
+      const button = within(dialog()).getByRole('button', { name: 'Без повтора' });
+
+      expect(propertyRow(button)).toHaveTextContent(/^ПовторБез повтора$/);
+      expect(button).toBeEnabled();
+    });
+
+    it('AC-4 an Archived Task shows the row disabled', async () => {
+      serveModal({ ...utilities, completedAt: NOW, archivedAt: NOW });
+      renderApp('/projects/1?task=105');
+      await screen.findByRole('dialog');
+
+      // P-13: an Archived Task is read-only, like «Срок».
+      expect(within(dialog()).getByRole('button', { name: 'Каждый месяц' })).toBeDisabled();
+    });
+  });
+
   it('mute switch', async () => {
     const served = serveModal();
     const user = userEvent.setup({ delay: null });

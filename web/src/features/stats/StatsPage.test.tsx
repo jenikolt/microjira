@@ -4,10 +4,11 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Statistics, StatisticsWeek } from '../../api/gen/model';
+import type { Project, Statistics, StatisticsWeek, Tag } from '../../api/gen/model';
 import { routes } from '../../router';
 import { server } from '../../test/msw/server';
 import { mockMatchMedia, renderRoute } from '../../test/render';
+import classes from './Stats.module.css';
 
 /** The reference `now` of the project: Wed 2026-10-14 11:00 Europe/Moscow. */
 const NOW = 1791964800000;
@@ -116,6 +117,41 @@ const spentOnly: Statistics = {
   months: freshStatistics.months,
 };
 
+/** The seed Tags of the series (seed.md "Tags"), with the ids of the recording. */
+function tag(id: number, name: string): Tag {
+  return {
+    id,
+    name,
+    defaultImportance: null,
+    incompatibleTagIds: [],
+    taskCount: 0,
+    createdAt: NOW,
+    updatedAt: NOW,
+  };
+}
+
+const seedTags: Tag[] = [tag(2, 'дача'), tag(3, 'дом'), tag(6, 'работа'), tag(8, 'тяжёлое')];
+
+/** The seed Projects in sidebar order (seed.md): «Дом», «Работа», «Ремонт». */
+function project(id: number, name: string, color: Project['color'], position: number): Project {
+  return {
+    id,
+    name,
+    description: '',
+    color,
+    position,
+    overdueCount: 0,
+    createdAt: NOW,
+    updatedAt: NOW,
+  };
+}
+
+const seedProjects: Project[] = [
+  project(1, 'Дом', 'teal', 0),
+  project(2, 'Работа', 'blue', 1),
+  project(3, 'Ремонт', 'orange', 2),
+];
+
 const blockTitles = [
   'Время по тегам',
   'Выполнено за неделю',
@@ -166,6 +202,22 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.setSystemTime(NOW);
   mockMatchMedia((query) => query === '(min-width: 48em)');
+  // recharts measures its container; jsdom lays nothing out.
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+    x: 0,
+    y: 0,
+    top: 0,
+    left: 0,
+    right: 900,
+    bottom: 220,
+    width: 900,
+    height: 220,
+    toJSON: () => ({}),
+  });
+  server.use(
+    http.get('/api/v1/tags', () => HttpResponse.json(seedTags)),
+    http.get('/api/v1/projects', () => HttpResponse.json(seedProjects)),
+  );
 });
 
 afterEach(async () => {
@@ -176,6 +228,7 @@ afterEach(async () => {
     });
   }
   clients.length = 0;
+  vi.restoreAllMocks();
   vi.useRealTimers();
   notifications.clean();
 });
@@ -268,4 +321,117 @@ describe('StatsPage', () => {
     // The toolbar stays.
     expect(screen.getByRole('radio', { name: '8 недель' })).toBeChecked();
   });
+
+  it('time chart ticks and legend', async () => {
+    serveStatistics(seedStatistics);
+
+    renderStats();
+
+    const time = await screen.findByRole('heading', { level: 3, name: 'Время по тегам' });
+    const surface = block('Время по тегам');
+
+    expect(time).toBeVisible();
+    expect(
+      within(surface).getByText('Задача с несколькими тегами учитывается целиком в каждом теге'),
+    ).toBeVisible();
+
+    // AC-8 (P-9, brief 10.8): the legend totals in the duration form, most first;
+    // «Другое» and «Без тегов» have 0 in the period and are left out.
+    expect(legend(surface)).toEqual([
+      ['тяжёлое', '10 ч 30 мин', 'var(--mj-chart-1)'],
+      ['работа', '7 ч 15 мин', 'var(--mj-chart-2)'],
+      ['дача', '5 ч', 'var(--mj-chart-3)'],
+      ['дом', '40 мин', 'var(--mj-chart-4)'],
+    ]);
+
+    // AC-8: the y ticks of the stack (0–16 ч, every 4 ч) in the duration form.
+    await waitFor(() => {
+      expect(axisTicks(surface, 'yAxis')).toEqual(['0 мин', '4 ч', '8 ч', '12 ч', '16 ч']);
+    });
+
+    // Brief 10.8: the x ticks are the Mondays in the day-month form.
+    expect(axisTicks(surface, 'xAxis')).toContain('12 окт.');
+    expect(axisTicks(surface, 'xAxis')).not.toContain('Сегодня');
+
+    // The series of the chart are the shown ones only.
+    expect(surface.querySelectorAll('.recharts-bar')).toHaveLength(4);
+  });
+
+  it('by projects', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+    // «Другое» holds 30 мин of other Projects and «Без тегов» 30 мин as well.
+    serveStatistics({
+      ...seedStatistics,
+      tagSeries: seedStatistics.tagSeries.map((series) =>
+        series.kind === 'untagged' ? { ...series, totalMinutes: 30 } : series,
+      ),
+      projectSeries: seedStatistics.projectSeries.map((series) =>
+        series.kind === 'other' ? { ...series, totalMinutes: 30 } : series,
+      ),
+      weeks: seedStatistics.weeks.map((week, index) =>
+        index === 7
+          ? { ...week, tagMinutes: [180, 435, 180, 40, 0, 30], projectMinutes: [180, 435, 40, 30] }
+          : week,
+      ),
+    });
+
+    renderStats();
+
+    await screen.findByRole('heading', { level: 3, name: 'Время по тегам' });
+
+    const surface = block('Время по тегам');
+
+    expect(legend(surface).map(([name]) => name)).toEqual([
+      'тяжёлое',
+      'работа',
+      'дача',
+      'дом',
+      'Без тегов',
+    ]);
+    expect(legend(surface)[4][2]).toBe('var(--mj-chart-none)');
+
+    await user.click(within(surface).getByRole('switch', { name: 'По проектам' }));
+
+    // AC-9 (12.1 #25): the Projects from the bottom up in sidebar order, each in
+    // its dot color, then «Другое»; no «Без тегов» and no note.
+    await waitFor(() => {
+      expect(legend(surface)).toEqual([
+        ['Дом', '40 мин', 'var(--mj-dot-teal)'],
+        ['Работа', '7 ч 15 мин', 'var(--mj-dot-blue)'],
+        ['Ремонт', '10 ч 30 мин', 'var(--mj-dot-orange)'],
+        ['Другое', '30 мин', 'var(--mj-chart-other)'],
+      ]);
+    });
+    expect(
+      within(surface).queryByText('Задача с несколькими тегами учитывается целиком в каждом теге'),
+    ).toBeNull();
+    expect(surface.querySelectorAll('.recharts-bar')).toHaveLength(4);
+  });
 });
+
+/** The legend items of a block: the name, the total and the swatch color. */
+function legend(surface: HTMLElement): [string, string, string][] {
+  const node = surface.querySelector(`.${classes.legend}`);
+
+  return Array.from(node?.children ?? []).map((item) => {
+    const texts = Array.from(item.querySelectorAll('p')).map((text) => text.textContent ?? '');
+    const swatch = item.querySelector<HTMLElement>(`.${classes.swatch}`);
+
+    return [texts[0] ?? '', texts[1] ?? '', swatch?.style.background ?? ''];
+  });
+}
+
+/**
+ * The tick labels of one recharts axis of a block. Without a layout recharts
+ * breaks a label into one `tspan` per word; the words join back with a space.
+ */
+function axisTicks(surface: HTMLElement, axis: 'xAxis' | 'yAxis'): string[] {
+  return Array.from(
+    surface.querySelectorAll(`.recharts-${axis}-tick-labels .recharts-cartesian-axis-tick-value`),
+  ).map((node) =>
+    Array.from(node.querySelectorAll('tspan'))
+      .map((word) => word.textContent ?? '')
+      .join(' '),
+  );
+}

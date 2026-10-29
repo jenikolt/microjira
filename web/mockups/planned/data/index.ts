@@ -6,9 +6,9 @@ import { plannedTags } from './tags.ts';
 /*
  * The planned data of every phase in one place for the fixture API (ADR 0008):
  * phase D (`./plan.ts`, `./cycle.ts`, task 050); the seed Tags of `./tags.ts`
- * (task 046) for the phases that read them. Phase E is built (task 076): its
- * Statistics and Final column kinds come with the recordings.
- * A frame gets the planned data of the phases its `phases` hold, and no other.
+ * (task 046) for the phases that read them. The Statistics and the Final
+ * column kinds come with the recordings (task 076). A frame gets the planned
+ * data of the phases its `phases` hold, and no other.
  */
 
 const dayPlanPath = '/api/v1/plan';
@@ -17,8 +17,7 @@ const dayPlanPath = '/api/v1/plan';
  * plannedBody adds the planned fields of the frame's phases to a recorded JSON
  * answer: phase D the design-only Day plan of frame 19 on the recorded one. The
  * planning fields of task 047 come with the recordings (task 072), and so do
- * the Recurrence of phase P (task 074) and the Final column kind of phase E
- * (task 076).
+ * the Recurrence of phase P (task 074) and the Final column kind (task 076).
  */
 export function plannedBody(phases: string[], path: string, body: unknown, ids: PlanIds): unknown {
   if (phases.includes('D') && path === dayPlanPath) {

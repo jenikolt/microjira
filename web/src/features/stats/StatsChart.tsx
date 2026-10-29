@@ -1,8 +1,8 @@
 import { BarChart, type BarChartSeries } from '@mantine/charts';
 import { Box, Group, Stack, Text } from '@mantine/core';
-import classes from '@product/features/stats/Stats.module.css';
 import type { ReactNode } from 'react';
 import { type BarShapeProps, Rectangle } from 'recharts';
+import classes from './Stats.module.css';
 import '@mantine/charts/styles.css';
 
 /** One series of a Statistics chart: its data key, its color variable and its name. */
@@ -25,7 +25,7 @@ interface AxisTickProps {
 export interface StatsChartProps {
   rows: StatsRow[];
   series: StatsSeries[];
-  /** «Время по тегам»: one stack per week. */
+  /** `stats.timeByTags`: one stack per week. */
   stacked?: boolean;
   height: number;
   /** The y ticks from 0; the last one is the top of the axis. */
@@ -33,7 +33,7 @@ export interface StatsChartProps {
   formatY: (value: number) => string;
   /** The x tick label of a row key. */
   formatX: (key: string) => string;
-  /** «Точность оценок»: a second tick line under the label, or `null`. */
+  /** `stats.estimateAccuracy`: a second tick line under the label, or `null`. */
   subTick?: (key: string) => string | null;
   /** The tooltip lines of one row key. */
   tooltip: (key: string) => ReactNode;
@@ -168,7 +168,7 @@ export function TooltipLine({
   );
 }
 
-/** The legend of «Время по тегам»: every shown series with its total (12/18, P-9). */
+/** The legend of `stats.timeByTags`: every shown series with its total (12/18, P-9). */
 export function StatsLegend({
   items,
 }: {

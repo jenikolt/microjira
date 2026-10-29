@@ -471,17 +471,23 @@ export const ru = {
   notFound: {
     title: 'Страница не найдена',
   },
-  // P-28, brief 10.8, 12.2.
+  // P-28, brief 10.8, 12.2; «0 из 3» is `board.filter.countOf`.
   stats: {
     weeks4: '4 недели',
     weeks8: '8 недель',
     weeks12: '12 недель',
     timeByTags: 'Время по тегам',
+    byProjects: 'По проектам',
+    multiTagNote: 'Задача с несколькими тегами учитывается целиком в каждом теге',
     completedPerWeek: 'Выполнено за неделю',
     completedLate: 'Выполнено после срока',
     estimateAccuracy: 'Точность оценок',
+    other: 'Другое',
+    untagged: 'Без тегов',
     noData: 'Нет данных за этот период',
     tooLittleData: 'Пока мало данных',
+    percent: '{n} %',
+    taskCount: ['{n} задача', '{n} задачи', '{n} задач'],
   },
 } as const;
 

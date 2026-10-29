@@ -40,16 +40,6 @@ export const ru = {
         'Данные цикла будут удалены навсегда. Ежедневные резервные копии хранят их до 7 дней, скачанные архивы — до их удаления.',
     },
   },
-  // Phase E (P-28, brief 10.8, 12.2); «0 из 3» is `board.filter.countOf`.
-  stats: {
-    ...productRu.stats,
-    byProjects: 'По проектам',
-    multiTagNote: 'Задача с несколькими тегами учитывается целиком в каждом теге',
-    other: 'Другое',
-    untagged: 'Без тегов',
-    percent: '{n} %',
-    taskCount: ['{n} задача', '{n} задачи', '{n} задач'],
-  },
 } as const;
 
 export type Dictionary = typeof ru;

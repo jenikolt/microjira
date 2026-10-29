@@ -28,7 +28,7 @@ import {
   updateCyclePeriod,
   useGetCycle,
 } from '../../api/gen/endpoints/cycle/cycle';
-import { useListTags } from '../../api/gen/endpoints/tags/tags';
+import { getListTagsQueryKey, useListTags } from '../../api/gen/endpoints/tags/tags';
 import type { Cycle, CyclePatch, CyclePeriod, Tag } from '../../api/gen/model';
 import { plural } from '../../i18n/plural';
 import { ru } from '../../i18n/ru';
@@ -75,7 +75,12 @@ function CycleFields({ cycle, tags }: { cycle: Cycle; tags: Tag[] }) {
 
   useEffect(() => setEnabled(cycle.enabled), [cycle.enabled]);
 
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: getGetCycleQueryKey() });
+  // The Tags section on the same page reads `usedByCycle` (P-23), so a Cycle
+  // write refetches the Tags too.
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: getGetCycleQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: getListTagsQueryKey() });
+  };
   const fail = (failure: unknown) =>
     notifications.show({ color: 'red', message: errorMessage(failure) });
   const save = (patch: CyclePatch) => {
@@ -377,7 +382,9 @@ interface TagMappingProps {
 /**
  * The Tag mapping of P-29 and brief 10.5: `settings.cycle.periodTag` and
  * `settings.cycle.preTag`, N in its one/few/many form (the letter N
- * while empty), each with one Tag; a new name creates a Tag on Enter (12.1 #19).
+ * while empty), each with one existing Tag. A name that matches no Tag
+ * (ignoring case) is not taken: P-23 lets only the Task modal create a Tag,
+ * and 12.1 #19 waits for the Owner (brief 12.3, Open).
  */
 function TagMapping({ cycle, tags, onSave }: TagMappingProps) {
   const names = tags.map((tag) => tag.name);
@@ -386,13 +393,46 @@ function TagMapping({ cycle, tags, onSave }: TagMappingProps) {
   const [periodTag, setPeriodTag] = useState(nameOf(cycle.periodTagId));
   const [preTag, setPreTag] = useState(nameOf(cycle.preTagId));
   const [preDays, setPreDays] = useState<string | number>(cycle.preDays ?? '');
+
+  // A Tag delete in the Tags section clears the mapping on the server (P-23);
+  // the refetched Cycle then empties the field.
+  useEffect(() => {
+    const names = (id: number | null) => tags.filter((tag) => tag.id === id).map((tag) => tag.name);
+
+    setPeriodTag(names(cycle.periodTagId));
+    setPreTag(names(cycle.preTagId));
+  }, [cycle.periodTagId, cycle.preTagId, tags]);
   const forms = ru.settings.cycle.preTag;
   const preLabel =
     typeof preDays === 'number'
       ? format(plural(preDays, forms), { n: preDays })
       : format(forms[2], { n: 'N' });
-  // The id of a chosen name; a name without a Tag is sent once the Tag exists.
-  const idOf = (value: string[]) => tags.find((tag) => tag.name === value[0])?.id ?? null;
+  /**
+   * choose saves the field value: none clears the mapping, an existing Tag
+   * (ignoring case) is shown by its own name and saved by id, and a new name
+   * changes nothing and sends nothing.
+   */
+  const choose = (
+    value: string[],
+    show: (names: string[]) => void,
+    field: 'periodTagId' | 'preTagId',
+  ) => {
+    const name = value[0];
+
+    if (name === undefined) {
+      show([]);
+      onSave({ [field]: null });
+
+      return;
+    }
+
+    const tag = tags.find((item) => item.name.toLowerCase() === name.trim().toLowerCase());
+
+    if (tag !== undefined) {
+      show([tag.name]);
+      onSave({ [field]: tag.id });
+    }
+  };
 
   return (
     <>
@@ -402,10 +442,7 @@ function TagMapping({ cycle, tags, onSave }: TagMappingProps) {
         data={names}
         value={periodTag}
         styles={{ wrapper: { width: TAG_WIDTH }, inputField: { minWidth: TAG_FIELD_MIN_WIDTH } }}
-        onChange={(value) => {
-          setPeriodTag(value);
-          onSave({ periodTagId: idOf(value) });
-        }}
+        onChange={(value) => choose(value, setPeriodTag, 'periodTagId')}
       />
       <Input.Wrapper label={preLabel}>
         <Group gap={8} wrap="nowrap" align="flex-start" mt={4}>
@@ -428,10 +465,7 @@ function TagMapping({ cycle, tags, onSave }: TagMappingProps) {
             maxTags={1}
             data={names}
             value={preTag}
-            onChange={(value) => {
-              setPreTag(value);
-              onSave({ preTagId: idOf(value) });
-            }}
+            onChange={(value) => choose(value, setPreTag, 'preTagId')}
           />
         </Group>
       </Input.Wrapper>

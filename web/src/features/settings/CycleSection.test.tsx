@@ -221,6 +221,28 @@ describe('CycleSection', () => {
     expect(screen.queryByText('Даты цикла')).toBeNull();
   });
 
+  it('the Tag mapping takes an existing Tag, ignoring case, and never a new name', async () => {
+    const user = userEvent.setup({ delay: null });
+    const sent = serveCycle({ ...seedCycle, enabled: true });
+    await renderSection();
+
+    const field = await screen.findByRole('combobox', { name: 'Дни менструации → тег …' });
+
+    // P-23: only the Task modal creates a Tag, so a new name is not taken.
+    await user.type(field, 'отпуск{Enter}');
+
+    expect(sent.patches).toEqual([]);
+    expect(field.parentElement?.querySelector('.mantine-Pill-root')).toBeNull();
+
+    await user.clear(field);
+    await user.type(field, 'НЕТ СИЛ{Enter}');
+
+    await waitFor(() => {
+      expect(sent.patches).toEqual([{ periodTagId: NO_ENERGY }]);
+    });
+    expect(field.parentElement?.querySelector('.mantine-Pill-root')).toHaveTextContent('нет сил');
+  });
+
   it('AC-3 the delete button shows with the switch off while a period exists', async () => {
     serveCycle({ ...seedCycle, periods: framePeriods.slice(0, 1) });
     await renderSection();
@@ -229,5 +251,107 @@ describe('CycleSection', () => {
       await screen.findByRole('button', { name: 'Удалить все данные цикла' }),
     ).toBeInTheDocument();
     expect(screen.queryByText('Даты цикла')).toBeNull();
+  });
+});
+
+/**
+ * serveLinked answers one Instance whose Tags and Cycle hang together as on
+ * the server (P-23): `usedByCycle` follows the mapping, and a Tag delete
+ * clears it from the mapping. It counts the reads of each list.
+ */
+function serveLinked(cycle: Cycle) {
+  const reads = { tags: 0, cycle: 0 };
+  const sent: Sent & { tagDeletes: number[] } = { patches: [], deletes: 0, tagDeletes: [] };
+  let current = cycle;
+  let list = tags.map((tag) => ({ ...tag, dayRuleCount: 0 }));
+
+  server.use(
+    http.get('/api/v1/settings', () => HttpResponse.json(settings)),
+    http.get('/api/v1/tags', () => {
+      reads.tags += 1;
+      return HttpResponse.json(
+        list.map((tag) => ({
+          ...tag,
+          usedByCycle: tag.id === current.periodTagId || tag.id === current.preTagId,
+        })),
+      );
+    }),
+    http.get('/api/v1/cycle', () => {
+      reads.cycle += 1;
+      return HttpResponse.json(current);
+    }),
+    http.patch('/api/v1/cycle', async ({ request }) => {
+      const patch = (await request.json()) as CyclePatch;
+      sent.patches.push(patch);
+      current = { ...current, ...patch };
+      return HttpResponse.json(current);
+    }),
+    http.delete('/api/v1/tags/:tagId', ({ params }) => {
+      const id = Number(params.tagId);
+      sent.tagDeletes.push(id);
+      list = list.filter((tag) => tag.id !== id);
+      current = {
+        ...current,
+        periodTagId: current.periodTagId === id ? null : current.periodTagId,
+        preTagId: current.preTagId === id ? null : current.preTagId,
+      };
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+
+  return { reads, sent };
+}
+
+/**
+ * The sections «Теги» and «Цикл» share one page, so a write in one refetches
+ * what the other reads (P-23 phase D).
+ */
+describe('CycleSection and the Tags section', () => {
+  it('a Tag mapped in the Cycle asks before it is deleted, and its delete empties the mapping', async () => {
+    const user = userEvent.setup({ delay: null });
+    const { reads, sent } = serveLinked({ ...seedCycle, enabled: true });
+    await renderSection();
+
+    const tagRow = await waitFor(() => {
+      const node = document.querySelector<HTMLElement>('[data-tag-row="нет сил"]');
+      expect(node).not.toBeNull();
+      return node as HTMLElement;
+    });
+    const field = screen.getByRole('combobox', { name: 'Дни менструации → тег …' });
+    const tagReads = reads.tags;
+
+    await user.type(field, 'нет сил{Enter}');
+
+    // The Cycle write refetches the Tags, which now carry `usedByCycle`.
+    await waitFor(() => {
+      expect(sent.patches).toEqual([{ periodTagId: NO_ENERGY }]);
+    });
+    await waitFor(() => {
+      expect(reads.tags).toBeGreaterThan(tagReads);
+    });
+
+    // «нет сил» has no Task and no Day rule, so only the mapping makes it ask.
+    await user.click(within(tagRow).getByRole('button', { name: 'Удалить' }));
+
+    const dialog = await screen.findByRole('dialog');
+
+    expect(
+      within(dialog).getByText('Тег используется в настройках цикла. Удалить?'),
+    ).toBeInTheDocument();
+
+    const cycleReads = reads.cycle;
+
+    await user.click(within(dialog).getByRole('button', { name: 'Удалить' }));
+
+    // The Tag delete refetches the Cycle, whose mapping the server cleared.
+    await waitFor(() => {
+      expect(sent.tagDeletes).toEqual([NO_ENERGY]);
+    });
+    await waitFor(() => {
+      expect(reads.cycle).toBeGreaterThan(cycleReads);
+    });
+    await waitFor(() => {
+      expect(field.parentElement?.querySelector('.mantine-Pill-root')).toBeNull();
+    });
   });
 });

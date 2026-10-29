@@ -21,6 +21,7 @@ import { Trash } from 'lucide-react';
 import { useState } from 'react';
 import { errorMessage, fieldErrorMessage } from '../../api/errors';
 import { ApiError } from '../../api/fetcher';
+import { getGetCycleQueryKey } from '../../api/gen/endpoints/cycle/cycle';
 import {
   deleteTag,
   getListTagsQueryKey,
@@ -111,6 +112,8 @@ function TagRow({ tag, details, onEdit }: { tag: Tag; details: string; onEdit: (
       })
       .finally(() => {
         void queryClient.invalidateQueries({ queryKey: getListTagsQueryKey() });
+        // P-23: a deleted Tag is cleared from the Cycle mapping (phase D).
+        void queryClient.invalidateQueries({ queryKey: getGetCycleQueryKey() });
       });
   }
 

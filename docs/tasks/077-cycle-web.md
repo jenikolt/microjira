@@ -271,10 +271,18 @@ Part A moved or deleted `api/cycle.ts`, `data/cycle.ts`, `features/settings/Cycl
 - Internal names in `designData.ts`: `plannedConflicts` is now `designConflicts` and `plannedTags` is now `seedTags`. The `PlanIds` type is kept; `InstanceIds` matches it structurally.
 - `web/src/test/msw/handlers.ts` got default handlers for `getCycle` (the fresh Cycle) and `listPlanConflicts` (`[]`). Every `/settings` and `/plan` render sends them.
 - Product comments name dictionary keys instead of Russian words, because `check:cyrillic` (A-14.9) also scans comments.
+- The Tag mapping takes only an existing Tag; a name that matches no Tag (ignoring case) is not taken and sends nothing. Brief 12.1 #19 has the field create a Tag on Enter, but P-23 lets only the Task modal create one, and brief 12.3 (Open) keeps that change waiting for the Owner. The moved code saved `{periodTagId: null}` for a new name while the field still showed it; taking only existing names is the conservative option of the two documents. A known name in another case is saved by its id and shown with the Tag's own name.
+- The Tag mapping fields follow the refetched Cycle (`useEffect` on `periodTagId`, `preTagId` and the Tags), so a Tag delete that clears the mapping on the server also empties the field.
 - Git keeps no empty directory, so in a fresh checkout `web/mockups/planned/` does not exist. Then `find web/mockups/planned -type f` prints nothing on stdout but reports the missing path on stderr and exits 1. In this worktree an empty, untracked `web/mockups/planned/` is left, so the Verify line exits 0 with no output. `planned.test.ts` and the resolver in `vite.mockups.config.ts` work both ways.
 
 ### Deviations
 
+- Repair after the review (attempt 2, one commit):
+  - A Cycle write left `usedByCycle` stale in the cached Tags, so a Tag used only by the mapping was deleted with no question (AC-4 in the real flow). `CycleSection` now also refetches `listTags` after every Cycle write and after `deleteCycleData`; the Tag delete in `TagsSection.tsx` also refetches `getCycle`.
+  - A new name in the Tag mapping saved an empty mapping while the field showed the name. It is no longer taken (Decisions).
+  - `docs/design/README.md` §3 28 named the deleted `planned/data/cycle.ts` as the source of the seed Cycle; it now names the `settings-linked` recording.
+  - New tests in `CycleSection.test.tsx`: «the Tag mapping takes an existing Tag, ignoring case, and never a new name», and «a Tag mapped in the Cycle asks before it is deleted, and its delete empties the mapping», which serves `usedByCycle` from the server's Cycle state and fails without either refetch.
+  - After the repair, `go tool task mockups:shots` exits 0 with 84 PNGs and no `[mockups]` line. The Settings frames have the SHA-256 of `part-B/after`: 80 D/L, D/D, M/L, M/D, 82 D/L, 83 D/L and 85 D/L. One `go tool task verify` run failed in `BoardPage.test.tsx` «renders columns and cards», a test this repair does not touch; the next run passed (77 files, 519 tests).
 - Files beyond the Files table: `web/src/test/msw/handlers.ts`, plus `web/mockups/src/frames/board.ts` and `CardStatesSheet.tsx`, which import `tagId` from `designData.ts` now. That is 3 files, within the limit of AGENTS.md "Ambiguity".
 - `go tool task mockups:shots` is not byte-stable on this machine, as in 076. The PNGs that differ are always overlay, modal, caret or spinner frames, and they also differ between two runs of the same code (below).
 - Counts:
@@ -302,7 +310,7 @@ Folders: `docs/tasks/077-screens/part-X/{before,after}/`, 84 PNGs each, with the
 - `grep -rn "planned/" web/mockups/src web/src --include=*.ts --include=*.tsx` finds one hit: the doc comment of `web/mockups/src/planned.test.ts` (line 11). No import is left. `planned.test.ts` is green inside `verify`.
 - `go tool task mockups:shots`, last run in Part B: exit 0, `84 screenshots in …\web\mockups\__screens__ (84 frame variants registered)`, 0 `[mockups]` lines. The script fails on a fixture API warning, so every request of every frame has a recording or an override. `go tool task mockups` (the dev gallery) is a manual check; the shots run covers the same requests.
 - `git diff --stat main -- api internal web/src/api/gen`: no output.
-- `go tool task verify`: pass (77 web test files, 517 tests).
+- `go tool task verify`: pass (77 web test files, 517 tests; 519 after the repair).
 
 ### Oracles
 
@@ -317,7 +325,7 @@ The task-reviewer runs on the implementation model, so it is no oracle here.
   - Proof: `CycleSection.test.tsx`: size sm (`--modal-size: var(--modal-size-sm)`), the title, the text, a red «Удалить»; «Отмена» sends nothing; the button shows with the switch off for a mapping Tag alone and for a period alone.
 - AC-4:
   - Oracles: P-23 (phase D); `Tag.usedByCycle` in `api/openapi.yaml`.
-  - Proof: `web/src/features/settings/TagsSection.test.tsx`, test «AC-4 the delete question names the Cycle mapping last»: the three texts, and a 0/0/false Tag is deleted with no dialog.
+  - Proof: `web/src/features/settings/TagsSection.test.tsx`, test «AC-4 the delete question names the Cycle mapping last»: the three texts, and a 0/0/false Tag is deleted with no dialog. In the real flow, `CycleSection.test.tsx` «a Tag mapped in the Cycle asks before it is deleted, and its delete empties the mapping»: mapping «нет сил» (0 / 0) refetches the Tags, its delete asks «Тег используется в настройках цикла. Удалить?», and the confirmed delete refetches the Cycle and empties the field.
 - AC-5: the Owner's approval of 19 at `c570b1e` and of 14–18 at their commits (ADR 0008). Proof: the SHA-256 comparison above.
 - AC-6:
   - Oracles: P-29, brief 10.7; the 062 Out of scope (the operation of each action); `api/openapi.yaml` `PlanConflict`, `TaskPatch` and `MoveTaskRequest`; frame 19 approved at `c570b1e`.
@@ -335,6 +343,7 @@ Visual criteria AC-1 and AC-5: `docs/tasks/077-screens/part-A/before/`, `part-A/
 ### Follow-ups
 
 - A recorded Instance for frames 19 and 85. It needs a `{tag:…}` placeholder in the recorder (`internal/httpapi/mockfixtures_test.go`) for a Cycle mapping in a setup body.
+- Once the Owner approves 12.1 #19 into P-23, the Cycle Tag mapping creates a Tag on Enter with `createTag`, as the Day rule editor of 072 does.
 - Propose `warnings` on `PlanConflict` to the contract (README §3 29). It would remove the extra `getDayPlan` per Plan date of a Conflict row.
 - 078: list `predictedTagIds` and `usedByCycle` in `required`, and drop `?? []` and `?? false` in `DayPlanPage.tsx` and `tagUse.ts`.
 - `mockups:shots` captures dialog and overlay frames during their transitions (02, 18, 30, 31, 32, 41, 45, 48, 56, 57, 58, 81). If it waited for the transitions to end, the before/after hash comparison of later tasks would be exact.

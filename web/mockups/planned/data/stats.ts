@@ -1,5 +1,4 @@
 import type {
-  FinalKind,
   Statistics,
   StatisticsPeriod,
   StatisticsSeries,
@@ -9,26 +8,11 @@ import type { PlanIds } from './plan.ts';
 import { tagId } from './tags.ts';
 
 /*
- * The planned data of phase E (ADR 0008, task 049): seed.md "Columns" (the
- * Final column kind) and the Statistics lines of "Expected derived values", as
- * the server will send them once phase E is built. The fixture API adds it to
- * a frame whose `phases` hold `E` (`plannedBody`, `plannedAnswer` of
- * `./index.ts`).
+ * The planned data of phase E (ADR 0008, task 049): the Statistics lines of
+ * seed.md "Expected derived values", as the server will send them once phase E
+ * is built. The fixture API adds it to a frame whose `phases` hold `E`
+ * (`plannedAnswer` of `./index.ts`).
  */
-
-/** The Final column of the kind cancellation, as `<Project>/<Column>` (seed.md "Columns"). */
-const cancellationColumns = ['Работа/Отменено'];
-
-/** finalKind is the kind of a seed Column: every other Final column is completion. */
-export function finalKind(
-  project: string,
-  column: { name: string; isFinal: boolean },
-): FinalKind | null {
-  if (!column.isFinal) {
-    return null;
-  }
-  return cancellationColumns.includes(`${project}/${column.name}`) ? 'cancellation' : 'completion';
-}
 
 /** The ISO week of the seed `now` (Wed 2026-10-14): 2026-W42, Monday 12 Oct. */
 const currentWeek = 42;

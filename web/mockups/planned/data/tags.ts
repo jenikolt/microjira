@@ -98,5 +98,3 @@ export function taskTagFields(title: string): {
     effectiveImportance: row.importance ?? inherited ?? 'normal',
   };
 }
-
-export const boardPath = /^\/api\/v1\/projects\/\d+\/board$/;

@@ -8,7 +8,7 @@ import { errorMessage } from '../../api/errors';
 import { getGetBoardQueryKey } from '../../api/gen/endpoints/board/board';
 import { updateColumn } from '../../api/gen/endpoints/columns/columns';
 import { getListPoolTasksQueryKey } from '../../api/gen/endpoints/plan/plan';
-import type { Column as ColumnModel } from '../../api/gen/model';
+import type { Column as ColumnModel, FinalKind } from '../../api/gen/model';
 import { plural } from '../../i18n/plural';
 import { ru } from '../../i18n/ru';
 import { format, t } from '../../i18n/t';
@@ -42,7 +42,8 @@ export function confirmArchiveAll(column: ColumnModel, onConfirm: () => void): v
 
 /**
  * ColumnMenu is the one ⋯ of a Column (P-3, brief 9.2): `board.column.rename`,
- * the Final flag, the Pool flag `board.column.pool` (a Column is never both),
+ * the Final flag with the kind of a Final column (P-6: `board.column.kindCompletion`
+ * or `board.column.kindCancellation`), the Pool flag `board.column.pool` (a Column is never both),
  * the two moves and `common.delete`. Every ⋯ of the app carries the same
  * aria-label and tooltip (D2). A Final flag change or a delete that
  * touches Tasks asks first (P-6, P-3); 021 adds the archive-all item to a Final
@@ -50,7 +51,9 @@ export function confirmArchiveAll(column: ColumnModel, onConfirm: () => void): v
  */
 export function ColumnMenu({ column, columns, onRename }: ColumnMenuProps) {
   const index = columns.findIndex((item) => item.id === column.id);
-  const { moveColumn, setFinal, deleteColumn } = useColumnMutations(column.projectId);
+  const { moveColumn, setFinal, setFinalKind, deleteColumn } = useColumnMutations(column.projectId);
+  // Optional in the schema until the contract close; `null` on a Column that is not Final.
+  const finalKind = column.finalKind ?? null;
   const archiveColumn = useArchiveColumnAction(column.projectId);
   const [deleting, setDeleting] = useState(false);
   const heldTasks = column.taskCount + column.archivedCount;
@@ -67,6 +70,11 @@ export function ColumnMenu({ column, columns, onRename }: ColumnMenuProps) {
         // The pool of the Plan page follows the flag.
         void queryClient.invalidateQueries({ queryKey: getListPoolTasksQueryKey() });
       });
+  }
+
+  /** P-6: a kind change applies at once, without a dialog; no Task changes state (12.1 #18). */
+  function changeKind(value: FinalKind) {
+    setFinalKind(column.id, value);
   }
 
   function archiveAll() {
@@ -146,6 +154,17 @@ export function ColumnMenu({ column, columns, onRename }: ColumnMenuProps) {
           >
             {t('board.column.final')}
           </Menu.CheckboxItem>
+          {/* P-6: only on a Final column, no icons; the kind is checked. */}
+          {column.isFinal && finalKind !== null ? (
+            <Menu.RadioGroup value={finalKind} onChange={(value) => changeKind(value as FinalKind)}>
+              <Menu.RadioItem value="completion" closeMenuOnClick>
+                {t('board.column.kindCompletion')}
+              </Menu.RadioItem>
+              <Menu.RadioItem value="cancellation" closeMenuOnClick>
+                {t('board.column.kindCancellation')}
+              </Menu.RadioItem>
+            </Menu.RadioGroup>
+          ) : null}
           {/* P-3: never on a Final column. */}
           <Menu.CheckboxItem
             checked={column.isPool === true}

@@ -2,8 +2,8 @@ import type { DayPlan } from '@product/api/gen/model';
 import type { StatisticsPeriod } from '../api/stats.ts';
 import { seedCycle } from './cycle.ts';
 import { cycleDayPlan, type PlanIds, plannedConflicts } from './plan.ts';
-import { finalKind, plannedStatistics } from './stats.ts';
-import { boardPath, plannedTags } from './tags.ts';
+import { plannedStatistics } from './stats.ts';
+import { plannedTags } from './tags.ts';
 
 /*
  * The planned data of every phase in one place for the fixture API (ADR 0008):
@@ -16,38 +16,17 @@ const dayPlanPath = '/api/v1/plan';
 
 /**
  * plannedBody adds the planned fields of the frame's phases to a recorded JSON
- * answer: phase E `finalKind` on every Column of a Board; phase D the
- * design-only Day plan of frame 19 on the recorded one. The planning fields of
- * task 047 come with the recordings (task 072), and so does the Recurrence of
- * phase P (task 074).
+ * answer: phase D the design-only Day plan of frame 19 on the recorded one. The
+ * planning fields of task 047 come with the recordings (task 072), and so do
+ * the Recurrence of phase P (task 074) and the Final column kind of phase E
+ * (task 076).
  */
 export function plannedBody(phases: string[], path: string, body: unknown, ids: PlanIds): unknown {
   if (phases.includes('D') && path === dayPlanPath) {
     return cycleDayPlan(body as DayPlan, ids);
   }
 
-  return kindBody(phases, path, body);
-}
-
-/** Phase E (block E/2): the kind of each Final column of a recorded Board, `null` elsewhere. */
-function kindBody(phases: string[], path: string, body: unknown): unknown {
-  if (!phases.includes('E') || !boardPath.test(path) || typeof body !== 'object' || body === null) {
-    return body;
-  }
-  if (!('columns' in body) || !('project' in body)) {
-    return body;
-  }
-  const board = body as {
-    project: { name: string };
-    columns: { name: string; isFinal: boolean }[];
-  };
-  return {
-    ...board,
-    columns: board.columns.map((column) => ({
-      ...column,
-      finalKind: finalKind(board.project.name, column),
-    })),
-  };
+  return body;
 }
 
 /**

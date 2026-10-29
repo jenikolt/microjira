@@ -21,15 +21,6 @@ export const ru = {
     toPool: 'Вернуть в пул',
     cancelTask: 'Отменить',
   },
-  board: {
-    ...productRu.board,
-    column: {
-      ...productRu.board.column,
-      // Phase E (P-6, brief 9.2): the kind of a Final column.
-      kindCompletion: 'Выполнено',
-      kindCancellation: 'Отменено',
-    },
-  },
   settings: {
     ...productRu.settings,
     // Phase D (P-29, brief 9.21, 10.5, 12.2).

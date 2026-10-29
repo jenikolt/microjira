@@ -79,6 +79,9 @@ export const ru = {
       finalTooltip: 'Задачи в этой колонке считаются выполненными',
       rename: 'Переименовать',
       final: 'Финальная колонка',
+      // P-6, brief 9.2: the kind of a Final column.
+      kindCompletion: 'Выполнено',
+      kindCancellation: 'Отменено',
       moveLeft: 'Сдвинуть влево',
       moveRight: 'Сдвинуть вправо',
       add: 'Колонка',

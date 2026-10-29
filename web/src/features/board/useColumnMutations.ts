@@ -13,7 +13,7 @@ import {
   useUpdateColumn,
 } from '../../api/gen/endpoints/columns/columns';
 import { getListProjectsQueryKey } from '../../api/gen/endpoints/projects/projects';
-import type { Board, DeleteColumnParams, MoveColumnRequest } from '../../api/gen/model';
+import type { Board, DeleteColumnParams, FinalKind, MoveColumnRequest } from '../../api/gen/model';
 import { t } from '../../i18n/t';
 
 /** How many Columns one Project holds (P-3). */
@@ -43,6 +43,8 @@ export interface ColumnMutations {
   moveColumnOptimistic: (columnId: number, request: MoveColumnRequest) => void;
   /** Turns the Final flag of one Column on or off (P-6). */
   setFinal: (columnId: number, isFinal: boolean) => void;
+  /** Sets the kind of one Final column (P-6): no Task changes state. */
+  setFinalKind: (columnId: number, finalKind: FinalKind) => void;
   /** Deletes one Column; `params` names the target of its Tasks (P-3). */
   deleteColumn: (
     columnId: number,
@@ -119,6 +121,12 @@ export function useColumnMutations(projectId: number): ColumnMutations {
     },
   });
 
+  // P-6, 12.1 #18: a kind change leaves every Task Completed, so only the
+  // Board follows it.
+  const kind = useUpdateColumn({
+    mutation: { onSuccess: invalidateBoard, onError: reportFailure },
+  });
+
   const remove = useDeleteColumn({
     mutation: {
       onSuccess: () => {
@@ -189,6 +197,9 @@ export function useColumnMutations(projectId: number): ColumnMutations {
     },
     setFinal: (columnId, isFinal) => {
       final.mutate({ columnId, data: { isFinal } });
+    },
+    setFinalKind: (columnId, finalKind) => {
+      kind.mutate({ columnId, data: { finalKind } });
     },
     deleteColumn: (columnId, params, callbacks = {}) => {
       remove.mutate(

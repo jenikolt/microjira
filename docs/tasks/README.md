@@ -91,7 +91,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 076 | [Statistics and the Final column kind in the web app](076-statistics-web.md) | 060, 075 | 3 | done | (phase E) Column ⋯ «Выполнено» / «Отменено»; `/stats` with its chart blocks; frames 28, 72, 73. |
 | 077 | [The Cycle and Conflicts in the web app](077-cycle-web.md) | 062, 076 | 2 | done | (phase D) Settings «Цикл»; the Plan page «Конфликты» and the «≈» mark; `web/mockups/planned/` emptied. |
 | 078 | [Contract close](078-contract-close.md) | 062, 077 | 1 | done | The "Always sent" planned fields join `required`; the web fallbacks for them go. |
-| 079 | [Captured thumbnails in the mockup gallery](079-mockup-thumbnails.md) | 044 | 2 | in-progress | One Frame capture module for `mockups:shots` and a dev-server thumbnail cache; gallery cells are JPEG thumbnails (git-ignored `web/mockups/__thumbs__/`), «Refresh thumbnails», the viewer recaptures its variant. |
+| 079 | [Captured thumbnails in the mockup gallery](079-mockup-thumbnails.md) | 044 | 2 | review | One Frame capture module for `mockups:shots` and a dev-server thumbnail cache; gallery cells are JPEG thumbnails (git-ignored `web/mockups/__thumbs__/`), «Refresh thumbnails», the viewer recaptures its variant. |
 
 ## Phases
 

@@ -8,6 +8,7 @@ import {
   variantSpec,
 } from '../frames/registry.ts';
 import { viewHash } from './Gallery.tsx';
+import { requestThumbs } from './thumbs.ts';
 
 /** Every frame variant in gallery order: row by row, column by column. */
 const sequence: { id: string; spec: VariantSpec }[] = frames.flatMap((frame) =>
@@ -37,13 +38,21 @@ const styles = {
 
 /**
  * Viewer shows one live frame in an iframe of its variant size, with links to
- * the previous and the next frame variant (also on ← and →).
+ * the previous and the next frame variant (also on ← and →). Opening it asks
+ * the dev server for a new thumbnail of its variant.
  */
 export function Viewer({ id, slug }: { id: string; slug: string }) {
   const index = sequence.findIndex((item) => item.id === id && item.spec.slug === slug);
   const spec = variantFromSlug(slug);
   const previous = index > 0 ? sequence[index - 1] : undefined;
   const next = index >= 0 && index < sequence.length - 1 ? sequence[index + 1] : undefined;
+
+  // The viewer is where a frame is checked: its thumbnail follows (task 079).
+  useEffect(() => {
+    if (index >= 0 && spec !== undefined) {
+      void requestThumbs([frameName(id, spec.key)], true);
+    }
+  }, [id, index, spec]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

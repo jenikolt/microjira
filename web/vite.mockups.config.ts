@@ -3,6 +3,7 @@ import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig, normalizePath, type Plugin } from 'vite';
+import { thumbnails } from './mockups/scripts/thumbnails.ts';
 
 /**
  * The mockup app (task 044, ADR 0008): its own root, entries and build, so
@@ -92,7 +93,8 @@ export default defineConfig({
   // Relative asset URLs: the static build opens from any folder of any host (ADR 0005).
   base: './',
   publicDir: false,
-  plugins: [plannedOverrides(), react()],
+  // thumbnails: the dev server only (task 079); the build and the preview leave it out.
+  plugins: [plannedOverrides(), react(), thumbnails()],
   css: { postcss: webDir },
   server: {
     port: 5174,

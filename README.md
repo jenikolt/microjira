@@ -109,9 +109,27 @@ go tool task mockups          # the gallery on http://localhost:5174
 The port is fixed (`strictPort`): if 5174 is busy, the command fails. The gallery shows one row
 per frame in brief §13 order and four columns: desktop light, desktop dark, mobile light, mobile
 dark (desktop 1440×900, mobile 390×844). An empty cell (—) means the frame has no such variant.
-Frames load when they scroll into view. The filter takes an ID prefix (`2`, `21-board`) or a
-phase letter (`C1`); the slider sets the zoom (10–60%). Filter and zoom stay in the browser
-(`localStorage`).
+The filter takes an ID prefix (`2`, `21-board`) or a phase letter (`C1`); the slider sets the
+zoom (10–60%). Filter and zoom stay in the browser (`localStorage`).
+
+A gallery cell is a thumbnail, not a live frame: a JPEG of the variant viewport that the dev
+server captures in a headless Chromium with the same code as `mockups:shots` (the play steps with
+real input, the same settle delays). Only the viewer runs a frame live.
+
+- The dev server keeps the thumbnails in `web/mockups/__thumbs__/` (one `<ID> <D|M> <light|dark>.jpg`
+  per variant and `index.json`); git ignores the folder, and it survives a restart. Delete it to
+  start again.
+- A thumbnail is captured when it is missing (the gallery asks for every missing one when it
+  opens; the first run of all variants takes a minute or two), when the viewer opens its variant,
+  and on «Refresh thumbnails». Nothing checks whether a thumbnail is stale: after a change, open
+  the viewer of the frame or press the button.
+- «Refresh thumbnails» recaptures the variants the filter shows (all of them with an empty
+  filter) and shows `done / total` while it runs. A cell without a file shows its frame name
+  and «capturing…» while the queue runs.
+- Hover a cell for its capture time (`captured HH:MM`, with the date when it is not today). A
+  red `!` on a cell means a problem in its last capture (a `[mockups]` warning, a page error, a
+  timeout); hover it for the lines. Each problem is also printed in the terminal of
+  `go tool task mockups` with the prefix `[thumbnails]`. A failed capture keeps the old thumbnail.
 
 #### View one frame
 
@@ -196,6 +214,9 @@ go tool task mockups:build    # the static gallery in web/mockups/dist/
 
 `web/mockups/dist/` is a plain folder of files with relative URLs. Any static web server can
 serve it from any path, over plain HTTP on a LAN address too (ADR 0005); open `index.html`.
+The static gallery has no thumbnails (they come from the dev server): each cell shows its frame
+name and the toolbar says «Thumbnails need `go tool task mockups`»; the viewer works as in the
+dev gallery.
 For the dev gallery on the LAN, Vite listens on `localhost` only by default; use the static
 build for other devices.
 

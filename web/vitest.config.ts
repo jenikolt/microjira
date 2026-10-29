@@ -12,6 +12,8 @@ export default mergeConfig(
         'scripts/**/*.test.mjs',
         // 044: the guard tests of the mockup app (planned overrides, frame registry).
         'mockups/src/**/*.test.{ts,tsx}',
+        // 079: the thumbnail queue and index of the mockup dev server.
+        'mockups/scripts/**/*.test.ts',
       ],
       env: { TZ: 'UTC' },
       // Two tests sit at the 5 s default on this dev machine and fail from suite load alone

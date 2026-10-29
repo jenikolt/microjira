@@ -149,3 +149,82 @@ The global Definition of Done in AGENTS.md: `go tool task verify` green, every c
 - HTTP/1.1 allows about 6 connections per host. Do not hold a `GET /__thumbs/*.jpg` open until a capture ends: answer 404 at once and let the HMR event refresh the cell, or the viewer's own iframe waits behind the images.
 - `capture.ts` needs a real Chromium, so its tests belong to `mockups:shots` runs, not to `verify`. Test the queue, the dedupe, the `force` rule and the index read/write of `thumbnails.ts` with a fake capture function.
 - Do not open any `docs/design/*.pen` (R14).
+
+## Report
+
+### What changed
+
+- Part A: `web/mockups/scripts/capture.ts` is the Frame capture module: `captureFrame(browser, baseUrl, frame, key, { image, fullPage })`. It holds:
+  - the context options and the page listeners;
+  - `goto` with `play=0` and the 30 s ready wait;
+  - the play steps with real Playwright input and the 600 ms settle;
+  - the full-page resize with its 300 ms settle;
+  - the screenshot.
+
+  It returns `{ name, image, problems }`. A timeout or a failed step throws `FrameCaptureError`: its message starts with the frame name and it carries the problems logged so far. The module imports Playwright for types only and writes no file. `shots.ts` keeps its loop, its preview server on 5175 and its output, and writes the returned PNG bytes.
+- Part B:
+  - `web/mockups/scripts/thumbnails.ts` has two parts:
+    - `createThumbStore`: the cache folder, `index.json`, and a queue of 3 captures at a time. The queue never queues a name twice, applies the `force` rule, keeps the old file on a failure and reports through callbacks.
+    - The Vite plugin `thumbnails()`, for the dev server only. It provides the 3 endpoints of the Contracts and the HMR events `mockups:thumb` and `mockups:thumbs-queue`, and writes `[thumbnails] <problem>` lines to the terminal. Chromium launches on the first job and closes after 60 s idle and when the dev server closes.
+  - `web/mockups/src/gallery/thumbs.ts` is the client: `useThumbs`, `requestThumbs` and `thumbUrl`.
+  - `Gallery.tsx`: `ThumbnailCell` replaces the live `FrameCell`. The toolbar gets «Refresh thumbnails» with `done / total`; the static build shows the hint instead.
+  - `Viewer.tsx` asks for a forced recapture of its variant when it opens.
+  - Also changed: `vite.mockups.config.ts` (registers the plugin), `vitest.config.ts` (`mockups/scripts/**/*.test.ts`), `.gitignore` (`web/mockups/__thumbs__/`), brief §14 rule 2 (the start check) and README «Макеты» (thumbnails, the button, the cache folder, the static build).
+
+### Decisions
+
+- **Lazy loading.** The plugin loads the registry and `capture.ts` through `server.ssrLoadModule` on each job and each refresh request. It loads Playwright through `await import('@playwright/test')` on the first job. As a result, the bundled Vite config does not include the frame modules, and the registry stays current after a frame edit with no restart.
+- **`apply`.** The plugin uses `command === 'serve' && !isPreview`. `vite preview` resolves its config with the command `serve`, so `apply: 'serve'` alone would keep the plugin in the preview. The plugin has only `configureServer`, so the preview would have no endpoint in either case.
+- **Response shapes.** The Contracts left these open:
+  - `GET index.json` answers `{ thumbs: { [name]: { capturedAt, problems } }, queue: { pending, done, total } }`.
+  - `POST refresh` answers `{ queued, queue }`.
+  - `mockups:thumb` sends `{ name, capturedAt, problems }`.
+  - `done` and `total` count from the last moment the queue was empty.
+- **`capturedAt: null`.** It means the variant has no file: a failed first capture, or a JPEG deleted by hand (`readIndex` drops the capture time of a missing file).
+- **«capturing…».** A cell without a file shows it while the queue has pending captures. The gallery is not told which names are queued.
+- **Static build.** The gallery detects it by the missing HMR client (`import.meta.hot`) and sends no request: a 404 fetch would log a console error, which AC-B7 does not allow. `vite preview` answers `/__thumbs/index.json` with 404 only for `Accept: application/json`; for `*/*`, its SPA fallback answers with `index.html` (200).
+- **Test environment.** The thumbnail test runs in the default jsdom environment. The shared setup file `src/test/setup.ts` needs `window`, so `@vitest-environment node` cannot be used. `node:fs` works in jsdom.
+
+### Deviations
+
+- None in scope. No dependency was added. No file under `web/src` was changed.
+- Production lines:
+  - Part A: about 165.
+  - Part B: about 700 (`thumbnails.ts` 420, `thumbs.ts` 123, Gallery and Viewer about 150), plus 241 test lines.
+
+### Measurements
+
+- **AC-A1.** `mockups:shots` ran 2 times on the `main` code and 2 times on the Part A code, in this worktree. All 4 runs wrote the same 84 file names and exited 0 with no problem lines.
+  - Pixel diffs were found only in frames that capture an animation in progress: an infinite skeleton, a modal or menu fade, the drawer, a spinner.
+  - Two runs of the same code differ in the same frames by the same amounts. Example: frame 55 differs by 32 %, with a max channel delta of 25, between two `main` runs.
+  - A direct test captured frames 25 and 56 alternately with the old inline code and with `captureFrame` in one browser. Captures in the same place in the sequence were byte-identical. Captures in other places differed in the same way for both codes.
+  - Conclusion: the pictures depend on the browser state, not on the code.
+- **AC-B3.** Method: the gallery in Playwright Chromium at 1440×900, empty filter, zoom 20 %, scrolled to the end, then a wait. Then I read the gallery renderer process from `Win32_Process`: `PrivatePageCount` (the private commit, the Windows "memory footprint" of Chrome) and the working set.
+  - `main`, 84 live iframes: **2 250 MB private**, 2 306 MB working set.
+  - Branch, 84 loaded JPEG `<img>`: **60 MB private**, 538 MB working set. Most of the working set is decoded bitmaps in shared memory.
+  - The Owner confirms the figure in the Chrome Task Manager.
+- **AC-B1.** I opened the gallery with an empty `__thumbs__/`.
+  - All 84 cells showed «capturing…»; the toolbar showed `0 / 84` and the button was disabled.
+  - Result: 84 captured, 84 entries in `index.json`, no problems, about 75 s for the cold run, no console warning or error.
+
+### Acceptance criteria and oracles
+
+| ID | Evidence | Oracle |
+|---|---|---|
+| AC-A1 | Same 84 names in all runs; the pixel diffs come from browser state (Measurements). | `mockups:shots` on `main` and on the branch; the Owner checks the pictures |
+| AC-A2 | `shots.ts` imports only `captureFrame` and `frames`. Context, listeners, ready wait, play, delays, resize and screenshot are only in `capture.ts`. | The Owner (read `shots.ts`) |
+| AC-B1 | Empty-cache run: 84/84 captured; `index.json` lists 84 names. Screenshots `docs/tasks/079-screens/b1-gallery-top.png` and `gallery-end.png`. | Contracts "Thumbnail cache"; `index.json`; the Owner |
+| AC-B2 | Pairs in `docs/tasks/079-screens/`: `thumb <name>.jpg` and `shot <name>.png` for 20-board-work D light, 39-card-states D light (hover), 11-agenda-row-menu D light (hover), 29-board-card-menu D light (open menu and submenu hover) and 29-board-card-menu M light. Pixel compare at the viewport: mean delta 1.6–2.1 of 255; 0.05–0.09 % of pixels over 48. This is JPEG noise only. | `mockups:shots` PNGs; the Owner |
+| AC-B3 | 2 250 MB private on `main`, 60 MB on the branch (Measurements). | Measurement in this Report; the Owner (Chrome Task Manager) |
+| AC-B4 | Filter `2`, then «Refresh thumbnails»: `3 / 14` with the button disabled while running. 14 variants recaptured, all `2…`. Opening the viewer of 21-board-home D light queued it; back in the gallery, the cell `src` had the new `capturedAt` with no reload. A capture requested from outside the gallery changed the open cell's title from `captured 03:32` to `03:33` through HMR. Screenshots `b4-refresh-running.png` and `b4-filter-2-done.png`. | Contracts "Gallery and viewer"; the Owner |
+| AC-B5 | Temporary, uncommitted override of frame 26 with a missing recording. The cell showed the badge (`b5-problem-badge.png`; its title lists both `[mockups]` lines). The terminal printed `[thumbnails] 26-board-error D light: [mockups] override of GET /api/v1/projects/2/board: no recording`. 20 and 21 were captured in the same batch. Second test, with a missing `day-rules` recording: the hover of 18 failed; the old JPEG stayed and the index recorded the timeout. Both changes were reverted and the frames recaptured clean. | Contracts "Thumbnail cache"; `thumbnails.test.ts` pins "keep the old file and continue"; the Owner |
+| AC-B6 | After the capture runs, `git status --porcelain` lists no `__thumbs__` file. `git check-ignore -v web/mockups/__thumbs__/x.jpg` gives `.gitignore:13`. | git |
+| AC-B7 | `mockups:build` exits 0. In `vite preview`: 84 placeholders, no `<img>`, the hint, no button. Console and network: no entries. Screenshot `b7-static-build.png`. | Static build; the Owner |
+| AC-B8 | `go tool task verify` is green (78 test files, 526 tests). `git diff --stat main` shows no `web/src` path, no `package.json` and no lockfile. | `go tool task verify`; `git diff --stat` |
+
+The screenshots are in `docs/tasks/079-screens/` in this worktree. Git ignores that folder.
+
+### Follow-ups
+
+- When the dev server is killed hard (Ctrl+C on Windows), the plugin does not close its Chromium itself; Playwright's own exit handler closes the browsers it launched. Not checked by hand.
+- The checks of `go tool task mockups` above were scripted against a running dev server. The Owner still needs to check by hand in a desktop Chrome.

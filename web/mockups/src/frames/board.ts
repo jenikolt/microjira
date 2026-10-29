@@ -1,4 +1,4 @@
-import { tagId } from '../../planned/data/tags.ts';
+import { tagId } from './designData.ts';
 import type { FrameDef } from './types.ts';
 
 const workBoard = '/api/v1/projects/{project:Работа}/board';
@@ -53,8 +53,8 @@ export const boardFrames: FrameDef[] = [
     ],
   },
   {
-    // Phase B (P-12): the Tag ids are planned data, so the route takes the id
-    // of «дом» from it.
+    // Phase B (P-12): ids.json names no Tag, so the route takes the id of
+    // «дом» from the seed Tags of the frames design data.
     id: '34-board-tag-filter',
     variants: ['D/L'],
     url: `/projects/<Дом>?tag=${tagId('дом')}`,

@@ -137,4 +137,7 @@ export const defaultHandlers: HttpHandler[] = [
   // without Cycle data answers the fresh Cycle until a test adds its own handler
   // (077).
   http.get('/api/v1/cycle', () => HttpResponse.json(freshCycle)),
+  // `/plan` lists the Conflicts of P-29 on every date, so an Instance without
+  // Cycle data answers none until a test adds its own handler (077).
+  http.get('/api/v1/plan/conflicts', () => HttpResponse.json([])),
 ];

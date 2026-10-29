@@ -345,6 +345,14 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/plan/conflicts",
+    "query": "",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_plan_conflicts.json"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/day-rules",
     "query": "",
     "status": 200,

@@ -3,8 +3,8 @@ import { useGetBoard } from '../../../src/api/gen/endpoints/board/board';
 import type { Board, Card as CardModel } from '../../../src/api/gen/model';
 import { Card } from '../../../src/features/board/Card';
 import { OwnerTimeZoneProvider } from '../../../src/features/settings/ownerTimeZone';
-import { tagId } from '../../planned/data/tags.ts';
 import { instanceIds } from '../fixtures/api.ts';
+import { tagId } from './designData.ts';
 
 /**
  * The state of one Card on the sheet. `hover` is reached by the play step of

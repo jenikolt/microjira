@@ -221,3 +221,120 @@ Global DoD in AGENTS.md, plus:
 - The mutation calls follow the existing product code, the Card ⋯ menu for example: `updateTask` with the `version` the Conflict carries. A 409 `version_conflict` shows the error notification and refetches; it never retries.
 - A test uses the fake clock at the seed `now` and the Owner zone of the existing Plan page tests; never `Date.now()` in an assertion.
 - Work the Parts in order, one commit each; do not ask before starting them.
+
+## Report
+
+### Files under `web/mockups/planned/` at the task start
+
+`find web/mockups/planned -type f` printed 13 files:
+
+- `api/cycle.ts`, `api/plan.ts`, `api/tags.ts`;
+- `data/cycle.ts`, `data/index.ts`, `data/plan.ts`, `data/tags.ts`;
+- `features/plan/ConflictRow.tsx`, `features/settings/CycleSection.tsx`;
+- `src/features/plan/DayPlanPage.tsx`, `src/features/settings/SettingsPage.tsx`;
+- `src/i18n/ru.ts`, `src/i18n/t.ts`.
+
+Part A moved or deleted `api/cycle.ts`, `data/cycle.ts`, `features/settings/CycleSection.tsx` and `src/features/settings/SettingsPage.tsx`, and took the `settings` block out of `src/i18n/ru.ts`. Part B moved or deleted the other 9 files. `api/tags.ts` and `data/tags.ts` were left by 071 and are not in the Files table: their seed Tags (`tagId`, `taskTagFields`) moved into `web/mockups/src/frames/designData.ts`, because frame 19, frame 34 (`board.ts`) and sheet 39 (`CardStatesSheet.tsx`) read them.
+
+### What changed
+
+- Part A (`ad44def`):
+  - `CycleSection` moved from the planned module into `web/src/features/settings/CycleSection.tsx`, on the generated client (`useGetCycle`, `updateCycle`, `deleteCycleData`, `createCyclePeriod`, `updateCyclePeriod`, `deleteCyclePeriod`, `useListTags`). Its rules are unchanged: the fields only while the switch is on; «Удалить все данные цикла» while a period or a mapping Tag exists, on or off; every field saves at once; the rows newest first through `periodRangeText`; the `TagsInput` field `min-width` 40 px; a row deletes without a confirm.
+  - `SettingsPage.tsx` renders it after «Архив».
+  - `tagUseParts` adds «настройках цикла» last when `tag.usedByCycle ?? false`.
+  - The `settings.cycle.*` keys and `settings.tags.deleteCycle` are in `web/src/i18n/ru.ts`.
+  - `designCycle` moved into `web/mockups/src/frames/designData.ts`. Frame 85 takes its `getCycle` override from there, and `CycleSheet.tsx` imports the product section.
+  - `GET /api/v1/cycle` is recorded on `settings-linked`. The answer is the seed state: off, 28, 5, no mapping, no periods, `prediction` null.
+  - The `getCycle` branch of the planned-data hook is gone.
+  - Deleted: the planned `SettingsPage.tsx` override, `api/cycle.ts`, `data/cycle.ts`. `predictedDates` moved into `planned/data/plan.ts` until Part B.
+- Part B:
+  - `ConflictRow` moved into `web/src/features/plan/ConflictRow.tsx`. It still reads its warning line from `getDayPlan` of its Plan date (README §3 29).
+  - `DayPlanPage.tsx` lists `listPlanConflicts` first on every date, with the orange group bar and triangle-alert 14. The actions use the 062 operations:
+    - «Перенести на …» = `updateTask {version, planDate: suggestedDate}`;
+    - «Вернуть в пул» = `updateTask {version, planDate: null}`;
+    - «Отменить» = `moveTask {columnId: cancelColumnId, placement: end}`.
+  - The day header shows the date's own Tags, then `≈ <tag>` for each of `predictedTagIds ?? []`.
+  - The `plan.*` phase D keys are in `ru.ts`.
+  - `GET /api/v1/plan/conflicts` is recorded on `seed` and answers `[]`. The seed `getDayPlan` recordings already carry `predictedTagIds: []`.
+  - The frame 19 data (Day plans, Conflicts, seed Tags) is in `designData.ts`. Frame 19 serves it through 4 overrides: one `getDayPlan` per `date` query (14, 15, 16 Oct) and one `listPlanConflicts`.
+  - The planned-data hook is gone: no `plannedBody` or `plannedAnswer`, no `phases` option of `installFixtureApi`, no pass-through in `frame/main.tsx`. `FrameDef.phases` and every registry `phases` list stay.
+  - Every file under `web/mockups/planned/` is deleted.
+  - `docs/design/README.md` §3 28 and 29 each got one sentence.
+
+### Decisions
+
+- `RequestOverride` got one optional field, `transform(recorded, ids)`. It rebuilds the recorded JSON answer from the `ids.json` of the Instance. The Notes ask for a body built from the instance ids. The frame 19 Day plans are built on the recorded `getDayPlan` answer, as `cycleDayPlan` was, so the function also gets the recorded body. That keeps the moved code unchanged, and no recorder id is hard-coded.
+- A recorded JSON answer without `transform` now goes out as recorded text. Before, every JSON answer was parsed and serialized again by `plannedBody`. The client parses the same JSON, and the screenshots below show no change.
+- `useConflictWrite` wraps `usePlanWrite`, which already gives the error notification and refetches every Day plan, the pool, `getTask`, `getBoard` of the Project and the Agenda. It adds `listPlanConflicts` and `listProjects` with `cancelRefetch: false`, like `invalidatePlanQueries`. A 409 shows the notification, refetches and never retries.
+- `DayToolbar`, `PlanDraftGroup`, `PlanGroup` and `usePlanWrite` are module-private again. They were exported only for the planned override, which is gone.
+- The «настройках цикла» part is the new key `settings.tags.deleteCycle`, because the planned dictionary had no key for it.
+- Internal names in `designData.ts`: `plannedConflicts` is now `designConflicts` and `plannedTags` is now `seedTags`. The `PlanIds` type is kept; `InstanceIds` matches it structurally.
+- `web/src/test/msw/handlers.ts` got default handlers for `getCycle` (the fresh Cycle) and `listPlanConflicts` (`[]`). Every `/settings` and `/plan` render sends them.
+- Product comments name dictionary keys instead of Russian words, because `check:cyrillic` (A-14.9) also scans comments.
+- Git keeps no empty directory, so in a fresh checkout `web/mockups/planned/` does not exist. Then `find web/mockups/planned -type f` prints nothing on stdout but reports the missing path on stderr and exits 1. In this worktree an empty, untracked `web/mockups/planned/` is left, so the Verify line exits 0 with no output. `planned.test.ts` and the resolver in `vite.mockups.config.ts` work both ways.
+
+### Deviations
+
+- Files beyond the Files table: `web/src/test/msw/handlers.ts`, plus `web/mockups/src/frames/board.ts` and `CardStatesSheet.tsx`, which import `tagId` from `designData.ts` now. That is 3 files, within the limit of AGENTS.md "Ambiguity".
+- `go tool task mockups:shots` is not byte-stable on this machine, as in 076. The PNGs that differ are always overlay, modal, caret or spinner frames, and they also differ between two runs of the same code (below).
+- Counts:
+  - Part A: about 150 production lines (most of them moved), 300 test lines, 19 files including the recordings.
+  - Part B: about 680 production lines, of which 499 are `designData.ts` (moved from `planned/data/plan.ts` and `planned/data/tags.ts`); 290 test lines. About 1 000 lines were deleted under `planned/`.
+
+### PNG comparison per Part
+
+Folders: `docs/tasks/077-screens/part-X/{before,after}/`, 84 PNGs each, with the same names every time.
+
+- Part A (AC-1): 74 equal, 10 differ.
+  - The AC-1 frames are byte-identical. SHA-256, the same before and after: 80 D/L `2770f07708a2…`, D/D `12291429b290…`, M/L `fd3ce2e039ac…`, M/D `8edaeab2de73…`; 82 D/L `5b32d2a5b99b…`; 83 D/L `f28f2b2bd9bd…`; 85 D/L `83a1cc5351a4…`.
+  - The 10 that differ are 02, 18, 30, 31, 32, 45, 48, 57, 58 and 81. The cause is capture flake, not a recorded field:
+    - each difference sits inside the dialog box (max channel delta 2–120), on the text caret of 02 (4 px) or on the spinner of 81 (20×20 px);
+    - `part-A/after` compared with `part-B/before` (the same rendering code, only comments and import order changed) also differs in 02, 31, 32, 41, 48, 57, 58 and 81;
+    - no Card and no page outside Settings reads the Cycle.
+- Part B (AC-5): 75 equal, 9 differ.
+  - The AC-5 frames are byte-identical: 19 D/L `6749fbee20ab…`; 14 D/L `18dc58cc9558…`, D/D `686cd746e570…`, M/L `695dafe9e649…`, M/D `be8359faf345…`; 15 `c3b438e66037…`; 16 `81e84266d20f…`; 17 `2cbafb236fa7…`; 18 `4d4401072369…`.
+  - The 9 that differ are 02, 30, 31, 32, 48, 56, 57, 58 and 81. The cause is the same capture flake: the dialog or lightbox overlay with a max delta of 1–34, the caret of 02 and the spinner of 81.
+- Across the whole task, 19, 85, 80 D/L and 14 D/L have the same SHA-256 in `part-A/before` and in `part-B/after`.
+
+### Command output (AC-8, AC-9)
+
+- `find web/mockups/planned -type f`: no output (see Decisions for a fresh checkout).
+- `grep -rn "planned/" web/mockups/src web/src --include=*.ts --include=*.tsx` finds one hit: the doc comment of `web/mockups/src/planned.test.ts` (line 11). No import is left. `planned.test.ts` is green inside `verify`.
+- `go tool task mockups:shots`, last run in Part B: exit 0, `84 screenshots in …\web\mockups\__screens__ (84 frame variants registered)`, 0 `[mockups]` lines. The script fails on a fixture API warning, so every request of every frame has a recording or an override. `go tool task mockups` (the dev gallery) is a manual check; the shots run covers the same requests.
+- `git diff --stat main -- api internal web/src/api/gen`: no output.
+- `go tool task verify`: pass (77 web test files, 517 tests).
+
+### Oracles
+
+The task-reviewer runs on the implementation model, so it is no oracle here.
+
+- AC-1: frames 80, 82, 83 and 85 as the Owner approved them at `c570b1e` (ADR 0008). Proof: the SHA-256 comparison above, both sides taken by `go tool task mockups:shots`.
+- AC-2:
+  - Oracles: brief 10.5, 12.1 #28, P-29, F-2 and README §3 30; `api/openapi.yaml` `Cycle` and `CyclePatch`, through the generated client.
+  - Proof: `web/src/features/settings/CycleSection.test.tsx`: the seed state shows only the switch; the switch sends `{enabled: true}`; then 28 and 5 show; the frame 85 rows read «16–19 сент.», «19–22 авг.», «22–25 июля».
+- AC-3:
+  - Oracles: brief 9.21 (text approved by the Owner on 2026-10-23), 12.1 #28, P-29; `deleteCycleData` in `api/openapi.yaml`.
+  - Proof: `CycleSection.test.tsx`: size sm (`--modal-size: var(--modal-size-sm)`), the title, the text, a red «Удалить»; «Отмена» sends nothing; the button shows with the switch off for a mapping Tag alone and for a period alone.
+- AC-4:
+  - Oracles: P-23 (phase D); `Tag.usedByCycle` in `api/openapi.yaml`.
+  - Proof: `web/src/features/settings/TagsSection.test.tsx`, test «AC-4 the delete question names the Cycle mapping last»: the three texts, and a 0/0/false Tag is deleted with no dialog.
+- AC-5: the Owner's approval of 19 at `c570b1e` and of 14–18 at their commits (ADR 0008). Proof: the SHA-256 comparison above.
+- AC-6:
+  - Oracles: P-29, brief 10.7; the 062 Out of scope (the operation of each action); `api/openapi.yaml` `PlanConflict`, `TaskPatch` and `MoveTaskRequest`; frame 19 approved at `c570b1e`.
+  - Proof: `web/src/features/plan/DayPlanPage.test.tsx`, describe «the Conflicts and the predicted Tags»: the block order; the two rows with their dates, warning and Buttons; the three requests with `version`, `planDate` and `{columnId, placement: end}`; `listPlanConflicts` and the Day plan fetched again after each action; the 409 notification; no «Перенести на …» with `suggestedDate` null; no block without a Conflict.
+- AC-7:
+  - Oracles: P-29 («The Day plan header marks predicted Tags «≈»»), brief 10.7; `DayPlan.predictedTagIds` in `api/openapi.yaml`; frame 19 approved at `c570b1e`.
+  - Proof: the same describe: «работа» before «≈ нет сил»; `[]` and a missing field mark nothing.
+- AC-8: ADR 0008 (the web task deletes the overrides it moves) and the 050 closing check (84 variants). Proof: the command output above.
+- AC-9: contract rule 3 of `docs/spec/api-planned.md`. Proof: `git diff --stat main -- api internal web/src/api/gen` is empty.
+
+### Screenshots
+
+Visual criteria AC-1 and AC-5: `docs/tasks/077-screens/part-A/before/`, `part-A/after/`, `part-B/before/` and `part-B/after/` (git-ignored). Frame 19 is `19-plan-conflicts D light.png` and sheet 85 is `85-settings-cycle D light.png`.
+
+### Follow-ups
+
+- A recorded Instance for frames 19 and 85. It needs a `{tag:…}` placeholder in the recorder (`internal/httpapi/mockfixtures_test.go`) for a Cycle mapping in a setup body.
+- Propose `warnings` on `PlanConflict` to the contract (README §3 29). It would remove the extra `getDayPlan` per Plan date of a Conflict row.
+- 078: list `predictedTagIds` and `usedByCycle` in `required`, and drop `?? []` and `?? false` in `DayPlanPage.tsx` and `tagUse.ts`.
+- `mockups:shots` captures dialog and overlay frames during their transitions (02, 18, 30, 31, 32, 41, 45, 48, 56, 57, 58, 81). If it waited for the transitions to end, the before/after hash comparison of later tasks would be exact.

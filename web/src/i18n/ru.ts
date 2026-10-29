@@ -161,6 +161,12 @@ export const ru = {
     remove: 'Убрать',
     reasonNotDone: 'Не сделано {date}',
     reasonDayTag: 'Тег дня: {tag}',
+    // P-29, brief 10.7: the predicted Cycle Tags and the Conflicts block.
+    predictedTag: '≈ {tag}',
+    conflicts: 'Конфликты ({n})',
+    moveTo: 'Перенести на {date}',
+    toPool: 'Вернуть в пул',
+    cancelTask: 'Отменить',
   },
   archive: {
     toArchive: 'В архив',

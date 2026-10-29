@@ -89,7 +89,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 074 | [Recurrence in the web app](074-recurrence-web.md) | 057, 073 | 1 | done | (phase P) The Card `repeat` icon and the Task modal row «Повтор» with its popover; frames 21, 39, 47, 50. |
 | 075 | [The Plan draft in the web app](075-plan-draft-web.md) | 058, 074 | 1 | done | (phase C2) «Предложить план», the draft block with reason chips, «Принять всё», «Принять», «Убрать»; frame 16. |
 | 076 | [Statistics and the Final column kind in the web app](076-statistics-web.md) | 060, 075 | 3 | done | (phase E) Column ⋯ «Выполнено» / «Отменено»; `/stats` with its chart blocks; frames 28, 72, 73. |
-| 077 | [The Cycle and Conflicts in the web app](077-cycle-web.md) | 062, 076 | 2 | in-progress | (phase D) Settings «Цикл»; the Plan page «Конфликты» and the «≈» mark; `web/mockups/planned/` emptied. |
+| 077 | [The Cycle and Conflicts in the web app](077-cycle-web.md) | 062, 076 | 2 | review | (phase D) Settings «Цикл»; the Plan page «Конфликты» and the «≈» mark; `web/mockups/planned/` emptied. |
 | 078 | [Contract close](078-contract-close.md) | 062, 077 | 1 | todo | The "Always sent" planned fields join `required`; the web fallbacks for them go. |
 
 ## Phases

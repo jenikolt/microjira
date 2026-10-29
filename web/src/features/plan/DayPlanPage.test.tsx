@@ -9,6 +9,8 @@ import type {
   BuildPlanDraftRequest,
   DayPlan,
   DayPlanTask,
+  MoveTaskRequest,
+  PlanConflict,
   PlanDraft,
   PlanDraftItem,
   PlanTasksRequest,
@@ -819,6 +821,288 @@ describe('DayPlanPage', () => {
 
       expect(draftTitles()).toEqual(['Разобрать балкон']);
       expect(within(draftGroup()).getByRole('button', { name: 'Принять всё' })).toBeDisabled();
+    });
+  });
+
+  describe('the Conflicts and the predicted Tags', () => {
+    /** seed.md "Tags (phase B)": «дача» 2, «нет сил» 5, «тяжёлое» 8. */
+    const COUNTRY = 2;
+    const NO_ENERGY = 5;
+    const HEAVY = 8;
+
+    /** The Inbox Title of seed.md, the longest one. */
+    const MAIL =
+      'Разобрать входящую почту за сентябрь и ответить на письма от бухгалтерии, юристов и отдела закупок';
+
+    /**
+     * The Conflicts of frame 19 (brief 10.7): the Inbox Task on D+1 with the
+     * extra Tag «тяжёлое», suiting 19 Oct first, with a cancellation column;
+     * the paint Task on D+2, suiting 18 Oct, in «Ремонт» without one.
+     */
+    const mailConflict: PlanConflict = {
+      taskId: 220,
+      title: MAIL,
+      projectId: 2,
+      projectName: 'Работа',
+      projectColor: 'blue',
+      columnId: 21,
+      columnName: 'Бэклог',
+      planDate: '2026-10-15',
+      tagIds: [WORK, HEAVY],
+      suggestedDate: '2026-10-19',
+      cancelColumnId: 25,
+      version: 3,
+    };
+    const paintConflict: PlanConflict = {
+      taskId: 302,
+      title: 'Покрасить стены в спальне',
+      projectId: 3,
+      projectName: 'Ремонт',
+      projectColor: 'orange',
+      columnId: 32,
+      columnName: 'Работы',
+      planDate: '2026-10-16',
+      tagIds: [COUNTRY, HEAVY],
+      suggestedDate: '2026-10-18',
+      cancelColumnId: null,
+      version: 1,
+    };
+
+    /** D+1 of frame 19: «нет сил» predicted, the Inbox row warned against it. */
+    const mailPlan: DayPlan = {
+      ...tomorrowPlan,
+      dateTagIds: [NO_ENERGY, WORK],
+      predictedTagIds: [NO_ENERGY],
+      capacityTotalMinutes: 30,
+      planned: [
+        row({
+          taskId: 220,
+          title: MAIL,
+          projectId: 2,
+          projectName: 'Работа',
+          projectColor: 'blue',
+          columnId: 21,
+          columnName: 'Бэклог',
+          planDate: '2026-10-15',
+          tagIds: [WORK, HEAVY],
+          warnings: { ...noWarnings, incompatibleTagIds: [NO_ENERGY] },
+          version: 3,
+        }),
+      ],
+    };
+
+    /** D+2 of frame 19: the paint row without a warning of its own here. */
+    const paintPlan: DayPlan = {
+      ...tomorrowPlan,
+      date: '2026-10-16',
+      dateTagIds: [NO_ENERGY],
+      predictedTagIds: [NO_ENERGY],
+      planned: [],
+    };
+
+    interface ConflictServed {
+      /** The number of `listPlanConflicts` requests. */
+      lists: number;
+      moves: { taskId: number; body: MoveTaskRequest }[];
+    }
+
+    /** serveConflicts answers `listPlanConflicts` and records `moveTask`. */
+    function serveConflicts(conflicts: PlanConflict[]): ConflictServed {
+      const served: ConflictServed = { lists: 0, moves: [] };
+
+      server.use(
+        http.get('/api/v1/plan/conflicts', () => {
+          served.lists += 1;
+          return HttpResponse.json(conflicts);
+        }),
+        http.post('/api/v1/tasks/:taskId/move', async ({ request, params }) => {
+          served.moves.push({
+            taskId: Number(params.taskId),
+            body: (await request.json()) as MoveTaskRequest,
+          });
+          return HttpResponse.json({ id: Number(params.taskId) });
+        }),
+        http.get('/api/v1/plan/pool', () => HttpResponse.json([])),
+      );
+
+      return served;
+    }
+
+    /** The titles of the groups of the page, in order. */
+    function groupTitles(): string[] {
+      return screen
+        .getAllByTestId('plan-group')
+        .map((node) => node.querySelector('p')?.textContent ?? '');
+    }
+
+    it('lists the conflicts first, with their actions', async () => {
+      servePlan([todayPlan, mailPlan, paintPlan]);
+      serveConflicts([mailConflict, paintConflict]);
+
+      renderPlan();
+      await screen.findByText('3 ч 30 мин из 4 ч');
+
+      // AC-6: «Конфликты (2)» is the first block, before «Не сделано раньше (1)».
+      expect(groupTitles()).toEqual(['Конфликты (2)', 'Не сделано раньше (1)', 'План (4)']);
+
+      const [mail, paint] = groupRows('Конфликты (2)');
+
+      expect([mail, paint].map(rowTitle)).toEqual([MAIL, 'Покрасить стены в спальне']);
+
+      // The Inbox row: «Завтра», the warning of its Day plan row and three actions.
+      expect(within(mail).getByText('Завтра')).toBeInTheDocument();
+      expect(
+        await within(mail).findByText('Несовместимо с тегом дня: нет сил'),
+      ).toBeInTheDocument();
+      expect(
+        within(mail).getByRole('button', { name: 'Перенести на 19 окт.' }),
+      ).toBeInTheDocument();
+      expect(within(mail).getByRole('button', { name: 'Вернуть в пул' })).toBeInTheDocument();
+      expect(within(mail).getByRole('button', { name: 'Отменить' })).toBeInTheDocument();
+
+      // The paint row: «16 окт.», no cancellation column, so no «Отменить».
+      expect(within(paint).getByText('16 окт.')).toBeInTheDocument();
+      expect(
+        within(paint).getByRole('button', { name: 'Перенести на 18 окт.' }),
+      ).toBeInTheDocument();
+      expect(within(paint).getByRole('button', { name: 'Вернуть в пул' })).toBeInTheDocument();
+      expect(within(paint).queryByRole('button', { name: 'Отменить' })).toBeNull();
+    });
+
+    it('moves, returns to the pool and cancels with the 062 operations', async () => {
+      const user = userEvent.setup({ delay: null });
+      const served = servePlan([todayPlan, mailPlan, paintPlan]);
+      const conflicts = serveConflicts([mailConflict, paintConflict]);
+
+      renderPlan();
+      await screen.findByText('3 ч 30 мин из 4 ч');
+
+      const todayFetches = () => served.dates.filter((date) => date === '2026-10-14').length;
+      const [mail, paint] = groupRows('Конфликты (2)');
+
+      // «Перенести на 19 окт.»: `updateTask` with the suggested date and the Conflict `version`.
+      await user.click(within(mail).getByRole('button', { name: 'Перенести на 19 окт.' }));
+
+      await waitFor(() => {
+        expect(served.patches).toEqual([
+          { taskId: 220, body: { version: 3, planDate: '2026-10-19' } },
+        ]);
+      });
+      await waitFor(() => {
+        expect(conflicts.lists).toBe(2);
+      });
+      await waitFor(() => {
+        expect(todayFetches()).toBe(2);
+      });
+
+      // «Вернуть в пул»: `updateTask` with no Plan date.
+      await user.click(within(paint).getByRole('button', { name: 'Вернуть в пул' }));
+
+      await waitFor(() => {
+        expect(served.patches[1]).toEqual({ taskId: 302, body: { version: 1, planDate: null } });
+      });
+      await waitFor(() => {
+        expect(conflicts.lists).toBe(3);
+      });
+      await waitFor(() => {
+        expect(todayFetches()).toBe(3);
+      });
+
+      // «Отменить»: `moveTask` to the end of the cancellation column.
+      await user.click(within(mail).getByRole('button', { name: 'Отменить' }));
+
+      await waitFor(() => {
+        expect(conflicts.moves).toEqual([
+          { taskId: 220, body: { columnId: 25, placement: 'end' } },
+        ]);
+      });
+      await waitFor(() => {
+        expect(conflicts.lists).toBe(4);
+      });
+      await waitFor(() => {
+        expect(todayFetches()).toBe(4);
+      });
+      expect(served.patches).toHaveLength(2);
+    });
+
+    it('a failed action shows the error and refreshes the conflicts', async () => {
+      const user = userEvent.setup({ delay: null });
+      servePlan([todayPlan, mailPlan]);
+      const conflicts = serveConflicts([mailConflict]);
+
+      server.use(
+        http.patch('/api/v1/tasks/:taskId', () =>
+          HttpResponse.json(
+            { type: 'about:blank', title: 'Conflict', status: 409, code: 'version_conflict' },
+            { status: 409 },
+          ),
+        ),
+      );
+
+      renderPlan();
+      await screen.findByText('3 ч 30 мин из 4 ч');
+
+      const [mail] = groupRows('Конфликты (1)');
+
+      await user.click(within(mail).getByRole('button', { name: 'Вернуть в пул' }));
+
+      // A 409 shows the notification of the Card menu and refetches; no retry.
+      expect(await screen.findByText('Задача изменена в другом окне')).toBeInTheDocument();
+      await waitFor(() => {
+        expect(conflicts.lists).toBe(2);
+      });
+    });
+
+    it('hides «Перенести на …» without a suitable date, and the block without a conflict', async () => {
+      servePlan([todayPlan, mailPlan]);
+      serveConflicts([{ ...mailConflict, suggestedDate: null }]);
+
+      renderPlan();
+      await screen.findByText('3 ч 30 мин из 4 ч');
+
+      const [mail] = groupRows('Конфликты (1)');
+
+      expect(within(mail).queryByRole('button', { name: /^Перенести на/ })).toBeNull();
+      expect(within(mail).getByRole('button', { name: 'Вернуть в пул' })).toBeInTheDocument();
+    });
+
+    it('shows no block without a conflict', async () => {
+      servePlan([todayPlan]);
+      serveConflicts([]);
+
+      renderPlan();
+      await screen.findByText('3 ч 30 мин из 4 ч');
+
+      expect(groupTitles()).toEqual(['Не сделано раньше (1)', 'План (4)']);
+      expect(screen.queryByText(/^Конфликты/)).toBeNull();
+    });
+
+    it('marks the predicted tags of the day header', async () => {
+      servePlan([{ ...todayPlan, dateTagIds: [NO_ENERGY, WORK], predictedTagIds: [NO_ENERGY] }]);
+
+      renderPlan();
+      await screen.findByText('3 ч 30 мин из 4 ч');
+
+      // AC-7: the date's own Tags, then each predicted Tag as «≈ <tag>».
+      const work = screen.getByText('работа', { selector: 'span' });
+      const predicted = screen.getByText('≈ нет сил', { selector: 'span' });
+
+      expect(
+        (work.compareDocumentPosition(predicted) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+      ).toBe(true);
+      expect(screen.queryByText('нет сил', { selector: 'span' })).toBeNull();
+    });
+
+    it('shows the date tags as before without predicted tags', async () => {
+      servePlan([{ ...todayPlan, dateTagIds: [NO_ENERGY, WORK], predictedTagIds: [] }]);
+
+      renderPlan();
+      await screen.findByText('3 ч 30 мин из 4 ч');
+
+      // AC-7: `[]` (and a missing field, as `todayPlan`) marks nothing.
+      expect(screen.getByText('нет сил', { selector: 'span' })).toBeInTheDocument();
+      expect(screen.getByText('работа', { selector: 'span' })).toBeInTheDocument();
+      expect(screen.queryByText(/^≈/)).toBeNull();
     });
   });
 });

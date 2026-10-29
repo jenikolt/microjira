@@ -32,7 +32,17 @@ const project: Project = {
 
 /** One Column of the fixture Board. */
 function column(id: number, name: string, position: number, taskCount: number): Column {
-  return { id, projectId: 1, name, isFinal: false, position, taskCount, archivedCount: 0 };
+  return {
+    id,
+    projectId: 1,
+    name,
+    isFinal: false,
+    position,
+    taskCount,
+    archivedCount: 0,
+    isPool: false,
+    finalKind: null,
+  };
 }
 
 /** One Card of the fixture Board; the fixture shows only its Title. */
@@ -55,6 +65,10 @@ function card(id: number, columnId: number, position: number, title: string): Ca
     muted: false,
     completedAt: null,
     version: 1,
+    tagIds: [],
+    effectiveImportance: 'normal',
+    planDate: null,
+    hasRecurrence: false,
   };
 }
 

@@ -25,6 +25,12 @@ const settings: Settings = {
   quietFrom: '23:00',
   quietTo: '08:00',
   lastBackupAt: null,
+  autoArchiveDays: 7,
+  dayCapacityMinutes: 240,
+  telegramCaptureProjectId: null,
+  telegramCaptureColumnId: null,
+  reminderButtonsBefore: [],
+  reminderButtonsDue: [],
 };
 
 /** The «Дом» Board of step 10: the seed rows 1-6 at the reference now. */
@@ -49,6 +55,8 @@ function taskOf(board: Board, cardId: string): Task {
     archivedAt: null,
     createdAt: card.version,
     updatedAt: card.version,
+    importance: null,
+    recurrence: null,
   };
 }
 
@@ -386,7 +394,7 @@ describe('Card', () => {
           // No Tags and a low Importance: no Tag row and no icon.
           case 102:
             return { ...card, tagIds: [], effectiveImportance: 'low' };
-          // 101 keeps the answer without the Tag fields (contract rule 3).
+          // 101 keeps the fixture: no Tags and a normal Importance.
           default:
             return card;
         }
@@ -478,7 +486,7 @@ describe('Card', () => {
             return { ...card, hasRecurrence: true };
           case 102:
             return { ...card, hasRecurrence: false };
-          // 104 keeps the answer without the field (contract rule 3).
+          // 104 keeps the fixture: no Recurrence.
           default:
             return card;
         }

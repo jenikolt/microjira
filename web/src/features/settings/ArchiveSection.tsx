@@ -25,14 +25,11 @@ function autoArchiveOptions(): { value: string; label: string }[] {
 /**
  * ArchiveSection is the auto-archive section of P-13 and brief 10.5:
  * one Select that saves at once, as the fields of the notifications section,
- * and restores the stored value when the API rejects it. `autoArchiveDays` is
- * optional in the generated type until the contract close (api-planned.md,
- * contract rule 3), so a missing value shows an empty Select.
+ * and restores the stored value when the API rejects it.
  */
 export function ArchiveSection({ settings }: { settings: Settings }) {
   const { save } = useSaveSettings();
-  const storedDays = settings.autoArchiveDays ?? null;
-  const stored = storedDays === null ? null : String(storedDays);
+  const stored = String(settings.autoArchiveDays);
   const [days, setDays] = useState(stored);
 
   useEffect(() => setDays(stored), [stored]);

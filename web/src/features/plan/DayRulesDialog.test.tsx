@@ -32,6 +32,11 @@ const settings: Settings = {
   quietTo: '08:00',
   lastBackupAt: null,
   dayCapacityMinutes: 240,
+  autoArchiveDays: 7,
+  telegramCaptureProjectId: null,
+  telegramCaptureColumnId: null,
+  reminderButtonsBefore: [],
+  reminderButtonsDue: [],
 };
 
 /** seed.md "Tags (phase B)", ids in name order: «выходной» 1, «дача» 2, «дом» 3, «работа» 6. */

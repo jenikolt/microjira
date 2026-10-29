@@ -2409,6 +2409,12 @@ components:
         - quietFrom
         - quietTo
         - lastBackupAt
+        - autoArchiveDays
+        - dayCapacityMinutes
+        - telegramCaptureProjectId
+        - telegramCaptureColumnId
+        - reminderButtonsBefore
+        - reminderButtonsDue
       properties:
         timeZone:
           type: string
@@ -2447,17 +2453,14 @@ components:
           x-go-type-skip-optional-pointer: true
           x-omitempty: false
           description: >-
-            Auto-archive setting (P-13). Always sent; optional in the schema
-            until the contract close lists it in `required`.
+            Auto-archive setting (P-13). Always sent.
         dayCapacityMinutes:
           type: integer
           format: int32
           x-go-type-skip-optional-pointer: true
           x-omitempty: false
           description: >-
-            Day capacity setting in minutes, 1 to 1440 (P-24). Always sent;
-            optional in the schema until the contract close lists it in
-            `required`.
+            Day capacity setting in minutes, 1 to 1440 (P-24). Always sent.
         telegramCaptureProjectId:
           type: integer
           format: int64
@@ -2465,8 +2468,7 @@ components:
           x-omitempty: false
           description: >-
             Project of `telegramCaptureColumnId`; `null` when no Project exists.
-            Always sent; optional in the schema until the contract close lists
-            it in `required`.
+            Always sent.
         telegramCaptureColumnId:
           type: integer
           format: int64
@@ -2475,13 +2477,12 @@ components:
           description: >-
             The Column that quick capture writes to: the chosen one, else the
             Pool column of the first Project in sidebar order, else that
-            Project's first Column; `null` when no Project exists. Always sent
-            (planned field, as `telegramCaptureProjectId`).
+            Project's first Column; `null` when no Project exists. Always sent.
         reminderButtonsBefore:
           type: array
           description: >-
             Buttons of a before Reminder, in order, at most 6 (shown 2 per
-            row). Always sent (planned field, as `telegramCaptureProjectId`).
+            row). Always sent.
           items:
             $ref: '#/components/schemas/ReminderButton'
           x-go-type-skip-optional-pointer: true
@@ -2490,7 +2491,7 @@ components:
           type: array
           description: >-
             Buttons of a due Reminder, in order, at most 6 (shown 2 per row).
-            Always sent (planned field, as `telegramCaptureProjectId`).
+            Always sent.
           items:
             $ref: '#/components/schemas/ReminderButton'
           x-go-type-skip-optional-pointer: true
@@ -2624,7 +2625,7 @@ components:
           description: The anchor Project; required only for `after`.
     Column:
       type: object
-      required: [id, projectId, name, isFinal, position, taskCount, archivedCount]
+      required: [id, projectId, name, isFinal, position, taskCount, archivedCount, isPool, finalKind]
       properties:
         id:
           type: integer
@@ -2656,8 +2657,7 @@ components:
           x-omitempty: false
           description: >-
             A Pool column: the Plan page offers its Tasks for planning. At most
-            one per Project, never a Final column. Always sent; optional in the
-            schema until the contract close lists it in `required`.
+            one per Project, never a Final column. Always sent.
         finalKind:
           allOf:
             - $ref: '#/components/schemas/FinalKind'
@@ -2665,8 +2665,7 @@ components:
           x-omitempty: false
           description: >-
             The kind of a Final column; `null` when the Column is not Final.
-            Always sent; optional in the schema until the contract close lists
-            it in `required`.
+            Always sent.
     ColumnCreate:
       type: object
       required: [name]
@@ -2744,6 +2743,10 @@ components:
         - muted
         - completedAt
         - version
+        - tagIds
+        - effectiveImportance
+        - planDate
+        - hasRecurrence
       properties:
         id:
           type: integer
@@ -2815,8 +2818,7 @@ components:
         tagIds:
           type: array
           description: >-
-            Ids of the Task's Tags, in name order. Always sent; optional in the
-            schema until the contract close lists it in `required`.
+            Ids of the Task's Tags, in name order. Always sent.
           items:
             type: integer
             format: int64
@@ -2828,23 +2830,20 @@ components:
           x-go-type-skip-optional-pointer: true
           x-omitempty: false
           description: >-
-            Effective Importance (see `Task.effectiveImportance`). Always sent
-            (planned field, as `tagIds`).
+            Effective Importance (see `Task.effectiveImportance`). Always sent.
         planDate:
           type: string
           pattern: '^\d{4}-\d{2}-\d{2}$'
           nullable: true
           x-omitempty: false
           description: >-
-            Plan date (LocalDate); `null` = not planned. Always sent (planned
-            field, as `Task.planDate`).
+            Plan date (LocalDate); `null` = not planned. Always sent.
         hasRecurrence:
           type: boolean
           x-go-type-skip-optional-pointer: true
           x-omitempty: false
           description: >-
-            The Task has a Recurrence. Always sent; optional in the schema until
-            the contract close lists it in `required`.
+            The Task has a Recurrence. Always sent.
     SearchResult:
       type: object
       required: [taskIds]
@@ -2892,6 +2891,11 @@ components:
         - version
         - createdAt
         - updatedAt
+        - tagIds
+        - importance
+        - effectiveImportance
+        - planDate
+        - recurrence
       properties:
         id:
           type: integer
@@ -2997,9 +3001,7 @@ components:
         tagIds:
           type: array
           description: >-
-            Ids of the Task's Tags (at most 10), in name order. Always sent;
-            optional in the schema until the contract close lists it in
-            `required`.
+            Ids of the Task's Tags (at most 10), in name order. Always sent.
           items:
             type: integer
             format: int64
@@ -3012,7 +3014,7 @@ components:
           x-omitempty: false
           description: >-
             The Task's own Importance; `null` = inherited from its Tags.
-            Always sent (planned field, as `tagIds`).
+            Always sent.
         effectiveImportance:
           allOf:
             - $ref: '#/components/schemas/Importance'
@@ -3020,8 +3022,7 @@ components:
           x-omitempty: false
           description: >-
             The Task value when set, else the highest default Importance of
-            its Tags, else `normal` (P-23). Always sent (planned field, as
-            `tagIds`).
+            its Tags, else `normal` (P-23). Always sent.
         planDate:
           type: string
           pattern: '^\d{4}-\d{2}-\d{2}$'
@@ -3029,16 +3030,14 @@ components:
           x-omitempty: false
           description: >-
             Plan date (LocalDate): the local date the Owner intends to work on
-            the Task; `null` = not planned. Always sent; optional in the schema
-            until the contract close lists it in `required`.
+            the Task; `null` = not planned. Always sent.
         recurrence:
           allOf:
             - $ref: '#/components/schemas/Recurrence'
           nullable: true
           x-omitempty: false
           description: >-
-            The Recurrence; `null` = none. Always sent; optional in the schema
-            until the contract close lists it in `required`.
+            The Recurrence; `null` = none. Always sent.
     TaskCreate:
       type: object
       required: [projectId, columnId, title]
@@ -3536,7 +3535,7 @@ components:
       description: The Owner's rating of how much a Task matters (P-23).
     Tag:
       type: object
-      required: [id, name, defaultImportance, incompatibleTagIds, taskCount, createdAt, updatedAt]
+      required: [id, name, defaultImportance, incompatibleTagIds, taskCount, createdAt, updatedAt, dayRuleCount, usedByCycle]
       properties:
         id:
           type: integer
@@ -3575,15 +3574,13 @@ components:
           x-go-type-skip-optional-pointer: true
           x-omitempty: false
           description: >-
-            Number of Day rules that give the Tag. Always sent; optional in the
-            schema until the contract close lists it in `required`.
+            Number of Day rules that give the Tag. Always sent.
         usedByCycle:
           type: boolean
           x-go-type-skip-optional-pointer: true
           x-omitempty: false
           description: >-
-            The Cycle mapping uses the Tag. Always sent; optional in the schema
-            until the contract close lists it in `required`.
+            The Cycle mapping uses the Tag. Always sent.
     TagCreate:
       type: object
       required: [name]
@@ -3732,7 +3729,7 @@ components:
           description: '`null` clears the own Day capacity.'
     DayPlan:
       type: object
-      required: [date, today, dateTagIds, dayCapacityMinutes, capacityTotalMinutes, planned, notDone]
+      required: [date, today, dateTagIds, dayCapacityMinutes, capacityTotalMinutes, planned, notDone, draft, predictedTagIds]
       properties:
         date:
           $ref: '#/components/schemas/LocalDate'
@@ -3772,14 +3769,12 @@ components:
           nullable: true
           x-omitempty: false
           description: >-
-            The Plan draft of the date; `null` = none. Always sent; optional in
-            the schema until the contract close lists it in `required`.
+            The Plan draft of the date; `null` = none. Always sent.
         predictedTagIds:
           type: array
           description: >-
             The Tags of `dateTagIds` that only a predicted Cycle date gives, in
-            name order. Always sent; optional in the schema until the contract
-            close lists it in `required`.
+            name order. Always sent.
           items:
             type: integer
             format: int64

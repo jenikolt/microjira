@@ -198,15 +198,14 @@ export function TaskProperties({ task, autosave }: TaskPropertiesProps) {
         </Popover>
       </Row>
       <RecurrenceRow
-        // The field is optional until the contract close (api-planned.md, rule 3).
-        recurrence={task.recurrence ?? null}
+        recurrence={task.recurrence}
         archived={archived}
         onChange={(recurrence) => {
           void autosave.save({ recurrence });
         }}
       />
       <PlanRow
-        planDate={task.planDate ?? null}
+        planDate={task.planDate}
         archived={archived}
         onPick={(planDate) => {
           void autosave.save({ planDate });
@@ -349,15 +348,14 @@ interface TagRowsProps {
  * TagRows are the rows of brief 8.1 for P-23: `task.importance`, its label on
  * its own 24 px line over a full-width `SegmentedControl`, and `task.tags`, a
  * `TagsInput` with the Tags not attached yet as suggestions (8.8). Each change
- * saves at once; a new name creates the Tag first (P-23). The Tag fields are optional
- * until the contract close (api-planned.md, rule 3): no `tagIds` reads as no
- * Tags, no `importance` as `task.importanceInherit`.
+ * saves at once; a new name creates the Tag first (P-23). A `null` `importance`
+ * reads as `task.importanceInherit`.
  */
 export function TagRows({ task, archived, autosave }: TagRowsProps) {
   const queryClient = useQueryClient();
   const tags = useListTags();
   const all = tags.data ?? [];
-  const attached = (task.tagIds ?? [])
+  const attached = task.tagIds
     .map((id) => all.find((tag) => tag.id === id)?.name)
     .filter((name) => name !== undefined);
   const [tooLong, setTooLong] = useState(false);

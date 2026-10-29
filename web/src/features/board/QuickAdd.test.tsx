@@ -21,6 +21,12 @@ const settings: Settings = {
   quietFrom: '23:00',
   quietTo: '08:00',
   lastBackupAt: null,
+  autoArchiveDays: 7,
+  dayCapacityMinutes: 240,
+  telegramCaptureProjectId: null,
+  telegramCaptureColumnId: null,
+  reminderButtonsBefore: [],
+  reminderButtonsDue: [],
 };
 
 const home = homeBoard as unknown as Board;
@@ -45,6 +51,10 @@ function createdCard(id: number, body: TaskCreate): Card {
     muted: false,
     completedAt: null,
     version: 1,
+    tagIds: [],
+    effectiveImportance: 'normal',
+    planDate: null,
+    hasRecurrence: false,
   };
 }
 

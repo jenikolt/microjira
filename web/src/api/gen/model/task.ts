@@ -77,18 +77,18 @@ export interface Task {
   version: number;
   createdAt: number;
   updatedAt: number;
-  /** Ids of the Task's Tags (at most 10), in name order. Always sent; optional in the schema until the contract close lists it in `required`. */
-  tagIds?: number[];
-  /** The Task's own Importance; `null` = inherited from its Tags. Always sent (planned field, as `tagIds`). */
-  importance?: Importance | null;
-  /** The Task value when set, else the highest default Importance of its Tags, else `normal` (P-23). Always sent (planned field, as `tagIds`). */
-  effectiveImportance?: Importance;
+  /** Ids of the Task's Tags (at most 10), in name order. Always sent. */
+  tagIds: number[];
+  /** The Task's own Importance; `null` = inherited from its Tags. Always sent. */
+  importance: Importance | null;
+  /** The Task value when set, else the highest default Importance of its Tags, else `normal` (P-23). Always sent. */
+  effectiveImportance: Importance;
   /**
-     * Plan date (LocalDate): the local date the Owner intends to work on the Task; `null` = not planned. Always sent; optional in the schema until the contract close lists it in `required`.
+     * Plan date (LocalDate): the local date the Owner intends to work on the Task; `null` = not planned. Always sent.
      * @nullable
      * @pattern ^\d{4}-\d{2}-\d{2}$
      */
-  planDate?: string | null;
-  /** The Recurrence; `null` = none. Always sent; optional in the schema until the contract close lists it in `required`. */
-  recurrence?: Recurrence | null;
+  planDate: string | null;
+  /** The Recurrence; `null` = none. Always sent. */
+  recurrence: Recurrence | null;
 }

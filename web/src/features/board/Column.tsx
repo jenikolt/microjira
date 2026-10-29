@@ -199,7 +199,7 @@ export function Column({
           </Tooltip>
         ) : null}
         {/* A Column is never both a Final and a Pool column (P-3). */}
-        {column.isPool === true ? (
+        {column.isPool ? (
           <Tooltip label={t('board.column.poolTooltip')}>
             <span className={classes.poolIcon}>
               <Inbox size={14} />

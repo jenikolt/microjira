@@ -36,6 +36,7 @@ function settingsWith(overrides: Partial<Settings> = {}): Settings {
     quietTo: '08:00',
     lastBackupAt: null,
     autoArchiveDays: 7,
+    dayCapacityMinutes: 240,
     telegramCaptureProjectId: 1,
     telegramCaptureColumnId: 1,
     reminderButtonsBefore: ['done', 'open'],
@@ -275,17 +276,5 @@ describe('ReminderButtonsField', () => {
     expect(await screen.findByText('Проверьте введённые данные')).toBeInTheDocument();
     expect(sent).toEqual({ reminderButtonsDue: ['done', 'open'] });
     await waitFor(() => expect(items(due)).toEqual(['Готово', 'На завтра', 'Открыть']));
-  });
-
-  it('reads missing lists as empty', async () => {
-    const settings = settingsWith();
-    delete settings.reminderButtonsBefore;
-    delete settings.reminderButtonsDue;
-    serve(settings);
-
-    renderWithProviders(<ReminderButtonsField />);
-
-    expect(items(await kind('До срока'))).toEqual([]);
-    expect(items(await kind('Срок наступил'))).toEqual([]);
   });
 });

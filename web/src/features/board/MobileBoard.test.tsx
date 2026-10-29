@@ -43,6 +43,12 @@ const settings: Settings = {
   quietFrom: '23:00',
   quietTo: '08:00',
   lastBackupAt: null,
+  autoArchiveDays: 7,
+  dayCapacityMinutes: 240,
+  telegramCaptureProjectId: null,
+  telegramCaptureColumnId: null,
+  reminderButtonsBefore: [],
+  reminderButtonsDue: [],
 };
 
 /** The «Дом» Board of brief 7.7 with its four Cards in «Сделать». */
@@ -363,6 +369,8 @@ describe('MobileBoard', () => {
             position: 3,
             taskCount: 0,
             archivedCount: 0,
+            isPool: false,
+            finalKind: null,
           } satisfies ColumnModel,
           { status: 201 },
         );

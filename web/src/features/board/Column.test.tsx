@@ -17,7 +17,17 @@ const boardPath = '/api/v1/projects/1/board';
 
 /** One Column of the Board; «Готово» is the Final one (P-3). */
 function column(id: number, name: string, position: number, taskCount: number): ColumnModel {
-  return { id, projectId: 1, name, isFinal: false, position, taskCount, archivedCount: 0 };
+  return {
+    id,
+    projectId: 1,
+    name,
+    isFinal: false,
+    position,
+    taskCount,
+    archivedCount: 0,
+    isPool: false,
+    finalKind: null,
+  };
 }
 
 /** One Card of the Board; 012 shows only its Title (brief 7.3). */
@@ -40,6 +50,10 @@ function card(id: number, columnId: number, position: number, title: string): Ca
     muted: false,
     completedAt: null,
     version: 1,
+    tagIds: [],
+    effectiveImportance: 'normal',
+    planDate: null,
+    hasRecurrence: false,
   };
 }
 
@@ -58,7 +72,7 @@ const homeBoard: Board = {
   columns: [
     column(11, 'Сделать', 0, 4),
     column(12, 'В работе', 1, 1),
-    { ...column(13, 'Готово', 2, 1), isFinal: true, archivedCount: 1 },
+    { ...column(13, 'Готово', 2, 1), isFinal: true, finalKind: 'completion', archivedCount: 1 },
   ],
   cards: [
     card(101, 11, 0, 'Оплатить коммунальные услуги'),
@@ -455,8 +469,20 @@ const poolWork: Board = {
     { ...column(22, 'Сделать', 1, 2), projectId: 2, isPool: false },
     { ...column(23, 'В работе', 2, 1), projectId: 2, isPool: false },
     { ...column(24, 'На проверке', 3, 1), projectId: 2, isPool: false },
-    { ...column(25, 'Готово', 4, 1), projectId: 2, isFinal: true, isPool: false },
-    { ...column(26, 'Отменено', 5, 1), projectId: 2, isFinal: true, isPool: false },
+    {
+      ...column(25, 'Готово', 4, 1),
+      projectId: 2,
+      isFinal: true,
+      isPool: false,
+      finalKind: 'completion',
+    },
+    {
+      ...column(26, 'Отменено', 5, 1),
+      projectId: 2,
+      isFinal: true,
+      isPool: false,
+      finalKind: 'cancellation',
+    },
   ],
   cards: [],
 };

@@ -53,6 +53,11 @@ function task105({
     version: 1,
     createdAt: 1791100800000,
     updatedAt: 1791100800000,
+    tagIds: [],
+    importance: null,
+    effectiveImportance: 'normal',
+    planDate: null,
+    recurrence: null,
   };
 }
 

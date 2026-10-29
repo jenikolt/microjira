@@ -352,7 +352,7 @@ function DayPlanBody({
       );
     }
   };
-  const draft = plan.draft ?? null;
+  const draft = plan.draft;
   const empty =
     plan.planned.length === 0 &&
     plan.notDone.length === 0 &&
@@ -457,8 +457,7 @@ function DayPlanBody({
  * the overrun section in `--mj-overdue`.
  */
 function DayHeader({ plan, names }: { plan: DayPlan; names: Map<number, string> }) {
-  // `predictedTagIds` is always sent; optional in the schema until the contract close.
-  const predicted = plan.predictedTagIds ?? [];
+  const predicted = plan.predictedTagIds;
   const own = plan.dateTagIds.filter((id) => !predicted.includes(id));
   const total = plan.capacityTotalMinutes;
   const capacity = plan.dayCapacityMinutes;

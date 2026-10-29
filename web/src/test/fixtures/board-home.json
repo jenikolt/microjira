@@ -17,7 +17,9 @@
       "isFinal": false,
       "position": 0,
       "taskCount": 4,
-      "archivedCount": 0
+      "archivedCount": 0,
+      "isPool": false,
+      "finalKind": null
     },
     {
       "id": 12,
@@ -26,7 +28,9 @@
       "isFinal": false,
       "position": 1,
       "taskCount": 1,
-      "archivedCount": 0
+      "archivedCount": 0,
+      "isPool": false,
+      "finalKind": null
     },
     {
       "id": 13,
@@ -35,7 +39,9 @@
       "isFinal": true,
       "position": 2,
       "taskCount": 1,
-      "archivedCount": 1
+      "archivedCount": 1,
+      "isPool": false,
+      "finalKind": "completion"
     }
   ],
   "cards": [
@@ -56,7 +62,11 @@
       "timeEntryCount": 0,
       "muted": false,
       "completedAt": null,
-      "version": 1
+      "version": 1,
+      "tagIds": [],
+      "effectiveImportance": "normal",
+      "planDate": null,
+      "hasRecurrence": false
     },
     {
       "id": 102,
@@ -75,7 +85,11 @@
       "timeEntryCount": 0,
       "muted": false,
       "completedAt": null,
-      "version": 1
+      "version": 1,
+      "tagIds": [],
+      "effectiveImportance": "normal",
+      "planDate": null,
+      "hasRecurrence": false
     },
     {
       "id": 103,
@@ -94,7 +108,11 @@
       "timeEntryCount": 0,
       "muted": false,
       "completedAt": null,
-      "version": 1
+      "version": 1,
+      "tagIds": [],
+      "effectiveImportance": "normal",
+      "planDate": null,
+      "hasRecurrence": false
     },
     {
       "id": 104,
@@ -113,7 +131,11 @@
       "timeEntryCount": 0,
       "muted": false,
       "completedAt": null,
-      "version": 1
+      "version": 1,
+      "tagIds": [],
+      "effectiveImportance": "normal",
+      "planDate": null,
+      "hasRecurrence": false
     },
     {
       "id": 105,
@@ -132,7 +154,11 @@
       "timeEntryCount": 1,
       "muted": false,
       "completedAt": null,
-      "version": 1
+      "version": 1,
+      "tagIds": [],
+      "effectiveImportance": "normal",
+      "planDate": null,
+      "hasRecurrence": false
     },
     {
       "id": 106,
@@ -151,7 +177,11 @@
       "timeEntryCount": 1,
       "muted": false,
       "completedAt": 1791792000000,
-      "version": 1
+      "version": 1,
+      "tagIds": [],
+      "effectiveImportance": "normal",
+      "planDate": null,
+      "hasRecurrence": false
     }
   ]
 }

@@ -90,7 +90,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 075 | [The Plan draft in the web app](075-plan-draft-web.md) | 058, 074 | 1 | done | (phase C2) «Предложить план», the draft block with reason chips, «Принять всё», «Принять», «Убрать»; frame 16. |
 | 076 | [Statistics and the Final column kind in the web app](076-statistics-web.md) | 060, 075 | 3 | done | (phase E) Column ⋯ «Выполнено» / «Отменено»; `/stats` with its chart blocks; frames 28, 72, 73. |
 | 077 | [The Cycle and Conflicts in the web app](077-cycle-web.md) | 062, 076 | 2 | review | (phase D) Settings «Цикл»; the Plan page «Конфликты» and the «≈» mark; `web/mockups/planned/` emptied. |
-| 078 | [Contract close](078-contract-close.md) | 062, 077 | 1 | todo | The "Always sent" planned fields join `required`; the web fallbacks for them go. |
+| 078 | [Contract close](078-contract-close.md) | 062, 077 | 1 | review | The "Always sent" planned fields join `required`; the web fallbacks for them go. |
 
 ## Phases
 

@@ -83,13 +83,11 @@ export function CardTags({ tagIds, afterMeta }: { tagIds: number[]; afterMeta: b
 export function Card({ card, columns, columnCardIds, dragDisabled, overlay = false }: CardProps) {
   const openTask = useOpenTask();
   const completed = card.completedAt !== null;
-  // The Tag fields are optional until the contract close (api-planned.md, rule 3).
-  const tagIds = card.tagIds ?? [];
+  const tagIds = card.tagIds;
   // Only a high effective Importance shows; low and normal show nothing (P-23).
   const high = card.effectiveImportance === 'high';
-  // Only a Task with a Recurrence shows the icon (P-27); the field is optional
-  // until the contract close (api-planned.md, rule 3).
-  const recurring = card.hasRecurrence === true;
+  // Only a Task with a Recurrence shows the icon (P-27).
+  const recurring = card.hasRecurrence;
   // Item 4 of brief 7.3 counts: a Card whose only meta item is the Spent time
   // and Estimate pair still renders its meta row (P-9).
   const hasTime = spentEstimateView(card.spentMinutes, card.estimateMinutes) !== null;

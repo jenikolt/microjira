@@ -57,7 +57,7 @@ export function PlanPicker({ value, onPick }: PlanPickerProps) {
   );
 }
 
-/** A Card as `card.toPlan` needs it; the Plan date is optional until the contract close. */
+/** A Card as `card.toPlan` needs it. */
 export type PlanCard = Pick<Card, 'id' | 'projectId' | 'version' | 'planDate'>;
 
 interface PlanPickerModalProps {
@@ -90,7 +90,7 @@ export function PlanPickerModal({ card, onClose }: PlanPickerModalProps) {
   return (
     <Modal opened size="auto" centered title={t('task.plan')} onClose={onClose}>
       <Center>
-        <PlanPicker value={card.planDate ?? null} onPick={pick} />
+        <PlanPicker value={card.planDate} onPick={pick} />
       </Center>
     </Modal>
   );

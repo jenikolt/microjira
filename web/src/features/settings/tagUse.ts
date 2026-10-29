@@ -52,7 +52,7 @@ export function tagDetails(tag: Tag, names: Map<number, string>): string {
  */
 export function tagUseParts(tag: Tag): string[] {
   const parts: string[] = [];
-  const dayRules = tag.dayRuleCount ?? 0;
+  const dayRules = tag.dayRuleCount;
 
   if (tag.taskCount > 0) {
     parts.push(format(plural(tag.taskCount, ru.settings.tags.deleteTasks), { n: tag.taskCount }));
@@ -62,8 +62,7 @@ export function tagUseParts(tag: Tag): string[] {
     parts.push(format(plural(dayRules, ru.settings.tags.deleteDayRules), { n: dayRules }));
   }
 
-  // `usedByCycle` is always sent; optional in the schema until the contract close.
-  if (tag.usedByCycle ?? false) {
+  if (tag.usedByCycle) {
     parts.push(t('settings.tags.deleteCycle'));
   }
 

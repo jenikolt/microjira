@@ -81,6 +81,7 @@ const seedTags: Tag[] = tagRows.map((row, index) => ({
   incompatibleTagIds: row.incompatible.map(tagId),
   taskCount: Object.values(taskRows).filter((task) => task.tags.includes(row.name)).length,
   dayRuleCount: row.dayRuleCount,
+  usedByCycle: false,
   createdAt: seedNow,
   updatedAt: seedNow,
 }));

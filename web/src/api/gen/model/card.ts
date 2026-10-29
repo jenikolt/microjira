@@ -62,16 +62,16 @@ export interface Card {
      */
   completedAt: number | null;
   version: number;
-  /** Ids of the Task's Tags, in name order. Always sent; optional in the schema until the contract close lists it in `required`. */
-  tagIds?: number[];
-  /** Effective Importance (see `Task.effectiveImportance`). Always sent (planned field, as `tagIds`). */
-  effectiveImportance?: Importance;
+  /** Ids of the Task's Tags, in name order. Always sent. */
+  tagIds: number[];
+  /** Effective Importance (see `Task.effectiveImportance`). Always sent. */
+  effectiveImportance: Importance;
   /**
-     * Plan date (LocalDate); `null` = not planned. Always sent (planned field, as `Task.planDate`).
+     * Plan date (LocalDate); `null` = not planned. Always sent.
      * @nullable
      * @pattern ^\d{4}-\d{2}-\d{2}$
      */
-  planDate?: string | null;
-  /** The Task has a Recurrence. Always sent; optional in the schema until the contract close lists it in `required`. */
-  hasRecurrence?: boolean;
+  planDate: string | null;
+  /** The Task has a Recurrence. Always sent. */
+  hasRecurrence: boolean;
 }

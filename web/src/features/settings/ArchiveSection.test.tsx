@@ -26,6 +26,11 @@ function settingsWith(overrides: Partial<Settings> = {}): Settings {
     quietTo: '08:00',
     lastBackupAt: null,
     autoArchiveDays: 7,
+    dayCapacityMinutes: 240,
+    telegramCaptureProjectId: null,
+    telegramCaptureColumnId: null,
+    reminderButtonsBefore: [],
+    reminderButtonsDue: [],
     ...overrides,
   };
 }
@@ -154,14 +159,5 @@ describe('ArchiveSection', () => {
     expect(await screen.findByText('Проверьте введённые данные')).toBeInTheDocument();
     expect(sent).toEqual({ autoArchiveDays: 30 });
     await waitFor(() => expect(select).toHaveValue('Через 7 дней'));
-  });
-
-  it('shows an empty Select while the field is missing', async () => {
-    const settings = settingsWith();
-    delete settings.autoArchiveDays;
-
-    const select = await renderSection(settings);
-
-    expect(select).toHaveValue('');
   });
 });

@@ -12,6 +12,7 @@ import { BackupSection } from '@product/features/settings/BackupSection';
 import { GeneralSection } from '@product/features/settings/GeneralSection';
 import { NotificationsSection } from '@product/features/settings/NotificationsSection';
 import { TagsSection } from '@product/features/settings/TagsSection';
+import { TelegramSection } from '@product/features/settings/TelegramSection';
 import type { AppFrameSizes } from '@product/theme/theme';
 import { useQueryClient } from '@tanstack/react-query';
 import { LogOut } from 'lucide-react';
@@ -19,7 +20,6 @@ import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { CycleSection } from '../../../features/settings/CycleSection';
 import { t } from '../../i18n/t';
-import { TelegramSection } from './TelegramSection';
 
 /** The `theme.other` numbers of brief §3.3 this page reads. The app frame keys belong to
  * the theme's own type, so the intersection keeps the assertion below honest. */
@@ -35,8 +35,7 @@ const narrowQuery = '(max-width: 47.99em)';
 /*
  * The planned Settings page (ADR 0008): the product page of `web/src` plus the
  * planned sections in the P-18 order. The product sections «Теги» (task 071)
- * and «Архив» (task 070) come after the notifications; phase T (task 048)
- * extends the Telegram section in its own override; phase D (task 050) adds
+ * and «Архив» (task 070) come after the notifications; phase D (task 050) adds
  * «Цикл» after «Архив».
  * The siblings come from `@product/`: once one of them has an override, this
  * page imports it by its relative path instead.

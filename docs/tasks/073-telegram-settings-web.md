@@ -146,3 +146,50 @@ Global DoD in AGENTS.md, plus:
 - 81 renders the product section in five states without `linked`; it must not change.
 - Product module split: the two fields get their own modules (Files), so `TelegramSection.tsx` stays the status section of 024 plus two lines. If the code reads better another way, record it under Decisions.
 - Recording again may also carry fields of later server tasks already on the base; the planned overrides of those phases render them on frames that do not list the phase. List each such difference with its field in the Report.
+
+## Report
+
+### What changed
+
+- Part A: `web/src/features/settings/CaptureTargetField.tsx` is «Задачи из Telegram» (P-26.1). It is moved from `CaptureTarget` of the approved override. It uses the generated `Settings` / `SettingsPatch`, reads the fields as optional (`?? null`) and finds the Pool column by `column.isPool === true`. The product `TelegramSection.tsx` renders it in the `linked` state only, 16 px under the actions, in a `Stack gap={16} mt={16}`. The planned override became the product section plus «Кнопки в напоминаниях» only. `settings.telegram.capture` moved into `web/src/i18n/ru.ts`. Frames 80, 82 and 83 lost `plannedSettings`; they keep `homeBoard`.
+- Part B: `web/src/features/settings/ReminderButtonsField.tsx` is «Кнопки в напоминаниях» (P-26.3). It is moved from `ButtonList` and the `Input.Wrapper` of the override, with the generated `ReminderButton` in the P-26.3 order. The lists are read as `?? []`. It is rendered under the capture field in the same Stack. The planned `TelegramSection.tsx` is deleted; the planned `SettingsPage.tsx` imports `TelegramSection` from `@product/features/settings/TelegramSection`. The remaining phase T keys moved into `web/src/i18n/ru.ts`, so the planned dictionary no longer has a `settings.telegram` block. `T` is removed from the `phases` of 80, 82, 83 and 84.
+- Tests: `CaptureTargetField.test.tsx` (5), `TelegramSection.test.tsx` (+1), `ReminderButtonsField.test.tsx` (8).
+
+### Decisions
+
+- Each field reads `useGetSettings()` itself and returns `null` until the settings load. This lets `TelegramSection.tsx` stay the 024 status section plus the `linked` Stack (frames 81 and 84 render the section without props).
+- Frame 84: `plannedBody` is renamed `frame84Base`. The fixture API answers either a whole `body` or a `recording`, never a merge of both. The registry is also loaded by `mockups/scripts/shots.ts` under plain Node, so importing the recorded JSON there would need import attributes. So `frame84Base` repeats the recorded `settings-linked` answer field by field, including `dayCapacityMinutes: 240`, and the frame 84 override spreads it and adds the frame 84 button lists.
+- `REMINDER_BUTTONS` in the product field is an explicit list of `ReminderButton.*` values in the P-26.3 order. It does not depend on the key order of the generated object.
+- Product comments contain no Cyrillic (A-14.9, `check:cyrillic`). Comments that named a string by its Russian text now name its key or `ReminderButton` value.
+
+### Deviations
+
+- `web/mockups/src/frames/BotButtonsSheet.tsx` (not in the Files table): only its doc comment changed, because it said the section is the planned override. That is one hand-written file beyond the table.
+- Step 2: `go tool task mockups:fixtures` ran on the branch start and changed nothing. The base already holds the recording with the phase T fields, so `web/mockups/fixtures/recorded/**` has no diff (AC-3).
+- `go tool task mockups:shots` is not deterministic on the base. Fourteen frames with dialogs, loaders or transitions (18, 25, 27, 30, 31, 32, 41, 45, 48, 55, 56, 57, 58, 81) gave 2 to 5 different hashes over 5 runs of the unchanged base (Part A before plus `base-run1..4.sha256`). Frame 81 alternates between `8e72cd9d…` and `aeb1cb0e…` on the base itself (the `pending` Loader spins). So AC-1 is judged on hash sets taken over repeated runs, not on one run.
+- Line counts: Part A ≈ 110 production lines, ≈ 290 test lines, 9 files. Part B ≈ 200 production lines, ≈ 290 test lines, 9 files. Both are under the budget.
+
+### AC-1: PNG hash comparison (per Part)
+
+Hash lists sit in the git-ignored `docs/tasks/073-screens/part-{A,B}/` (`before.sha256`, `after.sha256`, `after-run*.sha256`, `part-A/base-run1..4.sha256`), next to the PNGs in `before/` and `after/`.
+
+- Both Parts write the same set of 84 PNGs before and after.
+- Part A: 70 of 84 are byte-identical in every run, before and after. The AC-1 variants 80 D/L, D/D, M/L, M/D, 82 D/L, 83 D/L and 84 D/L are identical in all 6 after-runs. 81 D/L equals the before hash `8e72cd9d…` in `after.sha256`. Its other after value `aeb1cb0e…` also appears in base runs 1, 2 and 4. The other 13 differing frames (listed above) all have after hashes that the base runs also produced. No recorded field causes a difference: the recording did not change.
+- Part B: 73 of 84 equal the Part B before hashes in `after.sha256`, including all AC-1 variants (80 ×4, 81, 82, 83, 84; 81 shows its `aeb1cb0e…` flake only in `after-run1`). The 11 others are 25, 30, 31, 32, 40, 41, 45, 48, 56, 57 and 58. None of them renders the Settings page or the Telegram section; they are the dialog and transition frames that also vary on the base. 94 M/L also gave a new hash in one run. Part B changes only the Telegram section, its keys and the settings frames, so no recorded field causes a difference.
+
+### Oracles
+
+- AC-1: the frames approved by the Owner at `0e992e0` (ADR 0008), by the hash lists of the same command before and after each Part. For the listed run-to-run differences: the Owner, with the hash lists and PNGs in `docs/tasks/073-screens/`.
+- AC-2: P-26.1, P-18 (T), brief 10.5 and 12.1 #20, seed.md "Settings written by the command" (phase T) and "Pool columns", and the generated `Settings` / `SettingsPatch` from `api/openapi.yaml` (T/2, T/3: the patch carries `telegramCaptureColumnId` only). Pinned by `CaptureTargetField.test.tsx` (seed «Дом» · «Сделать» with no save on the first render; «Работа» → «Бэклог», «Ремонт» → «Идеи», a Column pick → its id; Pool by flag; stacked at full width on mobile, 196 px on desktop) and `TelegramSection.test.tsx` (no addition in the five other states).
+- AC-3: seed.md "Settings written by the command" through the real router (`go tool task mockups:fixtures`): `settings-linked/get_settings.json` holds `autoArchiveDays` 7, `telegramCaptureProjectId` 1 / `telegramCaptureColumnId` 1 («Дом» / «Дом/Сделать» in `ids.json`), `reminderButtonsBefore` `["done","open"]` and `reminderButtonsDue` `["done","tomorrow","open"]`. Every other field equals the old `plannedBody`, plus `dayCapacityMinutes` 240 (phase C1, 072), which no Settings frame renders. `web/mockups/src/frames/settings.ts` has no `plannedSettings`.
+- AC-4: P-26.3, P-16.3 (the defaults), brief 10.5, and the generated `ReminderButton` enum and `maxItems: 6` from `api/openapi.yaml`. Pinned by `ReminderButtonsField.test.tsx`.
+- AC-5: ADR 0008; `git diff --stat main` shows the planned `TelegramSection.tsx` deleted; a search of `web/mockups/planned/src/i18n/ru.ts` finds no `telegram` key, and of `web/mockups/src/frames/` no `phases` with `'T'`.
+
+### Visual criteria
+
+There is no new visual target: the product section must look like the approved override. The proof is the AC-1 hash comparison of the `go tool task mockups:shots` PNGs in `docs/tasks/073-screens/part-A/` and `part-B/` (frames 80 ×4, 81, 82, 83, 84).
+
+### Follow-ups
+
+- `docs/design/README.md` note 24 and the frame 80/84 rows still describe phase T as planned overrides answered from the registry. They are outside this task's Files; a docs task can rewrite them as built.
+- The `shots` non-determinism of the dialog, loader and transition frames (list above) makes byte-identical checks need repeated runs. A follow-up could freeze animations in `mockups/scripts/shots.ts`.

@@ -2,13 +2,14 @@ import { designCycle } from '../../planned/data/cycle.ts';
 import type { FrameDef, RequestOverride } from './types.ts';
 
 /**
- * The recorded settings plus the planned fields: (phase T, T/2) the quick
- * capture target «Дом» · «Сделать» (P-26.1) and the P-16.3 Reminder buttons
- * (P-26.3). `autoArchiveDays`, the P-13 default «Через 7 дней», is a built
- * field (task 070); it stays here because this override replaces the whole
- * Settings answer, until task 073 replaces it with the recorded one.
+ * The frame 84 base: the `settings-linked` Settings answer as recorded
+ * (`fixtures/recorded/settings-linked/get_settings.json`), which the frame 84
+ * override replaces as a whole body. The fixture API answers a body or a
+ * recording, never a merge of both, so the base repeats the recording.
  */
-const plannedBody = {
+const frame84Base = {
+  autoArchiveDays: 7,
+  dayCapacityMinutes: 240,
   digestTime: '09:00',
   lastBackupAt: 1791936000000,
   notificationsEnabled: true,
@@ -16,20 +17,16 @@ const plannedBody = {
   quietEnabled: true,
   quietFrom: '23:00',
   quietTo: '08:00',
-  reminderLeadMinutes: 60,
-  timeZone: 'Europe/Moscow',
-  autoArchiveDays: 7,
-  telegramCaptureProjectId: 1,
-  telegramCaptureColumnId: 1,
   reminderButtonsBefore: ['done', 'open'],
   reminderButtonsDue: ['done', 'tomorrow', 'open'],
+  reminderLeadMinutes: 60,
+  telegramCaptureColumnId: 1,
+  telegramCaptureProjectId: 1,
+  timeZone: 'Europe/Moscow',
 };
 
-/** No method: the no-op save of the Settings page answers the same body. */
-const plannedSettings: RequestOverride = { path: '/api/v1/settings', body: plannedBody };
-
 /**
- * Phase T: the Column Select of «Задачи из Telegram» reads the «Дом» Board,
+ * The Column Select of «Задачи из Telegram» (task 073) reads the «Дом» Board,
  * which the `settings-linked` Instance does not record; the seed one has the
  * same Columns.
  */
@@ -40,8 +37,9 @@ const homeBoard: RequestOverride = {
 
 /**
  * The Settings frames of brief §13 (rows 80–85), task 064 Part B; «Архив» in
- * 80 (task 045, built by 070); (phase B) 80, 82 and 83 of task 046; (phase T)
- * 80 and 84 of task 048; (phase D) 80 and 85 of task 050. The Tag dialogs 82
+ * 80 (task 045, built by 070); (phase B) 80, 82 and 83 of task 046; the
+ * Telegram settings in 80 and 84 (task 048, built by 073); (phase D) 80 and 85
+ * of task 050. The Tag dialogs 82
  * and 83 open over the page of frame 80. The page reads the Cycle off and empty, the
  * seed state, from the phase D planned data.
  */
@@ -55,8 +53,8 @@ export const settingsFrames: FrameDef[] = [
     url: '/settings',
     instance: 'settings-linked',
     fullPage: true,
-    phases: ['T', 'D'],
-    overrides: [plannedSettings, homeBoard],
+    phases: ['D'],
+    overrides: [homeBoard],
   },
   {
     // Design-only sheet: the Telegram section of the product five times, each
@@ -89,8 +87,8 @@ export const settingsFrames: FrameDef[] = [
     url: '/settings',
     instance: 'settings-linked',
     fullPage: true,
-    phases: ['T', 'D'],
-    overrides: [plannedSettings, homeBoard],
+    phases: ['D'],
+    overrides: [homeBoard],
     play: [{ action: 'click', target: { role: 'button', name: 'нет сил' } }],
   },
   {
@@ -101,15 +99,15 @@ export const settingsFrames: FrameDef[] = [
     url: '/settings',
     instance: 'settings-linked',
     fullPage: true,
-    phases: ['T', 'D'],
-    overrides: [plannedSettings, homeBoard],
+    phases: ['D'],
+    overrides: [homeBoard],
     play: [
       { action: 'hover', target: { css: '[data-tag-row="работа"]' } },
       { action: 'click', target: { css: '[data-tag-row="работа"] button[aria-label="Удалить"]' } },
     ],
   },
   {
-    // Phase T, design-only sheet: the Telegram section of the Linked chat with
+    // Design-only sheet (task 048, built by 073): the Telegram section of the Linked chat with
     // the frame 84 data of brief 10.5, three buttons «До срока» and six
     // «Срок наступил».
     id: '84-settings-bot-buttons',
@@ -118,12 +116,11 @@ export const settingsFrames: FrameDef[] = [
     instance: 'settings-linked',
     element: () => import('./BotButtonsSheet.tsx'),
     fullPage: true,
-    phases: ['T'],
     overrides: [
       {
         path: '/api/v1/settings',
         body: {
-          ...plannedBody,
+          ...frame84Base,
           reminderButtonsBefore: ['done', 'plus_hour', 'open'],
           reminderButtonsDue: [
             'done',

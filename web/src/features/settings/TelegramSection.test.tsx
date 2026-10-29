@@ -109,6 +109,48 @@ describe('TelegramSection', () => {
     }
   });
 
+  /**
+   * The phase T settings sit under the actions in the `linked` state only
+   * (brief 12.1 #20, task 073 AC-2); the other five states show none.
+   */
+  it('shows «Задачи из Telegram» only while a chat is linked', async () => {
+    const others: TelegramStatus[] = [
+      statusWith(),
+      statusWith({ state: 'token_invalid', botUsername }),
+      statusWith({ state: 'none', botUsername }),
+      statusWith({ state: 'pending', botUsername, pendingExpiresAt: expiresAt }),
+      statusWith({ state: 'blocked', botUsername, displayName: '@owner', linkedAt: 1 }),
+    ];
+
+    for (const status of others) {
+      cleanup();
+      serveStatus(status);
+      renderWithProviders(<TelegramSection />);
+
+      expect(
+        await screen.findByRole('heading', { level: 2, name: 'Telegram' }),
+      ).toBeInTheDocument();
+      // The status line of the state has arrived, so the section is complete.
+      await waitFor(() =>
+        expect(screen.queryByText(/^Бот|^Токен|^Не подключено|^Ожидание/)).not.toBeNull(),
+      );
+      expect(screen.queryByText('Задачи из Telegram')).toBeNull();
+      expect(screen.queryByRole('combobox')).toBeNull();
+    }
+
+    cleanup();
+    serveStatus(linkedStatus());
+    renderWithProviders(<TelegramSection />);
+
+    const capture = await screen.findByText('Задачи из Telegram');
+    const actions = screen.getByRole('button', { name: 'Отключить' });
+
+    // Under the actions.
+    expect(actions.compareDocumentPosition(capture) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(screen.getByRole('combobox', { name: 'Проект' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Колонка' })).toBeInTheDocument();
+  });
+
   it('link flow and actions', async () => {
     const user = userEvent.setup();
     const statuses = { current: statusWith({ state: 'none', botUsername }) };

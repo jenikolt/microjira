@@ -1,5 +1,5 @@
 import { Box, CloseButton, Flex, Group, NavLink, Stack, Text } from '@mantine/core';
-import { CalendarClock, CalendarDays, LogOut, Settings, Timer } from 'lucide-react';
+import { CalendarClock, CalendarDays, ChartColumn, LogOut, Settings, Timer } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { NavLink as RouterNavLink } from 'react-router';
 import { AgendaBadge } from '../../features/agenda/AgendaBadge';
@@ -79,6 +79,14 @@ export function Sidebar({ inDrawer = false, onNavigate }: SidebarProps) {
             onClick={onNavigate}
             label={t('nav.timesheet')}
             leftSection={<Timer size={16} />}
+          />
+          {/* P-19, P-28: Statistics, no Badge. */}
+          <NavLink
+            component={RouterNavLink}
+            to="/stats"
+            onClick={onNavigate}
+            label={t('nav.stats')}
+            leftSection={<ChartColumn size={16} />}
           />
           <ProjectNavList onNavigate={onNavigate} />
         </Stack>

@@ -15,8 +15,11 @@ export function otherProjects(projects: Project[], currentProjectId: number): Pr
 /**
  * defaultTargetColumnId is the P-14 default of the `task.column` field: the first
  * Column of the target Project, or, for a Completed Task, the first Final column
- * when the target Project has one. Columns are read in Board order (`position`).
- * A Project without a Column answers null, so the field stays empty.
+ * of the kind completion (P-6), else the first Final column, when the target
+ * Project has one. A Final column without `finalKind` counts as completion: a
+ * server before phase E has one kind only. Columns are read in Board order
+ * (`position`). A Project without a Column answers null, so the field stays
+ * empty.
  */
 export function defaultTargetColumnId(columns: Column[], completed: boolean): number | null {
   if (columns.length === 0) {
@@ -24,6 +27,14 @@ export function defaultTargetColumnId(columns: Column[], completed: boolean): nu
   }
 
   if (completed) {
+    const completion = columns.find(
+      (column) => column.isFinal && (column.finalKind ?? 'completion') === 'completion',
+    );
+
+    if (completion !== undefined) {
+      return completion.id;
+    }
+
     const final = columns.find((column) => column.isFinal);
 
     if (final !== undefined) {

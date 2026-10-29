@@ -7,11 +7,6 @@ import { ru as productRu } from '@product/i18n/ru';
  */
 export const ru = {
   ...productRu,
-  nav: {
-    ...productRu.nav,
-    // Phase E (P-19, P-28, brief 6.1).
-    stats: 'Статистика',
-  },
   plan: {
     ...productRu.plan,
     // Phase D (P-29, brief 10.7): the predicted Tags and the Conflicts block.
@@ -20,15 +15,6 @@ export const ru = {
     moveTo: 'Перенести на {date}',
     toPool: 'Вернуть в пул',
     cancelTask: 'Отменить',
-  },
-  board: {
-    ...productRu.board,
-    column: {
-      ...productRu.board.column,
-      // Phase E (P-6, brief 9.2): the kind of a Final column.
-      kindCompletion: 'Выполнено',
-      kindCancellation: 'Отменено',
-    },
   },
   settings: {
     ...productRu.settings,
@@ -53,24 +39,6 @@ export const ru = {
       deleteText:
         'Данные цикла будут удалены навсегда. Ежедневные резервные копии хранят их до 7 дней, скачанные архивы — до их удаления.',
     },
-  },
-  // Phase E (P-28, brief 10.8, 12.2); «0 из 3» is `board.filter.countOf`.
-  stats: {
-    weeks4: '4 недели',
-    weeks8: '8 недель',
-    weeks12: '12 недель',
-    timeByTags: 'Время по тегам',
-    byProjects: 'По проектам',
-    multiTagNote: 'Задача с несколькими тегами учитывается целиком в каждом теге',
-    completedPerWeek: 'Выполнено за неделю',
-    completedLate: 'Выполнено после срока',
-    estimateAccuracy: 'Точность оценок',
-    other: 'Другое',
-    untagged: 'Без тегов',
-    noData: 'Нет данных за этот период',
-    tooLittleData: 'Пока мало данных',
-    percent: '{n} %',
-    taskCount: ['{n} задача', '{n} задачи', '{n} задач'],
   },
 } as const;
 

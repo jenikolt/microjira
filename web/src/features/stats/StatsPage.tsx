@@ -10,27 +10,28 @@ import {
   Switch,
   Text,
 } from '@mantine/core';
-import { useListProjects } from '@product/api/gen/endpoints/projects/projects';
-import type { Project } from '@product/api/gen/model';
-import { HeaderTitle, PageTitle } from '@product/components/AppShell/HeaderTitle';
-import { useOwnerTimeZone } from '@product/features/settings/ownerTimeZone';
-import { plural } from '@product/i18n/plural';
-import { capitalizeFirst, formatWeekLabel, todayLocal } from '@product/lib/dates';
-import { formatDuration } from '@product/lib/duration';
-import { useIsDesktop } from '@product/lib/useIsDesktop';
-import { projectColorVar } from '@product/theme/projectColor';
 import dayjs from 'dayjs';
 import { ChartColumn } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import {
-  type Statistics,
-  type StatisticsPeriod,
-  type StatisticsSeries,
-  useGetStatistics,
-} from '../../api/stats';
-import { type Tag, tagNames, useListTags } from '../../api/tags';
-import { ru } from '../../src/i18n/ru';
-import { format, t } from '../../src/i18n/t';
+import { useListProjects } from '../../api/gen/endpoints/projects/projects';
+import { useGetStatistics } from '../../api/gen/endpoints/statistics/statistics';
+import { useListTags } from '../../api/gen/endpoints/tags/tags';
+import type {
+  Project,
+  Statistics,
+  StatisticsPeriod,
+  StatisticsSeries,
+  Tag,
+} from '../../api/gen/model';
+import { HeaderTitle, PageTitle } from '../../components/AppShell/HeaderTitle';
+import { plural } from '../../i18n/plural';
+import { ru } from '../../i18n/ru';
+import { format, t } from '../../i18n/t';
+import { capitalizeFirst, formatWeekLabel, todayLocal } from '../../lib/dates';
+import { formatDuration } from '../../lib/duration';
+import { useIsDesktop } from '../../lib/useIsDesktop';
+import { projectColorVar } from '../../theme/projectColor';
+import { useOwnerTimeZone } from '../settings/ownerTimeZone';
 import classes from './Stats.module.css';
 import {
   StatsChart,
@@ -49,24 +50,24 @@ const periods: { value: StatisticsPeriod; label: string }[] = [
   { value: 12, label: t('stats.weeks12') },
 ];
 
-/** One shown series of «Время по тегам», with its weekly values. */
+/** One shown series of `stats.timeByTags`, with its weekly values. */
 interface TimeSeries extends StatsSeries {
   total: number;
   values: number[];
 }
 
 /**
- * StatsPage is «Статистика» at `/stats` (P-28, brief 10.8; phase E, task 049):
- * the period `SegmentedControl` («8 недель» by default) and four Statistics
- * blocks: «Время по тегам» full width with «По проектам», the note, the
- * stacked chart and the legend; «Выполнено за неделю» and «Выполнено после
- * срока» side by side; «Точность оценок» under them on the left. With no Time
- * entry and no completion in the period the page shows «Пока мало данных».
+ * StatsPage is `nav.stats` at `/stats` (P-28, brief 10.8): the period
+ * `SegmentedControl` (`stats.weeks8` by default) and four Statistics blocks:
+ * `stats.timeByTags` full width with `stats.byProjects`, the note, the stacked
+ * chart and the legend; `stats.completedPerWeek` and `stats.completedLate`
+ * side by side; `stats.estimateAccuracy` under them on the left. With no Time
+ * entry and no completion in the period the page shows `stats.tooLittleData`.
  */
 export function StatsPage() {
   const isDesktop = useIsDesktop();
   const [period, setPeriod] = useState<StatisticsPeriod>(8);
-  const stats = useGetStatistics(period);
+  const stats = useGetStatistics({ weeks: period });
   // The series names come from the Tags and the Projects.
   const tags = useListTags();
   const projects = useListProjects();
@@ -123,7 +124,7 @@ function StatsBody({ stats, tags, projects }: StatsBodyProps) {
 
   const timeSeries = byProjects
     ? projectTimeSeries(stats, projects)
-    : tagTimeSeries(stats, tagNames(tags));
+    : tagTimeSeries(stats, new Map(tags.map((tag) => [tag.id, tag.name])));
   const timeRows: StatsRow[] = stats.weeks.map((week, index) => ({
     key: week.week,
     ...Object.fromEntries(timeSeries.map((series) => [series.key, series.values[index]])),
@@ -300,6 +301,7 @@ interface StatsBlockProps {
   note?: string;
   /** No data in the period: the title stays and a text stands in for the chart. */
   empty: boolean;
+  /** The chart of the block. */
   children: ReactNode;
 }
 
@@ -340,8 +342,8 @@ function seriesValues(stats: Statistics, field: 'tagMinutes' | 'projectMinutes',
 
 /**
  * The Tag series of 12.1 #25, from the bottom up: the Tags by Spent time, most
- * first, in `--mj-chart-1` … `-6` by that position, then «Другое» and
- * «Без тегов»; a series with 0 in the period is left out.
+ * first, in `--mj-chart-1` … `-6` by that position, then `stats.other`
+ * and `stats.untagged`; a series with 0 in the period is left out.
  */
 function tagTimeSeries(stats: Statistics, names: Map<number, string>): TimeSeries[] {
   let position = 0;
@@ -377,8 +379,8 @@ function tagTimeSeries(stats: Statistics, names: Map<number, string>): TimeSerie
 }
 
 /**
- * «По проектам» (12.1 #25): the Projects from the bottom up in sidebar order,
- * each in its dot color, then «Другое»; no «Без тегов».
+ * `stats.byProjects` (12.1 #25): the Projects from the bottom up in sidebar
+ * order, each in its dot color, then `stats.other`; no `stats.untagged`.
  */
 function projectTimeSeries(stats: Statistics, projects: Project[]): TimeSeries[] {
   const order = (id: number | null) => projects.findIndex((project) => project.id === id);
@@ -406,7 +408,7 @@ function projectTimeSeries(stats: Statistics, projects: Project[]): TimeSeries[]
     });
 }
 
-/** Four steps of whole hours (1, 2, 4, 8 … h) up to the highest stack: 0–16 ч ticks every 4 ч (10.8). */
+/** Four steps of whole hours (1, 2, 4, 8 … h) up to the highest stack: 0–16 h ticks every 4 h (10.8). */
 function hourTicks(max: number): number[] {
   let step = 60;
   while (step * 4 < max) {

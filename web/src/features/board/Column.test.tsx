@@ -566,3 +566,68 @@ describe('Pool column', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+/**
+ * seed.md "Columns": «Готово» of «Работа» is a Final column of the kind
+ * completion, «Отменено» of the kind cancellation; every other Column is not
+ * Final and carries `null`.
+ */
+const kindWork: Board = {
+  ...poolWork,
+  columns: poolWork.columns.map((item) => ({
+    ...item,
+    finalKind: item.isFinal ? (item.name === 'Отменено' ? 'cancellation' : 'completion') : null,
+  })),
+};
+
+describe('Final column kind', () => {
+  it('menu kind items', async () => {
+    const user = userEvent.setup();
+    const patches: { columnId: number; body: unknown }[] = [];
+
+    server.use(
+      http.get('/api/v1/projects/2/board', () => HttpResponse.json(kindWork)),
+      http.patch('/api/v1/columns/:columnId', async ({ request, params }) => {
+        const body = await request.json();
+        const columnId = Number(params.columnId);
+
+        patches.push({ columnId, body });
+
+        return HttpResponse.json({
+          ...kindWork.columns.find((item) => item.id === columnId),
+          finalKind: 'completion',
+        });
+      }),
+    );
+
+    renderRoute('/projects/2');
+
+    await screen.findByRole('heading', { level: 1 });
+
+    // AC-2: a Column that is not Final shows no kind item.
+    await openMenu(user, 'Сделать');
+
+    expect(
+      await screen.findByRole('menuitemcheckbox', { name: 'Финальная колонка' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('menuitemradio')).toBeNull();
+    await user.keyboard('{Escape}');
+
+    // AC-2: «Отменено» of «Работа» is of the kind cancellation, checked.
+    await openMenu(user, 'Отменено');
+
+    const cancellation = await screen.findByRole('menuitemradio', { name: 'Отменено' });
+    const completion = screen.getByRole('menuitemradio', { name: 'Выполнено' });
+
+    expect(cancellation).toHaveAttribute('aria-checked', 'true');
+    expect(completion).toHaveAttribute('aria-checked', 'false');
+
+    // P-6: a change applies at once, without a dialog.
+    await user.click(completion);
+
+    await waitFor(() => {
+      expect(patches).toEqual([{ columnId: 26, body: { finalKind: 'completion' } }]);
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});

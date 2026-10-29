@@ -1,6 +1,5 @@
-/* The phase E parts of brief 10.8 (task 049): the Statistics block, the chart
-   tooltip and the legend. The web task of phase E moves them into its
-   Statistics module. */
+/* The Statistics page of brief 10.8 (P-28): the Statistics block, the chart,
+   its tooltip and the legend. */
 
 /* Brief §2: the Card surface, without hover or press states. */
 .block {

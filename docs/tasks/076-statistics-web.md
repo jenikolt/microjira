@@ -187,3 +187,75 @@ Global DoD in AGENTS.md, plus:
 - The x ticks and the week label of the tooltip follow the Timesheet helpers (`formatWeekLabel`, P-7 day-month form); never «Сегодня», «Завтра» or «Вчера» on an axis.
 - Tests use the fake clock and the Owner zone of the existing page tests; never `Date.now()` in an assertion.
 - If a recorded Statistics answer differs from seed.md "Statistics (phase E)", the server and the spec disagree: stop and ask (AGENTS.md, Ambiguity).
+
+## Report
+
+### What changed
+
+- Part A (`0e452ca`): the Column ⋯ menu of a Final column shows the `Menu.RadioGroup` «Выполнено» / «Отменено» right under «Финальная колонка» (`web/src/features/board/ColumnMenu.tsx`). A change sends `updateColumn {finalKind}` at once through the new `setFinalKind` of `useColumnMutations.ts`, and the Board is refetched. `defaultTargetColumnId` now picks the first Final column of the kind completion, then the first Final column, then the first Column. A Final column without `finalKind` counts as completion. The keys `board.column.kindCompletion` / `kindCancellation` moved into `web/src/i18n/ru.ts`. Deleted: the planned `ColumnMenu.tsx` override, the planned `finalKind` data (`data/stats.ts` `finalKind`, `data/index.ts` `kindBody`) and `E` in the `phases` of frame 28. The Board recordings already had `finalKind` from 059, so `mockups:fixtures` changed nothing.
+- Part B (`b9ddc62`): the sidebar item «Статистика» (`ChartColumn`, after «Журнал времени», no Badge), the lazy route `/stats` in `web/src/router.tsx`, the brief 3.2 chart variables in the product `cssVariablesResolver`, and the page shell `web/src/features/stats/StatsPage.tsx` on the generated `useGetStatistics({ weeks })`, `useListTags` and `useListProjects`. `Stats.module.css` moved into `web/src/features/stats/`. The mockup app kept the 049 chart part as the planned override `web/mockups/planned/src/features/stats/StatsPage.tsx`. New recordings: `GET /api/v1/statistics?weeks=8` on `seed` and `fresh`, and `GET /api/v1/tags` on `fresh`. Deleted: the planned `Sidebar.tsx`, `router.tsx`, `theme.ts`, `api/stats.ts` and `data/stats.ts`, the phase E answers of `data/index.ts`, and `E` in the `phases` of frames 72 and 73. The shell keys `nav.stats` and `stats.*` moved into the product dictionary.
+- Part C: `StatsChart.tsx` moved into `web/src/features/stats/`, and the chart part of the override moved into the product page: the stacked «Время по тегам» with the note, the legend and «По проектам», and the three other charts with their tooltips. The page override is deleted. The remaining `stats` keys (`byProjects`, `multiTagNote`, `other`, `untagged`, `percent`, `taskCount`) moved. The planned dictionary has no phase E key left.
+
+### Decisions
+
+- `setFinalKind` lives in `useColumnMutations.ts`, as step 2 asks, although the file is not in the Files table. It only refetches the Board: a kind change leaves every Task Completed (12.1 #18), so the Projects and Agenda lists stay valid. A failure shows the A-7 notification, like `setFinal`.
+- `Stats.module.css` moved whole in Part B, chart classes included. The Files table deletes the planned CSS in B, but the planned `StatsChart.tsx` needed its classes until C, so it imported them through `@product/features/stats/Stats.module.css`. As a result Part C had no CSS to move.
+- In Part B the planned page override re-exported the product module (`export *`) and used its exported `StatsBlock`. It defined its own `StatsPage` with the 049 chart part. In Part C `StatsBlock` became module-private again.
+- `/api/v1/tags` is recorded on `fresh`. The page waits for the Tags, the Projects and the Statistics, and without the recording frame 73 would show the Loader for good.
+- Dead helpers removed: `boardPath` in `planned/data/tags.ts` (only `kindBody` used it) and `tagNames` in `planned/api/tags.ts` (only the Statistics page used it; the product page builds the name map inline). `plannedAnswer` keeps its signature with `_query`, because no planned answer reads the query now.
+- The `/stats` route sits right after the index route, where the planned override put it, and has no `handle`: the page sets its title through `HeaderTitle`, as in 049.
+- Product comments name dictionary keys instead of Russian words, because `check:cyrillic` (A-14.9) also scans comments.
+- `web/src/theme/theme.test.ts` pins the chart variables in its brief 3.2 maps, so the existing exact-match test keeps passing. It is regression proof, not acceptance proof.
+- In jsdom the chart tests stub `getBoundingClientRect`, so recharts lays out and renders its axes. Without a layout recharts puts each word of a tick in its own `tspan`, and the helper joins the words back.
+
+### Deviations
+
+- `go tool task mockups:shots` is not byte-stable on this machine. A rerun on unchanged code changes 8–12 PNGs, all overlay, modal or loading frames (blur and animation timing; max channel delta 1–105). The comparison below names them. None of them is a frame of this phase.
+- Counts: Part A about 50 production lines, 91 test lines. Part B about 180 production lines (the shell page 133, plus router, sidebar, theme, dictionary), 230 test lines. Part C 309 production lines added to the page (moved code), 167 test lines. No Part exceeds 1 000 production lines.
+
+### PNG comparison per Part
+
+Folders: `docs/tasks/076-screens/part-X/{before,after}/`, 84 PNGs each, the same set every time.
+
+The phase E frames have the same SHA-256 at every step, from `part-A/before` to `part-C/after` and on a further rerun: 28-board-column-menu D/L `4f82f28293d6…`, 72-stats-default D/L `533fd8c33719…`, D/D `91389824906b…`, M/L `7ba91688018d…`, 73-stats-empty D/L `65854fc591de…`.
+
+- Part A: 74 equal, 10 differ: 18, 25, 31, 32, 40, 41, 55, 56, 57, 58. Cause: capture flake. A same-code rerun (after vs. rerun) also differed in 02, 18, 31, 32, 40, 41, 45, 48, 55, 56, 57, 58. 25-board-loading is the Skeleton shimmer (max delta 1). None of these frames opens a Column menu, the only place `finalKind` draws.
+- Part B: 75 equal, 9 differ: 02, 30, 32, 41, 45, 48, 56, 57, 58. Cause: capture flake. The rerun differed in 02, 30, 31, 40, 45, 48, 58, 81. 56-task-lightbox after Part B is byte-equal to `part-A/before`, so the `part-B/before` capture was the outlier.
+- Part C: 74 equal, 10 differ: 02, 17, 32, 40, 45, 55, 56, 57, 58, 81. Cause: capture flake. The rerun differed in 02, 17, 30, 31, 32, 41, 45, 48, 57, 58. 55, 56 and 81 differed between same-code runs in Parts A and B.
+
+### Build output (AC-5, AC-8)
+
+From `go tool task build`, last run inside `verify` in Part C:
+
+- Entry: `dist/assets/index-DRcFwXyO.js` (1 739.94 kB). It has 0 matches of `recharts` or `BarChart` and names `StatsPage-BVxBSEUh.js` only as a dynamic import.
+- Lazy: `dist/assets/StatsPage-BVxBSEUh.js` (411.59 kB), which holds `recharts` and `BarChart`, with `dist/assets/StatsPage-C1EBT8_a.css` (14.51 kB: the `@mantine/charts` styles and the page classes).
+- After Part B (no charts yet): `StatsPage-DPZgocLf.js` 2.61 kB and `StatsPage-DFqdDZHz.css` 0.65 kB.
+
+### Oracles
+
+- AC-1: frame 28-board-column-menu, approved by the Owner at `ff74e6c`, byte-identical (hash above), with the `finalKind` values now from the real server (059). seed.md "Column ⋯ menus (phases C1, E)".
+- AC-2: P-6 (phase E), brief 9.2, 12.1 #18. The request body shape comes from the generated `ColumnPatch.finalKind` of `api/openapi.yaml`. Regression: `Column.test.tsx` "menu kind items".
+- AC-3: the P-6 phase E sentence "prefers the first Final column of the kind completion" and P-14. Regression: `moveToProjectDefaults.test.tsx` "prefers a completion column".
+- AC-4: frames 72 (D/L, D/D, M/L) and 73 (D/L), approved by the Owner at `ff74e6c`, byte-identical. The new `getStatistics` recordings come from the real server (060) and match seed.md "Statistics (phase E)" field by field:
+  - Tag series 630 / 435 / 300 / 40 min; W41 [450, 0, 120, 0], W42 [180, 435, 180, 40].
+  - Project series «Ремонт» 630, «Работа» 435, «Дом» 40.
+  - Completed: W41 3 (3 with a Deadline, 0 late), W42 1 (1, 0).
+  - October: `taskCount` 2, `medianRatio` 0.8833.
+  - `fresh` has only `other` and `untagged`, all 0.
+- AC-5: P-19, P-28, brief 6.1, 10.8 ("the route loads lazily"). The sidebar placement is the one drawn on the approved frames (10, 94 and others, byte-identical). The lazy load is shown by the chunk names above. Regression: `StatsPage.test.tsx` "sidebar item and lazy route" and "period switch".
+- AC-6: brief 10.8 and 12.1 #25. Frame 73 is approved (byte-identical). The per-block «Нет данных за этот период» has no frame, so its oracle is the brief 10.8 text and the Owner's review. Regression: `StatsPage.test.tsx` "blocks with and without data" and "too little data".
+- AC-7: frames 72 D/L, D/D, M/L, approved at `ff74e6c`, byte-identical after Part C, as AC-4.
+- AC-8: P-9 and brief 10.8. Approved frame 72 draws the y ticks «0 мин» … «16 ч» and the legend totals from the product code now. The chunk split is shown by the build output above. Regression: `StatsPage.test.tsx` "time chart ticks and legend".
+- AC-9: brief 10.8 and 12.1 #25. No frame exists, so the oracle is the brief text and the Owner's review. Regression: `StatsPage.test.tsx` "by projects".
+- AC-10: ADR 0008. `grep -rn "phase E\|Phase E" web/mockups/planned` prints nothing. `web/mockups/planned/` holds none of `features/stats/`, `src/features/stats/`, `api/stats.ts`, `data/stats.ts`, `src/components/AppShell/Sidebar.tsx`, `src/router.tsx`, `src/theme/theme.ts`, `src/features/board/ColumnMenu.tsx` (`git diff --stat main..HEAD`).
+
+### Screenshots
+
+The visual criteria are AC-1, AC-4 and AC-7. Their screenshots are `28-board-column-menu D light.png`, `72-stats-default D light.png`, `72-stats-default D dark.png`, `72-stats-default M light.png` and `73-stats-empty D light.png` in `docs/tasks/076-screens/part-C/after/`.
+
+All shots stay git-ignored in this checkout: `docs/tasks/076-screens/part-A/{before,after}/`, `part-B/{before,after}/` and `part-C/{before,after}/`, 84 PNGs each, from `go tool task mockups:shots`.
+
+### Follow-ups
+
+- Stale design docs: `docs/design/README.md` §2 rows `chart-1` … `chart-none` still say "planned theme override, `web/mockups/planned/src/theme/theme.ts`". Note 27 of the frame notes and the 049 wording of brief §13 still describe the planned Statistics data. The variables now live in `web/src/theme/theme.ts`, and the frames read the recordings. This task edits no design docs, so the Owner decides whether to update them.
+- `go tool task mockups:shots` flakes on overlay frames. A settle wait or a disabled backdrop blur in `web/mockups/scripts/shots.ts` would make the before/after proof exact.

@@ -88,4 +88,30 @@ describe('moveToProjectDefaults', () => {
     expect(defaultTargetColumnId([], false)).toBeNull();
     expect(defaultTargetColumnId([], true)).toBeNull();
   });
+
+  it('prefers a completion column', () => {
+    const kind = (item: Column, finalKind: Column['finalKind']): Column => ({ ...item, finalKind });
+    const open = column(51, 5, 'A', 0);
+    const cancelled = kind(column(52, 5, 'Отменено', 1, true), 'cancellation');
+    const done = kind(column(53, 5, 'Готово', 2, true), 'completion');
+
+    // AC-3 (P-6, P-14): a cancellation column before it does not win.
+    expect(defaultTargetColumnId([kind(open, null), cancelled, done], true)).toBe(53);
+
+    // Only cancellation columns: the first of them.
+    const cancelledToo = kind(column(54, 5, 'Отклонено', 2, true), 'cancellation');
+
+    expect(defaultTargetColumnId([kind(open, null), cancelled, cancelledToo], true)).toBe(52);
+
+    // No Final column: the first Column.
+    expect(defaultTargetColumnId([kind(open, null), kind(column(55, 5, 'B', 1), null)], true)).toBe(
+      51,
+    );
+
+    // A Task that is not Completed: the first Column.
+    expect(defaultTargetColumnId([kind(open, null), cancelled, done], false)).toBe(51);
+
+    // A Final column without `finalKind` (a server before phase E) counts as completion.
+    expect(defaultTargetColumnId([open, column(56, 5, 'Готово', 1, true)], true)).toBe(56);
+  });
 });

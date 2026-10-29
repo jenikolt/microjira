@@ -37,6 +37,17 @@ export const routes: RouteObject[] = [
                 element: <AgendaPage />,
                 handle: { titleKey: 'nav.agenda' } satisfies RouteHandle,
               },
+              {
+                // P-28, brief 10.8 and 11: `nav.stats` loads lazily with its
+                // chart packages; the first render waits for the module, and
+                // nothing shows meanwhile.
+                path: 'stats',
+                HydrateFallback: () => null,
+                lazy: async () => {
+                  const { StatsPage } = await import('./features/stats/StatsPage');
+                  return { Component: StatsPage };
+                },
+              },
               { path: 'plan', element: <DayPlanPage /> },
               { path: 'projects/:projectId', element: <BoardPage /> },
               { path: 'projects/:projectId/archive', element: <ArchivePage /> },

@@ -63,21 +63,6 @@ export const ru = {
         'Данные цикла будут удалены навсегда. Ежедневные резервные копии хранят их до 7 дней, скачанные архивы — до их удаления.',
     },
   },
-  task: {
-    ...productRu.task,
-    // Phase P (P-27, brief 7.3, 8.1, 8.7, 12.2).
-    recurrence: 'Повтор',
-    noRecurrence: 'Без повтора',
-    recurrenceDaily: 'Каждый день',
-    recurrenceWeekdays: 'По дням недели',
-    recurrenceMonthly: 'Каждый месяц',
-    recurrenceAfter: [
-      'Через {n} день после выполнения',
-      'Через {n} дня после выполнения',
-      'Через {n} дней после выполнения',
-    ],
-    recurrenceDays: 'Число дней',
-  },
   // Phase E (P-28, brief 10.8, 12.2); «0 из 3» is `board.filter.countOf`.
   stats: {
     weeks4: '4 недели',

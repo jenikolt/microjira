@@ -100,4 +100,3 @@ export function taskTagFields(title: string): {
 }
 
 export const boardPath = /^\/api\/v1\/projects\/\d+\/board$/;
-export const taskPath = /^\/api\/v1\/tasks\/\d+$/;

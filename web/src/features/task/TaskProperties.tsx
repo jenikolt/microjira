@@ -13,7 +13,7 @@ import {
 import { DatePicker, TimeInput } from '@mantine/dates';
 import { notifications } from '@mantine/notifications';
 import { useQueryClient } from '@tanstack/react-query';
-import { Calendar, CalendarDays, TriangleAlert } from 'lucide-react';
+import { Calendar, CalendarDays, Repeat, TriangleAlert } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { errorMessage } from '../../api/errors';
 import { getGetAgendaQueryKey } from '../../api/gen/endpoints/agenda/agenda';
@@ -21,13 +21,14 @@ import { getGetBoardQueryKey, useGetBoard } from '../../api/gen/endpoints/board/
 import { getListProjectsQueryKey } from '../../api/gen/endpoints/projects/projects';
 import { createTag, getListTagsQueryKey, useListTags } from '../../api/gen/endpoints/tags/tags';
 import { getGetTaskQueryKey, moveTask } from '../../api/gen/endpoints/tasks/tasks';
-import type { Importance, Task } from '../../api/gen/model';
+import type { Importance, Recurrence, Task } from '../../api/gen/model';
 import { type MessageKey, t } from '../../i18n/t';
 import { calendarLabelFormats, deadlineState, formatDeadline } from '../../lib/dates';
 import { DEADLINE_TEXT_COLOR } from '../board/DeadlineChip';
 import { PlanPicker } from '../plan/PlanPicker';
 import { useOwnerTimeZone } from '../settings/ownerTimeZone';
 import { deadlinePresets } from './deadlinePresets';
+import { RecurrencePicker, recurrenceLabel } from './RecurrencePicker';
 import type { TaskAutosave, TaskFieldsPatch } from './useTaskAutosave';
 
 /** The `HH:mm` of a Time entry value that is complete enough to save (A-7). */
@@ -59,7 +60,8 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
  * TaskProperties is the property block of the right pane (P-15, brief 8.1, 8.2):
  * `task.column` as a Select of the Board Columns that moves the Task,
  * `task.deadline` as a button with the Deadline in its state color and the P-7
- * popover, `task.plan` with its popover of P-24 (brief 8.1, 8.6), the
+ * popover, `task.recurrence` with its popover of P-27 (brief 8.1, 8.7),
+ * `task.plan` with its popover of P-24 (brief 8.1, 8.6), the
  * Importance and Tags rows of P-23 (brief 8.1, 8.8), and
  * `task.mute`. The move runs through `runExclusive`, so it never races a save
  * of the same Task (P-5, P-6). An Archived Task is read-only (P-13): every
@@ -195,6 +197,14 @@ export function TaskProperties({ task, autosave }: TaskPropertiesProps) {
           </Popover.Dropdown>
         </Popover>
       </Row>
+      <RecurrenceRow
+        // The field is optional until the contract close (api-planned.md, rule 3).
+        recurrence={task.recurrence ?? null}
+        archived={archived}
+        onChange={(recurrence) => {
+          void autosave.save({ recurrence });
+        }}
+      />
       <PlanRow
         planDate={task.planDate ?? null}
         archived={archived}
@@ -215,6 +225,54 @@ export function TaskProperties({ task, autosave }: TaskPropertiesProps) {
         />
       </Row>
     </Stack>
+  );
+}
+
+interface RecurrenceRowProps {
+  recurrence: Recurrence | null;
+  archived: boolean;
+  onChange: (recurrence: Recurrence | null) => void;
+}
+
+/** brief 8.7: the `task.recurrence` popover is 288 px wide. */
+const RECURRENCE_POPOVER_WIDTH = 288;
+
+/**
+ * RecurrenceRow is the row `task.recurrence` of brief 8.1: a Button like
+ * `task.deadline` with the rule label, or `task.noRecurrence` without a
+ * Recurrence. The popover of 8.7 stays open while the Owner picks. An Archived
+ * Task shows it disabled, like `task.deadline`.
+ */
+function RecurrenceRow({ recurrence, archived, onChange }: RecurrenceRowProps) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Row label={t('task.recurrence')}>
+      <Popover
+        position="bottom-end"
+        offset={8}
+        width={RECURRENCE_POPOVER_WIDTH}
+        opened={open}
+        onChange={setOpen}
+        trapFocus
+      >
+        <Popover.Target>
+          <Button
+            style={{ flex: 1 }}
+            variant="default"
+            justify="flex-start"
+            leftSection={<Repeat size={16} />}
+            disabled={archived}
+            onClick={() => setOpen((value) => !value)}
+          >
+            {recurrenceLabel(recurrence)}
+          </Button>
+        </Popover.Target>
+        <Popover.Dropdown p={12}>
+          <RecurrencePicker value={recurrence} onChange={onChange} />
+        </Popover.Dropdown>
+      </Popover>
+    </Row>
   );
 }
 

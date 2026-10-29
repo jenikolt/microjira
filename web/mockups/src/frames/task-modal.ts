@@ -47,13 +47,12 @@ export const taskModalFrames: FrameDef[] = [
     play: [{ action: 'click', target: { role: 'button', name: 'Не запланирована' } }],
   },
   {
-    // Phase P (brief 8.7): the «Повтор» popover of «Оплатить коммунальные
+    // Brief 8.7 (task 048, built by 074): the «Повтор» popover of «Оплатить коммунальные
     // услуги», whose Recurrence is «Каждый месяц» (seed.md "Recurrence").
     id: '47-task-recurrence',
     variants: ['D/L'],
     url: '/projects/<Дом>?task=<Оплатить коммунальные услуги>',
     instance: 'seed',
-    phases: ['P'],
     play: [{ action: 'click', target: { role: 'button', name: 'Каждый месяц' } }],
   },
   {
@@ -93,7 +92,6 @@ export const taskModalFrames: FrameDef[] = [
     variants: ['D/L', 'D/D', 'M/L', 'M/D'],
     url: landingUrl,
     instance: 'seed',
-    phases: ['P'],
   },
   {
     id: '51-task-modal-checklist',

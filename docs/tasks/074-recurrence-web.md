@@ -117,3 +117,57 @@ Global DoD in AGENTS.md, plus:
 - The weekday names come from `plan.weekdayNames` (072); if 072 named the key otherwise, use its name.
 - Completing a recurring Task creates the copy on the server; the Board and Agenda refetches that a move or «Готово» already trigger show it. Do not add a client-side copy or an extra invalidation unless a test shows a stale Board.
 - Recording again may also carry fields of later server tasks already on the base; the planned overrides of those phases render them on frames that do not list the phase. List each such difference with its field in the Report.
+
+## Report
+
+### What changed
+
+- `web/src/features/board/Card.tsx`: the `repeat` icon (12, `classes.metaItem`, icon only, Tooltip and aria-label `task.recurrence`). It is moved from the approved override. It sits between the Spent time / Estimate item and the Muted icon and shows only for `card.hasRecurrence === true`. The icon also counts for the meta row, as in the override.
+- `web/src/features/task/RecurrencePicker.tsx` (new): `recurrenceLabel` and `RecurrencePicker` of brief 8.7, moved from `web/mockups/planned/features/task/RecurrencePicker.tsx`. It uses the generated `Recurrence`, `RecurrenceKind` and `IsoWeekday`, the product `ru`, `plural`, `format` and `t`, and the weekday names of `plan.weekdayNames` (072).
+- `web/src/features/task/TaskProperties.tsx`: `RecurrenceRow` (Button with `repeat` 16, 288 px Popover, bottom-end, padding 12) right after «Срок». It shows on every Task with `task.recurrence ?? null` and is disabled on an Archived Task. The save is `autosave.save({ recurrence })`, with no cast: `TaskPatch.recurrence` is generated.
+- `web/src/i18n/ru.ts`: the phase P keys `task.recurrence`, `noRecurrence`, `recurrenceDaily`, `recurrenceWeekdays`, `recurrenceMonthly`, `recurrenceAfter` (one/few/many) and `recurrenceDays`. They are removed from `web/mockups/planned/src/i18n/ru.ts`, which no longer has a `task` block. The planned `CycleSection.tsx` (phase D) still reads `task.recurrenceDays`; it now gets the key from the product dictionary through the spread.
+- Mockups: the planned `src/features/board/Card.tsx`, `src/features/task/TaskProperties.tsx`, `features/task/RecurrencePicker.tsx`, `api/recurrence.ts` and `data/recurrence.ts` are deleted. `planned/data/index.ts` no longer joins the phase P `plannedBody`. `P` is removed from the `phases` of 21 (`pilot.ts`), 39 (`board.ts`), 47 and 50 (`task-modal.ts`). The comment of frame 47 says it is built by 074.
+- Tests: `Card.test.tsx` +1 (AC-2), `RecurrencePicker.test.tsx` 6 (AC-3), `TaskModal.test.tsx` +4 (AC-4).
+
+### Decisions
+
+- `OPTIMISTIC_FIELDS` is unchanged, so `recurrence` is not written early and `useTaskAutosave.ts` is untouched. The picker keeps its own checked rule while the Popover is open. The row Button shows the new rule as soon as the answer lands in the Task cache. This is the same rule as for `planDate`, `tagIds` and `importance`. The «По дням недели» rule of brief 8.7 holds: nothing is saved until a weekday is checked, and until then the row keeps the old rule.
+- The Chip order is sorted with `(a, b) => a - b` instead of the default `.sort()` of the override. For the ISO weekdays 1–7 the result is the same.
+- `web/mockups/planned/data/tags.ts`: the `taskPath` export is removed. Its only importer was the deleted `data/recurrence.ts`.
+- Product comments contain no Cyrillic (A-14.9, `check:cyrillic`). The comments that named «Повтор», «Без повтора» and the other rules by their Russian text now name the keys.
+- No client-side copy and no extra invalidation (Notes): a save already invalidates the Board, the Agenda, the Projects and the Plan queries, so the Card icon follows a change.
+
+### Deviations
+
+- `web/mockups/planned/data/tags.ts` (not in the Files table): the one dead export is removed (see Decisions). That is one hand-written file beyond the table.
+- Step 2: `go tool task mockups:fixtures` changed nothing. The base already holds recordings made after 057. They match step 2: on the «Дом» Board (`seed/get_projects_1_board.json`) `hasRecurrence` is `true` only on «Оплатить коммунальные услуги» and `false` on every other Card, and the «Работа» and «Ремонт» Boards have no `true`. `seed/get_tasks_1.json` («Оплатить коммунальные услуги») has `recurrence {kind: "monthly", weekdays: [], intervalDays: null}`; every other recorded Task has `null`.
+- The Task modal frames that do not list `P` (45, 46, 51–59) did not change. The row «Повтор» «Без повтора» was already on them before the move. The override showed the row when `task.recurrence !== undefined`, and the recordings already carry `recurrence: null` on every Task, so that check let the row through on every frame. Likewise the planned Card already read `hasRecurrence` from the recordings on every Board frame. So the move changes no picture.
+- The "before" shots were taken while `web/src/features/board/Card.tsx` and `TaskProperties.tsx` already had their edits. Both modules were still replaced by their planned overrides in the mockup build at that time, so those edits were not rendered.
+- Line counts: about 240 production lines (152 of them the moved `RecurrencePicker.tsx`), about 275 test lines, 10 hand-written files changed plus 5 deleted. This is under the budget.
+
+### AC-1: PNG hash comparison
+
+Hash lists are in the git-ignored `docs/tasks/074-screens/` (`before.sha256`, `after.sha256`, `after2.sha256`), next to the PNGs in `before/`, `after/` and `after2/` (a second after run).
+
+- Both runs write the same set of 84 PNGs (84 frame variants registered).
+- 77 of 84 are byte-identical between `before` and `after`. This includes every AC-1 variant: 21 D/L, M/L, M/D, 39 D/L, D/D, 47 D/L and 50 D/L, D/D, M/L, M/D.
+- 7 differ by bytes: 02 D/L, 18 D/L, 30 D/L, 31 D/L, 56 D/L, 57 D/L and 58 D/L. A pixel comparison (PIL `ImageChops.difference`, RGBA) finds **no differing pixel** in any of the 84 PNGs, between `before` and `after` and between `before` and `after2`. The byte differences come from the PNG encoding of the dialog and transition frames, which also vary from run to run: `after2` differs from `after` on 02, 18, 27, 31, 32, 41, 55, 56, 57 and 58, and 02 and 56 equal the before bytes again in `after2`. The same frames vary on the unchanged base, as the 073 Report records. No recorded field causes a difference: the recording did not change.
+
+### Oracles
+
+- AC-1: the frames approved by the Owner at `4e7a88a` (ADR 0008), compared by the hash lists of the same command before and after, plus the pixel comparison above. P-15 (P) for the row «Повтор» on every Task: it was already on the v1 Task modal frames (Deviations). For the 7 byte-only differences: the Owner, with the hash lists and PNGs in `docs/tasks/074-screens/`.
+- AC-2: P-4 (P), P-27, brief 7.3 and its 12.2 approval line (task 048 part B), seed.md "Tasks (phases B, C1, P)" (only «Оплатить коммунальные услуги» has a Recurrence, which the recorded «Дом» Board confirms), and `Card.hasRecurrence` in `api/openapi.yaml`. Pinned by `Card.test.tsx` "AC-2 Recurrence icon": the icon follows the Spent time / Estimate item and comes before the Muted icon, has the Tooltip «Повтор» and alone makes a meta row; `false` and a missing field show none.
+- AC-3: P-27, brief 8.7 and block P/1 of `api/openapi.yaml` (`Recurrence`: `weekdays` ascending and empty for every kind but `weekdays`, `intervalDays` 1–365 and `null` for every kind but `after_completion`). Pinned by `RecurrencePicker.test.tsx`: the labels for `null`, the three kinds and 1 / 2 / 5 days; «Каждый месяц», «Каждый день» and «Без повтора» saved at once; «По дням недели» saved only after a Chip is checked, ascending (`[5]`, then `[1, 5]`), and nothing saved when the last Chip is unchecked; «Через N дней после выполнения» saves 1 first, then 5 and 365, never outside 1–365.
+- AC-4: P-15 (P), brief 8.1 and seed.md "Tasks (phases B, C1, P)" («Оплатить коммунальные услуги» «Каждый месяц»; the recorded `seed/get_tasks_1.json`). Pinned by `TaskModal.test.tsx` "Recurrence row (P-27)": the row is the next sibling of the «Срок» row and reads «Каждый месяц»; picking «Без повтора» sends `{recurrence: null, version: 1}`; `recurrence: null` and a missing field read «Без повтора»; an Archived Task shows the Button disabled.
+- AC-5: ADR 0008. `git diff --stat main` shows the five planned files deleted. A search of `web/mockups/planned/src/i18n/ru.ts` finds no `recurrence` key. A search of `web/mockups/src/frames/` finds no `'P'`. `web/mockups/planned/data/index.ts` imports `cycle.ts`, `plan.ts`, `stats.ts` and `tags.ts` only.
+- DoD: `git diff --stat main -- api internal web/src/api/gen web/mockups/fixtures/recorded` is empty.
+
+### Visual criteria
+
+There is no new visual target: the product Card and Task properties must look like the approved overrides. The proof is the AC-1 comparison of the `go tool task mockups:shots` PNGs in `docs/tasks/074-screens/`: frames 21 ×3, 39 ×2, 47 and 50 ×4 are byte-identical, and every PNG is pixel-identical.
+
+### Follow-ups
+
+- `docs/design/README.md` note 25 and the frame 39 / 47 rows still describe phase P as planned data from `web/mockups/planned/data/recurrence.ts`. They are outside this task's Files; a docs task can rewrite them as built.
+- `web/mockups/src/frames/CardStatesSheet.tsx` still says "(phases B, P)" in its doc comment. Both phases are built now.
+- The run-to-run byte differences of the dialog and transition frames remain (see the 073 follow-ups).

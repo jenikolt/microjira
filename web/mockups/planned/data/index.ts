@@ -2,13 +2,12 @@ import type { DayPlan } from '@product/api/gen/model';
 import type { StatisticsPeriod } from '../api/stats.ts';
 import { seedCycle } from './cycle.ts';
 import { cycleDayPlan, type PlanIds, plannedConflicts, plannedDraft } from './plan.ts';
-import { plannedBody as recurrenceBody } from './recurrence.ts';
 import { finalKind, plannedStatistics } from './stats.ts';
 import { boardPath, plannedTags } from './tags.ts';
 
 /*
  * The planned data of every phase in one place for the fixture API (ADR 0008):
- * phase P (`./recurrence.ts`, task 048), phase C2 (`./plan.ts`) and phase E
+ * phase C2 (`./plan.ts`) and phase E
  * (`./stats.ts`, task 049), phase D (`./plan.ts`, `./cycle.ts`, task 050); the seed Tags
  * of `./tags.ts` (task 046) for the phases that read them. A frame gets the
  * planned data of the phases its `phases` hold, and no other.
@@ -18,18 +17,17 @@ const dayPlanPath = '/api/v1/plan';
 
 /**
  * plannedBody adds the planned fields of the frame's phases to a recorded JSON
- * answer: phase P the Recurrence of a Card and a Task; phase E `finalKind` on
- * every Column of a Board; phase D the design-only Day plan of frame 19 on the
- * recorded one. The planning fields of task 047 come with the recordings
- * (task 072).
+ * answer: phase E `finalKind` on every Column of a Board; phase D the
+ * design-only Day plan of frame 19 on the recorded one. The planning fields of
+ * task 047 come with the recordings (task 072), and so does the Recurrence of
+ * phase P (task 074).
  */
 export function plannedBody(phases: string[], path: string, body: unknown, ids: PlanIds): unknown {
   if (phases.includes('D') && path === dayPlanPath) {
     return cycleDayPlan(body as DayPlan, ids);
   }
 
-  const withKinds = kindBody(phases, path, body);
-  return recurrenceBody(phases, path, withKinds);
+  return kindBody(phases, path, body);
 }
 
 /** Phase E (block E/2): the kind of each Final column of a recorded Board, `null` elsewhere. */

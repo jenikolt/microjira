@@ -255,6 +255,18 @@ export const ru = {
     // P-24, brief 8.1, 8.6.
     plan: 'План',
     notPlanned: 'Не запланирована',
+    // P-27, brief 7.3, 8.1, 8.7.
+    recurrence: 'Повтор',
+    noRecurrence: 'Без повтора',
+    recurrenceDaily: 'Каждый день',
+    recurrenceWeekdays: 'По дням недели',
+    recurrenceMonthly: 'Каждый месяц',
+    recurrenceAfter: [
+      'Через {n} день после выполнения',
+      'Через {n} дня после выполнения',
+      'Через {n} дней после выполнения',
+    ],
+    recurrenceDays: 'Число дней',
   },
   deadline: {
     nextMonday: 'Понедельник',

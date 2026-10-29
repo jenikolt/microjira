@@ -2,7 +2,7 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Text, Tooltip } from '@mantine/core';
-import { BellOff, ChevronsUp, CircleCheck, ListChecks, Paperclip } from 'lucide-react';
+import { BellOff, ChevronsUp, CircleCheck, ListChecks, Paperclip, Repeat } from 'lucide-react';
 import { useCallback } from 'react';
 import { useListTags } from '../../api/gen/endpoints/tags/tags';
 import type { Card as CardModel, Column as ColumnModel } from '../../api/gen/model';
@@ -87,6 +87,9 @@ export function Card({ card, columns, columnCardIds, dragDisabled, overlay = fal
   const tagIds = card.tagIds ?? [];
   // Only a high effective Importance shows; low and normal show nothing (P-23).
   const high = card.effectiveImportance === 'high';
+  // Only a Task with a Recurrence shows the icon (P-27); the field is optional
+  // until the contract close (api-planned.md, rule 3).
+  const recurring = card.hasRecurrence === true;
   // Item 4 of brief 7.3 counts: a Card whose only meta item is the Spent time
   // and Estimate pair still renders its meta row (P-9).
   const hasTime = spentEstimateView(card.spentMinutes, card.estimateMinutes) !== null;
@@ -96,6 +99,7 @@ export function Card({ card, columns, columnCardIds, dragDisabled, overlay = fal
     card.checklistTotal > 0 ||
     card.attachmentCount > 0 ||
     hasTime ||
+    recurring ||
     card.muted;
   const reducedMotion = useReducedMotion();
   const {
@@ -204,6 +208,14 @@ export function Card({ card, columns, columnCardIds, dragDisabled, overlay = fal
               spentMinutes={card.spentMinutes}
               estimateMinutes={card.estimateMinutes}
             />
+          ) : null}
+          {/* The Recurrence icon goes between items 4 and 5 of brief 7.3. */}
+          {recurring ? (
+            <Tooltip label={t('task.recurrence')}>
+              <span className={classes.metaItem} role="img" aria-label={t('task.recurrence')}>
+                <Repeat size={12} />
+              </span>
+            </Tooltip>
           ) : null}
           {card.muted ? (
             <Tooltip label={t('task.mute')}>

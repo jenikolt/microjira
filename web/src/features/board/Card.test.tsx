@@ -454,4 +454,69 @@ describe('Card', () => {
     expect(metaItems('Купить продукты на неделю')).toEqual(['Завтра', '2/5']);
     expect(metaItems('Оплатить коммунальные услуги')).toEqual(['Вчера']);
   });
+
+  it('AC-2 Recurrence icon', async () => {
+    const user = userEvent.setup();
+
+    // seed.md "Tasks (phases B, C1, P)": «Оплатить коммунальные услуги» repeats
+    // «Каждый месяц». The test also mutes it and gives it a Spent time and an
+    // Estimate, so the icon sits between items 4 and 5 of brief 7.3.
+    serveBoard({
+      ...home,
+      cards: home.cards.map((card: Card): Card => {
+        switch (card.id) {
+          case 101:
+            return {
+              ...card,
+              hasRecurrence: true,
+              muted: true,
+              spentMinutes: 30,
+              estimateMinutes: 60,
+            };
+          // A Task with a Recurrence and no other meta item still gets the row.
+          case 103:
+            return { ...card, hasRecurrence: true };
+          case 102:
+            return { ...card, hasRecurrence: false };
+          // 104 keeps the answer without the field (contract rule 3).
+          default:
+            return card;
+        }
+      }),
+    });
+
+    renderRoute('/projects/1');
+
+    await screen.findByRole('heading', { level: 1 });
+
+    const card = cardNode('Оплатить коммунальные услуги');
+    const icon = within(card).getByRole('img', { name: 'Повтор' });
+    const items = Array.from(card.querySelectorAll(`.${cardClasses.meta} > *`));
+    const time = timeItem('Оплатить коммунальные услуги');
+    const muted = within(card).getByRole('img', { name: 'Не напоминать' });
+
+    // P-4 (P), brief 7.3: icon only, dimmed like every meta item, after the
+    // Spent time / Estimate item and before the Muted icon.
+    expect(icon).toHaveClass(cardClasses.metaItem);
+    expect(icon.textContent).toBe('');
+    expect(icon.querySelector('svg')).not.toBeNull();
+    expect(items.indexOf(icon)).toBe(items.indexOf(time) + 1);
+    expect(items.indexOf(muted)).toBe(items.indexOf(icon) + 1);
+
+    // The Tooltip says «Повтор».
+    await user.hover(icon);
+
+    expect(await screen.findByText('Повтор')).toBeInTheDocument();
+
+    // The icon alone renders the meta row.
+    expect(
+      within(cardNode('Записаться к стоматологу')).getByRole('img', { name: 'Повтор' }),
+    ).toBeInTheDocument();
+
+    // `false` and a missing field show no icon.
+    expect(
+      within(cardNode('Купить продукты на неделю')).queryByRole('img', { name: 'Повтор' }),
+    ).toBeNull();
+    expect(within(cardNode('Разобрать балкон')).queryByRole('img', { name: 'Повтор' })).toBeNull();
+  });
 });

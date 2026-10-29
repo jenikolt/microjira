@@ -1,21 +1,19 @@
 import { Chip, Group, NumberInput, Radio, Stack } from '@mantine/core';
-import type { IsoWeekday } from '@product/api/gen/model';
-import { plural } from '@product/i18n/plural';
 import { useState } from 'react';
-import type { Recurrence, RecurrenceKind } from '../../api/recurrence';
-import { ru } from '../../src/i18n/ru';
-import { format, t } from '../../src/i18n/t';
+import type { IsoWeekday, Recurrence, RecurrenceKind } from '../../api/gen/model';
+import { plural } from '../../i18n/plural';
+import { ru } from '../../i18n/ru';
+import { format, t } from '../../i18n/t';
 
 /*
- * The «Повтор» picker of phase P (ADR 0008, task 048; P-27, brief 8.7): the
- * Task modal row «Повтор» shows it in a Popover. The web task of phase P
- * moves it into `web/src/features/task/`.
+ * The `task.recurrence` picker (P-27, brief 8.7): the Task modal row
+ * `task.recurrence` shows it in a Popover.
  */
 
-/** The `Radio` value of «Без повтора»; the other values are the `RecurrenceKind`s. */
+/** The `Radio` value of `task.noRecurrence`; the other values are the `RecurrenceKind`s. */
 const NONE = 'none';
 
-/** P-27: the N of «Через N дней после выполнения», 1 to 365 (block P/1). */
+/** P-27: the N of `task.recurrenceAfter`, 1 to 365 (block P/1). */
 const MIN_DAYS = 1;
 const MAX_DAYS = 365;
 
@@ -25,14 +23,14 @@ const daysWidth = 120;
 /** The weekdays of P-24, Monday first: `plan.weekdayNames` by ISO number. */
 const WEEKDAYS: IsoWeekday[] = [1, 2, 3, 4, 5, 6, 7];
 
-/** afterCompletionLabel is «Через N дней после выполнения» with N in its one/few/many form. */
+/** afterCompletionLabel is `task.recurrenceAfter` with N in its one/few/many form. */
 function afterCompletionLabel(days: number): string {
   return format(plural(days, ru.task.recurrenceAfter), { n: days });
 }
 
 /**
- * recurrenceLabel is the text of the «Повтор» row (brief 8.1): the rule
- * label, or «Без повтора» without a Recurrence.
+ * recurrenceLabel is the text of the `task.recurrence` row (brief 8.1): the
+ * rule label, or `task.noRecurrence` without a Recurrence.
  */
 export function recurrenceLabel(recurrence: Recurrence | null): string {
   if (recurrence === null) {
@@ -58,11 +56,12 @@ export interface RecurrencePickerProps {
 }
 
 /**
- * RecurrencePicker is the body of the «Повтор» popover (brief 8.7): the five
- * rules as a vertical `Radio.Group`, the weekday Chips under «По дням недели»
- * and the N field under «Через N дней после выполнения» while they are
- * checked. Each change saves at once; «По дням недели» saves once a weekday is
- * checked, and until then the Task keeps its old rule (12.1 #27).
+ * RecurrencePicker is the body of the `task.recurrence` popover (brief 8.7):
+ * the five rules as a vertical `Radio.Group`, the weekday Chips under
+ * `task.recurrenceWeekdays` and the N field under `task.recurrenceAfter` while
+ * they are checked. Each change saves at once; `task.recurrenceWeekdays` saves
+ * once a weekday is checked, and until then the Task keeps its old rule
+ * (12.1 #27).
  */
 export function RecurrencePicker({ value, onChange }: RecurrencePickerProps) {
   const [kind, setKind] = useState<RecurrenceKind | typeof NONE>(value?.kind ?? NONE);
@@ -101,7 +100,7 @@ export function RecurrencePicker({ value, onChange }: RecurrencePickerProps) {
             multiple
             value={weekdays.map(String)}
             onChange={(values) => {
-              const next = values.map(Number).sort() as IsoWeekday[];
+              const next = values.map(Number).sort((a, b) => a - b) as IsoWeekday[];
               setWeekdays(next);
 
               if (next.length > 0) {

@@ -301,6 +301,8 @@ export const ru = {
         'Telegram не принимает этот адрес в кнопке — ссылки будут приходить текстом',
       testSent: 'Тестовое сообщение отправлено',
       testFailed: 'Не удалось отправить тестовое сообщение',
+      // P-26.1: the quick capture target, a Project and a Column.
+      capture: 'Задачи из Telegram',
     },
     notifications: {
       title: 'Уведомления',

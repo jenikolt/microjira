@@ -85,7 +85,7 @@ Work one task at a time, as AGENTS.md "Working a task" says. Pick the first task
 | 070 | [Auto-archive in the web app](070-auto-archive-web.md) | 051, 069 | 1 | done | (phase A) Settings «Архив»; a save on a Task archived meanwhile shows the notice and the Archived view; frames 48, 80. |
 | 071 | [Tags and Importance in the web app](071-tags-web.md) | 052, 066, 067, 068, 070 | 3 | done | (phase B) Card Tag row and Importance icon, Tag filter; Task modal «Важность», «Теги»; Settings «Теги» with its dialogs. |
 | 072 | [The Day plan in the web app](072-day-plan-web.md) | 054, 071 | 4 | done | (phase C1) Pool columns and «В план…»; `/plan` with the day switcher and groups; «Добавить из пула»; «Правила дней» and Day capacity. |
-| 073 | [Telegram settings in the web app](073-telegram-settings-web.md) | 055, 072 | 2 | todo | (phase T) «Задачи из Telegram» and «Кнопки в напоминаниях» in Settings; frames 80, 84. |
+| 073 | [Telegram settings in the web app](073-telegram-settings-web.md) | 055, 072 | 2 | in-progress | (phase T) «Задачи из Telegram» and «Кнопки в напоминаниях» in Settings; frames 80, 84. |
 | 074 | [Recurrence in the web app](074-recurrence-web.md) | 057, 073 | 1 | todo | (phase P) The Card `repeat` icon and the Task modal row «Повтор» with its popover; frames 21, 39, 47, 50. |
 | 075 | [The Plan draft in the web app](075-plan-draft-web.md) | 058, 074 | 1 | todo | (phase C2) «Предложить план», the draft block with reason chips, «Принять всё», «Принять», «Убрать»; frame 16. |
 | 076 | [Statistics and the Final column kind in the web app](076-statistics-web.md) | 060, 075 | 3 | todo | (phase E) Column ⋯ «Выполнено» / «Отменено»; `/stats` with its chart blocks; frames 28, 72, 73. |

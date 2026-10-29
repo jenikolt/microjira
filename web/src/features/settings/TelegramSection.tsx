@@ -14,6 +14,7 @@ import {
   useUnlinkTelegram,
 } from '../../api/gen/endpoints/telegram/telegram';
 import { t } from '../../i18n/t';
+import { CaptureTargetField } from './CaptureTargetField';
 
 /** The status line of brief §10.5: an icon 16 next to a 13/20 text, 8 px apart. */
 const statusGap = 8;
@@ -26,7 +27,8 @@ const qrSize = 160;
  * section: the H2 title, one status line for the state of the Bot (P-16.1) and
  * the actions that belong to it. While the state is `pending` the page polls
  * the status every two seconds, and the deep link of the last link request
- * stays on screen.
+ * stays on screen. While a chat is Linked (brief 12.1 #20), the phase T settings
+ * follow 16 px under the actions.
  */
 export function TelegramSection() {
   const queryClient = useQueryClient();
@@ -245,6 +247,11 @@ export function TelegramSection() {
       <Stack gap={12} mt={12}>
         {body}
       </Stack>
+      {data?.state === 'linked' ? (
+        <Stack gap={16} mt={16}>
+          <CaptureTargetField />
+        </Stack>
+      ) : null}
     </Box>
   );
 }

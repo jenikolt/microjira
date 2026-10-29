@@ -2,13 +2,14 @@ import { designCycle } from '../../planned/data/cycle.ts';
 import type { FrameDef, RequestOverride } from './types.ts';
 
 /**
- * The recorded settings plus the planned fields: (phase T, T/2) the quick
- * capture target «Дом» · «Сделать» (P-26.1) and the P-16.3 Reminder buttons
- * (P-26.3). `autoArchiveDays`, the P-13 default «Через 7 дней», is a built
- * field (task 070); it stays here because this override replaces the whole
- * Settings answer, until task 073 replaces it with the recorded one.
+ * The frame 84 base: the `settings-linked` Settings answer as recorded
+ * (`fixtures/recorded/settings-linked/get_settings.json`), which the frame 84
+ * override replaces as a whole body. The fixture API answers a body or a
+ * recording, never a merge of both, so the base repeats the recording.
  */
-const plannedBody = {
+const frame84Base = {
+  autoArchiveDays: 7,
+  dayCapacityMinutes: 240,
   digestTime: '09:00',
   lastBackupAt: 1791936000000,
   notificationsEnabled: true,
@@ -16,17 +17,13 @@ const plannedBody = {
   quietEnabled: true,
   quietFrom: '23:00',
   quietTo: '08:00',
-  reminderLeadMinutes: 60,
-  timeZone: 'Europe/Moscow',
-  autoArchiveDays: 7,
-  telegramCaptureProjectId: 1,
-  telegramCaptureColumnId: 1,
   reminderButtonsBefore: ['done', 'open'],
   reminderButtonsDue: ['done', 'tomorrow', 'open'],
+  reminderLeadMinutes: 60,
+  telegramCaptureColumnId: 1,
+  telegramCaptureProjectId: 1,
+  timeZone: 'Europe/Moscow',
 };
-
-/** No method: the no-op save of the Settings page answers the same body. */
-const plannedSettings: RequestOverride = { path: '/api/v1/settings', body: plannedBody };
 
 /**
  * Phase T: the Column Select of «Задачи из Telegram» reads the «Дом» Board,
@@ -56,7 +53,7 @@ export const settingsFrames: FrameDef[] = [
     instance: 'settings-linked',
     fullPage: true,
     phases: ['T', 'D'],
-    overrides: [plannedSettings, homeBoard],
+    overrides: [homeBoard],
   },
   {
     // Design-only sheet: the Telegram section of the product five times, each
@@ -90,7 +87,7 @@ export const settingsFrames: FrameDef[] = [
     instance: 'settings-linked',
     fullPage: true,
     phases: ['T', 'D'],
-    overrides: [plannedSettings, homeBoard],
+    overrides: [homeBoard],
     play: [{ action: 'click', target: { role: 'button', name: 'нет сил' } }],
   },
   {
@@ -102,7 +99,7 @@ export const settingsFrames: FrameDef[] = [
     instance: 'settings-linked',
     fullPage: true,
     phases: ['T', 'D'],
-    overrides: [plannedSettings, homeBoard],
+    overrides: [homeBoard],
     play: [
       { action: 'hover', target: { css: '[data-tag-row="работа"]' } },
       { action: 'click', target: { css: '[data-tag-row="работа"] button[aria-label="Удалить"]' } },
@@ -123,7 +120,7 @@ export const settingsFrames: FrameDef[] = [
       {
         path: '/api/v1/settings',
         body: {
-          ...plannedBody,
+          ...frame84Base,
           reminderButtonsBefore: ['done', 'plus_hour', 'open'],
           reminderButtonsDue: [
             'done',

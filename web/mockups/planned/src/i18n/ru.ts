@@ -43,8 +43,7 @@ export const ru = {
     ...productRu.settings,
     telegram: {
       ...productRu.settings.telegram,
-      // Phase T (P-26.1, P-26.3, brief 10.5, 12.2).
-      capture: 'Задачи из Telegram',
+      // Phase T (P-26.3, brief 10.5, 12.2).
       reminderButtons: 'Кнопки в напоминаниях',
       reminderButtonsHelp: 'До 6 кнопок, по две в ряд',
       before: 'До срока',

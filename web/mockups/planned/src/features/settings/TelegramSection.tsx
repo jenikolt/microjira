@@ -1,11 +1,9 @@
 import { ActionIcon, Box, Input, Select, SimpleGrid, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { errorMessage } from '@product/api/errors';
-import { useGetBoard } from '@product/api/gen/endpoints/board/board';
-import { useListProjects } from '@product/api/gen/endpoints/projects/projects';
 import { useGetSettings } from '@product/api/gen/endpoints/settings/settings';
 import { useGetTelegramStatus } from '@product/api/gen/endpoints/telegram/telegram';
-import type { Settings, SettingsPatch } from '@product/api/gen/model';
+import type { ReminderButton, SettingsPatch } from '@product/api/gen/model';
 import { TelegramSection as ProductTelegramSection } from '@product/features/settings/TelegramSection';
 import { useSaveSettings } from '@product/features/settings/useSaveSettings';
 import { useIsMobile } from '@product/lib/useIsMobile';
@@ -14,9 +12,9 @@ import { useEffect, useState } from 'react';
 import { t } from '../../i18n/t';
 
 /*
- * The planned Telegram section (ADR 0008): the product section of `web/src`
- * and, in the `linked` state only (brief 12.1 #20), the phase T settings of
- * P-26.1 and P-26.3 (task 048), 16 px under the actions.
+ * The planned Telegram section (ADR 0008): the product section of `web/src`,
+ * which holds «Задачи из Telegram» (task 073), and, in the `linked` state only
+ * (brief 12.1 #20), the phase T setting of P-26.3 (task 048), 16 px under it.
  */
 
 /** api-planned.md block T/1: a Reminder button of P-26.3, in the P-26.3 order. */
@@ -29,25 +27,11 @@ const REMINDER_BUTTONS = [
   'plan_today',
   'next_column',
   'open',
-] as const;
-type ReminderButton = (typeof REMINDER_BUTTONS)[number];
-
-/** api-planned.md blocks T/2 and T/3: the quick capture target and the Reminder buttons. */
-type PlannedSettings = Settings & {
-  telegramCaptureProjectId?: number | null;
-  telegramCaptureColumnId?: number | null;
-  reminderButtonsBefore?: ReminderButton[];
-  reminderButtonsDue?: ReminderButton[];
-};
-type PlannedSettingsPatch = SettingsPatch & {
-  telegramCaptureColumnId?: number | null;
-  reminderButtonsBefore?: ReminderButton[];
-  reminderButtonsDue?: ReminderButton[];
-};
+] as const satisfies readonly ReminderButton[];
 
 /** P-26.3: at most 6 buttons per Reminder kind. */
 const MAX_BUTTONS = 6;
-/** brief 10.5: the capture Selects and the add Select; the button grid. */
+/** brief 10.5: the add Select; the button grid. */
 const selectWidth = 196;
 // brief 10.5 gave 400; the Owner widened it to 480 in the 048 review, so the
 // longest P-26.3 name «В следующую колонку» fits its 236 px item.
@@ -55,7 +39,7 @@ const gridWidth = 480;
 
 /**
  * TelegramSection is the Telegram block of P-18: the product section, plus
- * «Задачи из Telegram» and «Кнопки в напоминаниях» while a chat is Linked.
+ * «Кнопки в напоминаниях» while a chat is Linked.
  */
 export function TelegramSection() {
   const status = useGetTelegramStatus();
@@ -68,7 +52,7 @@ export function TelegramSection() {
   );
 }
 
-/** The phase T settings of brief 10.5, 16 px apart; each change saves at once. */
+/** The phase T setting of brief 10.5, 16 px under the product section; each change saves at once. */
 function TelegramAdditions() {
   const { data } = useGetSettings();
 
@@ -76,11 +60,8 @@ function TelegramAdditions() {
     return null;
   }
 
-  const settings = data as PlannedSettings;
-
   return (
     <Stack gap={16} mt={16}>
-      <CaptureTarget settings={settings} />
       <Input.Wrapper
         label={t('settings.telegram.reminderButtons')}
         description={t('settings.telegram.reminderButtonsHelp')}
@@ -88,12 +69,12 @@ function TelegramAdditions() {
         <Stack gap={12} mt={8}>
           <ButtonList
             label={t('settings.telegram.before')}
-            stored={settings.reminderButtonsBefore ?? []}
+            stored={data.reminderButtonsBefore ?? []}
             patch={(buttons) => ({ reminderButtonsBefore: buttons })}
           />
           <ButtonList
             label={t('settings.telegram.due')}
-            stored={settings.reminderButtonsDue ?? []}
+            stored={data.reminderButtonsDue ?? []}
             patch={(buttons) => ({ reminderButtonsDue: buttons })}
           />
         </Stack>
@@ -102,78 +83,11 @@ function TelegramAdditions() {
   );
 }
 
-/**
- * CaptureTarget is «Задачи из Telegram» of P-26.1: a Project, then a Column of
- * its Board. A new Project takes its Pool column, else its first Column.
- */
-function CaptureTarget({ settings }: { settings: PlannedSettings }) {
-  const mobile = useIsMobile();
-  const { save } = useSaveSettings();
-  const projects = useListProjects();
-  const [projectId, setProjectId] = useState(settings.telegramCaptureProjectId ?? null);
-  const [columnId, setColumnId] = useState(settings.telegramCaptureColumnId ?? null);
-  const board = useGetBoard(projectId ?? 0, { query: { enabled: projectId !== null } });
-  const columns = board.data?.columns ?? [];
-
-  useEffect(() => {
-    if (columns.length === 0 || columns.some((column) => column.id === columnId)) {
-      return;
-    }
-
-    const pool = columns.find((column) => (column as { pool?: boolean }).pool === true);
-    choose((pool ?? columns[0]).id);
-  });
-
-  function choose(id: number) {
-    const patch: PlannedSettingsPatch = { telegramCaptureColumnId: id };
-    setColumnId(id);
-    save(patch).catch((failure: unknown) => {
-      notifications.show({ color: 'red', message: errorMessage(failure) });
-    });
-  }
-
-  const width = mobile ? '100%' : selectWidth;
-
-  return (
-    <Input.Wrapper label={t('settings.telegram.capture')}>
-      <Box mt={4} style={{ display: 'flex', flexDirection: mobile ? 'column' : 'row', gap: 8 }}>
-        <Select
-          aria-label={t('task.project')}
-          w={width}
-          data={(projects.data ?? []).map((project) => ({
-            value: String(project.id),
-            label: project.name,
-          }))}
-          value={projectId === null ? null : String(projectId)}
-          allowDeselect={false}
-          onChange={(value) => {
-            if (value !== null && Number(value) !== projectId) {
-              setProjectId(Number(value));
-            }
-          }}
-        />
-        <Select
-          aria-label={t('task.column')}
-          w={width}
-          data={columns.map((column) => ({ value: String(column.id), label: column.name }))}
-          value={columnId === null ? null : String(columnId)}
-          allowDeselect={false}
-          onChange={(value) => {
-            if (value !== null && Number(value) !== columnId) {
-              choose(Number(value));
-            }
-          }}
-        />
-      </Box>
-    </Input.Wrapper>
-  );
-}
-
 interface ButtonListProps {
   /** The sub-label: «До срока» or «Срок наступил». */
   label: string;
   stored: ReminderButton[];
-  patch: (buttons: ReminderButton[]) => PlannedSettingsPatch;
+  patch: (buttons: ReminderButton[]) => SettingsPatch;
 }
 
 /**

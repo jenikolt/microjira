@@ -1,0 +1,247 @@
+{
+  "from": "2026-08-24",
+  "months": [
+    {
+      "medianRatio": null,
+      "month": "2026-08",
+      "taskCount": 0
+    },
+    {
+      "medianRatio": null,
+      "month": "2026-09",
+      "taskCount": 0
+    },
+    {
+      "medianRatio": 0.8833333333333333,
+      "month": "2026-10",
+      "taskCount": 2
+    }
+  ],
+  "period": 8,
+  "projectSeries": [
+    {
+      "id": 3,
+      "kind": "project",
+      "totalMinutes": 630
+    },
+    {
+      "id": 2,
+      "kind": "project",
+      "totalMinutes": 435
+    },
+    {
+      "id": 1,
+      "kind": "project",
+      "totalMinutes": 40
+    },
+    {
+      "id": null,
+      "kind": "other",
+      "totalMinutes": 0
+    }
+  ],
+  "tagSeries": [
+    {
+      "id": 8,
+      "kind": "tag",
+      "totalMinutes": 630
+    },
+    {
+      "id": 6,
+      "kind": "tag",
+      "totalMinutes": 435
+    },
+    {
+      "id": 2,
+      "kind": "tag",
+      "totalMinutes": 300
+    },
+    {
+      "id": 3,
+      "kind": "tag",
+      "totalMinutes": 40
+    },
+    {
+      "id": null,
+      "kind": "other",
+      "totalMinutes": 0
+    },
+    {
+      "id": null,
+      "kind": "untagged",
+      "totalMinutes": 0
+    }
+  ],
+  "to": "2026-10-18",
+  "weeks": [
+    {
+      "completedCount": 0,
+      "completedLateCount": 0,
+      "completedWithDeadlineCount": 0,
+      "from": "2026-08-24",
+      "projectMinutes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "tagMinutes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "week": "2026-W35"
+    },
+    {
+      "completedCount": 0,
+      "completedLateCount": 0,
+      "completedWithDeadlineCount": 0,
+      "from": "2026-08-31",
+      "projectMinutes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "tagMinutes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "week": "2026-W36"
+    },
+    {
+      "completedCount": 0,
+      "completedLateCount": 0,
+      "completedWithDeadlineCount": 0,
+      "from": "2026-09-07",
+      "projectMinutes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "tagMinutes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "week": "2026-W37"
+    },
+    {
+      "completedCount": 0,
+      "completedLateCount": 0,
+      "completedWithDeadlineCount": 0,
+      "from": "2026-09-14",
+      "projectMinutes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "tagMinutes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "week": "2026-W38"
+    },
+    {
+      "completedCount": 0,
+      "completedLateCount": 0,
+      "completedWithDeadlineCount": 0,
+      "from": "2026-09-21",
+      "projectMinutes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "tagMinutes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "week": "2026-W39"
+    },
+    {
+      "completedCount": 0,
+      "completedLateCount": 0,
+      "completedWithDeadlineCount": 0,
+      "from": "2026-09-28",
+      "projectMinutes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "tagMinutes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "week": "2026-W40"
+    },
+    {
+      "completedCount": 3,
+      "completedLateCount": 0,
+      "completedWithDeadlineCount": 3,
+      "from": "2026-10-05",
+      "projectMinutes": [
+        450,
+        0,
+        0,
+        0
+      ],
+      "tagMinutes": [
+        450,
+        0,
+        120,
+        0,
+        0,
+        0
+      ],
+      "week": "2026-W41"
+    },
+    {
+      "completedCount": 1,
+      "completedLateCount": 0,
+      "completedWithDeadlineCount": 1,
+      "from": "2026-10-12",
+      "projectMinutes": [
+        180,
+        435,
+        40,
+        0
+      ],
+      "tagMinutes": [
+        180,
+        435,
+        180,
+        40,
+        0,
+        0
+      ],
+      "week": "2026-W42"
+    }
+  ]
+}
+

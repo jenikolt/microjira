@@ -1,0 +1,156 @@
+{
+  "from": "2026-08-24",
+  "months": [
+    {
+      "medianRatio": null,
+      "month": "2026-08",
+      "taskCount": 0
+    },
+    {
+      "medianRatio": null,
+      "month": "2026-09",
+      "taskCount": 0
+    },
+    {
+      "medianRatio": null,
+      "month": "2026-10",
+      "taskCount": 0
+    }
+  ],
+  "period": 8,
+  "projectSeries": [
+    {
+      "id": null,
+      "kind": "other",
+      "totalMinutes": 0
+    }
+  ],
+  "tagSeries": [
+    {
+      "id": null,
+      "kind": "other",
+      "totalMinutes": 0
+    },
+    {
+      "id": null,
+      "kind": "untagged",
+      "totalMinutes": 0
+    }
+  ],
+  "to": "2026-10-18",
+  "weeks": [
+    {
+      "completedCount": 0,
+      "completedLateCount": 0,
+      "completedWithDeadlineCount": 0,
+      "from": "2026-08-24",
+      "projectMinutes": [
+        0
+      ],
+      "tagMinutes": [
+        0,
+        0
+      ],
+      "week": "2026-W35"
+    },
+    {
+      "completedCount": 0,
+      "completedLateCount": 0,
+      "completedWithDeadlineCount": 0,
+      "from": "2026-08-31",
+      "projectMinutes": [
+        0
+      ],
+      "tagMinutes": [
+        0,
+        0
+      ],
+      "week": "2026-W36"
+    },
+    {
+      "completedCount": 0,
+      "completedLateCount": 0,
+      "completedWithDeadlineCount": 0,
+      "from": "2026-09-07",
+      "projectMinutes": [
+        0
+      ],
+      "tagMinutes": [
+        0,
+        0
+      ],
+      "week": "2026-W37"
+    },
+    {
+      "completedCount": 0,
+      "completedLateCount": 0,
+      "completedWithDeadlineCount": 0,
+      "from": "2026-09-14",
+      "projectMinutes": [
+        0
+      ],
+      "tagMinutes": [
+        0,
+        0
+      ],
+      "week": "2026-W38"
+    },
+    {
+      "completedCount": 0,
+      "completedLateCount": 0,
+      "completedWithDeadlineCount": 0,
+      "from": "2026-09-21",
+      "projectMinutes": [
+        0
+      ],
+      "tagMinutes": [
+        0,
+        0
+      ],
+      "week": "2026-W39"
+    },
+    {
+      "completedCount": 0,
+      "completedLateCount": 0,
+      "completedWithDeadlineCount": 0,
+      "from": "2026-09-28",
+      "projectMinutes": [
+        0
+      ],
+      "tagMinutes": [
+        0,
+        0
+      ],
+      "week": "2026-W40"
+    },
+    {
+      "completedCount": 0,
+      "completedLateCount": 0,
+      "completedWithDeadlineCount": 0,
+      "from": "2026-10-05",
+      "projectMinutes": [
+        0
+      ],
+      "tagMinutes": [
+        0,
+        0
+      ],
+      "week": "2026-W41"
+    },
+    {
+      "completedCount": 0,
+      "completedLateCount": 0,
+      "completedWithDeadlineCount": 0,
+      "from": "2026-10-12",
+      "projectMinutes": [
+        0
+      ],
+      "tagMinutes": [
+        0,
+        0
+      ],
+      "week": "2026-W42"
+    }
+  ]
+}
+

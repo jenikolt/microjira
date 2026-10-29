@@ -7,11 +7,6 @@ import { ru as productRu } from '@product/i18n/ru';
  */
 export const ru = {
   ...productRu,
-  nav: {
-    ...productRu.nav,
-    // Phase E (P-19, P-28, brief 6.1).
-    stats: 'Статистика',
-  },
   plan: {
     ...productRu.plan,
     // Phase D (P-29, brief 10.7): the predicted Tags and the Conflicts block.
@@ -47,19 +42,11 @@ export const ru = {
   },
   // Phase E (P-28, brief 10.8, 12.2); «0 из 3» is `board.filter.countOf`.
   stats: {
-    weeks4: '4 недели',
-    weeks8: '8 недель',
-    weeks12: '12 недель',
-    timeByTags: 'Время по тегам',
+    ...productRu.stats,
     byProjects: 'По проектам',
     multiTagNote: 'Задача с несколькими тегами учитывается целиком в каждом теге',
-    completedPerWeek: 'Выполнено за неделю',
-    completedLate: 'Выполнено после срока',
-    estimateAccuracy: 'Точность оценок',
     other: 'Другое',
     untagged: 'Без тегов',
-    noData: 'Нет данных за этот период',
-    tooLittleData: 'Пока мало данных',
     percent: '{n} %',
     taskCount: ['{n} задача', '{n} задачи', '{n} задач'],
   },

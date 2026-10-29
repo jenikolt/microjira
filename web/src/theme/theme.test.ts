@@ -97,6 +97,15 @@ const glassLight = {
   '--mj-dot-orange': '#FF9500',
   '--mj-dot-red': '#FF3B30',
   '--mj-dot-grape': '#AF52DE',
+  // Phase E: brief 3.2 `--mj-chart-*`, README §2 rows `chart-1` … `chart-none`.
+  '--mj-chart-1': '#2A78D6',
+  '--mj-chart-2': '#EB6834',
+  '--mj-chart-3': '#1BAF7A',
+  '--mj-chart-4': '#EDA100',
+  '--mj-chart-5': '#E87BA4',
+  '--mj-chart-6': '#6250D6',
+  '--mj-chart-other': '#8E8E93',
+  '--mj-chart-none': '#AEAEB2',
 };
 
 const glassDark = {
@@ -163,6 +172,15 @@ const glassDark = {
   '--mj-dot-orange': '#FF9F0A',
   '--mj-dot-red': '#FF453A',
   '--mj-dot-grape': '#BF5AF2',
+  // Phase E: brief 3.2 `--mj-chart-*`, README §2 rows `chart-1` … `chart-none`.
+  '--mj-chart-1': '#3987E5',
+  '--mj-chart-2': '#D95926',
+  '--mj-chart-3': '#199E70',
+  '--mj-chart-4': '#C98500',
+  '--mj-chart-5': '#D55181',
+  '--mj-chart-6': '#9085E9',
+  '--mj-chart-other': '#8E8E93',
+  '--mj-chart-none': '#636366',
 };
 
 describe('app color variables', () => {

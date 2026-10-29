@@ -1,8 +1,8 @@
 import { BarChart, type BarChartSeries } from '@mantine/charts';
 import { Box, Group, Stack, Text } from '@mantine/core';
+import classes from '@product/features/stats/Stats.module.css';
 import type { ReactNode } from 'react';
 import { type BarShapeProps, Rectangle } from 'recharts';
-import classes from './Stats.module.css';
 import '@mantine/charts/styles.css';
 
 /** One series of a Statistics chart: its data key, its color variable and its name. */

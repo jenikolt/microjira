@@ -57,6 +57,14 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/statistics",
+    "query": "weeks=8",
+    "status": 200,
+    "contentType": "application/json",
+    "file": "get_statistics__weeks-8.json"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/projects/2/board",
     "query": "",
     "status": 200,

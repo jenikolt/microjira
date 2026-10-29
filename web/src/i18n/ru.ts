@@ -10,6 +10,8 @@ export const ru = {
     // P-19, P-24, brief 6.1.
     plan: 'План',
     timesheet: 'Журнал времени',
+    // P-19, P-28, brief 6.1.
+    stats: 'Статистика',
     projects: 'Проекты',
     newProject: 'Проект',
     settings: 'Настройки',
@@ -468,6 +470,18 @@ export const ru = {
   },
   notFound: {
     title: 'Страница не найдена',
+  },
+  // P-28, brief 10.8, 12.2.
+  stats: {
+    weeks4: '4 недели',
+    weeks8: '8 недель',
+    weeks12: '12 недель',
+    timeByTags: 'Время по тегам',
+    completedPerWeek: 'Выполнено за неделю',
+    completedLate: 'Выполнено после срока',
+    estimateAccuracy: 'Точность оценок',
+    noData: 'Нет данных за этот период',
+    tooLittleData: 'Пока мало данных',
   },
 } as const;
 

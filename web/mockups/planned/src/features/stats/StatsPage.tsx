@@ -2,18 +2,25 @@ import {
   Box,
   Center,
   EmptyState,
-  Group,
   Loader,
   SegmentedControl,
   SimpleGrid,
   Stack,
   Switch,
-  Text,
 } from '@mantine/core';
 import { useListProjects } from '@product/api/gen/endpoints/projects/projects';
-import type { Project } from '@product/api/gen/model';
+import { useGetStatistics } from '@product/api/gen/endpoints/statistics/statistics';
+import { useListTags } from '@product/api/gen/endpoints/tags/tags';
+import type {
+  Project,
+  Statistics,
+  StatisticsPeriod,
+  StatisticsSeries,
+  Tag,
+} from '@product/api/gen/model';
 import { HeaderTitle, PageTitle } from '@product/components/AppShell/HeaderTitle';
 import { useOwnerTimeZone } from '@product/features/settings/ownerTimeZone';
+import { StatsBlock } from '@product/features/stats/StatsPage';
 import { plural } from '@product/i18n/plural';
 import { capitalizeFirst, formatWeekLabel, todayLocal } from '@product/lib/dates';
 import { formatDuration } from '@product/lib/duration';
@@ -21,24 +28,27 @@ import { useIsDesktop } from '@product/lib/useIsDesktop';
 import { projectColorVar } from '@product/theme/projectColor';
 import dayjs from 'dayjs';
 import { ChartColumn } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
-import {
-  type Statistics,
-  type StatisticsPeriod,
-  type StatisticsSeries,
-  useGetStatistics,
-} from '../../api/stats';
-import { type Tag, tagNames, useListTags } from '../../api/tags';
-import { ru } from '../../src/i18n/ru';
-import { format, t } from '../../src/i18n/t';
-import classes from './Stats.module.css';
+import { useState } from 'react';
+import { tagNames } from '../../../api/tags';
 import {
   StatsChart,
   StatsLegend,
   type StatsRow,
   type StatsSeries,
   TooltipLine,
-} from './StatsChart';
+} from '../../../features/stats/StatsChart';
+import { ru } from '../../i18n/ru';
+import { format, t } from '../../i18n/t';
+
+/*
+ * The planned Statistics page (ADR 0008): the product page of `web/src` (its
+ * shell: the period, the block surfaces and titles, the states without data)
+ * plus the chart part of phase E (task 049): the charts of the four blocks,
+ * the note, the legend and «По проектам» of «Время по тегам». Task 076 part C
+ * moves the chart part into the product page and deletes this override.
+ */
+
+export * from '@product/features/stats/StatsPage';
 
 /** The list column of brief 10.8: 960 px inside the 24 px page padding, as the Agenda. */
 const CONTENT_WIDTH = 1008;
@@ -66,7 +76,7 @@ interface TimeSeries extends StatsSeries {
 export function StatsPage() {
   const isDesktop = useIsDesktop();
   const [period, setPeriod] = useState<StatisticsPeriod>(8);
-  const stats = useGetStatistics(period);
+  const stats = useGetStatistics({ weeks: period });
   // The series names come from the Tags and the Projects.
   const tags = useListTags();
   const projects = useListProjects();
@@ -291,45 +301,6 @@ function StatsBody({ stats, tags, projects }: StatsBodyProps) {
         </StatsBlock>
       </SimpleGrid>
     </Stack>
-  );
-}
-
-interface StatsBlockProps {
-  title: string;
-  action?: ReactNode;
-  note?: string;
-  /** No data in the period: the title stays and a text stands in for the chart. */
-  empty: boolean;
-  children: ReactNode;
-}
-
-/** A Statistics block of brief 10.8: the glass of section 2, padding 16, the h3 title row. */
-function StatsBlock({ title, action, note, empty, children }: StatsBlockProps) {
-  return (
-    <Box className={`mj-glass ${classes.block}`}>
-      <Group justify="space-between" wrap="nowrap" gap={8}>
-        <Text component="h3" fz={14} lh="20px" fw={600} m={0}>
-          {title}
-        </Text>
-        {action}
-      </Group>
-      {note === undefined ? null : (
-        <Text fz={12} lh="18px" c="dimmed" mt={4}>
-          {note}
-        </Text>
-      )}
-      <Box mt={12}>
-        {empty ? (
-          <Center h={120}>
-            <Text fz={12} lh="18px" c="dimmed">
-              {t('stats.noData')}
-            </Text>
-          </Center>
-        ) : (
-          children
-        )}
-      </Box>
-    </Box>
   );
 }
 

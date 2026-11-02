@@ -10,6 +10,7 @@ web/dist/
 web/e2e/__screens__/
 web/mockups/dist/
 web/mockups/__screens__/
+web/mockups/__thumbs__/
 web/test-results/
 *.db*
 docs/design/screens/

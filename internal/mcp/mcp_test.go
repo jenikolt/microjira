@@ -167,7 +167,11 @@ func (i *mcpInstance) doREST(t *testing.T, method, path string, body io.Reader, 
 	if err != nil {
 		t.Fatalf("%s %s: %v", method, path, err)
 	}
-	defer res.Body.Close()
+	defer func() {
+		if err := res.Body.Close(); err != nil {
+			t.Errorf("close response body: %v", err)
+		}
+	}()
 	data, err := io.ReadAll(res.Body)
 	if err != nil {
 		t.Fatalf("read %s %s response: %v", method, path, err)
@@ -198,7 +202,11 @@ func (i *mcpInstance) rawMCP(t *testing.T, remoteAddr, authorization string, bod
 	rec := httptest.NewRecorder()
 	i.handler.ServeHTTP(rec, req)
 	res := rec.Result()
-	defer res.Body.Close()
+	defer func() {
+		if err := res.Body.Close(); err != nil {
+			t.Errorf("close response body: %v", err)
+		}
+	}()
 	data, err := io.ReadAll(res.Body)
 	if err != nil {
 		t.Fatalf("read MCP response: %v", err)
@@ -330,7 +338,11 @@ func TestMCPBearerDoesNotOpenREST(t *testing.T) {
 	if err != nil {
 		t.Fatalf("bearer-only REST request: %v", err)
 	}
-	defer res.Body.Close()
+	defer func() {
+		if err := res.Body.Close(); err != nil {
+			t.Errorf("close response body: %v", err)
+		}
+	}()
 	body, err := io.ReadAll(res.Body)
 	if err != nil {
 		t.Fatalf("read REST response: %v", err)
@@ -471,8 +483,17 @@ func TestMCPInitializeAndTools(t *testing.T) {
 	if capabilities == nil || capabilities.Tools == nil {
 		t.Fatal("tools capability is missing")
 	}
-	if capabilities.Resources != nil || capabilities.Prompts != nil || capabilities.Logging != nil || capabilities.Completions != nil || len(capabilities.Experimental) != 0 || len(capabilities.Extensions) != 0 {
+	if capabilities.Resources != nil || capabilities.Prompts != nil || capabilities.Completions != nil || len(capabilities.Experimental) != 0 || len(capabilities.Extensions) != 0 {
 		t.Errorf("capabilities = %+v, want tools only", capabilities)
+	}
+	encodedCapabilities, err := json.Marshal(capabilities)
+	if err != nil {
+		t.Fatalf("marshal capabilities: %v", err)
+	}
+	var capabilityWire map[string]json.RawMessage
+	decodeBody(t, encodedCapabilities, &capabilityWire)
+	if _, present := capabilityWire["logging"]; present {
+		t.Error("capabilities advertise the deprecated logging feature")
 	}
 
 	listed, err := session.ListTools(context.Background(), nil)

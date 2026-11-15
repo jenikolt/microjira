@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 
 	"microjira/internal/clock"
@@ -123,6 +124,38 @@ func TestHealthz(t *testing.T) {
 			t.Fatalf("status: got %d, want %d", rec.Code, http.StatusMethodNotAllowed)
 		}
 	})
+}
+
+func TestWellKnownNotFound(t *testing.T) {
+	h := newTestHandler(t)
+
+	for _, path := range []string{"/.well-known/oauth-protected-resource", "/.well-known/x"} {
+		t.Run(path, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+
+			if rec.Code != http.StatusNotFound {
+				t.Fatalf("status: got %d, want %d", rec.Code, http.StatusNotFound)
+			}
+			if got := rec.Header().Get("Content-Type"); got != "application/problem+json" {
+				t.Fatalf("Content-Type: got %q, want application/problem+json", got)
+			}
+
+			want := map[string]any{
+				"type":   "about:blank",
+				"title":  "Not Found",
+				"status": float64(http.StatusNotFound),
+				"code":   "not_found",
+			}
+			var body map[string]any
+			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+				t.Fatalf("body %q: %v", rec.Body.String(), err)
+			}
+			if !reflect.DeepEqual(body, want) {
+				t.Errorf("body: got %v, want %v", body, want)
+			}
+		})
+	}
 }
 
 func TestAPINotFound(t *testing.T) {

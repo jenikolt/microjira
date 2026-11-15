@@ -36,7 +36,7 @@ const homeBoard: RequestOverride = {
 };
 
 /**
- * The Settings frames of brief §13 (rows 80–85), task 064 Part B; «Архив» in
+ * The Settings frames of brief §13 (rows 80–88), task 064 Part B; «Архив» in
  * 80 (task 045, built by 070); (phase B) 80, 82 and 83 of task 046; the
  * Telegram settings in 80 and 84 (task 048, built by 073); (phase D) 80 and 85
  * of task 050, built by 077. The Tag dialogs 82
@@ -53,7 +53,7 @@ export const settingsFrames: FrameDef[] = [
     url: '/settings',
     instance: 'settings-linked',
     fullPage: true,
-    phases: ['D'],
+    phases: ['D', 'M'],
     overrides: [homeBoard],
   },
   {
@@ -146,5 +146,47 @@ export const settingsFrames: FrameDef[] = [
     fullPage: true,
     phases: ['D'],
     overrides: [{ path: '/api/v1/cycle', body: designCycle }],
+  },
+  {
+    // Phase M (brief 9.22): «Создать токен» clicked and «Cursor» typed.
+    id: '86-settings-agent-token-new',
+    variants: ['D/L'],
+    url: '/settings',
+    instance: 'settings-linked',
+    fullPage: true,
+    phases: ['M'],
+    overrides: [homeBoard],
+    play: [
+      { action: 'click', target: { role: 'button', name: 'Создать токен' } },
+      { action: 'type', target: { label: 'Название' }, text: 'Cursor' },
+    ],
+  },
+  {
+    // Phase M (brief 9.23): the design-only value of frame 87.
+    id: '87-settings-agent-token-created',
+    variants: ['D/L', 'M/L'],
+    url: '/settings',
+    instance: 'settings-linked',
+    element: () => import('./AgentTokenCreatedSheet.tsx'),
+    fullPage: true,
+    phases: ['M'],
+    overrides: [homeBoard],
+  },
+  {
+    // Phase M (brief 9.24): the trash of «Codex» opens the revoke confirm.
+    id: '88-settings-agent-token-revoke',
+    variants: ['D/L'],
+    url: '/settings',
+    instance: 'settings-linked',
+    fullPage: true,
+    phases: ['M'],
+    overrides: [homeBoard],
+    play: [
+      { action: 'hover', target: { css: '[data-agent-row="Codex"]' } },
+      {
+        action: 'click',
+        target: { css: '[data-agent-row="Codex"] button[aria-label="Отозвать"]' },
+      },
+    ],
   },
 ];

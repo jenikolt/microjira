@@ -71,3 +71,43 @@ One Part. Commit: `feat(mockups): Agent token settings [task-080]`.
 go tool task verify
 go tool task mockups:shots
 ```
+
+## Report
+
+### What changed
+
+One Part, commit `feat(mockups): Agent token settings [task-080]`:
+
+- Added the phase M planned dictionary and translation overrides, the `AgentToken` types of api-planned.md M/4 and the two seed rows plus the fixed frame 87 value in planned data.
+- Added the planned Settings override: «Агенты» between backups and security, token rows, create and created dialogs, A-8 copy controls and revoke confirmation. The list uses local planned data because the server operations do not exist yet.
+- Registered 80 with phase M, 86 and 88 with their play steps, and design-only 87 with its own sheet; updated README §1 and added deviation 33.
+- The Owner approved every registered variant and all phase M copy on 2026-11-15. Brief 9.22–9.24, 10.5 and 12.2 now record that approval. No product, API, server or seed file changed.
+
+### Decisions
+
+- The Owner approved the frames without changes: 80 D/L, D/D, M/L, M/D; 86 D/L; 87 D/L and M/L; 88 D/L.
+- The fixed token and Claude Code command of frame 87, the mobile wrapping, the copy feedback and the empty/limit/error copy are approved together with the visible frames.
+- Mockup-only ids are 1 «Claude Code», 2 «Codex» and 3 «Cursor» (README §3, deviation 33); they are never displayed.
+
+### Deviations
+
+- README §3, deviation 33: planned local state stands in for the missing phase M API; no fixture recording was added or changed.
+- Two ordinary `go tool task verify` runs hit unrelated, random Windows `TempDir RemoveAll` cleanup failures in existing Go tests. The complete unskipped gate passed with Go package parallelism disabled: `GOFLAGS=-p=1 go tool task verify` (78 Vitest files, 526 tests, plus all Go tests, lint, typecheck and builds). No server source was changed to work around the host issue.
+
+### Follow-ups
+
+- Task 081 implements the token operations and `/mcp`; it moves the approved `too_many_agent_tokens` string into the product error dictionary.
+- Task 082 moves the phase M parts of `web/mockups/planned/src/features/settings/SettingsPage.tsx` and `web/mockups/planned/src/i18n/ru.ts` into the product, then removes the now-unneeded `web/mockups/planned/src/i18n/t.ts` override. It replaces `web/mockups/planned/data/agentTokens.ts` and local dialog state with the real API; the design-only value stays mockup-only.
+- Task 082 keeps frames 80 and 86–88 and proves them against this approved commit.
+
+### Acceptance evidence
+
+| Criterion | Oracle and evidence |
+|---|---|
+| AC-1 | Brief 10.5, seed.md "Agent tokens", P-30 and the Owner's approval of 2026-11-15. PNGs: `docs/tasks/080-screens/part-A/80-settings D light.png`, `80-settings D dark.png`, `80-settings M light.png`, `80-settings M dark.png`. |
+| AC-2 | Brief 9.22 and the Owner's approval: «Cursor» and enabled «Создать». PNG: `docs/tasks/080-screens/part-A/86-settings-agent-token-new D light.png`. |
+| AC-3 | Brief 9.23, mcp.md §7 and the Owner's approval of the exact token and command. PNGs: `docs/tasks/080-screens/part-A/87-settings-agent-token-created D light.png` and `87-settings-agent-token-created M light.png`. The live viewer also returned both exact input values; copy showed the check and retained the full selection. |
+| AC-4 | Brief 9.24 and the Owner's approval. PNG: `docs/tasks/080-screens/part-A/88-settings-agent-token-revoke D light.png`. |
+| AC-5 | A-8; search of `web/mockups` and `web/src` for `navigator.clipboard`: no matches. The live copy button used `document.execCommand('copy')`. |
+| AC-6 | README §1 rows 80, 86, 87, 88; `registry.test.ts` in the passing gate; `go tool task mockups:shots` wrote all 88 registered variants with no mockup warning or page error. |
+| AC-7 | Brief 12.2 approval line dated 2026-11-15 names every approved phase M string and the fixed values; the Owner explicitly approved them. Pending marks are removed from 9.22–9.24 and 10.5. |

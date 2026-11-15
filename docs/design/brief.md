@@ -823,21 +823,21 @@ Next to the Board title (desktop and mobile). Menu position bottom-start (except
 
 ### 9.22 «Новый токен» (phase M, P-30), size md
 
-- Title «Новый токен» (**pending**). `TextInput` «Название» (required, placeholder «Например, Claude Code», **pending**), focused on open.
-- Footer: «Отмена», «Создать» (filled; disabled while the name is empty, 9.1). A duplicate name shows under the field the existing error text of `name_taken`; the 21st token shows «Можно создать не больше 20 токенов» (**pending**) as a red notification.
+- Title «Новый токен». `TextInput` «Название» (required, placeholder «Например, Claude Code»), focused on open.
+- Footer: «Отмена», «Создать» (filled; disabled while the name is empty, 9.1). A duplicate name shows under the field the existing error text of `name_taken`; the 21st token shows «Можно создать не больше 20 токенов» as a red notification.
 - Frame 86: the name «Cursor» typed, «Создать» enabled.
 
 ### 9.23 «Токен создан» (phase M, P-30), size md
 
-- Opens in place of 9.22 after «Создать». Title «Токен создан» (**pending**). Text «Скопируйте токен сейчас: потом его не будет видно.» (**pending**), 13/20.
-- Two read-only `TextInput`s, full width, monospace 12/18 value, each with a copy ActionIcon (aria-label «Скопировать», **pending**) in the right section: «Токен» (**pending**) with the value, and «Команда для Claude Code» (**pending**) with `claude mcp add --transport http microjira <Адрес приложения>/mcp --header "Authorization: Bearer <value>"`, cut with an ellipsis. A focus selects the whole value. The copy rule is A-8 (`document.execCommand('copy')`); after a copy the icon turns into check (`--mj-final`) for 2 s (**decision**).
-- Footer: «Готово» (filled) only (**pending**). `Esc` and the close button also close; the value is then gone.
+- Opens in place of 9.22 after «Создать». Title «Токен создан». Text «Скопируйте токен сейчас: потом его не будет видно.», 13/20.
+- Two read-only `TextInput`s, full width, monospace 12/18 value, each with a copy ActionIcon (aria-label «Скопировать») in the right section: «Токен» with the value, and «Команда для Claude Code» with `claude mcp add --transport http microjira <Адрес приложения>/mcp --header "Authorization: Bearer <value>"`, cut with an ellipsis. A focus selects the whole value. The copy rule is A-8 (`document.execCommand('copy')`); after a copy the icon turns into check (`--mj-final`) for 2 s (**decision**).
+- Footer: «Готово» (filled) only. `Esc` and the close button also close; the value is then gone.
 - Frame 87 (design-only value): name «Cursor», value `mj_MOCKtokenMOCKtokenMOCKtokenMOCKtokenMOCKtok`, the address «http://192.168.1.10:8080».
 
 ### 9.24 Agent token revoke (phase M, P-30), size sm
 
-- Title «Отозвать токен «Codex»?» (**pending**); text «Агент с этим токеном потеряет доступ.» (**pending**).
-- Footer: «Отмена», «Отозвать» (red, **pending**).
+- Title «Отозвать токен «Codex»?»; text «Агент с этим токеном потеряет доступ.».
+- Footer: «Отмена», «Отозвать» (red).
 - Frame 88: the «Codex» row.
 
 ## 10. Pages
@@ -965,10 +965,10 @@ Telegram additions (phase T, P-26.1, P-26.3). Only in the `linked` state (12.1 #
 - Seed (frame 80): off, no data: only the switch.
 «Агенты» (phase M, P-30), between «Резервные копии» and «Безопасность» (P-18):
 
-- Description under the title, 12/18 dimmed: «ИИ-агент работает с проектами и задачами по запросу. Адрес для подключения: http://192.168.1.10:8080/mcp» (**pending**; the address is «Адрес приложения» + `/mcp`).
-- Rows in creation order, 40 px, 1 px bottom border, hover `--mj-row-hover`, as the «Теги» rows: name (13/20 500, 160 px, ellipsis) · details (12/18 dimmed, flexible, ellipsis): «Создан 4 окт.» · «Использован сегодня, 10:42» or «Не использовался» (**pending**; dates as P-7) · trash ActionIcon (aria-label «Отозвать», **pending**; desktop on hover and focus-within, touch layouts always). The row itself has no click. Trash opens 9.24.
-- Under the rows, 12 px: Button «Создать токен» (**pending**; default, plus) opens 9.22. At 20 tokens it is hidden and the hint «Можно создать до 20 токенов» (**pending**, 12/18 dimmed) stands in its place.
-- Empty: «Токенов пока нет» (**pending**), 13/20 dimmed, then the Button.
+- Description under the title, 12/18 dimmed: «ИИ-агент работает с проектами и задачами по запросу. Адрес для подключения: http://192.168.1.10:8080/mcp» (the address is «Адрес приложения» + `/mcp`).
+- Rows in creation order, 40 px, 1 px bottom border, hover `--mj-row-hover`, as the «Теги» rows: name (13/20 500, 160 px, ellipsis) · details (12/18 dimmed, flexible, ellipsis): «Создан 4 окт.» · «Использован сегодня, 10:42» or «Не использовался» (dates as P-7) · trash ActionIcon (aria-label «Отозвать»; desktop on hover and focus-within, touch layouts always). The row itself has no click. Trash opens 9.24.
+- Under the rows, 12 px: Button «Создать токен» (default, plus) opens 9.22. At 20 tokens it is hidden and the hint «Можно создать до 20 токенов» (12/18 dimmed) stands in its place.
+- Empty: «Токенов пока нет», 13/20 dimmed, then the Button.
 - Mobile (< 48em): the same rows; details wrap under the name when they do not fit (**decision**).
 - Seed (frame 80): «Claude Code» «Создан 4 окт.» · «Использован сегодня, 10:42»; «Codex» «Создан 12 окт.» · «Не использовался».
 
@@ -1275,6 +1275,8 @@ Planned copy (phases A–D). Every string below is approved: the Owner approved 
 | (phase M) «Новый токен»; «Например, Claude Code» | create dialog title, name placeholder (9.22) | 86 |
 | (phase M) «Токен создан»; «Скопируйте токен сейчас: потом его не будет видно.»; «Токен»; «Команда для Claude Code»; «Скопировать»; «Готово» | created dialog (9.23) | 87 |
 | (phase M) «Отозвать токен «Codex»?»; «Агент с этим токеном потеряет доступ.»; «Отозвать» | revoke confirm (9.24) | 88 |
+
+Approved by the Owner on 2026-11-15 (task 080): the phase M Settings section «Агенты» with «ИИ-агент работает с проектами и задачами по запросу. Адрес для подключения: <адрес>/mcp», the rows «Создан 4 окт.», «Создан 12 окт.», «Использован сегодня, 10:42», «Не использовался», the trash aria-label «Отозвать», «Токенов пока нет», «Создать токен», «Можно создать до 20 токенов» and the error «Можно создать не больше 20 токенов»; the create dialog «Новый токен» with «Например, Claude Code» and the value «Cursor»; the created dialog «Токен создан», «Скопируйте токен сейчас: потом его не будет видно.», «Токен», «Команда для Claude Code», «Скопировать», «Готово», the value `mj_MOCKtokenMOCKtokenMOCKtokenMOCKtokenMOCKtok` and the command `claude mcp add --transport http microjira http://192.168.1.10:8080/mcp --header "Authorization: Bearer mj_MOCKtokenMOCKtokenMOCKtokenMOCKtokenMOCKtok"`; the revoke dialog «Отозвать токен «Codex»?», «Агент с этим токеном потеряет доступ.» and «Отозвать» (frames 80, 86, 87, 88, all registered variants).
 
 Approved by the Owner on 2026-10-23 (planning session, Q37), so no longer pending: the Bot result lines and «Задача уже в последней колонке» (P-16.4), «✅ План принят» (P-16.4), «Сначала создайте проект в microjira» (P-26.1), «На сегодня ничего нет» (P-26.2), the count part «настройках цикла» (P-23) and the Cycle delete text «Данные цикла будут удалены навсегда. Ежедневные резервные копии хранят их до 7 дней, скачанные архивы — до их удаления.» (9.21). Worded by the Owner on 2026-10-24 (open decision F-8): «Черновик плана уже устарел» (P-16.4).
 

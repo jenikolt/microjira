@@ -28,6 +28,7 @@ A self-hosted personal task tracker between a todo list and Jira, for one **Owne
 - `.dsh/skills/autopilot/SKILL.md` — the task-list autopilot for DeepSeek Harness: the unattended form of "Working a task". `.dsh/README.md` maps the directory. The old pi runner keeps its own copy at `.pi/skills/autopilot/SKILL.md`.
 - `.claude/skills/design-mockup-task/` — `/design-mockup-task`, the Claude Code skill for the planning design tasks 045–050: one task in the mockup app with the Owner, Part by Part, each Part gated by the Owner's review in the gallery (brief §14, "Mockup session rules"); each task branches from the previous task's branch while that one waits in `review` (`docs/tasks/README.md`, phase 8). These tasks never run in the task-orchestrator, the DeepSeek autopilot or the pi loop.
 - `.claude/agents/` — the Claude Code task agents. `task-orchestrator` runs a task list (`claude --agent task-orchestrator`) with its selector `.claude/scripts/next-task.mjs`; `task-executor` (routine tasks) and `task-executor-complex` (complex tasks and repairs) share the preloaded contract `.claude/skills/task-execution/`; `test-runner` runs the gate, `task-reviewer` reviews a branch, `code-scout` searches code and docs. The design reader is retired (ADR 0008); the pi setup under `.pi/` is legacy and keeps its own copy of it unchanged.
+- `.omp/agents/` + `.omp/skills/` — the OMP task agents and skills. `/skill:task-orchestrator` uses `.omp/scripts/next-task.mjs`; `task-planner` plans, `task-executor` and `task-executor-complex` implement from that plan, `test-runner` gates and `task-reviewer` reviews. `.omp/config.yml` holds their model roles. Worktrees live in `.omp/worktrees/`, state in `.omp/state/`; both are gitignored.
 - `.dsh/skills/deploy-vps/` — the VPS update skill and `scripts/update-vps.sh`: gate, SPA + linux/amd64 build from one version string, pre-update backup, binary swap under systemd, health check and rollback. The host and credentials stay out of the repo (`.tmp/vps_access.txt` is gitignored).
 
 ## Project status
@@ -56,6 +57,10 @@ Runner rule: **DeepSeek Harness is the primary autopilot; the pi loop under `.pi
 
 `claude --agent task-orchestrator` (main thread only) runs a list of tasks with the agents in `.claude/agents/` and the selector `.claude/scripts/next-task.mjs`; worktrees live in `.claude/worktrees/<task>`, state in `.claude/state/`. It stops every task at status `review`; merging, rebasing, pushing and `done` stay with the Owner. A dependency counts as satisfied when it is `done`, or when its branch says `review` and no parked or unfinished lane of the orchestrator holds it. Every runner creates `task/NNN` refs and writes the task index, so start it only while no other runner works this checkout. Read `.claude/agents/task-orchestrator.md` before running or changing it.
 
+## OMP runner
+
+Invoke `/skill:task-orchestrator [numbers|count] [lanes=K]` in the main OMP session. It runs the same worktree, gate, one-repair and recovery process as the Claude runner, but separates development roles: `kimi-code/k3.1-pro` plans each task and reviews every branch; `opencode-go/deepseek-v4.1-flash` implements and repairs from the stored Kimi plan. The role selectors live in `.omp/config.yml`. Worktrees live in `.omp/worktrees/<task>`, state and plans in `.omp/state/orchestrator.json`. It stops every task at status `review`; merging, rebasing, pushing and `done` stay with the Owner. Start it only while no other runner works this checkout. Read `.omp/skills/task-orchestrator/SKILL.md` before running or changing it. Owner design tasks use `/skill:design-mockup-task` instead.
+
 ## Definition of Done
 
 - `go tool task verify` passes (from task 001 on).
@@ -79,6 +84,7 @@ Budget: a Part is sized at about 15 hand-written files and 500 hand-written prod
 
 - Agent runners: DeepSeek Harness is the primary one; it discovers the project skill from `.dsh/skills/`. The old pi setup under `.pi/` is kept for reference. Autopilot worktrees live in `.worktrees/<task>` and its run state in `.dsh/.state/`; both are gitignored.
 - Claude Code reads `.claude/agents/` and `.claude/skills/`; the task-orchestrator keeps worktrees in `.claude/worktrees/<task>` and state in `.claude/state/`, both gitignored.
+- OMP reads `.omp/agents/` and `.omp/skills/`; its task-orchestrator keeps worktrees in `.omp/worktrees/<task>` and state in `.omp/state/`, both gitignored.
 - Dev machine: Windows 11, PowerShell and Git Bash. Run every command through `go tool task`; it behaves the same in both shells. `make` is not installed.
 - Local Go is 1.24; `GOTOOLCHAIN=auto` downloads go1.27.2 on first use (network needed once). Node 24 for `web/` (`web/.node-version`); the web tasks call npm, not pnpm.
 - No C compiler: CGO stays off, so `go test -race` cannot run locally — use a container (`docker` is installed); the repo has no CI.

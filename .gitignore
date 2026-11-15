@@ -18,3 +18,5 @@ docs/tasks/*-screens/
 docs/tasks/*.png
 .claude/worktrees/
 .claude/state/
+.omp/worktrees/
+.omp/state/

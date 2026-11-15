@@ -70,7 +70,7 @@ const LEDGER_PATH = join(root, ".omp", "state", "orchestrator.json");
 const GENERATED_PREFIXES = ["internal/apigen/", "internal/db/store/", "web/src/api/gen/"];
 // Several lanes may add keys to these files at once; they never force lanes apart.
 const SOFT_SHARED = new Set(["web/src/i18n/ru.ts"]);
-const IN_FLIGHT = new Set(["plan", "implement", "gate", "review", "repair"]);
+const IN_FLIGHT = new Set(["plan", "tests", "implement", "gate", "review", "repair"]);
 
 const isGenerated = (path) => GENERATED_PREFIXES.some((prefix) => path.startsWith(prefix));
 // A path-shaped token has a separator or a file extension; this drops backticked symbols such as
@@ -300,9 +300,11 @@ for (const task of tasks.values()) {
   }
   if (entry && IN_FLIGHT.has(entry.stage)) {
     // A branch that says `blocked` holds a questions file the Owner has not answered: park it.
-    let next = entry.plan ? "implement" : "plan";
+    let next = "implement";
     if (task.status === "blocked") next = "park";
     else if (task.status === "review") next = "gate";
+    else if (!entry.plan) next = "plan";
+    else if (entry.stage === "tests" || !entry.tests) next = "tests";
     out.recovered.push({ ...laneOf(task, true), next, ledgerStage: entry.stage, ...(next === "park" ? { questions: `docs/tasks/${task.task}.questions.md` } : {}) });
     continue;
   }

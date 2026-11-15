@@ -1,8 +1,9 @@
-# Development is split by role: Kimi plans and reviews; DeepSeek implements.
-# Keep task_review different from task_implement: the independent reviewer is
-# an acceptance oracle under the Definition of Done.
+# Development is split by role and session: Kimi plans, writes tests and reviews;
+# DeepSeek implements. Test authoring finishes before implementation starts.
+# Keep task_test and task_review different from task_implement.
 modelRoles:
   task_plan: kimi-code/k3.1-pro:high
+  task_test: kimi-code/k3.1-pro:high
   task_implement: opencode-go/deepseek-v4.1-flash:high
   task_review: kimi-code/k3.1-pro:high
   task_fast: opencode-go/deepseek-v4.1-flash:medium

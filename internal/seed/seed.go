@@ -7,6 +7,8 @@ package seed
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -31,6 +33,10 @@ const defaultTimeZone = "Europe/Moscow"
 // createdHoursAgo is the seed.md rule `createdAt` = now − 240 h for every
 // Project, Column and Task.
 const createdHoursAgo = 240
+
+// agentTokenBytes is the length of a seeded Agent token value: 32 random bytes
+// whose SHA-256 the table stores (P-30, A-8).
+const agentTokenBytes = 32
 
 // Summary counts what one Run wrote.
 type Summary struct {
@@ -165,6 +171,10 @@ func writeDataset(ctx context.Context, queries *store.Queries, root *os.Root, no
 	}
 
 	if err := insertDayRules(ctx, queries, tagIDs, now, location, createdAt); err != nil {
+		return Summary{}, dirs, err
+	}
+
+	if err := insertAgentTokens(ctx, queries, now); err != nil {
 		return Summary{}, dirs, err
 	}
 
@@ -472,6 +482,33 @@ func insertDayRules(ctx context.Context, queries *store.Queries, tagIDs map[stri
 	return nil
 }
 
+// insertAgentTokens writes the two Agent tokens of seed.md "Agent tokens"
+// (phase M): each value is 32 fresh random bytes and only its SHA-256 is
+// stored, so the seeded tokens open nothing. The values are discarded here and
+// never printed or logged (P-30, A-8).
+func insertAgentTokens(ctx context.Context, queries *store.Queries, now time.Time) error {
+	for _, spec := range agentTokens {
+		token := make([]byte, agentTokenBytes)
+		if _, err := rand.Read(token); err != nil {
+			return fmt.Errorf("seed: Agent token %q: %w", spec.Name, err)
+		}
+
+		hash := sha256.Sum256(token)
+
+		if _, err := queries.InsertAgentToken(ctx, store.InsertAgentTokenParams{
+			Name:       spec.Name,
+			NameKey:    nameKey(spec.Name),
+			TokenHash:  hash[:],
+			CreatedAt:  hoursAgo(now, spec.CreatedHoursAgo),
+			LastUsedAt: nullableMinutesAgo(now, spec.LastUsedMinutesAgo),
+		}); err != nil {
+			return fmt.Errorf("seed: Agent token %q: %w", spec.Name, err)
+		}
+	}
+
+	return nil
+}
+
 // nullableString is a dataset text whose "" means "not set".
 func nullableString(value string) sql.NullString {
 	if value == "" {
@@ -579,6 +616,16 @@ func nullableHoursAgo(now time.Time, hours int) sql.NullInt64 {
 	}
 
 	return sql.NullInt64{Int64: hoursAgo(now, hours), Valid: true}
+}
+
+// nullableMinutesAgo is the `lastUsedAt` cell of seed.md; 0 means the cell is
+// "—" and the column stays NULL.
+func nullableMinutesAgo(now time.Time, minutes int) sql.NullInt64 {
+	if minutes == 0 {
+		return sql.NullInt64{}
+	}
+
+	return sql.NullInt64{Int64: now.Add(-time.Duration(minutes) * time.Minute).UnixMilli(), Valid: true}
 }
 
 // nullableInt is a dataset number whose 0 means "not set" (seed.md estimates).

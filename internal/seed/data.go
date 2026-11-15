@@ -373,3 +373,19 @@ func days(n int) *int {
 func rgb(hex uint32) color.RGBA {
 	return color.RGBA{R: uint8(hex >> 16), G: uint8(hex >> 8), B: uint8(hex), A: 0xff}
 }
+
+// agentTokenSpec is one Agent token of seed.md "Agent tokens (phase M)": the
+// name, the `createdAt` offset in hours and the `lastUsedAt` offset in minutes
+// (0 = never used, the "—" cell). The value itself is fresh random bytes on
+// every run and is never stored or shown.
+type agentTokenSpec struct {
+	Name               string
+	CreatedHoursAgo    int
+	LastUsedMinutesAgo int
+}
+
+// agentTokens are the two tokens of seed.md in creation order (P-30).
+var agentTokens = []agentTokenSpec{
+	{Name: "Claude Code", CreatedHoursAgo: 240, LastUsedMinutesAgo: 18},
+	{Name: "Codex", CreatedHoursAgo: 48},
+}

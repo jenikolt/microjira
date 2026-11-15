@@ -527,174 +527,31 @@ describes it. These blocks are the cookie-only operations that manage Agent toke
 
 Block M/1 — tags — append to the top-level `tags:` list:
 
-```yaml
-  - name: agent-tokens
-    description: Agent tokens of the MCP endpoint (P-30, ADR 0009).
-```
+Moved into `api/openapi.yaml` by task 081 Part A.
 
 Block M/2 — paths — append at the end of `paths:`:
 
-```yaml
-  /agent-tokens:
-    get:
-      tags: [agent-tokens]
-      operationId: listAgentTokens
-      summary: List the Agent tokens
-      description: >-
-        Returns every Agent token in creation order (oldest first), without
-        its value: the Instance stores only a hash of it.
-        Rules: P-30.
-      responses:
-        '200':
-          description: All Agent tokens in creation order.
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/AgentToken'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '500':
-          $ref: '#/components/responses/Internal'
-    post:
-      tags: [agent-tokens]
-      operationId: createAgentToken
-      summary: Create an Agent token
-      description: >-
-        Creates an Agent token and returns it with its value, once. The name
-        is trimmed, 1 to 100 characters, and unique among Agent tokens
-        ignoring case (409 `name_taken`). An Instance holds at most 20 Agent
-        tokens (409 `too_many_agent_tokens`). The value opens the MCP
-        endpoint `/mcp` only, never this API, and no operation returns it
-        again.
-        Rules: P-30.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AgentTokenCreate'
-      responses:
-        '201':
-          description: The new Agent token with its value.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AgentTokenCreated'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '500':
-          $ref: '#/components/responses/Internal'
-  /agent-tokens/{tokenId}:
-    parameters:
-      - $ref: '#/components/parameters/TokenId'
-    delete:
-      tags: [agent-tokens]
-      operationId: revokeAgentToken
-      summary: Revoke an Agent token
-      description: >-
-        Deletes the Agent token. The next `/mcp` request with its value gets
-        401 at once; its name is free again.
-        Rules: P-30.
-      responses:
-        '204':
-          description: The Agent token is revoked.
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '500':
-          $ref: '#/components/responses/Internal'
-```
+Moved into `api/openapi.yaml` by task 081 Part A.
 
 Block M/3 — parameters — append at the end of `components/parameters`:
 
-```yaml
-    TokenId:
-      name: tokenId
-      in: path
-      required: true
-      description: Agent token id.
-      schema:
-        type: integer
-        format: int64
-```
+Moved into `api/openapi.yaml` by task 081 Part A.
 
 Block M/4 — schemas — append at the end of `components/schemas`:
 
-```yaml
-    AgentToken:
-      type: object
-      required: [id, name, createdAt, lastUsedAt]
-      properties:
-        id:
-          type: integer
-          format: int64
-        name:
-          type: string
-          description: 1 to 100 characters, unique among Agent tokens ignoring case.
-        createdAt:
-          type: integer
-          format: int64
-        lastUsedAt:
-          type: integer
-          format: int64
-          nullable: true
-          description: >-
-            The last `/mcp` request with this token, updated at most once a
-            minute; `null` until the first one.
-    AgentTokenCreate:
-      type: object
-      required: [name]
-      properties:
-        name:
-          type: string
-          description: Trimmed; 1 to 100 characters.
-    AgentTokenCreated:
-      type: object
-      required: [token, value]
-      properties:
-        token:
-          $ref: '#/components/schemas/AgentToken'
-        value:
-          type: string
-          description: >-
-            The secret, returned only here: `mj_` followed by the base64url
-            form (no padding) of 32 random bytes, 46 characters in all. The
-            client shows it once and keeps no copy.
-```
+Moved into `api/openapi.yaml` by task 081 Part A.
 
 Block M/5 — enum value of `ErrorCode` — append to its `enum`:
 
-```yaml
-        - too_many_agent_tokens
-```
+Moved into `api/openapi.yaml` by task 081 Part A.
 
 Block M/6 — description of response `Conflict` — replace its whole `description` block:
 
-```yaml
-      description: >-
-        A conflict with the current state. The operation description names
-        the possible codes: `version_conflict` (with `currentVersion`),
-        `anchor_not_found`, `name_taken`, `too_many_columns`, `last_column`,
-        `column_not_empty`, `column_not_final`, `task_archived`,
-        `task_not_completed`, `no_final_column`, `too_many_attachments`,
-        `telegram_not_configured`, `telegram_not_linked`,
-        `too_many_agent_tokens`.
-```
+Moved into `api/openapi.yaml` by task 081 Part A.
 
 Block M/7 — info description — replace the paragraph that starts with `Every operation needs a session cookie`:
 
-```yaml
-    Every operation needs a session cookie (security scheme `cookieAuth`),
-    except `login`. `GET /healthz` and the MCP endpoint `/mcp` (Agent
-    tokens, P-30) are outside this contract.
-```
+Moved into `api/openapi.yaml` by task 081 Part A.
 
 ## Contract close
 

@@ -454,7 +454,7 @@ Agent access (product.md P-30, ADR 0009) adds one table. The migration rules of 
 
 ### 00017 agent_tokens (phase M)
 
-Status: planned (task 081 Part A). File: `internal/db/migrations/00017_agent_tokens.sql`.
+Status: built (task 081). File: `internal/db/migrations/00017_agent_tokens.sql`.
 
 ```sql
 CREATE TABLE agent_tokens (

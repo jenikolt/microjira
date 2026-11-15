@@ -115,6 +115,12 @@ func (s *Service) storeFingerprint(ctx context.Context, fingerprint string) erro
 		return fmt.Errorf("delete sessions: %w", err)
 	}
 
+	// P-30: a changed password revokes every Agent token too, in the same
+	// transaction as the sessions (A-8).
+	if err := queries.DeleteAllAgentTokens(ctx); err != nil {
+		return fmt.Errorf("delete Agent tokens: %w", err)
+	}
+
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}

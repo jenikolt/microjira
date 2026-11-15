@@ -8,6 +8,15 @@ import (
 	"database/sql"
 )
 
+type AgentToken struct {
+	ID         int64
+	Name       string
+	NameKey    string
+	TokenHash  []byte
+	CreatedAt  int64
+	LastUsedAt sql.NullInt64
+}
+
 type Attachment struct {
 	ID          int64
 	TaskID      int64

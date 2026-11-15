@@ -8,7 +8,7 @@
  *
  * Errors use RFC 9457 `application/problem+json` (schema `Problem`) with a stable machine `code`; the client maps the code to UI text and the server never sends UI text. Status to code mapping: 400 `validation_failed`, 401 `unauthorized` or `invalid_password`, 404 `not_found`, 409 one of the conflict codes named in each operation, 413 `payload_too_large`, 415 `unsupported_media_type`, 422 `image_too_large`, 429 `too_many_attempts`, 500 `internal`, 501 `not_implemented` (only while the operation is not built yet), 502 `telegram_error`.
  *
- * Every operation needs a session cookie (security scheme `cookieAuth`), except `login`. `GET /healthz` is outside this contract.
+ * Every operation needs a session cookie (security scheme `cookieAuth`), except `login`. `GET /healthz` and the MCP endpoint `/mcp` (Agent tokens, P-30) are outside this contract.
  * OpenAPI spec version: 1.0.0
  */
 

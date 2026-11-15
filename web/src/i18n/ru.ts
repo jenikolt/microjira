@@ -448,6 +448,7 @@ export const ru = {
     telegram_not_configured: 'Бот не настроен',
     telegram_not_linked: 'Не подключено',
     telegram_error: 'Не удалось связаться с Telegram',
+    too_many_agent_tokens: 'Можно создать не больше 20 токенов',
     not_implemented: 'Функция ещё не готова',
     internal: 'Ошибка сервера',
     network: 'Нет связи с сервером',

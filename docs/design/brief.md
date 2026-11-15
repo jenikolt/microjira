@@ -238,6 +238,7 @@ Lucide only (A-14.10). Pencil uses its built-in Lucide set (kebab-case names); c
 | «+ Проект», «Новая задача», «+ Колонка», «+ Добавить задачу», «Добавить» | plus | `Plus` | 16 (14 in Columns) | label color |
 | «Настройки» | settings | `Settings` | 16 | dimmed |
 | «Выйти», «Выйти на всех устройствах» | log-out | `LogOut` | 16 | dimmed in the sidebar, label color on the Settings button |
+| (phase M) «Скопировать» (an ActionIcon in the right section of a read-only field) | copy | `Copy` | 16 | dimmed |
 | Theme «Авто» / «Светлая» / «Тёмная» | sun-moon / sun / moon | `SunMoon` / `Sun` / `Moon` | 16 | dimmed |
 | Search «Поиск» | search | `Search` | 16 | dimmed |
 | Every ⋯ menu; aria-label and Tooltip «Действия» (12.2, **pending**) | ellipsis | `Ellipsis` | 16 | dimmed |
@@ -820,6 +821,25 @@ Next to the Board title (desktop and mobile). Menu position bottom-start (except
 - Title «Удалить все данные цикла?»; text «Данные цикла будут удалены навсегда. Ежедневные резервные копии хранят их до 7 дней, скачанные архивы — до их удаления.» (approved by the Owner on 2026-10-23, P-29).
 - Footer: «Отмена», «Удалить» (red).
 
+### 9.22 «Новый токен» (phase M, P-30), size md
+
+- Title «Новый токен» (**pending**). `TextInput` «Название» (required, placeholder «Например, Claude Code», **pending**), focused on open.
+- Footer: «Отмена», «Создать» (filled; disabled while the name is empty, 9.1). A duplicate name shows under the field the existing error text of `name_taken`; the 21st token shows «Можно создать не больше 20 токенов» (**pending**) as a red notification.
+- Frame 86: the name «Cursor» typed, «Создать» enabled.
+
+### 9.23 «Токен создан» (phase M, P-30), size md
+
+- Opens in place of 9.22 after «Создать». Title «Токен создан» (**pending**). Text «Скопируйте токен сейчас: потом его не будет видно.» (**pending**), 13/20.
+- Two read-only `TextInput`s, full width, monospace 12/18 value, each with a copy ActionIcon (aria-label «Скопировать», **pending**) in the right section: «Токен» (**pending**) with the value, and «Команда для Claude Code» (**pending**) with `claude mcp add --transport http microjira <Адрес приложения>/mcp --header "Authorization: Bearer <value>"`, cut with an ellipsis. A focus selects the whole value. The copy rule is A-8 (`document.execCommand('copy')`); after a copy the icon turns into check (`--mj-final`) for 2 s (**decision**).
+- Footer: «Готово» (filled) only (**pending**). `Esc` and the close button also close; the value is then gone.
+- Frame 87 (design-only value): name «Cursor», value `mj_MOCKtokenMOCKtokenMOCKtokenMOCKtokenMOCKtok`, the address «http://192.168.1.10:8080».
+
+### 9.24 Agent token revoke (phase M, P-30), size sm
+
+- Title «Отозвать токен «Codex»?» (**pending**); text «Агент с этим токеном потеряет доступ.» (**pending**).
+- Footer: «Отмена», «Отозвать» (red, **pending**).
+- Frame 88: the «Codex» row.
+
 ## 10. Pages
 
 List pages (Agenda, Archive, Timesheet): content up to 960 px wide, left-aligned, padding 24 (mobile 16). Rows are 40 px with a 1 px border at the bottom and `--mj-row-hover` on hover; row markup in section 11 (Lists: no button wraps another button); icon buttons inside rows use `--ai-hover: var(--mj-card-hover)`. Group header bars are 32 px, background `--mj-column-bg`, radius 6, padding 0 10. Groups are 16 px apart; rows and sub-headers follow their header bar with no gap. A list-page `EmptyState` is centered horizontally in the content column; Agenda: centered at one third of the main area height (as 10.6); Archive and Timesheet: 64 px under the search field or the toolbar, which stay.
@@ -900,6 +920,7 @@ Week total «10 ч 55 мин». In the rows, «—» = no note (the cell stays e
 | (phase A) «Архив» | «Архивировать выполненные задачи»: `Select`, 200 px, «Никогда», «Через 3 дня», «Через 7 дней», «Через 14 дней», «Через 30 дней»; value «Через 7 дней»; description «Выполненная задача уходит в архив, если её не меняли столько дней. Проверка — в полночь.» (P-13). |
 | (phase D) «Цикл» | `Switch` «Учитывать цикл», drawn as «Тихие часы»; off. The other fields show only while it is on (below; frame 85). |
 | «Резервные копии» | «Последняя копия: сегодня, 03:00» (label **pending**; value in P-7 style, lower case after the colon as in P-16.3); before the first copy «Последняя копия: нет»; Button «Скачать архив» (download, default). |
+| (phase M) «Агенты» | The Agent token list (below). |
 | «Безопасность» | Button «Выйти на всех устройствах» (log-out, default). |
 | «О программе» | «Версия 1.0.0» (label **pending**), 13/20 dimmed. |
 
@@ -942,6 +963,15 @@ Telegram additions (phase T, P-26.1, P-26.3). Only in the `linked` state (12.1 #
 - Tag mapping: label «Дни менструации → тег …» and under it a `TagsInput` with `maxTags={1}`, 200 px (as 9.18); label «За N дней до начала → тег …», with N the current value in its one/few/many form (P-29; the letter N while empty), and under it a `NumberInput` (80 px, aria-label «Число дней») and a `TagsInput` (200 px, `maxTags={1}`) side by side, 8 px apart.
 - Button «Удалить все данные цикла» (variant default, red text, trash) opens 9.21. It shows while any Cycle data exists, with the switch on or off (12.1 #28).
 - Seed (frame 80): off, no data: only the switch.
+«Агенты» (phase M, P-30), between «Резервные копии» and «Безопасность» (P-18):
+
+- Description under the title, 12/18 dimmed: «ИИ-агент работает с проектами и задачами по запросу. Адрес для подключения: http://192.168.1.10:8080/mcp» (**pending**; the address is «Адрес приложения» + `/mcp`).
+- Rows in creation order, 40 px, 1 px bottom border, hover `--mj-row-hover`, as the «Теги» rows: name (13/20 500, 160 px, ellipsis) · details (12/18 dimmed, flexible, ellipsis): «Создан 4 окт.» · «Использован сегодня, 10:42» or «Не использовался» (**pending**; dates as P-7) · trash ActionIcon (aria-label «Отозвать», **pending**; desktop on hover and focus-within, touch layouts always). The row itself has no click. Trash opens 9.24.
+- Under the rows, 12 px: Button «Создать токен» (**pending**; default, plus) opens 9.22. At 20 tokens it is hidden and the hint «Можно создать до 20 токенов» (**pending**, 12/18 dimmed) stands in its place.
+- Empty: «Токенов пока нет» (**pending**), 13/20 dimmed, then the Button.
+- Mobile (< 48em): the same rows; details wrap under the name when they do not fit (**decision**).
+- Seed (frame 80): «Claude Code» «Создан 4 окт.» · «Использован сегодня, 10:42»; «Codex» «Создан 12 окт.» · «Не использовался».
+
 - Frame 85 (design-only data, also used by frame 19): on; «Обычная длина цикла» 28; «Обычная длительность» 4; «Даты цикла» «16–19 сент.», «19–22 авг.», «22–25 июля» (the P-7 month form of the product, task 050); «Дни менструации → тег …» = «нет сил»; «За N дней до начала → тег …» empty. The prediction gives 14–17 Oct (D+0 to D+3) the predicted Tag «нет сил».
 
 ### 10.6 Not found (P-19)
@@ -1239,6 +1269,12 @@ Planned copy (phases A–D). Every string below is approved: the Owner approved 
 | «12 окт.» (the Monday of the week); «Октябрь», «Декабрь 2025» (the year only when not the current one); «50 %», «88 %» | (phase E) Statistics axis and value formats (10.8) | 72 |
 | «Даты цикла»; «Начало цикла» | (phase D) Cycle date list label; its add Button «+ Начало цикла» (10.5) | 85 |
 | «Удалить все данные цикла?» | (phase D) Cycle data delete confirm title (9.21) | — |
+| (phase M) «Агенты»; «ИИ-агент работает с проектами и задачами по запросу. Адрес для подключения: <адрес>/mcp» | Settings section title and description (10.5, P-30) | 80 |
+| (phase M) «Создан 4 окт.»; «Использован сегодня, 10:42»; «Не использовался»; «Отозвать»; «Токенов пока нет» | Agent token row, trash aria-label, empty list (10.5) | 80 |
+| (phase M) «Создать токен»; «Можно создать до 20 токенов»; «Можно создать не больше 20 токенов» | Button, its hint at 20, the error `too_many_agent_tokens` (10.5, 9.22) | 80, 86 |
+| (phase M) «Новый токен»; «Например, Claude Code» | create dialog title, name placeholder (9.22) | 86 |
+| (phase M) «Токен создан»; «Скопируйте токен сейчас: потом его не будет видно.»; «Токен»; «Команда для Claude Code»; «Скопировать»; «Готово» | created dialog (9.23) | 87 |
+| (phase M) «Отозвать токен «Codex»?»; «Агент с этим токеном потеряет доступ.»; «Отозвать» | revoke confirm (9.24) | 88 |
 
 Approved by the Owner on 2026-10-23 (planning session, Q37), so no longer pending: the Bot result lines and «Задача уже в последней колонке» (P-16.4), «✅ План принят» (P-16.4), «Сначала создайте проект в microjira» (P-26.1), «На сегодня ничего нет» (P-26.2), the count part «настройках цикла» (P-23) and the Cycle delete text «Данные цикла будут удалены навсегда. Ежедневные резервные копии хранят их до 7 дней, скачанные архивы — до их удаления.» (9.21). Worded by the Owner on 2026-10-24 (open decision F-8): «Черновик плана уже устарел» (P-16.4).
 
@@ -1296,6 +1332,7 @@ Open (planning session 2026-10-23, phases A–D):
 - "How to reach" works on a freshly seeded Instance unless the row says otherwise; "design-only" rows are not part of the screenshot spec. In the mockup app a design-only row is a registry entry with its own `element` (a sheet component rendered with the product providers) instead of a route, and the state of each item is in the sheet's code.
 - The theme control shows «Авто» (sun-moon) on every frame; a dark variant is «Авто» with the OS in dark mode (Playwright `colorScheme: 'dark'`).
 - (phases A–D) A phase letter in Tasks marks a planned frame or a planned change; the phase task file does not exist yet. Its data is the seed.md "Planning data", which the seed command writes once that phase is built; until then "How to reach" holds only for the v1 part of a changed row. Every frame with the sidebar also gets «План» (C1) and «Статистика» (E), 6.1. (phases C1, C2, E) Day rule weekdays and ISO weeks follow the real calendar (A-15: the server clock is real), so rows 14, 15, 16 and 72 match the values of 10.7 and 10.8 only when the run's local date is a Wednesday (seed.md, Expected derived values); on other days only the layout holds.
+- (phase M) Agent access (P-30, ADR 0009): frame 80 gains «Агенты», and 86–88 are new. The design task 080 draws them as planned overrides (section 14), in one Part, after the order of phases A–D.
 - (phases A–D) Mockup order (ADR 0008): the new and changed frames in phase order A → R → B → C1 → T → P → C2 → E → D, with an Owner review after each Part (section 14). A shared part (the sidebar items «План» and «Статистика»; the Card Tag row, Importance and Recurrence icons; the Pool icon in the Column header and the mobile tab; the Task modal rows «Повтор», «План», «Важность», «Теги»; the reason chip; the light variant group header bars; the Day plan rows; the bot button item; the Statistics block with its chart, legend and tooltip; the chart variables) is built in the task whose phase first shows it, in the planned override of the product module that owns it; Mantine inputs (`SegmentedControl`, `TagsInput`, `MultiSelect`, `NumberInput`, `Radio`, `Chip`) are used stock. Tasks 045–050 (`docs/tasks/README.md`) did this work in this order; the order is done (task 050, 2026-10-26).
 
 | ID | Route + query | State, how to reach | Variants | Shows | P-n | Tasks |
@@ -1353,12 +1390,15 @@ Open (planning session 2026-10-23, phases A–D):
 | 71-timesheet-empty | `/time?week=2026-W43` | seed | D/L | label «19–25 окт.»; `EmptyState` «За эту неделю записей нет» | P-9 | 019 |
 | 72-stats-default | `/stats` | seed (values only on a Wednesday) | D/L, D/D, M/L | 10.8 Statistics data: «8 недель»; «Время по тегам» with the note, four series and the legend; «По проектам» off; «Выполнено за неделю», «Выполнено после срока», «Точность оценок»; sidebar «Статистика» active | P-28 | E |
 | 73-stats-empty | `/stats` | fresh Instance, no seed | D/L | «8 недель»; `EmptyState` «Пока мало данных» | P-28 | E |
-| 80-settings | `/settings` | seed; Telegram `linked` needs a fake Bot API (`MICROJIRA_TELEGRAM_API_URL`), else the screenshot shows the real state. Before the capture, set «Адрес приложения» to «http://192.168.1.10:8080» through the Settings API and place a backup dated today 03:00 in the backup directory; else the frame shows the browser address and «Последняя копия: нет» | D/L, D/D, M/L, M/D | 10.5; each variant is one full-page frame: 1440 or 390 wide, height = content height (desktop ≈ 1120 in v1; taller with the phase sections). (phases T, B, A, D) «Задачи из Telegram» «Дом» · «Сделать» and «Кнопки в напоминаниях» with the defaults; «Теги» with the eight seed rows; «Архив» «Через 7 дней»; «Цикл» with the switch off only | P-16.1, P-18; P-13, P-23, P-26, P-29 | 009, 024, 025, 027, A, B, T, D |
+| 80-settings | `/settings` | seed; Telegram `linked` needs a fake Bot API (`MICROJIRA_TELEGRAM_API_URL`), else the screenshot shows the real state. Before the capture, set «Адрес приложения» to «http://192.168.1.10:8080» through the Settings API and place a backup dated today 03:00 in the backup directory; else the frame shows the browser address and «Последняя копия: нет» | D/L, D/D, M/L, M/D | 10.5; each variant is one full-page frame: 1440 or 390 wide, height = content height (desktop ≈ 1120 in v1; taller with the phase sections). (phases T, B, A, D) «Задачи из Telegram» «Дом» · «Сделать» and «Кнопки в напоминаниях» with the defaults; «Теги» with the eight seed rows; «Архив» «Через 7 дней»; «Цикл» with the switch off only; (phase M) «Агенты» with the two seed rows | P-16.1, P-18; P-13, P-23, P-26, P-29, P-30 | 009, 024, 025, 027, A, B, T, D, M |
 | 81-settings-telegram-states | design-only sheet | — | D/L | the «Telegram» section five times: `not_configured`, `token_invalid`, `none`, `pending` (button + QR), `blocked`. Frame 1440 wide, height = content, body background, no app shell; the five sections stacked in a 640 px column at 24 px padding, 32 px apart; no captions (the state goes only into Pencil layer names, as 39) | P-16.1 | 024 |
 | 82-settings-tag-edit | `/settings` | seed, the «нет сил» row clicked | D/L | 9.19: «Редактировать тег», «нет сил», «Нет», pills «спорт», «тяжёлое», «Отмена», «Сохранить» | P-23 | B |
 | 83-settings-tag-delete | `/settings` | seed, trash of «работа» | D/L | 9.20: «Тег используется в 6 задачах и 1 правиле дня. Удалить?», «Отмена», «Удалить» | P-23 | B, C1 |
 | 84-settings-bot-buttons | design-only sheet | — | D/L | the «Telegram» section in the `linked` state with the additions of 10.5 and the frame 84 data: «До срока» three buttons and «Добавить кнопку», «Срок наступил» six buttons. Frame as 81: 1440 wide, height = content, body background, no app shell, a 640 px column at 24 px padding, no captions | P-26.1, P-26.3 | T |
 | 85-settings-cycle | design-only sheet | — | D/L | the «Цикл» section on, with the frame 85 data of 10.5. Frame as 81 | P-29 | D |
+| 86-settings-agent-token-new | `/settings` | seed, «Создать токен» clicked, «Cursor» typed | D/L | 9.22 with «Cursor», «Создать» enabled | P-30 | M |
+| 87-settings-agent-token-created | design-only (`/settings`) | — | D/L, M/L | 9.23 with the frame 87 value and the Claude Code command; the value is random in the product, so the frame is design-only | P-30 | M |
+| 88-settings-agent-token-revoke | `/settings` | seed, trash of «Codex» | D/L | 9.24 «Отозвать токен «Codex»?», «Отмена», «Отозвать» | P-30 | M |
 | 90-not-found | `/nope` | any unknown path | D/L | 10.6 | P-19 | 003 |
 | 91-banner-offline | `/projects/<Дом>` | network off (Playwright `setOffline`) | D/L | red banner «Нет связи с сервером» above the «Дом» Board | P-19 | 031 |
 | 92-banner-new-version | `/projects/<Дом>` | `getMeta` version differs from the build (route mock) | D/L | blue banner «Доступна новая версия» + «Обновить» | P-19 | 031 |
@@ -1389,9 +1429,9 @@ Hand-back, committed (no PNG: Owner decision of 2026-10-23; `go tool task mockup
   4. "Copy from brief §12.2": equal to section 12.2 (some of its strings are now also in product.md); any other string not in product.md is a deviation.
 - The `.pen` files in `docs/design/` are an archive (ADR 0008): no session opens them (R14).
 
-### Mockup session rules (045–050)
+### Mockup session rules (045–050, 080)
 
-Tasks 045–050 cite these rules; they hold for every Part. Shell lines run with the Bash tool (Git Bash) from the repo root.
+Tasks 045–050 and 080 (phase M) cite these rules; they hold for every Part. Shell lines run with the Bash tool (Git Bash) from the repo root.
 
 1. **Runner.** The Claude Code skill `/design-mockup-task` (`.claude/skills/design-mockup-task/`), with the Owner in the session: one task, Part by Part, on its branch `task/NNN-slug`. A task may branch from the previous design task's branch while that one waits in `review` (`docs/tasks/README.md`, phase 8). The task-orchestrator, the DeepSeek autopilot and the pi loop never run these tasks. No `.pen` file is opened (R14).
 2. **Start check**, before the first edit of each Part: `git status --porcelain` prints nothing, and `go tool task mockups` serves the gallery on `http://localhost:5174` with a thumbnail in every registered cell (the dev server captures the missing ones; «Refresh thumbnails» recaptures the cells the filter shows), no problem badge on a cell and no `[thumbnails]` or `[mockups]` line in the dev server terminal. A dirty tree: stop and let the Owner choose; keep is allowed only for edits of this task.

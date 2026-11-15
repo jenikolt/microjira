@@ -1,7 +1,7 @@
-# Planned API (phases A–D)
+# Planned API (phases A–D, M)
 
-This file holds the API of the planning phases A–D (product.md P-1) that is not built yet: OpenAPI blocks for the
-server tasks 051–062, one subsection per task Part. The blocks stay out of `api/openapi.yaml` on purpose.
+This file holds the planned API (product.md P-1) that is not built yet: OpenAPI blocks for the server tasks of the
+planning phases A–D (051–062, all moved) and of phase M, Agent access (081), one subsection per task Part. The blocks stay out of `api/openapi.yaml` on purpose.
 `go tool task gen:check` regenerates the server and client code from that file, and an operation without a handler
 does not compile (`strict-server`). `api/openapi.yaml` stays the contract (ADR 0004) for everything that is built;
 this file is the plan of what is not built yet.
@@ -51,6 +51,9 @@ These rules keep `go tool task verify` green on every server and web branch of p
    `task_archived`; repeated list item → 400 `duplicate`; date before today → 400 `out_of_range`; date after today →
    400 `in_future`; Pool/Final clash and wrong-kind fields → 400 `invalid_format`; no Final column of the kind
    completion → 409 `no_final_column`.
+   Phase M exception: no existing code fits the 21st Agent token, so block M/5 adds the `ErrorCode` value
+   `too_many_agent_tokens`. Task 081 Part A adds its `ru.ts` string in the same commit, so `tsc -b` stays green. The
+   string is the one the Owner approved in the design task 080 (P-30, brief 12.2), so 081 depends on 080.
 6. No Cyrillic in `api/openapi.yaml`: its descriptions reach `web/src/api/gen`, where `npm run check:cyrillic`
    fails on them. The contract holds no UI text.
 7. The planned API lives in this file. A server task moves its Part's blocks into `api/openapi.yaml` (see the top of
@@ -72,6 +75,9 @@ A block id is `<phase>/<n>` (`A/1`, `C1/17`, `P/6a`); it is not a product rule (
 | description of property X.p | replace the `description` of property p of schema X |
 | insert into operation X | insert the lines right before the `Rules:` line of X's description, then replace that `Rules:` line with the given one |
 | response of operation X | insert the lines after the named response of X |
+| enum value of X | append the lines to the `enum` list of schema X (after its last value) |
+| description of response X | replace the whole `description: >-` block of `components/responses/X` |
+| info description | replace the named paragraph of `info.description` |
 
 The Parts are moved in task order, and the blocks of a Part in the listed order. A description or `Rules:` line that a
 block replaces is the one the blocks of earlier Parts left.
@@ -103,9 +109,13 @@ block replaces is the one the blocks of earlier Parts left.
 | D 061 B | PATCH `/cycle/periods/{periodId}` | updateCyclePeriod | `CyclePeriodPatch` | 200 `CyclePeriod` | 400, 401, 404, 500 | D/2 |
 | D 061 B | DELETE `/cycle/periods/{periodId}` | deleteCyclePeriod | — | 204 | 401, 404, 500 | D/2 |
 | D 062 B | GET `/plan/conflicts` | listPlanConflicts | — | 200 `PlanConflict[]` | 401, 500 | D/10 |
+| M 081 A | GET `/agent-tokens` | listAgentTokens | — | 200 `AgentToken[]` creation order | 401, 500 | M/2 |
+| M 081 A | POST `/agent-tokens` | createAgentToken | `AgentTokenCreate` | 201 `AgentTokenCreated` | 400, 401, 409 (`name_taken`, `too_many_agent_tokens`), 500 | M/2 |
+| M 081 A | DELETE `/agent-tokens/{tokenId}` | revokeAgentToken | — | 204 | 401, 404, 500 | M/2 |
 
-New tags: `tags`, `day-rules`, `plan`, `statistics`, `cycle`. New path parameters: `TagId`, `RuleId`, `DraftDate`,
-`PeriodId`. No new error code (contract rule 5); `updateSettings` gains a 404 response in phase T.
+New tags: `tags`, `day-rules`, `plan`, `statistics`, `cycle`; (phase M) `agent-tokens`. New path parameters: `TagId`, `RuleId`, `DraftDate`,
+`PeriodId`; (phase M) `TokenId`. No new error code in phases A–D (contract rule 5); `updateSettings` gains a 404
+response in phase T. Phase M adds one error code, `too_many_agent_tokens` (contract rule 5, phase M exception).
 
 ## Changed schemas and operations
 
@@ -507,6 +517,184 @@ Moved into `api/openapi.yaml` by task 062 Part B.
 Block D/12 — insert into operation `updateTask` — before its `Rules:` line; that line becomes `Rules: P-4, P-7, P-9, P-10, P-13, P-15, P-16.2, P-23, P-24, P-27, P-29.`:
 
 Moved into `api/openapi.yaml` by task 062 Part B.
+
+### Phase M
+
+Agent access (product.md P-30, ADR 0009). The MCP endpoint `/mcp` is not part of this contract: `docs/spec/mcp.md`
+describes it. These blocks are the cookie-only operations that manage Agent tokens.
+
+#### Task 081 Part A
+
+Block M/1 — tags — append to the top-level `tags:` list:
+
+```yaml
+  - name: agent-tokens
+    description: Agent tokens of the MCP endpoint (P-30, ADR 0009).
+```
+
+Block M/2 — paths — append at the end of `paths:`:
+
+```yaml
+  /agent-tokens:
+    get:
+      tags: [agent-tokens]
+      operationId: listAgentTokens
+      summary: List the Agent tokens
+      description: >-
+        Returns every Agent token in creation order (oldest first), without
+        its value: the Instance stores only a hash of it.
+        Rules: P-30.
+      responses:
+        '200':
+          description: All Agent tokens in creation order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AgentToken'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      tags: [agent-tokens]
+      operationId: createAgentToken
+      summary: Create an Agent token
+      description: >-
+        Creates an Agent token and returns it with its value, once. The name
+        is trimmed, 1 to 100 characters, and unique among Agent tokens
+        ignoring case (409 `name_taken`). An Instance holds at most 20 Agent
+        tokens (409 `too_many_agent_tokens`). The value opens the MCP
+        endpoint `/mcp` only, never this API, and no operation returns it
+        again.
+        Rules: P-30.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentTokenCreate'
+      responses:
+        '201':
+          description: The new Agent token with its value.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentTokenCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /agent-tokens/{tokenId}:
+    parameters:
+      - $ref: '#/components/parameters/TokenId'
+    delete:
+      tags: [agent-tokens]
+      operationId: revokeAgentToken
+      summary: Revoke an Agent token
+      description: >-
+        Deletes the Agent token. The next `/mcp` request with its value gets
+        401 at once; its name is free again.
+        Rules: P-30.
+      responses:
+        '204':
+          description: The Agent token is revoked.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+```
+
+Block M/3 — parameters — append at the end of `components/parameters`:
+
+```yaml
+    TokenId:
+      name: tokenId
+      in: path
+      required: true
+      description: Agent token id.
+      schema:
+        type: integer
+        format: int64
+```
+
+Block M/4 — schemas — append at the end of `components/schemas`:
+
+```yaml
+    AgentToken:
+      type: object
+      required: [id, name, createdAt, lastUsedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          description: 1 to 100 characters, unique among Agent tokens ignoring case.
+        createdAt:
+          type: integer
+          format: int64
+        lastUsedAt:
+          type: integer
+          format: int64
+          nullable: true
+          description: >-
+            The last `/mcp` request with this token, updated at most once a
+            minute; `null` until the first one.
+    AgentTokenCreate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: Trimmed; 1 to 100 characters.
+    AgentTokenCreated:
+      type: object
+      required: [token, value]
+      properties:
+        token:
+          $ref: '#/components/schemas/AgentToken'
+        value:
+          type: string
+          description: >-
+            The secret, returned only here: `mj_` followed by the base64url
+            form (no padding) of 32 random bytes, 46 characters in all. The
+            client shows it once and keeps no copy.
+```
+
+Block M/5 — enum value of `ErrorCode` — append to its `enum`:
+
+```yaml
+        - too_many_agent_tokens
+```
+
+Block M/6 — description of response `Conflict` — replace its whole `description` block:
+
+```yaml
+      description: >-
+        A conflict with the current state. The operation description names
+        the possible codes: `version_conflict` (with `currentVersion`),
+        `anchor_not_found`, `name_taken`, `too_many_columns`, `last_column`,
+        `column_not_empty`, `column_not_final`, `task_archived`,
+        `task_not_completed`, `no_final_column`, `too_many_attachments`,
+        `telegram_not_configured`, `telegram_not_linked`,
+        `too_many_agent_tokens`.
+```
+
+Block M/7 — info description — replace the paragraph that starts with `Every operation needs a session cookie`:
+
+```yaml
+    Every operation needs a session cookie (security scheme `cookieAuth`),
+    except `login`. `GET /healthz` and the MCP endpoint `/mcp` (Agent
+    tokens, P-30) are outside this contract.
+```
 
 ## Contract close
 

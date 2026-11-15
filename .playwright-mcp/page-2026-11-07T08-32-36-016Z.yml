@@ -1,0 +1,43 @@
+- generic [active] [ref=f3e1]:
+  - banner [ref=f3e2]:
+    - generic [ref=f3e3]:
+      - generic [ref=f3e4]:
+        - generic [ref=f3e5]: MCP — второй интерфейс вашего сайта
+        - generic [ref=f3e6]:
+          - text: ← → листать · вкладки — разделы ·
+          - 'button "тема: авто" [ref=f3e7] [cursor=pointer]'
+      - tablist [ref=f3e8]:
+        - tab "Идея" [selected] [ref=f3e9] [cursor=pointer]
+        - tab "Зачем" [ref=f3e10] [cursor=pointer]
+        - tab "Что такое MCP" [ref=f3e11] [cursor=pointer]
+        - tab "Проектирование" [ref=f3e12] [cursor=pointer]
+        - tab "Разработка руками" [ref=f3e13] [cursor=pointer]
+        - tab "Разработка с ИИ-агентом" [ref=f3e14] [cursor=pointer]
+        - 'tab "Пример: microjira" [ref=f3e15] [cursor=pointer]'
+        - tab "Итог" [ref=f3e16] [cursor=pointer]
+  - main [ref=f3e19]:
+    - article [ref=f3e21]:
+      - paragraph [ref=f3e22]: Главная мысль
+      - heading "Два пользователя — два интерфейса — одна логика" [level=2] [ref=f3e23]
+      - img "Человек использует веб-интерфейс, агент использует MCP; оба ведут к одному backend" [ref=f3e24]:
+        - generic [ref=f3e26]: Человек
+        - generic [ref=f3e27]: глаза, мышь
+        - generic [ref=f3e29]: Веб-интерфейс
+        - generic [ref=f3e30]: HTML, кнопки, формы
+        - generic [ref=f3e32]: ИИ-агент
+        - generic [ref=f3e33]: текст, JSON
+        - generic [ref=f3e35]: MCP-сервер
+        - generic [ref=f3e36]: "tools: search, order…"
+        - generic [ref=f3e37]: «найди и закажи»
+        - generic [ref=f3e41]: Бизнес-логика + API
+        - generic [ref=f3e42]: одни правила, валидация,
+        - generic [ref=f3e43]: права и коды ошибок
+        - generic [ref=f3e44]: База данных
+      - generic [ref=f3e45]:
+        - generic [ref=f3e46]: "Веб-интерфейс сделан для глаз. MCP сделан для модели: имя действия, параметры, схема ответа, понятная ошибка."
+        - generic [ref=f3e47]: MCP-сервер — это не вторая бизнес-логика. Это тонкий слой над той же логикой, что обслуживает сайт.
+  - contentinfo [ref=f3e48]:
+    - generic [ref=f3e49]:
+      - button "← Назад" [ref=f3e50] [cursor=pointer]
+      - generic [ref=f3e51]: Идея · 2/3 — 2 из 28
+      - button "Далее →" [ref=f3e52] [cursor=pointer]

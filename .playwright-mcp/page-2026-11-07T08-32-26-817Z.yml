@@ -1,0 +1,55 @@
+- generic [active] [ref=f2e1]:
+  - banner [ref=f2e2]:
+    - generic [ref=f2e3]:
+      - generic [ref=f2e4]:
+        - generic [ref=f2e5]: MCP — второй интерфейс вашего сайта
+        - generic [ref=f2e6]:
+          - text: ← → листать · вкладки — разделы ·
+          - 'button "тема: авто" [ref=f2e7] [cursor=pointer]'
+      - tablist [ref=f2e8]:
+        - tab "Идея" [ref=f2e9] [cursor=pointer]
+        - tab "Зачем" [ref=f2e10] [cursor=pointer]
+        - tab "Что такое MCP" [ref=f2e11] [cursor=pointer]
+        - tab "Проектирование" [ref=f2e12] [cursor=pointer]
+        - tab "Разработка руками" [ref=f2e13] [cursor=pointer]
+        - tab "Разработка с ИИ-агентом" [ref=f2e14] [cursor=pointer]
+        - 'tab "Пример: microjira" [selected] [ref=f2e15] [cursor=pointer]'
+        - tab "Итог" [ref=f2e16] [cursor=pointer]
+  - main [ref=f2e19]:
+    - article [ref=f2e21]:
+      - paragraph [ref=f2e22]: Живой пример · устройство
+      - heading "Tool = одна-две REST-операции внутри процесса" [level=2] [ref=f2e23]
+      - img "Агент вызывает tool, tool вызывает REST-операции через ту же цепочку обработчиков, что и веб" [ref=f2e24]:
+        - generic [ref=f2e26]: SPA (React)
+        - generic [ref=f2e27]: cookie-сессия
+        - generic [ref=f2e29]: Агент
+        - generic [ref=f2e30]: Bearer mj_…
+        - generic [ref=f2e32]: /mcp
+        - generic [ref=f2e33]: get_task → 3 операции
+        - generic [ref=f2e35]: /api/v1
+        - generic [ref=f2e36]: проверка сессии
+        - generic [ref=f2e38]: Цепочка REST
+        - generic [ref=f2e39]: валидатор по openapi.yaml
+        - generic [ref=f2e40]: strict server · ошибки Problem
+        - generic [ref=f2e41]: одни правила для всех
+        - generic [ref=f2e43]: SQLite
+        - generic [ref=f2e46]: http.Request внутри процесса, без сети
+      - generic [ref=f2e47]:
+        - generic [ref=f2e48]:
+          - heading "Чтение (9)" [level=3] [ref=f2e49]
+          - paragraph [ref=f2e50]: list_projects · get_board · search_tasks · get_agenda · list_tags · get_day_plan · get_task · get_attachment · get_timesheet
+        - generic [ref=f2e51]:
+          - heading "Запись (10)" [level=3] [ref=f2e52]
+          - paragraph [ref=f2e53]: create_project · create_task · update_task · move_task · complete_task · archive_task · restore_task · add_attachment · log_time · update_time_entry
+        - generic [ref=f2e54]:
+          - heading "Не дано" [level=3] [ref=f2e55]
+          - paragraph [ref=f2e56]:
+            - text: любой
+            - code [ref=f2e57]: delete*
+            - text: ", Колонки, Настройки, токены, Telegram, бэкап"
+      - paragraph [ref=f2e58]: "Instructions сервера содержат глоссарий («Column is never a status») и правило «Read before you write: update_task needs version; on version_conflict read again, merge, retry»."
+  - contentinfo [ref=f2e59]:
+    - generic [ref=f2e60]:
+      - button "← Назад" [ref=f2e61] [cursor=pointer]
+      - generic [ref=f2e62]: "Пример: microjira · 2/3 — 25 из 28"
+      - button "Далее →" [ref=f2e63] [cursor=pointer]

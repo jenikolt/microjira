@@ -20,7 +20,8 @@ A rule marked "(phase X)" is planned and not built yet; X is its phase in P-1. U
   - phase C2: the **Plan draft** (P-25);
   - phase E: **Statistics** and the kind of a Final column (P-28, P-6);
   - phase D: the **Cycle** and **Conflicts** (P-29).
-- Later (not planned yet): time slots inside a day (time blocking), a calendar (month) view, Tag colors, Telegram photos as Attachments, a drip CSV import of Cycle data, a start/stop timer, CSV export, a Time entry from the Timesheet, a weekly Bot summary, global search (Ctrl+K), a «start by» Reminder, bot commands other than `/today`, PWA, other UI languages.
+- Planned (phase M, ADR 0009), after phases A–D: **Agent** access through the MCP endpoint with **Agent tokens** (P-30).
+- Later (not planned yet): time slots inside a day (time blocking), a calendar (month) view, Tag colors, Telegram photos as Attachments, a drip CSV import of Cycle data, a start/stop timer, CSV export, a Time entry from the Timesheet, a weekly Bot summary, global search (Ctrl+K), a «start by» Reminder, bot commands other than `/today`, a CLI or stdio client for Agents (ADR 0009), PWA, other UI languages.
 - UI language: Russian only. All UI strings come from one dictionary.
 
 ## P-2 Projects
@@ -255,7 +256,7 @@ A rule marked "(phase X)" is planned and not built yet; X is its phase in P-1. U
 
 ## P-17 Login and sessions
 
-- A password is always required. It comes from `MICROJIRA_PASSWORD` or `MICROJIRA_PASSWORD_FILE`; the server does not start without one. Changing it ends all sessions.
+- A password is always required. It comes from `MICROJIRA_PASSWORD` or `MICROJIRA_PASSWORD_FILE`; the server does not start without one. Changing it ends all sessions and (phase M) revokes every Agent token (P-30).
 - Login page `/login`: one field «Пароль» and «Войти». Errors: «Неверный пароль», «Слишком много попыток. Повторите через N мин.».
 - Session lasts 30 days and extends on use. Settings: «Выйти на всех устройствах». Sidebar: «Выйти».
 - An expired session sends the Owner to `/login?next=<current path>` and back after login. Unsaved Description text is kept.
@@ -272,12 +273,13 @@ Stored in the database and edited here:
 - (phase A) «Архив»: auto-archive (P-13).
 - (phase D) «Цикл» (P-29).
 - «Резервные копии»: date of the last automatic copy; «Скачать архив».
-- «Безопасность»: «Выйти на всех устройствах».
+- (phase M) «Агенты»: the Agent token list (P-30).
+- «Безопасность»: «Выйти на всех устройствах». It ends the sessions only; Agent tokens stay (phase M).
 - «О программе»: version.
 
 (phase C1) «Время на задачи в день» is stored with the settings but edited in the «Правила дней» modal (P-24).
 
-The password and the bot token are environment variables only and are never shown.
+The password and the bot token are environment variables only and are never shown. (phase M) An Agent token is stored in the database, and its value is shown once, right after the create (P-30, ADR 0009).
 
 ## P-19 Layout and navigation
 
@@ -293,7 +295,7 @@ The password and the bot token are environment variables only and are never show
 - Impersonal style: «Создать задачу», «Задач пока нет». No «ты» or «вы» in labels.
 - Sentence case for buttons and headings. 24-hour time. Dates as in P-7.
 - Glossary labels: Срок (Deadline), Оценка (Estimate), Запись времени (Time entry), Затрачено (Spent time), Выполнена (Completed), Просрочена (Overdue), В архиве (Archived), Финальная колонка (Final column), Вложение (Attachment), Описание (Description), Сроки (Agenda), Журнал времени (Timesheet), Архив (Archive).
-- Glossary labels of the planned terms: Перенести срок (Postpone, phase R); Тег (Tag), Важность (Importance) (phase B); Пул для плана (Pool column), План (Day plan; also the Plan date row), Правило дня (Day rule), Время на задачи в день (Day capacity), Запас (Slack) (phase C1); Повтор (Recurrence, phase P); Предложенный план (Plan draft, phase C2); Статистика (Statistics, phase E); Цикл (Cycle), Конфликт (Conflict) (phase D).
+- Glossary labels of the planned terms: Перенести срок (Postpone, phase R); Тег (Tag), Важность (Importance) (phase B); Пул для плана (Pool column), План (Day plan; also the Plan date row), Правило дня (Day rule), Время на задачи в день (Day capacity), Запас (Slack) (phase C1); Повтор (Recurrence, phase P); Предложенный план (Plan draft, phase C2); Статистика (Statistics, phase E); Цикл (Cycle), Конфликт (Conflict) (phase D); Агент (Agent), Токен (Agent token, inside the section «Агенты») (phase M).
 - Owner exceptions (planning session 2026-10-23): the Digest section «Предлагаю на сегодня» (phase C2) uses the first person; «Не сделано» (phases C1, C2) marks a past Plan date of a Task that is not Completed.
 - Russian plurals use one/few/many forms: «1 задача», «2 задачи», «5 задач».
 
@@ -313,6 +315,7 @@ The password and the bot token are environment variables only and are never show
 - (phases B, C1) The demo Tags, Pool columns, Day rules and Plan dates are in `docs/spec/seed.md`.
 - (phase E) The seed Final column «Отменено» has the kind cancellation.
 - (phase D) The seed has no Cycle data.
+- (phase M) The seed has two Agent tokens whose values are never shown (`docs/spec/seed.md`), so the «Агенты» list is not empty.
 
 ## P-23 Tags and Importance
 
@@ -430,3 +433,31 @@ Planned (phase D).
 - Privacy: Telegram never shows Cycle data or Cycle Tags; the Digest may say only «В плане есть конфликты» (P-16.2). The data lives in the database and in backups; README says so and recommends HTTPS or a VPN. No encryption at rest.
 - «Удалить все данные цикла», after a confirm, deletes the Cycle data from the database at once. The automatic daily copies (P-21) keep it until they rotate out, up to 7 days; pre-migration copies and downloaded archives keep it until they are deleted (ADR 0007).
 - The seed has no Cycle data (P-22).
+
+## P-30 Agent access (ADR 0009)
+
+Planned (phase M). The technical surface is `docs/spec/mcp.md`.
+
+- An **Agent** works with the Instance on the Owner's request through the MCP endpoint `<Адрес приложения>/mcp`, with an **Agent token** in the `Authorization: Bearer` header. Only Agents that reach the Instance over the LAN, a VPN or the Owner's own address are supported; cloud connectors that need a public HTTPS address and OAuth are not (ADR 0005).
+- Agent tokens:
+  - The Owner creates them in the Settings section «Агенты» (P-18). Fields: name (1–100 characters, unique among Agent tokens ignoring case), created, last used (empty until the first request). At most 20 tokens.
+  - The value is shown once: in the dialog right after the create, together with the address of the endpoint and a ready connection command for Claude Code. The Instance stores only a hash and cannot show the value again; a lost token is revoked and a new one created.
+  - Revoke: after a confirm, the token stops working at once, and the Agent's next request is refused. A revoked token is gone from the list; its name is free again.
+  - A password change revokes every Agent token (P-17). «Выйти на всех устройствах» does not.
+- An Agent can:
+  - read the Projects with their Columns, a Board, a Task with its Attachments (the images too) and Time entries, the Board search, the Agenda and the Timesheet;
+  - create a Project, which gets the three Columns of P-2;
+  - create a Task, change it, move it to another Column or Project, complete it, archive and restore it;
+  - add an image Attachment to a Task (P-11 limits);
+  - add and change Time entries.
+- An Agent cannot delete anything: Projects, Columns, Tasks, Attachments and Time entries stay. It does not change Columns, a Project after its create, Settings or Agent tokens.
+- Every Agent action follows the rules of the web app (P-2 to P-15) and gives the same results: a Completed, archived or moved Task looks the same however it got there. An edit of the Title or the Description carries the version the Agent read (A-7); a stale version is refused, and the Agent reads the Task again.
+- An Agent's change carries no author mark and leaves no history (P-1). The Owner sees only the token's last use.
+- Copy (all **pending**, brief 10.5 and 12.2; the Owner approves it in the design task of phase M):
+  - section «Агенты»; description «ИИ-агент работает с проектами и задачами по запросу. Адрес для подключения: <Адрес приложения>/mcp»;
+  - list row: the name, «Создан 4 окт.», «Использован сегодня, 10:42» or «Не использовался» (dates as P-7); trash ActionIcon «Отозвать»; empty list: «Токенов пока нет»;
+  - Button «Создать токен», hidden at 20 tokens, with the hint «Можно создать до 20 токенов»;
+  - create dialog «Новый токен»: field «Название», placeholder «Например, Claude Code»; buttons «Отмена», «Создать»;
+  - created dialog «Токен создан»: «Скопируйте токен сейчас: потом его не будет видно.»; fields «Токен» and «Команда для Claude Code» (read only, each with «Скопировать»); button «Готово»;
+  - revoke confirm «Отозвать токен «Claude Code»?»; «Агент с этим токеном потеряет доступ.»; buttons «Отмена», «Отозвать»;
+  - error of the 21st token: «Можно создать не больше 20 токенов».

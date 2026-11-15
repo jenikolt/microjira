@@ -1,0 +1,48 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - generic [ref=e3]:
+      - generic [ref=e4]:
+        - generic [ref=e5]: MCP — второй интерфейс вашего сайта
+        - generic [ref=e6]:
+          - text: ← → листать · вкладки — разделы ·
+          - 'button "тема: авто" [ref=e7] [cursor=pointer]'
+      - tablist [ref=e8]:
+        - tab "Идея" [ref=e9] [cursor=pointer]
+        - tab "Зачем" [ref=e10] [cursor=pointer]
+        - tab "Что такое MCP" [ref=e11] [cursor=pointer]
+        - tab "Проектирование" [ref=e12] [cursor=pointer]
+        - tab "Разработка руками" [selected] [ref=e13] [cursor=pointer]
+        - tab "Разработка с ИИ-агентом" [ref=e14] [cursor=pointer]
+        - 'tab "Пример: microjira" [ref=e15] [cursor=pointer]'
+        - tab "Итог" [ref=e16] [cursor=pointer]
+  - main [ref=e19]:
+    - article [ref=e54]:
+      - paragraph [ref=e55]: Проверка руками
+      - heading "Inspector, curl, реальный агент" [level=2] [ref=e56]
+      - generic [ref=e57]:
+        - generic [ref=e58]:
+          - heading "1. MCP Inspector" [level=3] [ref=e59]
+          - code [ref=e61]: npx @modelcontextprotocol/inspector
+          - paragraph [ref=e62]:
+            - text: "Веб-интерфейс: укажите URL"
+            - code [ref=e63]: http://localhost:3000/mcp
+            - text: ", транспорт Streamable HTTP и заголовок с токеном. Видно список tools, схемы; можно вызвать каждый."
+        - generic [ref=e64]:
+          - heading "2. curl — «сырой» вид" [level=3] [ref=e65]
+          - code [ref=e67]: "curl -s localhost:3000/mcp \\ -H \"Authorization: Bearer $T\" \\ -H \"Content-Type: application/json\" \\ -H \"Accept: application/json, text/event-stream\" \\ -d '{\"jsonrpc\":\"2.0\",\"id\":1, \"method\":\"initialize\",\"params\":{ \"protocolVersion\":\"2025-06-18\", \"capabilities\":{}, \"clientInfo\":{\"name\":\"curl\", \"version\":\"0\"}}}'"
+          - paragraph [ref=e68]:
+            - text: Затем
+            - code [ref=e69]: tools/list
+            - text: и
+            - code [ref=e70]: tools/call
+            - text: тем же способом.
+        - generic [ref=e71]:
+          - heading "3. Реальный агент" [level=3] [ref=e72]
+          - code [ref=e74]: "claude mcp add --transport http \\ acme http://localhost:3000/mcp \\ --header \"Authorization: Bearer $T\""
+          - paragraph [ref=e75]: "Дайте агенту фразу из списка сценариев. Смотрите: какие tools он вызвал, сколько раз ошибся, что стало в базе."
+      - generic [ref=e76]: Если агент ошибся — сначала правьте описание или текст ошибки, потом код. Чаще всего агент ошибается из-за неясного текста.
+  - contentinfo [ref=e48]:
+    - generic [ref=e49]:
+      - button "← Назад" [ref=e50] [cursor=pointer]
+      - generic [ref=e51]: Разработка руками · 4/4 — 18 из 28
+      - button "Далее →" [ref=e52] [cursor=pointer]

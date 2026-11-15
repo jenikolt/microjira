@@ -448,11 +448,35 @@ Status: built (task 061).
 | Conflicts (`plan_conflicts`): cause and Owner-driven end need storage | `suggestedDate`, `cancelColumnId`, which Conflicts have ended (evaluated on read and in writes) |
 | markers `last_auto_archive_date`, `last_morning_draft_date`, `telegram_link.last_capture_message_id` | — |
 
+## Planned changes (phase M)
+
+Agent access (product.md P-30, ADR 0009) adds one table. The migration rules of "Planned changes (phases A–D)" apply.
+
+### 00017 agent_tokens (phase M)
+
+Status: planned (task 081 Part A). File: `internal/db/migrations/00017_agent_tokens.sql`.
+
+```sql
+CREATE TABLE agent_tokens (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  name         TEXT    NOT NULL,          -- 1–100 characters (P-30)
+  name_key     TEXT    NOT NULL UNIQUE,   -- Go-normalized name (Conventions)
+  token_hash   BLOB    NOT NULL UNIQUE,   -- SHA-256 of the 32 random bytes of the token
+  created_at   INTEGER NOT NULL,
+  last_used_at INTEGER                    -- NULL until the first /mcp request; updated at most once per minute
+);
+```
+
+- The token value is never stored: only `token_hash`, as for `sessions` (A-8).
+- Revoke deletes the row. A password change (the fingerprint check at start, A-8) deletes every row in the same transaction that deletes the sessions.
+- At most 20 rows, checked in Go inside the insert transaction.
+- No foreign key: an Agent's writes carry no author (P-30).
+
 ## Migration order
 
 Each table is created by the first task that needs it (`docs/tasks/README.md`). Migrations are numbered `00001`, `00002`, … in merge order; a task that finds its number taken renumbers its own file before review.
 
-Planned migrations (phases A–D, "Planned changes"):
+Planned migrations (phases A–D and M, "Planned changes"):
 
 | # | File | Phase | Task Part | Adds |
 |---|---|---|---|---|
@@ -464,5 +488,6 @@ Planned migrations (phases A–D, "Planned changes"):
 | 00014 | `00014_plan_drafts.sql` | C2 | 058 Part B | `plan_draft_items`, `settings.last_morning_draft_date` |
 | 00015 | `00015_final_kind.sql` | E | 059 Part A | `columns.final_kind` |
 | 00016 | `00016_cycle.sql` | D | 061 Part B | `settings.cycle_*` (6 columns), `cycle_periods`, `plan_conflicts` |
+| 00017 | `00017_agent_tokens.sql` | M | 081 Part A | `agent_tokens` |
 
 The server tasks of the phases chain through their dependencies in this order, so each migration gets the number listed here.

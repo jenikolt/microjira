@@ -2,7 +2,7 @@
 
 One fixed Russian dataset. Used by the `seed` command, by e2e and screenshot tests, and by the Pencil mockups. Rules: `docs/spec/product.md` P-22.
 
-Items marked (phase A), (phase B), (phase C1), (phase T), (phase P), (phase C2), (phase E) or (phase D) are data for planned features: A auto-archive, B Tags and Importance, C1 Day plan, T Telegram quick capture, P Recurrence, C2 Plan draft, E Statistics and Final column kind, D Cycle. Phase R adds no data. The v1 `seed` command writes none of them.
+Items marked (phase A), (phase B), (phase C1), (phase T), (phase P), (phase C2), (phase E), (phase D) or (phase M) are data for planned features: A auto-archive, B Tags and Importance, C1 Day plan, T Telegram quick capture, P Recurrence, C2 Plan draft, E Statistics and Final column kind, D Cycle, M Agent access. Phase R adds no data. The v1 `seed` command writes none of them.
 
 ## Time base
 
@@ -181,6 +181,17 @@ Tags in name order. Importance «—» = not set on the Task («По тегам�
 - Plan dates are local dates (`D±n`). The command writes the past Plan date D-1 directly; the UI sets only today or later.
 - No seed Task is Completed today, so the Completed Task in today's Day plan is «Заменить лампочку в коридоре» (completedAt now−48 h, two days before its Plan date).
 - The Archived «Вызвать мастера по стиральной машине» has no Tags and no Plan date.
+
+### Agent tokens (phase M)
+
+Two Agent tokens, so that the Settings section «Агенты» shows both row kinds (P-30). Each value is 32 fresh random bytes; the command never prints it, so no one can use these tokens. A demo Instance then shows the list without a working secret.
+
+| Name | createdAt | lastUsedAt | Shown at the reference `now` |
+|---|---|---|---|
+| Claude Code | `now` − 240 h | `now` − 18 min | «Создан 4 окт.», «Использован сегодня, 10:42» |
+| Codex | `now` − 48 h | `null` | «Создан 12 окт.», «Не использовался» |
+
+Creation order (the list order): «Claude Code», «Codex».
 
 ## Expected derived values (tests and mockups rely on them)
 

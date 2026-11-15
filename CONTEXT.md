@@ -18,6 +18,16 @@ _Avoid_: server, deployment, tenant
 The IANA time zone that defines "today", date-only Deadlines, Reminder times and Time entry dates for the Instance.
 _Avoid_: server time, local time, browser time zone
 
+### Agent access
+
+**Agent**:
+(phase M) An AI program that works with the Instance's Projects and Tasks on the Owner's request, holding an Agent token.
+_Avoid_: bot, assistant, integration, client
+
+**Agent token**:
+(phase M) A named secret that the Owner creates in Settings and gives to an Agent. It lets that Agent act for the Owner until the Owner revokes it or changes the password.
+_Avoid_: API key, access token, personal access token, PAT
+
 ### Work structure
 
 **Project**:

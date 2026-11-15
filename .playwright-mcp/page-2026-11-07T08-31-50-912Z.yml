@@ -1,0 +1,43 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - generic [ref=e3]:
+      - generic [ref=e4]:
+        - generic [ref=e5]: MCP — второй интерфейс вашего сайта
+        - generic [ref=e6]:
+          - text: ← → листать · вкладки — разделы ·
+          - 'button "тема: авто" [ref=e7] [cursor=pointer]'
+      - tablist [ref=e8]:
+        - tab "Идея" [selected] [ref=e9] [cursor=pointer]
+        - tab "Зачем" [ref=e10] [cursor=pointer]
+        - tab "Что такое MCP" [ref=e11] [cursor=pointer]
+        - tab "Проектирование" [ref=e12] [cursor=pointer]
+        - tab "Разработка руками" [ref=e13] [cursor=pointer]
+        - tab "Разработка с ИИ-агентом" [ref=e14] [cursor=pointer]
+        - 'tab "Пример: microjira" [ref=e15] [cursor=pointer]'
+        - tab "Итог" [ref=e16] [cursor=pointer]
+  - main [ref=e19]:
+    - article [ref=e21]:
+      - paragraph [ref=e22]: Главная мысль
+      - heading "Два пользователя — два интерфейса — одна логика" [level=2] [ref=e23]
+      - img "Человек использует веб-интерфейс, агент использует MCP; оба ведут к одному backend" [ref=e24]:
+        - generic [ref=e26]: Человек
+        - generic [ref=e27]: глаза, мышь
+        - generic [ref=e29]: Веб-интерфейс
+        - generic [ref=e30]: HTML, кнопки, формы
+        - generic [ref=e32]: ИИ-агент
+        - generic [ref=e33]: текст, JSON
+        - generic [ref=e35]: MCP-сервер
+        - generic [ref=e36]: "tools: search, order…"
+        - generic [ref=e37]: «найди и закажи»
+        - generic [ref=e41]: Бизнес-логика + API
+        - generic [ref=e42]: одни правила, валидация,
+        - generic [ref=e43]: права и коды ошибок
+        - generic [ref=e44]: База данных
+      - generic [ref=e45]:
+        - generic [ref=e46]: "Веб-интерфейс сделан для глаз. MCP сделан для модели: имя действия, параметры, схема ответа, понятная ошибка."
+        - generic [ref=e47]: MCP-сервер — это не вторая бизнес-логика. Это тонкий слой над той же логикой, что обслуживает сайт.
+  - contentinfo [ref=e48]:
+    - generic [ref=e49]:
+      - button "← Назад" [ref=e50] [cursor=pointer]
+      - generic [ref=e51]: Идея · 2/3 — 2 из 28
+      - button "Далее →" [ref=e52] [cursor=pointer]

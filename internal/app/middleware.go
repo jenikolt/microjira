@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	"microjira/internal/clock"
+	mcpserver "microjira/internal/mcp"
 )
 
 // requestIDLength is the length of a generated X-Request-Id.
@@ -18,24 +19,42 @@ const requestIDLength = 16
 type requestIDKey struct{}
 
 // withRequestLog is the outermost layer of the handler: it sets X-Request-Id and
-// writes one log record per request after the inner handler returns (A-17).
+// writes one log record per request after the inner handler returns (A-17). The
+// MCP endpoint records the Agent token and the tool name in the request
+// metadata this layer owns, so the record carries them without a second line
+// (mcp.md 2).
 func withRequestLog(next http.Handler, clk clock.Clock, logger *slog.Logger) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := requestID(r.Header.Get("X-Request-Id"))
 		w.Header().Set("X-Request-Id", id)
 
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		meta := mcpserver.NewLogMeta()
+		ctx := context.WithValue(r.Context(), requestIDKey{}, id)
+		ctx = mcpserver.WithLogMeta(ctx, meta)
 		start := clk.Now()
-		next.ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), requestIDKey{}, id)))
+		next.ServeHTTP(rec, r.WithContext(ctx))
 		elapsed := clk.Now().Sub(start)
 
-		logger.Info("http request",
+		attrs := []any{
 			"method", r.Method,
 			"path", r.URL.Path,
 			"status", rec.status,
 			"duration_ms", elapsed.Milliseconds(),
 			"request_id", id,
-		)
+		}
+
+		if tokenID, toolName := meta.Fields(); tokenID != 0 || toolName != "" {
+			if tokenID != 0 {
+				attrs = append(attrs, "agentTokenId", tokenID)
+			}
+
+			if toolName != "" {
+				attrs = append(attrs, "toolName", toolName)
+			}
+		}
+
+		logger.Info("http request", attrs...)
 	})
 }
 

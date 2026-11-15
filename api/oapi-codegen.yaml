@@ -6,4 +6,8 @@ generate:
   embedded-spec: true
 compatibility:
   always-prefix-enum-values: true
+  # 081: the embedded spec is the oracle the MCP tools and their tests read, so
+  # its operationIds stay the camelCase names of api/openapi.yaml instead of the
+  # generated Go names.
+  preserve-original-operation-id-casing-in-embedded-spec: true
 output: internal/apigen/apigen.gen.go

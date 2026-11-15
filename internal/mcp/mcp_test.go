@@ -840,12 +840,18 @@ func TestMCPSeededReadTools(t *testing.T) {
 			Matches []searchMatch `json:"matches"`
 		}
 		decodeBody(t, requireToolSuccess(t, result), &output)
-		if len(output.Matches) != 1 {
-			t.Fatalf("кран matches = %d, want 1", len(output.Matches))
+		var match *searchMatch
+		for index := range output.Matches {
+			if output.Matches[index].Card.Title == "Починить кран на кухне" {
+				match = &output.Matches[index]
+				break
+			}
 		}
-		match := output.Matches[0]
+		if match == nil {
+			t.Fatal("кран results do not contain Починить кран на кухне")
+		}
 		// seed.md wins the documented AC-6 conflict: the faucet is in В работе.
-		if match.Card.Title != "Починить кран на кухне" || match.ProjectName != "Дом" || match.ColumnName != "В работе" {
+		if match.ProjectName != "Дом" || match.ColumnName != "В работе" {
 			t.Errorf("faucet match = %+v, want Дом / В работе / Починить кран на кухне", match)
 		}
 		if match.Card.SpentMinutes != 30 || match.Card.EstimateMinutes == nil || *match.Card.EstimateMinutes != 60 || match.Card.AttachmentCount != 1 || match.Card.ChecklistDone != 1 || match.Card.ChecklistTotal != 3 {

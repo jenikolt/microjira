@@ -550,6 +550,72 @@ func TestSeedDerivedValues(t *testing.T) {
 		seedDayPlanValues(t, a)
 	})
 
+	// 081 AC-3: the two Agent tokens of seed.md, in creation order. Their
+	// values are random and unavailable; only distinct 32-byte hashes remain.
+	t.Run("agent_tokens", func(t *testing.T) {
+		tokens, _ := listAgentTokens(t, a)
+		if len(tokens) != 2 {
+			t.Fatalf("Agent tokens: got %d, want 2", len(tokens))
+		}
+
+		wantNames := []string{"Claude Code", "Codex"}
+		wantCreated := []int64{
+			testNow.Add(-240 * time.Hour).UnixMilli(),
+			testNow.Add(-48 * time.Hour).UnixMilli(),
+		}
+		wantLastUsed := []*int64{nil, nil}
+		claudeLastUsed := testNow.Add(-18 * time.Minute).UnixMilli()
+		wantLastUsed[0] = &claudeLastUsed
+
+		for index, token := range tokens {
+			if token.Name != wantNames[index] {
+				t.Errorf("Agent token %d name = %q, want %q", index, token.Name, wantNames[index])
+			}
+			if token.CreatedAt != wantCreated[index] {
+				t.Errorf("%s createdAt = %d, want %d", token.Name, token.CreatedAt, wantCreated[index])
+			}
+			if (token.LastUsedAt == nil) != (wantLastUsed[index] == nil) ||
+				(token.LastUsedAt != nil && wantLastUsed[index] != nil && *token.LastUsedAt != *wantLastUsed[index]) {
+				t.Errorf("%s lastUsedAt = %v, want %v", token.Name, token.LastUsedAt, wantLastUsed[index])
+			}
+			if index > 0 && token.Id <= tokens[index-1].Id {
+				t.Errorf("Agent token ids are not in creation order: %d then %d", tokens[index-1].Id, token.Id)
+			}
+		}
+
+		rows, err := a.db.QueryContext(t.Context(),
+			`SELECT token_hash FROM agent_tokens ORDER BY id`)
+		if err != nil {
+			t.Fatalf("read seed Agent token hashes: %v", err)
+		}
+		defer func() {
+			if err := rows.Close(); err != nil {
+				t.Errorf("close seed Agent token hashes: %v", err)
+			}
+		}()
+
+		var hashes [][]byte
+		for rows.Next() {
+			var hash []byte
+			if err := rows.Scan(&hash); err != nil {
+				t.Fatalf("scan seed Agent token hash: %v", err)
+			}
+			if len(hash) != 32 {
+				t.Errorf("seed token hash length = %d, want 32", len(hash))
+			}
+			hashes = append(hashes, hash)
+		}
+		if err := rows.Err(); err != nil {
+			t.Fatalf("read seed Agent token hashes: %v", err)
+		}
+		if len(hashes) != 2 {
+			t.Fatalf("seed token hashes: got %d, want 2", len(hashes))
+		}
+		if bytes.Equal(hashes[0], hashes[1]) {
+			t.Error("the two fresh random seed token hashes are identical")
+		}
+	})
+
 	// Last: it completes a seed Task and writes its copy.
 	t.Run("recurrence", func(t *testing.T) {
 		seedRecurrenceValues(t, a)

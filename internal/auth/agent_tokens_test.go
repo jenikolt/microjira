@@ -205,6 +205,9 @@ func TestAgentTokenPasswordChangeAndDeleteAll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateSession: %v", err)
 	}
+	if sessionValue == "" {
+		t.Fatal("CreateSession returned an empty value")
+	}
 
 	if err := first.DeleteAll(ctx); err != nil {
 		t.Fatalf("DeleteAll: %v", err)
